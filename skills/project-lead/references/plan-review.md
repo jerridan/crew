@@ -26,17 +26,6 @@ review: off`. `SKILL.md`'s "Standing instructions" resolves that section. With
 `off`, no dispatch carries a plan stop, no review runs, and "The record" below
 says what you write.
 
-The light path gets no plan review. Its IC still writes a plan, and does not
-stop. Write a `steps_skipped` entry with step `plan-review`, as
-`band-rubric.md`'s "What the light path skips" says.
-
-A promotion off the light path depends on the IC's first commit:
-
-- **Before the first commit**, remove the `plan-review` entry from
-  `steps_skipped`. The promoted run's next dispatch carries `Plan stop: on`,
-  and the review runs.
-- **After the first commit**, the entry stays, and no review runs.
-
 Two dispatches skip the step:
 
 - A package that the delivered window adds, a change request or a patch
@@ -292,9 +281,6 @@ plan_review`. It writes at these points:
 **With `Plan review: off`**, run `plan-review.py <record-dir> off` once, at the
 first dispatch. It writes `status: started`, `outcome: off`, `started_at` the
 dispatch time, and the initial values of point 1 for the rest.
-
-A light-path run writes no `run.plan_review`. Its `steps_skipped` entry is
-its whole record of the step.
 
 The files of the step sit under `reviews/`: `plan-review-r1-instructions.md`,
 `plan-review-r1-run.sh`, `plan-review-r1-result.txt`,

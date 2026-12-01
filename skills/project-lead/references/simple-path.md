@@ -2,9 +2,6 @@
 
 This file owns the run for one deliverable with one package (design §9.1), from
 the point where `SKILL.md` has the charter, the record, the spec and the shape.
-It owns the **light path** as well, in the section below: the same run for a
-small item, entered from `SKILL.md`'s "Size the work" with no spec (design
-§15.88).
 
 The full path is `full-path.md`. Nothing here applies to it, except the four
 rules it borrows: "Create the branch", "Verify before you believe",
@@ -20,78 +17,6 @@ worktree.
 package, dispatched to an IC and verified like any other. You edit a file in
 the target repo at "Integrate" and nowhere else, with one exception: the
 fix-round breaker in "Fix rounds" below (design §9.1, §9.3, §10).
-
-## The light path
-
-`SKILL.md`'s "Size the work" sends a run here when the change is one package,
-the charter's criterion is the whole specification, the band is `light` or
-`standard`, and no preference question is open. The steps below run in this
-order, and every one of them is a section of this file:
-
-1. **Name the one deliverable `deliverable-1`**, then "Create the branch",
-   which writes its `deliverables[]` entry. No `split.md` names an id here, so
-   this rule is where the id comes from. Three later sections read it: the
-   package's `base`, `diffs/<deliverable-id>-final.patch`, and
-   `deliver <deliverable-id>`.
-2. **Write the one package**, straight into `state.json`: `crew-record.py
-   package add` with `id`, `deliverable`, `territory`, `band`, `file_set`,
-   `interface_contract` and `acceptance_criterion` (`record-format.md`'s
-   per-package fields). The criterion is the charter's, word for word. Write no
-   `split.md` — one package has nothing to order, and no reader is left for
-   that file.
-3. "Dispatch the IC".
-4. "Verify before you believe", then "Fix rounds".
-5. "Integrate", then "End the run".
-
-`band-rubric.md`'s "What the light path skips" owns what this path drops and
-the record write each skip takes. Read it before you skip anything.
-
-**A light-path package may name one shared file.** The repo's own instruction
-file is the test: when it marks a shared file as where a new thing is
-registered — a barrel, an `index`, a manifest — put that file in the package's
-file set, and let the IC write the one mechanical line. This path has one IC on
-one branch and merges nothing, so the conflict the shared-file ban guards
-cannot occur (design §15.83). Anything wider is not a registration line. A rule
-change in an instruction file, and README prose that states a policy, promote
-the run instead.
-
-**The cap counts shared files, never files.** `record-format.md` names what a
-shared file is: a version manifest, a lockfile, a barrel or `index` file, or
-shared config. A file outside that list goes in the file set the way any other
-file does — a README table row the repo's own history adds with every helper
-is part of adding one, and a package that leaves it out ships a PR a human
-finishes (design §15.83, §15.88).
-
-**One is a number, so count it.** Write the file set, then count the shared
-files in it. One is the cap. The second one goes to "Integrate", where a shared
-file belongs on every other path. **Read the list above by function, never by
-name.** A file every new thing must be listed in is a barrel, whatever the
-repo calls it and wherever it sits: a command line that maps one subcommand
-per helper counts, and so does an index a test reads. The instruction file
-marks one of them, and a test can mark a second. Both count (design §15.91).
-
-**Two registration points that must change together promote the run.** A repo
-can register a new thing in a barrel and again in a command line, and hold a
-test that goes red between the two edits. One commit must then carry both, and
-one light-path package may hold one. So ask before you dispatch: does the suite
-stay green with the second edit left for "Integrate"? A no is not one package.
-
-**Promote in place, and never back to the principal.** This path's entry conditions
-can turn out wrong before the dispatch, once the IC reports, or once you read
-the diff's file list. Promote on any one of these: a second shared file the
-package cannot leave for "Integrate", a second file set, an interface another
-package must consume, a preference nothing settles, or a criterion you find
-yourself interpreting. Go back to `SKILL.md`'s "Write the spec", in this same
-session and on this same branch, and leave every commit where it is. Record the
-promotion and its reason in `decisions.md`. The principal learns of it in your
-next report, as information and never as a question.
-
-**A promoted run creates no second branch and no second checkout.** Step 1
-above already ran "Create the branch", which cut
-`crew/<goal-slug>/deliverable-1`, wrote the `deliverables[]` entry and wrote
-`run.checkout`. So keep that id, keep that branch, keep that checkout, and skip
-the section on the way back through. `record-format.md` says what
-`run.steps_skipped` loses at the same moment.
 
 ## Write the split
 
@@ -160,12 +85,12 @@ before the brief, as `SKILL.md`'s "Standing instructions" says.
 **Read `plan-review.md`'s "When the plan review runs" before you write the
 brief.** It decides whether this dispatch carries `Plan stop: on`. The run's
 first dispatch carries it, unless that section names the case otherwise:
-`Plan review: off`, the light path, a promotion after the IC's first
-commit, a fix round and a package the delivered window adds. With `Plan stop: on`, the IC writes `plans/<id>.md` and
-stops with the final message `Plans written: <absolute paths>`
-(`ic-contract.md`'s "Write your plan first"). Then run `plan-review.md` from
-"The planning stop" to "The start word". With no `Plan stop: on` line, the IC
-writes its plan and goes on, and you wait for no stop.
+`Plan review: off`, a fix round and a package the delivered window adds.
+With `Plan stop: on`, the IC writes `plans/<id>.md` and stops with the final
+message `Plans written: <absolute paths>` (`ic-contract.md`'s "Write your plan
+first"). Then run `plan-review.md` from "The planning stop" to "The start
+word". With no `Plan stop: on` line, the IC writes its plan and goes on, and
+you wait for no stop.
 
 **Expect the contents instead of the file.** A dispatch shape that denies the
 IC every record write (§15.26b, §15.31b) puts the plan or report in its
@@ -194,7 +119,7 @@ the delivered window adds leaves the deliverable where it is
 **You are the only reader of this package.** No review agent runs over it
 (design §15.94d), so this section is the whole check. `full-path.md` borrows
 it, so read `<repo>` below as the checkout the calling path names:
-`run.checkout` on the simple and light paths, the IC's worktree on the full
+`run.checkout` on the simple path, the IC's worktree on the full
 path.
 
 **Verify the committed tree, and nothing else.** A clean tree, here and
@@ -354,9 +279,8 @@ what the hand-over shipped.
 
 Write the PR body to a file first. Fill the repo's pull request template if it
 has one, and put `spec.md` and `decisions.md` in the body, one long line per
-paragraph and list item. **A light-path run puts `charter.md` where the spec
-would go**, because it wrote none and the PR body is where its reasoning
-lands. Never hard wrap what you send to GitHub (`writing-standard.md`).
+paragraph and list item. Never hard wrap what you send to GitHub
+(`writing-standard.md`).
 
 **Close the issue with the PR.** For each `Issue:` line in `charter.md`, put
 `Closes <owner>/<repo>#<n>` on a line of its own in the body. GitHub then

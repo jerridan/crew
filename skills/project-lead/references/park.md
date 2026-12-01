@@ -18,7 +18,7 @@ run never parks.
 
 ## When you park
 
-Every goal-run path parks the same way: the simple, light, full and
+Every goal-run path parks the same way: the simple, full and
 investigation paths.
 
 | The wait | What you do |

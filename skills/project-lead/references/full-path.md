@@ -257,8 +257,8 @@ resumed session a nudge already went out.
 
 Failing the package is what the second empty idle earns. Verify the worktree as
 "Verify before you believe" says, commit any uncommitted work yourself, and
-treat the package as `BLOCKED` with cause `capability`. `band-rubric.md`'s
-promotion rules take it from there.
+treat the package as `BLOCKED` with cause `capability`. "Fix rounds" below
+takes it from there.
 
 `nudges_used` counts one dispatch, not the package's life. Reset it to 0
 whenever you dispatch that package again — a fix round, a next package, or a
@@ -295,8 +295,8 @@ on another branch. It lists every commit on the deliverable branch since the
 deliverable's `base` without a verdict. You judge whether one of them is an
 IC's commit outside its own branch.
 
-A `BLOCKED` report names its cause, and `band-rubric.md`'s promotion rules say
-what each cause earns. Committing on a blocked IC's behalf is a normal outcome
+A `BLOCKED` report names its cause, and `ic-contract.md`'s `BLOCKED` row owns
+the two causes. Committing on a blocked IC's behalf is a normal outcome
 here, not a failure (design §15.12).
 
 Read the compaction lines of the call before you accept. An entry for this IC,
@@ -315,29 +315,16 @@ same evidence an entry would have been.
 ## Fix rounds
 
 A round runs only on a failure you saw yourself: a check that failed at "Verify
-before you believe", or a red suite at "Integrate". Five is the cap. Every
+before you believe", or a red suite at "Integrate". Two is the cap. Every
 round's message or prompt asks for the whole defect class, as
 `simple-path.md`'s "Fix rounds" says.
 
-- **Rounds 1 to 3** message the same IC. It keeps its context in both dispatch
+- **Both rounds** message the same IC. It keeps its context in both dispatch
   modes, which is the point of messaging it. Tell it to append a `## Fix round <n>` section to
   `reports/<id>.md` rather than write a new file — "The idle nudge" reads that
   heading to tell this round's report from the last one's.
-- **Rounds 4 and 5** stand the IC down, then spawn a fresh one **one band
-  up**, named as `SKILL.md`'s "Every dispatch is named" says for this
-  dispatch's own round. A fresh IC holds no context, so its prompt describes
-  what is already committed — `git -C <worktree> log --oneline` plus `git -C
-  <worktree> diff --stat` — and the failing output word for word. It also
-  carries what `plan-review.md`'s "The start word" says a respawn after the
-  review carries. A `deep` package cannot promote, so a `deep` package
-  reaching round 4 escalates instead: respawn it at `deep` only if the
-  principal says to (`band-rubric.md`). **Write the new name to
-  `worktrees.json`'s entry for this worktree, and to `ic_name` on every
-  package this IC owns**, the same way "Create the branch and the
-  worktrees" wrote them the first time — a stale name there points a later
-  verification or resume at an IC that no longer exists.
-- **At the cap**, fix the package yourself, or park it as `abandoned` with your
-  reasoning recorded. At the top band, escalate instead.
+- **After the second round**, fix the package yourself, or park it as
+  `abandoned` and hand over with the failure named.
 
 **Increment `fix_rounds_used` and write `state.json` first**, before the round
 runs, so a crash mid-round leaves the count true.
@@ -549,5 +536,5 @@ Clear one only when no process holds it.
 ## Standing down an IC
 
 Stand down, never kill. Ask the IC to commit what it has and stop. This holds
-for a fix round that respawns one band up, and for any direction change. Work
+for a direction change. Work
 in progress is retained.

@@ -213,7 +213,8 @@ one interruption; a run built in the wrong direction costs a day.
 4. Any action outside the deliverable branch: the main branch, production,
    or credentials. A merge the principal asked for is the answer, not the
    trigger: `crew:delivered-window`'s "A merge request" runs it.
-5. The fix-round breaker fired at the top band.
+5. Removed. After the second fix round, the project lead fixes the package or
+   hands over with the failure named, as the path file says.
 6. One of the three launch checks in `full-path.md`'s "Check the launch
    conditions" fails: the goal needs the full path and agent teams are off,
    or — on any goal — no worktree base is reachable or the checkout has no
@@ -374,8 +375,7 @@ when the run's sessions wrote no transcript.
 **Spend is a report, not a gate.** No figure stops a run, and no trigger
 fires on cost (design §8, §15.76). State the run's spend in the closing
 report, and let the principal decide what to do with it. The loops that could
-run away are bounded by the fix-round cap, the nudge cap and one-band
-promotion.
+run away are bounded by the fix-round cap and the nudge cap.
 
 **A dollar figure in the brief is a preference, not a limit.** Record it in
 `decisions.md` on the preference route and report the run's spend against it.

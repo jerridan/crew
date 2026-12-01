@@ -33,6 +33,10 @@ usage:
   crew-record.py <record-dir> round go-ahead <round-id>
   crew-record.py <record-dir> ship
 
+`package add` and `package <id> set band` accept the band `standard` or `deep`
+only; an older record keeps a `light` band and a `band_history` list, which
+`crew-stats.py` still reads.
+
 `init` creates state.json with `created_at`. `integrate` sets a package
 `integrated`, which is the delivered window's own state write. Its
 `--published` flag stamps `pushed_at` in the same write, for a branch with no
@@ -161,6 +165,15 @@ def die(message: str) -> None:
     """Exit 2 with a one-line message: a usage error or a refused change."""
     print(message, file=sys.stderr)
     sys.exit(2)
+
+
+BANDS = ("standard", "deep")
+
+
+def check_band(value) -> None:
+    """Refuse a band other than the two a new package can take (band-rubric.md)."""
+    if value not in BANDS:
+        die(f"band must be one of {', '.join(BANDS)}: {value!r}")
 
 
 def usage() -> None:
@@ -653,6 +666,8 @@ def main_locked(argv: list[str]) -> None:
     elif kind == "package":
         if arg(rest, 0) == "add":
             entry = json.loads(arg(rest, 1))
+            if "band" in entry:
+                check_band(entry["band"])
             entry.setdefault("state_changed_at", now())
             state.setdefault("packages", []).append(entry)
         else:
@@ -661,7 +676,10 @@ def main_locked(argv: list[str]) -> None:
                 pkg["state"] = arg(rest, 2)
                 pkg["state_changed_at"] = now()
             elif rest[1] == "set":
-                pkg[arg(rest, 2)] = json.loads(arg(rest, 3))
+                value = json.loads(arg(rest, 3))
+                if rest[2] == "band":
+                    check_band(value)
+                pkg[rest[2]] = value
             else:
                 usage()
     elif kind == "run":

@@ -6,8 +6,7 @@ usage: crew-stats.py [--record-root <dir>] [--repo <slug>=<checkout>] [--json]
 The record root is `--record-root`, or `$CREW_RECORD_ROOT`, or `~/.claude/crew/`
 (`record-format.md`). One directory with a `state.json` is one run.
 
-Prints cost per package by band, fix rounds by band, promotions from
-`band_history`, councils and their spend, escalations, compactions, review
+Prints cost per package by band, fix rounds by band, councils and their spend, escalations, compactions, review
 counts, the finding labels the reviewers proposed per review kind, the review
 catch rate, the steps that older records skipped by rule, a `kind` column
 (`review` for a run of `/crew:review`, `goal` otherwise), the untouched-draft
@@ -125,6 +124,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spend  # noqa: E402  the price table and the transcript pricing live there
 
+# `light` is a band of older records; a new package takes `standard` or `deep`.
 BANDS = ["light", "standard", "deep"]
 
 def as_list(value) -> list:
@@ -867,21 +867,14 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
         skips.append(f"{record.name}: no packages — the record lists none")
 
     per_band = {}
-    promotions = 0
     for package in packages:
         band = package.get("band")
         if band not in BANDS:
             skips.append(f"{record.name}/{package.get('id', '?')}: no band — the package records {band!r}")
             band = "unknown"
-        counts = per_band.setdefault(band, {"packages": 0, "fix_rounds": 0, "promotions": 0})
+        counts = per_band.setdefault(band, {"packages": 0, "fix_rounds": 0})
         counts["packages"] += 1
         counts["fix_rounds"] += fixes(package)
-        # The first band_history entry is the prediction; every entry after
-        # it is one promotion (record-format.md, design §8).
-        history = [h for h in as_list(package.get("band_history")) if isinstance(h, dict)]
-        moved = max(0, len(history) - 1)
-        counts["promotions"] += moved
-        promotions += moved
 
     decisions, councils, council_tokens, adversary = read_decisions(record, skips)
     bands = {p.get("id"): (p.get("band") if p.get("band") in BANDS else "unknown") for p in packages}
@@ -895,7 +888,6 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
         "packages": len(packages),
         "by_band": per_band,
         "fix_rounds": sum(fixes(p) for p in packages),
-        "promotions": promotions,
         "decisions": decisions,
         "councils": councils,
         "council_tokens": council_tokens,
@@ -947,13 +939,13 @@ def percent(part: int, whole: int) -> str:
 def report(records: list[dict], skips: list[str]) -> None:
     print("Runs\n")
     rows = [
-        [r["run"], r["kind"], r["packages"], r["fix_rounds"], r["promotions"], r["decisions"], r["councils"],
+        [r["run"], r["kind"], r["packages"], r["fix_rounds"], r["decisions"], r["councils"],
          r["adversary"]["entries"], r["escalations"], r["auto_posts"], r["compactions"], sum(r["reviews"].values()),
          r["untouched_draft_rate"],
          money(r["usd"])]
         for r in records
     ]
-    print(table(["run", "kind", "pkgs", "fixes", "promos", "decis", "councils", "advers", "escal", "auto", "compact", "reviews",
+    print(table(["run", "kind", "pkgs", "fixes", "decis", "councils", "advers", "escal", "auto", "compact", "reviews",
                  "untouched", "usd"],
                 rows))
 
@@ -967,10 +959,9 @@ def report(records: list[dict], skips: list[str]) -> None:
         if r["usd"] is not None and r["packages"]:
             share = r["usd"] / r["packages"]
         for band, counts in r["by_band"].items():
-            total = per_band.setdefault(band, {"packages": 0, "fix_rounds": 0, "promotions": 0, "usd": 0.0, "priced": 0})
+            total = per_band.setdefault(band, {"packages": 0, "fix_rounds": 0, "usd": 0.0, "priced": 0})
             total["packages"] += counts["packages"]
             total["fix_rounds"] += counts["fix_rounds"]
-            total["promotions"] += counts["promotions"]
             if share is not None:
                 total["usd"] += share * counts["packages"]
                 total["priced"] += counts["packages"]
@@ -980,8 +971,8 @@ def report(records: list[dict], skips: list[str]) -> None:
         t = per_band[band]
         mean = f"{t['usd'] / t['priced']:.2f}" if t["priced"] else "-"
         rows.append([band, t["packages"], t["priced"], f"{t['fix_rounds'] / t['packages']:.2f}",
-                     t["promotions"], money(t["usd"] if t["priced"] else None), mean])
-    print(table(["band", "pkgs", "priced", "fixes/pkg", "promos", "usd", "usd/pkg"], rows))
+                     money(t["usd"] if t["priced"] else None), mean])
+    print(table(["band", "pkgs", "priced", "fixes/pkg", "usd", "usd/pkg"], rows))
 
     # An adversary entry: did the answer keep the project lead's `Prior:`
     # whole, or change it. An old entry splits a change into in part and
@@ -1110,7 +1101,6 @@ def report(records: list[dict], skips: list[str]) -> None:
         ["runs priced", len(priced)],
         ["packages", sum(r["packages"] for r in records)],
         ["fix rounds", sum(r["fix_rounds"] for r in records)],
-        ["promotions", sum(r["promotions"] for r in records)],
         ["decisions", sum(r["decisions"] for r in records)],
         ["councils", councils],
         ["council tokens", council_tokens],

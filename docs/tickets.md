@@ -2727,7 +2727,7 @@ reports the step rather than omitting it.
 Read first: design §15.94d, §15.94e; `skills/project-lead/SKILL.md`;
 `review-output.md`; `record-format.md` on `steps_skipped`; `crew-stats.py`.
 
-## T62 — `crew-stats.py` counts promotions from `band_history`, not from package count
+## T62 — `crew-stats.py` counts promotions from `band_history`, not from package count (removed, design §15.175)
 
 Status: done
 Depends on: nothing

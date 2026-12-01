@@ -721,16 +721,15 @@ promotion, and the subscription limit fires before the list price matters.
 One `crew:ic` definition serves all three bands, because a spawn-time `model`
 overrides the definition's frontmatter (section 12).
 
-**The project lead runs on Fable 5.1 at high effort.** The seat is the run's
+**The project lead runs on Opus 5.5 at high effort.** The seat is the run's
 judgment, not its volume: it writes the spec and the split, decides the
-order of work, and adjudicates every review. §15.50 measured the two
-candidates on one full-path goal. The Fable project lead cost two thirds of
-the Opus arm, did the lead's own work in a third of the turns, took no fix
-rounds where Opus took fifteen, and made the process choices — harness
-first, fewer packages, one IC carrying its context — that produced that
-result. The per-token price difference was not the reason; the order of
-work was. Fable's cache-read price only starts to pay in a session over a
-few hundred turns, which a project lead reaches and an IC does not. ICs,
+order of work, and adjudicates every review. An A/B on 2026-09-25 found Opus
+5.5 at 64% of the cost of Fable for equal PRs (§15.170). Seventy complete runs
+that Opus 5.5 led cost $7.60 per package, against $11.20 for 32 runs that
+Fable led. That is 68%, but the Fable runs are older and larger, so this
+figure is weak alone. The earlier choice of Fable 5.1 rested on §15.50, which
+compared Fable 5.1 with Opus 5 and not with Opus 5.5. A project lead that an
+orchestrator starts already runs on `opus` by default. ICs,
 reviewers and critics keep their bands and their own models.
 
 ---
@@ -10701,3 +10700,21 @@ Deliberately different:
     One live probe ran `window` on iTerm2 with a command of about 1300
     bytes: a real `claude` started and the launch file was gone. A probe
     with no `claude` exited 10 and closed the tab. No crew run has used it.
+
+170. **The project lead runs on Opus 5.5, not Fable — 2026-12-01,
+    jerridan/crew#215.**
+    The README and §8 named Fable for the project lead. §8 rested on §15.50,
+    which compared Fable 5.1 with Opus 5. Two newer results favor Opus 5.5.
+    - **The A/B of 2026-09-25.** It ran on a second machine and found Opus
+      5.5 at 64% of the cost of Fable for equal PRs. The record of that A/B
+      is on the second machine. It is not in this repo, and this finding
+      holds only the 64% figure.
+    - **One machine's records.** Seventy complete runs that Opus 5.5 led cost
+      $7.60 per package, against $11.20 for 32 runs that Fable led. That is
+      68%. The figure is weak alone: the Fable runs are older and larger.
+    - **Change.** The three launch commands and the Models table in the
+      README name `opus` for the project lead, and §8 states Opus 5.5. A
+      project lead that an orchestrator starts already ran on `opus` by
+      default. §15.50 stays as history.
+    - **To do.** Copy the figures of the A/B from the record on the second
+      machine into this finding.

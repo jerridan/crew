@@ -1,0 +1,1449 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 232,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Cut the goal check and its baseline on goal runs",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/232"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "48554bbbc7b1e062111f128eee1da40e3cac1c24",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-232/2026-12-01T202821.598Z-48554bb.json",
+      "open": [
+        "14e021f82161cae5",
+        "2dfac407d4c0f7ec",
+        "5da3736ba566d2af",
+        "68c2e3af23dc32c7",
+        "84ad3d48894e0a5a"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "075eed595ff58a94975528ce0755653cd8515974",
+    "head": "e73f84d5ca95a06c876246f368a34b5337860af8",
+    "started_at": "2026-12-01T20:51:17.230Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Cut the goal check and its baseline on goal runs\n\n## Summary\n\nA goal run now hands over a PR that is ready for review, and its project lead ends with no review step. Before, a separate session read the whole diff against the goal after the hand-over, the PR stayed a draft until that check was adjudicated, and the check needed a baseline of red tests. About 30 checks on one machine and 8 of 8 on another were accepted, and the two blocking reports named a miss that the project lead had already written down. A review run keeps its skeptical review on every head.\n\n**Ticket:** [jerridan/crew#211](https://github.com/jerridan/crew/issues/211)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.176 (new) holds the decision, the evidence and the risk. `crew-step.md` owns the hand-over call. `record-format.md` owns the fields. `skills/delivered-window/references/ledger.md` (new) now owns what every round shares. `skeptical-review.md` and `review-runner.md` now serve a review run only.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: `hand-over` opens the PR ready unless `charter.md` holds `PR: draft`. It arms no review, starts the watcher as its last step, with no `--hold`, and stops with `FAIL handover:` when `handover.md` is missing. It writes the orchestrator stage `pr`, not `review`. The project lead writes `handover.md` and every other record write before the call, and nothing after it.\n- `skills/project-lead/scripts/crew-record.py`: `arm_review` arms only a run with `run.kind: review`. `--review-head` and `arm-review` exit 2 on a goal run. `--no-review` and `--past-cap` are removed. It writes no `unreviewed_heads`.\n- `skills/project-lead/scripts/review-run.py`: it refuses a run that is not a review run. `--setup`, the baseline, `BASELINE OWED:` and the goal-run model are removed.\n- `skills/delivered-window/scripts/window-watch.py`: `--hold`, `release` and the hold state are removed. A `window.hold` in an older record is ignored.\n- `hooks/session-end.py`: a delivered run stays delivered, with or without `window.hold`.\n- Tests: `test-review-run.py`, `test-crew-record.py`, `test-crew-step.py`, `test-window-watch.sh` and `test-session-end.sh` changed first, then the scripts. `test-crew-stats.py` still covers old goal checks.\n- `skills/project-lead/references/goal-check.md` and `reviewer-blocks/goal-check.md`: deleted.\n- `skills/delivered-window/references/ledger.md`: new. The dispositions, the rubric, the resume list and the recovery of a killed round, moved out of `skeptical-review.md`, so a goal run reads none of the three review files.\n- `skeptical-review.md`, `review-runner.md`, `substitution.md`: reduced to a review run. `substitution.md` covers the spec review, and the review-run parts moved to `review-runner.md`.\n- `SKILL.md` (project lead), `simple-path.md`, `full-path.md`, `resume.md`, `crew-step.md`, `orchestrator-report.md`, `record-format.md`, `review-output.md`, `band-rubric.md`, `autonomy-contract.md`, `plan-review.md`: the goal check, the baseline, the hold and the ready mark are removed.\n- `skills/delivered-window/SKILL.md`, `references/patch-mode.md`, `skills/orchestrator/SKILL.md`, `references/orchestrator-record.md`, `references/usage.md`, `skills/review/SKILL.md`: the same cut, and pointers to `ledger.md`.\n- `README.md`, `CLAUDE.md`, `docs/design.md`: updated. Both manifests go to 0.1.143.\n\n### Constraints that applied\n\nA change to what the plugin loads bumps both manifests, which are equal at 0.1.143. A rule lives in one file. Prose follows ASD-STE100. The frozen `docs/implementation-plan.md` and `docs/stage-2-run/` are not edited. `watch-step.py` keeps its `--hold` and `release`, which no caller uses.\n\n### How this was verified\n\nThe seeded tests of every touched script pass: `test-review-run.py`, `test-crew-record.py`, `test-crew-step.py`, `test-crew-stats.py`, `test-plan-review.py`, `test-spend.py`, `test-window-watch.sh`, `test-watch-step.sh`, `test-session-end.sh`, `test-session-start.sh` and `test-crew-orch.sh`. A grep shows that no file a goal run reads names `goal-check.md`, `skeptical-review.md` or `review-runner.md`.\n\n### Known gaps\n\nNo run has handed over a ready PR with the new `hand-over`. The risk is that a goal miss the project lead does not know about reaches the principal or the repo's own reviewer. The records hold no case of that kind.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZfPYkySMtrmMjxitEt\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 4
+      },
+      {
+        "path": "README.md",
+        "hunks": 11
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 5
+      },
+      {
+        "path": "hooks/session-end.py",
+        "hunks": 2
+      },
+      {
+        "path": "hooks/test-session-end.sh",
+        "hunks": 2
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/delivered-window/references/ledger.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 4
+      },
+      {
+        "path": "skills/delivered-window/scripts/window-watch.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/usage.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/goal-check.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 23
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/review-output.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/review-runner.md",
+        "hunks": 17
+      },
+      {
+        "path": "skills/project-lead/references/reviewer-blocks/goal-check.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/skeptical-review.md",
+        "hunks": 14
+      },
+      {
+        "path": "skills/project-lead/references/substitution.md",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/review-run.py",
+        "hunks": 19
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/scripts/test-review-run.py",
+        "hunks": 20
+      },
+      {
+        "path": "skills/review/SKILL.md",
+        "hunks": 5
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "full",
+    "tier_reason": "Triage failed, so the review is full.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "CLAUDE.md",
+            "start_line": 69,
+            "end_line": 69,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "CLAUDE.md now says test-crew-record.py covers the review-only arming, but this change does not touch crew-record.py or its test.",
+            "evidence": "of the `--path` of `init`, and of the arming that only a review run takes;",
+            "suggested_fix": "Add the crew-record.py and review-run.py changes to the diff, or take the claim out of the table.",
+            "explanation": "The layout table must describe what the files really do. This line names test coverage that this diff does not add, and the review-run.py row names behaviour that this diff does not change either.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6486,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18981,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0019081000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 598,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 25729,
+              "webSearchRequests": 0,
+              "costUSD": 0.2184118,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 309,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.22031989999999999
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 16985,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18985,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0019085,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 1730,
+              "cacheReadInputTokens": 133982,
+              "cacheCreationInputTokens": 32933,
+              "webSearchRequests": 0,
+              "costUSD": 0.32490040000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 962,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3268089
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/crew-step.md",
+            "start_line": 216,
+            "end_line": 218,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "high",
+            "claim": "The rerun paragraph says `watch` runs before the cleanup steps, but the change made `watch` the last step, after cleanup.",
+            "evidence": "It runs `watch` again too, which\nstarts no second watcher, and then the cleanup steps.",
+            "suggested_fix": "Say that it runs the cleanup steps, then `watch` again, which starts no second watcher.",
+            "explanation": "`cmd_hand_over` now calls `cleanup` before it starts the watcher, and the step table on line 204 says the same.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7284,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18989,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0019099,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 687,
+              "cacheReadInputTokens": 61300,
+              "cacheCreationInputTokens": 28198,
+              "webSearchRequests": 0,
+              "costUSD": 0.251608,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 120,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2535179
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 14420,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 49309,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0049409,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 1271,
+              "cacheReadInputTokens": 247854,
+              "cacheCreationInputTokens": 60583,
+              "webSearchRequests": 0,
+              "costUSD": 0.2798474,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 558,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2847883
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4667,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18983,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0019083000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 388,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 25925,
+              "webSearchRequests": 0,
+              "costUSD": 0.2157798,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 32,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2176881
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 758,
+            "end_line": 762,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The parsing of the `PR: draft` charter line (case and whitespace tolerance, a missing charter) has no direct test. Only an exact `PR: draft` line and a `PR: ready` line are seeded.",
+            "evidence": "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+            "suggested_fix": "Seed a charter with `pr:  Draft ` and one with `PR: draft-ish`, and assert on --draft.",
+            "explanation": "A change to the regex, such as dropping re.I or the trailing anchor, would break no test.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7867,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 19001,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0019101,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 845,
+              "cacheReadInputTokens": 32840,
+              "cacheCreationInputTokens": 27246,
+              "webSearchRequests": 0,
+              "costUSD": 0.120726,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 371,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1226361
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "CLAUDE.md",
+          "start_line": 69,
+          "end_line": 69,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "CLAUDE.md now says test-crew-record.py covers the review-only arming, but this change does not touch crew-record.py or its test.",
+          "evidence": "of the `--path` of `init`, and of the arming that only a review run takes;",
+          "suggested_fix": "Add the crew-record.py and review-run.py changes to the diff, or take the claim out of the table.",
+          "explanation": "The layout table must describe what the files really do. This line names test coverage that this diff does not add, and the review-run.py row names behaviour that this diff does not change either.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "of the `--path` of `init`, and of the arming that only a review run takes;"
+          ],
+          "rationale": "The finding looks only at the CLAUDE.md diff. The PR description says it changes crew-record.py and test-crew-record.py. The test file has 11 references to arm-review and review-head, so the CLAUDE.md line matches the code.",
+          "score": 4,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "of the `--path` of `init`, and of the arming that only a review run takes;",
+            "# A review run arms every head.",
+            "refused(\"arm-review on a goal run\", \"arm-review\", \"--head\", \"abc\")",
+            "if run.get(\"kind\") != \"review\":",
+            "script runs a review run's skeptical review only: it refuses a goal run. The"
+          ],
+          "rationale": "At head, test-crew-record.py has tests that refuse arming on a goal run and accept it on a review run, and review-run.py refuses any run whose kind is not review. The CLAUDE.md rows therefore match the code. The finding wrongly read the single-file diff as the whole change.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "of the `--path` of `init`, and of the arming that only a review run takes;",
+            "# A review run arms every head.",
+            "refused(\"arm-review on a goal run\", \"arm-review\", \"--head\", \"abc\")",
+            "if run.get(\"kind\") != \"review\":",
+            "script runs a review run's skeptical review only: it refuses a goal run. The"
+          ],
+          "rationale": "At head, test-crew-record.py has tests that refuse arming on a goal run and accept it on a review run, and review-run.py refuses any run whose kind is not review. The CLAUDE.md rows therefore match the code. The finding wrongly read the single-file diff as the whole change.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/crew-step.md",
+          "start_line": 216,
+          "end_line": 218,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "high",
+          "claim": "The rerun paragraph says `watch` runs before the cleanup steps, but the change made `watch` the last step, after cleanup.",
+          "evidence": "It runs `watch` again too, which\nstarts no second watcher, and then the cleanup steps.",
+          "suggested_fix": "Say that it runs the cleanup steps, then `watch` again, which starts no second watcher.",
+          "explanation": "`cmd_hand_over` now calls `cleanup` before it starts the watcher, and the step table on line 204 says the same.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "It runs `watch` again too, which\nstarts no second watcher, and then the cleanup steps.",
+            "The last step, after the `cleanup` steps."
+          ],
+          "rationale": "The rerun paragraph orders watch before cleanup, but the table now says watch is last, after cleanup. The paragraph's ordering was already wrong against the old table, since watch preceded cleanup there too. The change made it wrong in a new way by moving watch, and the paragraph stayed unedited.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "It runs `watch` again too, which\nstarts no second watcher, and then the cleanup steps.",
+            "The last step, after the `cleanup` steps."
+          ],
+          "rationale": "The rerun paragraph orders watch before cleanup, but the table now says watch is last, after cleanup. The paragraph's ordering was already wrong against the old table, since watch preceded cleanup there too. The change made it wrong in a new way by moving watch, and the paragraph stayed unedited.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 758,
+          "end_line": 762,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The parsing of the `PR: draft` charter line (case and whitespace tolerance, a missing charter) has no direct test. Only an exact `PR: draft` line and a `PR: ready` line are seeded.",
+          "evidence": "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+          "suggested_fix": "Seed a charter with `pr:  Draft ` and one with `PR: draft-ish`, and assert on --draft.",
+          "explanation": "A change to the regex, such as dropping re.I or the trailing anchor, would break no test.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+            "write(os.path.join(rec, \"charter.md\"), \"# Charter\\n\\nGoal: x\\nPR: draft\\n\")"
+          ],
+          "rationale": "The tests seed only an exact `PR: draft` line and a `PR: ready` line. They have no case for mixed case, extra whitespace, a missing charter, or a trailing-anchor failure. The gap is real but minor.",
+          "score": 75,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+            "write(os.path.join(rec, \"charter.md\"), \"# Charter\\n\\nGoal: x\\nPR: draft\\n\")",
+            "write(os.path.join(rec, \"charter.md\"), \"# Charter\\n\\nGoal: x\\nPR: ready\\nNote: PR: draft in a sentence\\n\")"
+          ],
+          "rationale": "The claim mostly holds. The tests never seed a different case or a trailing suffix such as `draft-ish`, so dropping re.I or the `$` anchor would break no test. The finding is slightly off because the tests do seed `Note: PR: draft in a sentence`, which checks the start anchor, and a missing charter is covered only indirectly through R15. This is a small coverage gap in the PR's new code and has little value.",
+          "score": 68,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+            "write(os.path.join(rec, \"charter.md\"), \"# Charter\\n\\nGoal: x\\nPR: draft\\n\")",
+            "write(os.path.join(rec, \"charter.md\"), \"# Charter\\n\\nGoal: x\\nPR: ready\\nNote: PR: draft in a sentence\\n\")"
+          ],
+          "rationale": "The claim mostly holds. The tests never seed a different case or a trailing suffix such as `draft-ish`, so dropping re.I or the `$` anchor would break no test. The finding is slightly off because the tests do seed `Note: PR: draft in a sentence`, which checks the start anchor, and a missing charter is covered only indirectly through R15. This is a small coverage gap in the PR's new code and has little value.",
+          "score": 68,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6139953621,
+      "review_url": "https://github.com/jerridan/crew/pull/232#pullrequestreview-6139953621",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 142983186645
+      },
+      "cleanup_comment_id": null,
+      "resolved": [
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-RxPB",
+          "fingerprint": "2dfac407d4c0f7ec"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-RxPJ",
+          "fingerprint": "5da3736ba566d2af"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-RxPO",
+          "fingerprint": "68c2e3af23dc32c7"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-RxPS",
+          "fingerprint": "84ad3d48894e0a5a"
+        }
+      ],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/project-lead/references/crew-step.md",
+        "start_line": 216,
+        "end_line": 218,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "high",
+        "claim": "The rerun paragraph says `watch` runs before the cleanup steps, but the change made `watch` the last step, after cleanup.",
+        "evidence": "It runs `watch` again too, which\nstarts no second watcher, and then the cleanup steps.",
+        "suggested_fix": "Say that it runs the cleanup steps, then `watch` again, which starts no second watcher.",
+        "explanation": "`cmd_hand_over` now calls `cleanup` before it starts the watcher, and the step table on line 204 says the same.",
+        "needs_context": false,
+        "fingerprint": "99d2dcd5f3e1f60d",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "It runs `watch` again too, which\nstarts no second watcher, and then the cleanup steps.",
+            "The last step, after the `cleanup` steps."
+          ],
+          "rationale": "The rerun paragraph orders watch before cleanup, but the table now says watch is last, after cleanup. The paragraph's ordering was already wrong against the old table, since watch preceded cleanup there too. The change made it wrong in a new way by moving watch, and the paragraph stayed unedited.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "already done`. It does not rearm the review. It runs `orch` again, because both `crew-orch.py` calls are idempotent. It runs `watch` again too, which starts no second watcher, and then the cleanup steps.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 849,
+        "end_line": 855,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "`hand-over` now starts the watcher released, so it can start a window session while the project lead is still running its last steps, including writing `handover.md`.",
+        "evidence": "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+        "suggested_fix": "Keep a hold until the project lead's final step: start the watcher held and release it after `handover.md` is written. Or write `handover.md` before `hand-over` runs.",
+        "explanation": "The `--hold`/`release` pair made sure no window session started until the project lead had written `handover.md` and made its last call. Without it, a burst (for example a bot review on the now-ready PR) can start a window session that reads a missing `handover.md` and writes the record at the same time as the project lead.",
+        "needs_context": false,
+        "fingerprint": "14e021f82161cae5",
+        "severity": "suggestion",
+        "score": 78,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+            "1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:\n   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher\n   polls and queues every event, and starts a window session for each burst.",
+            "2. Write `handover.md`, with the nine headings of `record-format.md`. An\n   empty heading says `none`.",
+            "hand-over` starts a watcher with no model, `window-watch.py`, held. The\n      project lead runs the goal check, marks the PR ready, writes\n      `handover.md` and runs `window-watch.py release` as its last call."
+          ],
+          "rationale": "The change drops `--hold`, so the watcher can start a window session as soon as `hand-over` returns. The documented order still writes `handover.md` in step 2, after `hand-over`, and the window session reads `handover.md`. Before this change, the hold and the release made the project lead finish first. The watcher waits 120 seconds with no new event before it starts a session, so the race window is short and the race is not certain. It is still real, and the PR is now ready at once.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "span_text": "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)]) if result.returncode != 0: out.fail(\"watch\", err(result)) elif result.stdout.strip() == \"already running\": out.ok(\"watch\", \"already running\") else: out.ok(\"watch\", \"started\")",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 12606,
+        "stop_reason": "tool_use",
+        "subtype": "error_max_budget_usd",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 126754,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0634295,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1535,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 126266,
+            "webSearchRequests": 0,
+            "costUSD": 0.5205442,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.5839737
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4667,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18983,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019083000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 388,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 25925,
+            "webSearchRequests": 0,
+            "costUSD": 0.2157798,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 32,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2176881
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6486,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18981,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019081000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 598,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 25729,
+            "webSearchRequests": 0,
+            "costUSD": 0.2184118,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 309,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22031989999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7284,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18989,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019099,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 687,
+            "cacheReadInputTokens": 61300,
+            "cacheCreationInputTokens": 28198,
+            "webSearchRequests": 0,
+            "costUSD": 0.251608,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 120,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2535179
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3153,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16010,
+            "outputTokens": 329,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017655,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 307,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 342,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 15518,
+            "webSearchRequests": 0,
+            "costUSD": 0.0659327,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0676982
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4592,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 23005,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023125,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 551,
+            "cacheReadInputTokens": 31247,
+            "cacheCreationInputTokens": 22864,
+            "webSearchRequests": 0,
+            "costUSD": 0.1000987,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 110,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1024112
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7867,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19001,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019101,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 845,
+            "cacheReadInputTokens": 32840,
+            "cacheCreationInputTokens": 27246,
+            "webSearchRequests": 0,
+            "costUSD": 0.120726,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 371,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1226361
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 14420,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 49309,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0049409,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1271,
+            "cacheReadInputTokens": 247854,
+            "cacheCreationInputTokens": 60583,
+            "webSearchRequests": 0,
+            "costUSD": 0.2798474,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 558,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2847883
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 16985,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18985,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019085,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1730,
+            "cacheReadInputTokens": 133982,
+            "cacheCreationInputTokens": 32933,
+            "webSearchRequests": 0,
+            "costUSD": 0.32490040000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 962,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3268089
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4713,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13137,
+            "outputTokens": 239,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014332000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 218,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 566,
+            "cacheReadInputTokens": 21379,
+            "cacheCreationInputTokens": 13161,
+            "webSearchRequests": 0,
+            "costUSD": 0.0604499,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 26,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0618831
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7614,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 23003,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023143,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 807,
+            "cacheReadInputTokens": 31241,
+            "cacheCreationInputTokens": 23758,
+            "webSearchRequests": 0,
+            "costUSD": 0.2124682,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 113,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2147825
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7619,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 907,
+            "cacheReadInputTokens": 21381,
+            "cacheCreationInputTokens": 13168,
+            "webSearchRequests": 0,
+            "costUSD": 0.1277762,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 268,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 13143,
+            "outputTokens": 395,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015118,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 374,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.129288
+      }
+    ],
+    "total_cost_usd": 2.5857959,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 53,
+      "gather": 1912,
+      "scope": 38,
+      "triage": 13682,
+      "find_verify": 29231,
+      "merge": 1
+    },
+    "errors": [
+      {
+        "stage": "triage",
+        "message": "limit: The result subtype is error_max_budget_usd: Reached maximum budget ($0.5)"
+      }
+    ]
+  }
+}

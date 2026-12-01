@@ -48,21 +48,21 @@ only to build itself.
 Start Claude Code in a clone of the target repo, or in a worktree of one:
 
 ```
-CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude --model fable --effort high --permission-mode auto
+CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude --model opus --effort high --permission-mode auto
 ```
 
 Add `--teammate-mode tmux` from inside tmux to give every agent the project
 lead dispatches its own pane:
 
 ```
-CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude --model fable --effort high --permission-mode auto --teammate-mode tmux
+CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude --model opus --effort high --permission-mode auto --teammate-mode tmux
 ```
 
 To run every agent as a background subagent instead, start without the
 variable. If your settings set the variable, turn it off for this session:
 
 ```
-claude --model fable --effort high --permission-mode auto --settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS":"0"}}'
+claude --model opus --effort high --permission-mode auto --settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS":"0"}}'
 ```
 
 Then hand over the goal:
@@ -556,7 +556,7 @@ else: every package takes the same steps.
 
 | Agent | Model | Reasoning effort |
 |---|---|---|
-| Project lead | your session's: use `fable` | your session's: use `high` |
+| Project lead | your session's: use `opus` | your session's: use `high` |
 | Orchestrator | your session's | your session's |
 | Project lead that an orchestrator starts | opus, unless you name another model or set `Implementer model` | your default |
 | Subagent that an orchestrator dispatches for a small item | sonnet, unless you name another model | your default |

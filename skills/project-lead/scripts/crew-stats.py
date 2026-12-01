@@ -105,6 +105,35 @@ its window at `run.completed_at`, or at its latest `state_changed_at`, and a
 run with no recorded end prices open-ended with a skip line to say so. That
 bound under-counts by the run's own tail (§15.51), which step 3 keeps.
 
+Step 3 prices each root session on its own (`spend.run_roots`): live only
+when that session's own transcript exists, else from the stored
+`spend.transcript.by_session`. When a root has neither and the record holds a
+stored total, the stored total stands: a complete stored figure is never
+dropped for a partial live one.
+
+**A session that two or more records name counts one time in every total**
+(design §15.171). A first pass over the record fields finds those sessions,
+and each is priced once: live, or else the largest stored per-session figure.
+A record with per-session figures gets its own sessions whole and an equal
+share of each shared one. Records that hold only one stored total and share a
+session count once when they all name the same sessions: the largest total,
+in equal shares. Any other such record goes out of every total, and an
+`unmeasured` line names it and its figure. Every table sums these attributed
+figures, and `*` in the Runs table marks a run that holds a shared session.
+An explicit `--repo` still wins, and its figure is one opaque total.
+
+The "Cost by role" table gives each role's dollars and share over the runs
+whose figure has a role split (`spend.py`'s roles); the first row is the
+project lead's seat. The "Codex" table prices `spend.codex` at the machine
+file's `Codex price`, apart from the Claude total, or says `unmeasured`. The
+"Results" table sums the stored `deliverables[].results` per run, and says how
+many runs counted the commits after ready from committer dates, an estimate.
+"Paths" counts the goal runs per `run.path`, and "Fields old records lack"
+counts the goal runs with no path, the priced runs with no role split and the
+goal-run PRs with no results. `--json` carries them as `usd_total`,
+`cost_by_role`, `shared_sessions`, `unmeasured`, `codex`, `results`, `paths`
+and `missing`.
+
 An older or partial record never stops the script. A missing field is skipped,
 the record is still counted, and one line names what was skipped.
 
@@ -264,31 +293,130 @@ def run_end(state: dict) -> float | None:
         return None
 
 
+def role_usd(by_role) -> dict | None:
+    """`{role: usd}` from a stored `by_role` (rows) or a per-session one (numbers)."""
+    if not isinstance(by_role, dict) or not by_role:
+        return None
+    out = {}
+    for role, value in by_role.items():
+        usd = value.get("usd") if isinstance(value, dict) else value
+        if not isinstance(usd, (int, float)) or isinstance(usd, bool):
+            return None
+        out[role] = float(usd)
+    return out
+
+
+def stored_session(entry) -> dict | None:
+    """One stored `by_session` entry as `{usd, by_role}`, or None when it is unreadable."""
+    if not isinstance(entry, dict):
+        return None
+    usd = entry.get("usd")
+    if not isinstance(usd, (int, float)) or isinstance(usd, bool):
+        return None
+    return {"usd": float(usd), "by_role": role_usd(entry.get("by_role"))}
+
+
+def stored_transcript(state: dict) -> dict:
+    stored = ((state.get("run") or {}).get("spend") or {}).get("transcript") if isinstance(state.get("run"), dict) else None
+    return stored if isinstance(stored, dict) else {}
+
+
+def figure(usd, by_role=None, per_root=None) -> dict:
+    """A priced run: `usd`, `by_role` (`{role: usd}` or None) and `per_root`.
+
+    `per_root` maps each root session to `{usd, by_role}` when every priced
+    session has its own figure, and is None when the figure is one opaque sum:
+    a stored total, or a checkout scan.
+    """
+    return {"usd": usd, "by_role": by_role, "per_root": per_root}
+
+
+def sum_roles(figures) -> dict | None:
+    total = {}
+    for f in figures:
+        if f.get("by_role") is None:
+            return None
+        for role, usd in f["by_role"].items():
+            total[role] = total.get(role, 0.0) + usd
+    return total
+
+
 def price_run(record: Path, state: dict, checkout: str | None, forced: bool, skips: list,
-              reprice: bool = False) -> float | None:
-    """Return the run's cost in US dollars, or None when nothing can price it."""
-    stored = ((state.get("run") or {}).get("spend") or {}).get("transcript") or {}
+              reprice: bool = False, shared: dict | None = None) -> dict:
+    """Price one run, as `figure` shapes it. `usd` is None when nothing can price it.
+
+    `shared` maps each session that two or more records name to its one
+    figure, or to None when nothing prices it alone. Each root session is
+    priced on its own: live only when its own transcript exists, else from the
+    stored `by_session`. A complete stored figure is never dropped for a
+    partial live one.
+    """
+    shared = shared or {}
+    run = state.get("run") if isinstance(state.get("run"), dict) else {}
+    stored = stored_transcript(state)
+    stored_ok = isinstance(stored.get("usd_list_price"), (int, float)) and not isinstance(stored.get("usd_list_price"), bool)
+    stored_sessions = stored.get("by_session") if isinstance(stored.get("by_session"), dict) else {}
+    roots = spend.run_roots(run)
+    names_shared = any(sid in shared for sid, _ in roots)
     # An explicit --repo, and --reprice, both win over a stored figure. §15.51
     # shows a stored figure can be stale, and a figure stored before §15.90
     # holds a neighbour run's cost as well as its own.
-    if not forced and not reprice and isinstance(stored, dict) and stored.get("usd_list_price") is not None:
-        return float(stored["usd_list_price"])
-    if not forced:
-        # A session subtree holds one run and nothing else, so this prices a
-        # run that shared a checkout with another one (design §15.90). A
-        # transcript that moves or fails to decode between the glob and the
-        # open costs this run its price, never the other records their rows.
+    if forced:
+        return checkout_figure(record, state, checkout, skips)
+    if stored_ok and not reprice and not names_shared:
+        per = {sid: stored_session(e) for sid, e in stored_sessions.items()} if stored_sessions else None
+        if per is not None and None in per.values():
+            per = None
+        return figure(float(stored["usd_list_price"]), role_usd(stored.get("by_role")), per)
+    # A session subtree holds one run and nothing else, so this prices a run
+    # that shared a checkout with another one (design §15.90). A transcript
+    # that moves or fails to decode between the glob and the open costs this
+    # run its price, never the other records their rows.
+    since = spend.since_of(run)
+    per, missing = {}, []
+    for sid, role in roots:
+        found = None
         try:
-            files = spend.run_files(state)
-            if files:
-                return sum(t["usd"] for t in spend.price_files(files).values())
-            # Only when the scan will actually run. With no checkout the
-            # "no cost" line below says the same thing and says it better.
-            if reprice and checkout:
-                skips.append(f"{record.name}: --reprice found no transcript for this run's own "
-                             f"sessions, so its figure is the checkout scan the flag asks to avoid")
+            if sid in shared:
+                found = shared[sid]
+            else:
+                if stored_ok and not reprice and sid in stored_sessions:
+                    found = stored_session(stored_sessions[sid])
+                if found is None:
+                    found = spend.measure_root(sid, role, since)
+                if found is None and sid in stored_sessions:
+                    found = stored_session(stored_sessions[sid])
         except (OSError, ValueError) as err:
-            skips.append(f"{record.name}: could not price this run's own sessions — {err}")
+            skips.append(f"{record.name}: could not price session {sid} — {err}")
+        if found is None:
+            missing.append(sid)
+        else:
+            per[sid] = {"usd": found["usd"], "by_role": found.get("by_role")}
+    if per and not missing:
+        return figure(sum(f["usd"] for f in per.values()), sum_roles(per.values()), per)
+    if stored_ok and (per or not reprice):
+        if reprice:
+            skips.append(f"{record.name}: kept the stored figure — session(s) {', '.join(missing)} have no "
+                         f"transcript and no per-session figure, so a live price would be partial")
+        return figure(float(stored["usd_list_price"]), role_usd(stored.get("by_role")), None)
+    if per:
+        skips.append(f"{record.name}: partial cost — session(s) {', '.join(missing)} have no transcript")
+        return figure(sum(f["usd"] for f in per.values()), sum_roles(per.values()), per)
+    # Only when the scan will actually run. With no checkout the "no cost"
+    # line below says the same thing and says it better.
+    if reprice and checkout and stored_ok:
+        skips.append(f"{record.name}: --reprice found no transcript for this run's own "
+                     f"sessions, so its figure is the checkout scan the flag asks to avoid")
+    return checkout_figure(record, state, checkout, skips)
+
+
+def checkout_figure(record: Path, state: dict, checkout: str | None, skips: list) -> dict:
+    """Price a run from its checkout: one opaque sum, with no role split."""
+    usd = price_checkout(record, state, checkout, skips)
+    return figure(usd)
+
+
+def price_checkout(record: Path, state: dict, checkout: str | None, skips: list) -> float | None:
     if not checkout:
         skips.append(f"{record.name}: no cost — no transcript for this run's own sessions, and the record names no checkout")
         return None
@@ -855,8 +983,39 @@ def blank_adversary() -> dict:
     return {"entries": 0, "whole": 0, "part": 0, "overturned": 0, "changed": 0, "unparsed": 0}
 
 
+PATHS = ("change", "investigation")
+
+
+def read_results(state: dict, goal: bool) -> tuple[dict | None, int]:
+    """The run's result counts summed over its PRs, and the count of PRs with none stored.
+
+    A review run reads no results, so it counts in neither.
+    """
+    if not goal:
+        return None, 0
+    prs = comments = commits = lacking = 0
+    methods = {}
+    for entry in as_list(state.get("deliverables")):
+        if not isinstance(entry, dict) or not isinstance(entry.get("pr_url"), str):
+            continue
+        results = entry.get("results")
+        if not isinstance(results, dict):
+            lacking += 1
+            continue
+        prs += 1
+        comments += count_of((results.get("review_comments") or {}).get("total")
+                             if isinstance(results.get("review_comments"), dict) else None)
+        commits += count_of(results.get("commits_after_ready"))
+        method = results.get("commits_after_ready_method")
+        if method in ("push", "committer_date"):
+            methods[method] = methods.get(method, 0) + 1
+    if not prs:
+        return None, lacking
+    return {"prs": prs, "review_comments": comments, "commits_after_ready": commits, "methods": methods}, lacking
+
+
 def read_record(record: Path, state: dict, checkout: str | None, forced: bool, skips: list,
-                reprice: bool = False) -> dict:
+                reprice: bool = False, shared: dict | None = None, price: tuple | None = None) -> dict:
     run = state.get("run")
     run = run if isinstance(run, dict) else {}
     listed = as_list(state.get("packages"))
@@ -879,11 +1038,21 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
     decisions, councils, council_tokens, adversary = read_decisions(record, skips)
     bands = {p.get("id"): (p.get("band") if p.get("band") in BANDS else "unknown") for p in packages}
     reviews, catch, catch_by_band, labels = read_reviews(record, bands, skips)
-    usd = price_run(record, state, checkout, forced, skips, reprice)
+    priced = price_run(record, state, checkout, forced, skips, reprice, shared)
     drafts = read_drafts(run)
+    kind = run.get("kind") if isinstance(run.get("kind"), str) and run.get("kind") else "goal"
+    path = run.get("path") if run.get("path") in PATHS else None
+    results, lacking = read_results(state, kind != "review")
+    codex = spend.codex(run, price)
     return {
         "run": record.name,
-        "kind": run.get("kind") if isinstance(run.get("kind"), str) and run.get("kind") else "goal",
+        "kind": kind,
+        "path": path,
+        "roots": sorted(sid for sid, _ in spend.run_roots(run)),
+        "figure": priced,
+        "codex": {"tokens": codex["tokens"], "usd": codex["usd"]},
+        "results": results,
+        "results_lacking": lacking,
         "run_state": run.get("run_state"),
         "packages": len(packages),
         "by_band": per_band,
@@ -905,9 +1074,180 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
         "catch_by_band": catch_by_band,
         "labels": labels,
         "goal_checks": read_goal_checks(record),
-        "usd": usd,
+        "usd": priced["usd"],
         "drafts": drafts,
         "untouched_draft_rate": percent(drafts["untouched"], drafts["answered"]),
+    }
+
+
+def shared_figures(loaded: list, skips: list) -> dict:
+    """Every session that two or more records name, mapped to its one figure.
+
+    The figure is the session priced live from its own transcript, or else
+    the largest stored `by_session` figure a record holds for it, or None when
+    neither exists. One figure per session, so the records cannot disagree.
+    """
+    naming = {}
+    for record, state in loaded:
+        run = state.get("run") if isinstance(state.get("run"), dict) else {}
+        for sid, role in spend.run_roots(run):
+            naming.setdefault(sid, []).append((record, state, role))
+    shared = {}
+    for sid, names in naming.items():
+        if len(names) < 2:
+            continue
+        since = min(spend.since_of(state.get("run") if isinstance(state.get("run"), dict) else {})
+                    for _, state, _ in names)
+        found = None
+        try:
+            found = spend.measure_root(sid, names[0][2], since)
+        except (OSError, ValueError) as err:
+            skips.append(f"session {sid}: could not price it — {err}")
+        if found is None:
+            stored = [stored_session((stored_transcript(state).get("by_session") or {}).get(sid))
+                      for _, state, _ in names if isinstance(stored_transcript(state).get("by_session"), dict)]
+            stored = [s for s in stored if s is not None]
+            found = max(stored, key=lambda s: s["usd"]) if stored else None
+        shared[sid] = None if found is None else {"usd": found["usd"], "by_role": found.get("by_role")}
+    return shared
+
+
+def scaled(by_role: dict | None, factor: float) -> dict | None:
+    return None if by_role is None else {role: usd * factor for role, usd in by_role.items()}
+
+
+def attribute(records: list[dict], shared: dict) -> tuple[list, list]:
+    """Give each record its attributed cost, so every total counts a session one time.
+
+    A record with a per-session figure gets its own sessions whole, and an
+    equal share of each shared session among the records that price it the
+    same way. Records with only one opaque stored figure that share a session
+    are counted once when they all name the same sessions: the largest
+    figure, in equal shares. Otherwise they go out of every total, into the
+    `unmeasured` list. Returns the shared-session rows and that list.
+    """
+    by_name = {r["run"]: r for r in records}
+    naming = {}
+    for r in records:
+        for sid in r["roots"]:
+            naming.setdefault(sid, []).append(r["run"])
+    shared_ids = {sid for sid, names in naming.items() if len(names) > 1}
+    per_counts = {}
+    for r in records:
+        r["shared_sessions"] = sorted(set(r["roots"]) & shared_ids)
+        per = r["figure"]["per_root"]
+        if r["usd"] is not None and per is not None:
+            for sid in per:
+                if sid in shared_ids:
+                    per_counts[sid] = per_counts.get(sid, 0) + 1
+    for r in records:
+        r["usd_attributed"] = None
+        r["cost_by_role"] = None
+        f = r["figure"]
+        if r["usd"] is None:
+            continue
+        if f["per_root"] is not None:
+            usd, roles = 0.0, {}
+            for sid, part in f["per_root"].items():
+                factor = 1 / per_counts[sid] if sid in shared_ids else 1.0
+                usd += part["usd"] * factor
+                if roles is not None and part.get("by_role") is not None:
+                    for role, value in part["by_role"].items():
+                        roles[role] = roles.get(role, 0.0) + value * factor
+                else:
+                    roles = None
+            r["usd_attributed"] = usd
+            r["cost_by_role"] = roles
+        elif not r["shared_sessions"]:
+            r["usd_attributed"] = r["usd"]
+            r["cost_by_role"] = f["by_role"]
+
+    # The records with one opaque figure that name a shared session, grouped
+    # by the shared sessions that link them.
+    opaque = [r for r in records if r["usd"] is not None and r["figure"]["per_root"] is None and r["shared_sessions"]]
+    group = {r["run"]: r["run"] for r in opaque}
+
+    def top(name):
+        while group[name] != name:
+            name = group[name]
+        return name
+
+    first = {}
+    for r in opaque:
+        for sid in r["shared_sessions"]:
+            if sid in first:
+                group[top(r["run"])] = top(first[sid])
+            else:
+                first[sid] = r["run"]
+    components = {}
+    for r in opaque:
+        components.setdefault(top(r["run"]), []).append(r)
+    unmeasured, how = [], {}
+    for members in components.values():
+        sids = set().union(*(set(r["shared_sessions"]) for r in members))
+        same = len({frozenset(r["roots"]) for r in members}) == 1
+        everyone = all(set(naming[sid]) <= {r["run"] for r in members} for sid in sids)
+        if same and everyone and not any(per_counts.get(sid) for sid in sids):
+            chosen = max(members, key=lambda r: r["usd"])
+            for r in members:
+                r["usd_attributed"] = chosen["usd"] / len(members)
+                r["cost_by_role"] = scaled(chosen["figure"]["by_role"], 1 / len(members))
+            for sid in sids:
+                how[sid] = ("one stored figure", chosen["usd"])
+        else:
+            for r in members:
+                unmeasured.append({"run": r["run"], "usd": r["usd"]})
+            for sid in sids:
+                how.setdefault(sid, ("unmeasured", None))
+
+    rows = []
+    for sid in sorted(shared_ids):
+        found = shared.get(sid)
+        counted, usd = how.get(sid, ("once", found["usd"] if found else None))
+        if found is not None and counted == "unmeasured":
+            counted, usd = "once, unmeasured records left out", found["usd"]
+        if counted == "once" and found is None:
+            counted = "not priced"
+        rows.append({"session_id": sid, "usd": usd, "records": sorted(naming[sid]), "counted": counted})
+    return rows, sorted(unmeasured, key=lambda x: x["run"])
+
+
+def cost_totals(records: list[dict], price: tuple) -> dict:
+    """The deduplicated totals: dollars, the cost by role, the gaps, the paths, Codex and the results."""
+    measured = [r for r in records if r["usd_attributed"] is not None]
+    with_roles = [r for r in measured if r["cost_by_role"] is not None]
+    by_role = {}
+    for r in with_roles:
+        for role, usd in r["cost_by_role"].items():
+            by_role[role] = by_role.get(role, 0.0) + usd
+    goal = [r for r in records if r["kind"] != "review"]
+    codex_runs = [r for r in records if r["codex"]["tokens"]]
+    codex_usd = [r["codex"]["usd"] for r in codex_runs if r["codex"]["usd"] is not None]
+    results = [r["results"] for r in records if r["results"]]
+    methods = {}
+    for res in results:
+        for method in res["methods"]:
+            methods[method] = methods.get(method, 0) + 1
+    return {
+        "usd_total": sum(r["usd_attributed"] for r in measured) if measured else None,
+        "cost_by_role": {"runs": len(with_roles), "usd": sum(r["usd_attributed"] for r in with_roles),
+                         "by_role": by_role},
+        "missing": {
+            "path": len([r for r in goal if r["path"] is None]),
+            "role_split": len([r for r in records if r["usd"] is not None and r["cost_by_role"] is None
+                               and r["usd_attributed"] is not None]),
+            "results": sum(r["results_lacking"] for r in records),
+        },
+        "paths": {"change": len([r for r in goal if r["path"] == "change"]),
+                  "investigation": len([r for r in goal if r["path"] == "investigation"]),
+                  "none": len([r for r in goal if r["path"] is None])},
+        "codex": {"runs": len(codex_runs), "tokens": sum(r["codex"]["tokens"] for r in codex_runs),
+                  "usd_per_million": price[0], "usd": sum(codex_usd) if price[0] is not None else None,
+                  "unpriced_runs": len(codex_runs) - len(codex_usd), "unmeasured": price[2]},
+        "results": {"runs": len(results), "prs": sum(x["prs"] for x in results),
+                    "review_comments": sum(x["review_comments"] for x in results),
+                    "commits_after_ready": sum(x["commits_after_ready"] for x in results),
+                    "methods": methods},
     }
 
 
@@ -936,18 +1276,49 @@ def percent(part: int, whole: int) -> str:
     return "-" if not whole else f"{100 * part / whole:.0f}%"
 
 
-def report(records: list[dict], skips: list[str]) -> None:
-    print("Runs\n")
+def run_usd(r: dict) -> str:
+    """A run's attributed dollars, `*` when it holds a shared session, or `unmeasured`."""
+    if r["usd"] is not None and r["usd_attributed"] is None:
+        return "unmeasured"
+    return money(r["usd_attributed"]) + ("*" if r["shared_sessions"] and r["usd_attributed"] is not None else "")
+
+
+def report(records: list[dict], skips: list[str], shared_rows: list | None = None, unmeasured: list | None = None,
+           totals: dict | None = None) -> None:
+    shared_rows = shared_rows or []
+    unmeasured = unmeasured or []
+    totals = totals or {}
+    print("Runs (* marks a run that holds a shared session: its usd is its share)\n")
     rows = [
-        [r["run"], r["kind"], r["packages"], r["fix_rounds"], r["decisions"], r["councils"],
-         r["adversary"]["entries"], r["escalations"], r["auto_posts"], r["compactions"], sum(r["reviews"].values()),
-         r["untouched_draft_rate"],
-         money(r["usd"])]
+        [r["run"], r["kind"], r["path"] or "-", r["packages"], r["fix_rounds"], r["decisions"],
+         r["councils"], r["adversary"]["entries"], r["escalations"], r["auto_posts"], r["compactions"],
+         sum(r["reviews"].values()), r["untouched_draft_rate"], run_usd(r)]
         for r in records
     ]
-    print(table(["run", "kind", "pkgs", "fixes", "decis", "councils", "advers", "escal", "auto", "compact", "reviews",
-                 "untouched", "usd"],
+    print(table(["run", "kind", "path", "pkgs", "fixes", "decis", "councils", "advers", "escal", "auto",
+                 "compact", "reviews", "untouched", "usd"],
                 rows))
+
+    # The project lead's seat against every other role, over the runs whose
+    # figure has a role split: a stored total from before the split, or a
+    # checkout scan, has none.
+    roles = totals.get("cost_by_role") or {"runs": 0, "usd": 0.0, "by_role": {}}
+    print(f"\nCost by role (over the {roles['runs']} runs with a role split)\n")
+    rows = [[label, money(roles["by_role"][role]), rate(roles["by_role"][role], roles["usd"])]
+            for role, label in spend.ROLES.items() if role in roles["by_role"]]
+    rows += [[role, money(usd), rate(usd, roles["usd"])] for role, usd in sorted(roles["by_role"].items())
+             if role not in spend.ROLES]
+    rows.append(["total", money(roles["usd"]), rate(roles["usd"], roles["usd"])])
+    print(table(["role", "usd", "share"], rows))
+
+    if shared_rows:
+        print("\nShared sessions (each counts one time in every total)\n")
+        rows = [[row["session_id"][:8], money(row["usd"]), row["counted"], ", ".join(row["records"])]
+                for row in shared_rows]
+        print(table(["session", "usd", "counted", "records"], rows))
+    if unmeasured:
+        print("\n  unmeasured: " + ", ".join(f"{x['run']} ${x['usd']:.2f}" for x in unmeasured)
+              + " — each shares a session that has no per-session figure, so every total here leaves it out")
 
     # A run's dollars cover the whole run. Nothing in the record attributes
     # them to one package, so a priced run splits its cost evenly over its
@@ -956,8 +1327,8 @@ def report(records: list[dict], skips: list[str]) -> None:
     per_band = {}
     for r in records:
         share = None
-        if r["usd"] is not None and r["packages"]:
-            share = r["usd"] / r["packages"]
+        if r["usd_attributed"] is not None and r["packages"]:
+            share = r["usd_attributed"] / r["packages"]
         for band, counts in r["by_band"].items():
             total = per_band.setdefault(band, {"packages": 0, "fix_rounds": 0, "usd": 0.0, "priced": 0})
             total["packages"] += counts["packages"]
@@ -1092,8 +1463,41 @@ def report(records: list[dict], skips: list[str]) -> None:
                  per_band[band]["unverdicted"]] for band in order]
         print(table(["band", "reviews", "acted", "rate", "unscored"], rows))
 
+    # Codex is priced apart from the Claude cost, from the machine file's
+    # `Codex price` section, and never enters the Claude total.
+    codex = totals.get("codex") or {}
+    print("\nCodex (priced apart from the Claude cost)\n")
+    codex_usd = money(codex.get("usd")) if codex.get("usd") is not None else "unmeasured"
+    rows = [["runs with Codex tokens", codex.get("runs", 0)], ["tokens", codex.get("tokens", 0)],
+            ["usd per million", money(codex.get("usd_per_million"))], ["usd", codex_usd],
+            ["runs with tokens and no price", codex.get("unpriced_runs", 0)]]
+    print(table(["measure", "value"], rows))
+    if codex.get("usd") is None and codex.get("unmeasured"):
+        print(f"  {codex['unmeasured']}")
+
+    # Read from GitHub at the close of each run (`spend.py --results`).
+    res = totals.get("results") or {}
+    print("\nResults (per PR after the hand-over)\n")
+    rows = [[r["run"], r["results"]["prs"], r["results"]["review_comments"], r["results"]["commits_after_ready"]]
+            for r in records if r["results"]]
+    rows.append(["total", res.get("prs", 0), res.get("review_comments", 0), res.get("commits_after_ready", 0)])
+    print(table(["run", "prs", "comments by a person", "commits after ready"], rows))
+    methods = res.get("methods") or {}
+    print(f"  commits after ready from the push record: {methods.get('push', 0)} runs; from committer dates, "
+          f"an estimate: {methods.get('committer_date', 0)} runs")
+
+    paths = totals.get("paths") or {}
+    print("\nPaths (goal runs)\n")
+    print(table(["path", "runs"], [[p, paths.get(p, 0)] for p in ("change", "investigation", "none")]))
+
+    missing = totals.get("missing") or {}
+    print("\nFields old records lack\n")
+    print(table(["field", "count"], [["path (goal runs)", missing.get("path", 0)],
+                                     ["role split (priced runs)", missing.get("role_split", 0)],
+                                     ["results (PRs of goal runs)", missing.get("results", 0)]]))
+
     print("\nTotals\n")
-    priced = [r["usd"] for r in records if r["usd"] is not None]
+    priced = [r["usd_attributed"] for r in records if r["usd_attributed"] is not None]
     councils = sum(r["councils"] for r in records)
     council_tokens = sum(r["council_tokens"] for r in records)
     rows = [
@@ -1112,6 +1516,9 @@ def report(records: list[dict], skips: list[str]) -> None:
                                          sum(r["drafts"]["answered"] for r in records))],
         ["usd, priced runs", money(sum(priced) if priced else None)],
         ["usd per priced run", money(sum(priced) / len(priced) if priced else None)],
+        ["runs unmeasured", len(unmeasured)],
+        ["codex tokens", codex.get("tokens", 0)],
+        ["codex usd", codex_usd],
     ]
     print(table(["measure", "value"], rows))
 
@@ -1214,7 +1621,7 @@ def main(argv: list[str]) -> None:
         overrides[slug] = checkout
 
     skips: list[str] = []
-    records = []
+    loaded = []
     for record in candidates(root):
         try:
             state = json.loads((record / "state.json").read_text(encoding="utf-8"))
@@ -1224,13 +1631,22 @@ def main(argv: list[str]) -> None:
         if not isinstance(state, dict):
             skips.append(f"{record.name}: unreadable state.json — it holds a {type(state).__name__}, not an object")
             continue
+        loaded.append((record, state))
+
+    # Pass 1, from the record fields alone: the sessions that two or more
+    # records name, each priced one time.
+    shared = shared_figures(loaded, skips)
+    price = spend.codex_price()
+
+    records = []
+    for record, state in loaded:
         run = state.get("run")
         stored_repo = state.get("repo") or (run.get("repo") if isinstance(run, dict) else None)
         forced = record.name in overrides
         checkout = overrides.get(record.name) or stored_repo
         # One malformed record must not take the other ten down with it.
         try:
-            read = read_record(record, state, checkout, forced, skips, args.reprice)
+            read = read_record(record, state, checkout, forced, skips, args.reprice, shared, price)
         except (AttributeError, KeyError, TypeError, ValueError) as err:
             skips.append(f"{record.name}: unreadable record — {type(err).__name__}: {err}")
             continue
@@ -1239,11 +1655,17 @@ def main(argv: list[str]) -> None:
     if not records:
         sys.exit(f"no records under {root}")
 
+    shared_rows, unmeasured = attribute(records, shared)
+    totals = cost_totals(records, price)
+    for r in records:
+        del r["figure"]
     if args.json:
-        print(json.dumps({"record_root": str(root), "records": records,
-                          "plan_reviews": plan_review_totals(records), "skipped": skips}, indent=2))
+        print(json.dumps(dict({"record_root": str(root), "records": records,
+                               "plan_reviews": plan_review_totals(records),
+                               "shared_sessions": shared_rows, "unmeasured": unmeasured},
+                              **totals, skipped=skips), indent=2))
     else:
-        report(records, skips)
+        report(records, skips, shared_rows, unmeasured, totals)
 
 
 if __name__ == "__main__":

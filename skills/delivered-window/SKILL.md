@@ -11,9 +11,9 @@ project lead ends its turn there. A **watcher** with no model watches the PR
 and the deploy. For each burst of events that needs a model, the watcher
 starts one **window session**: you. A window session is not the project lead,
 and it is not the orchestrator. It reads the record, handles its burst,
-writes the record and ends. The project lead has run the hand-over head's
-review before it ends: on a goal run, the goal check of `simple-path.md`'s
-"The goal check", and on a review run, round 1. The window lasts until the
+writes the record and ends. On a review run, the project lead has run round
+1 of the skeptical review before it ends. A goal run has no review. The window
+lasts until the
 work shipped. The principal says so, or the deploy shows. Every
 question about the change, and every later change to the PR, come to a
 window session (design §15.92).
@@ -21,8 +21,8 @@ window session (design §15.92).
 **Paths.** `<project-lead-dir>` is the `skills/project-lead` directory
 beside this skill's base directory, which the invocation names. A file this
 skill names with no directory is in `<project-lead-dir>/references/`, except
-`pr-watch.md` and `patch-mode.md`, which are in `references/` beside this
-file. Its scripts are in `scripts/` beside this file: `window-watch.py`, `watch-step.py`,
+`pr-watch.md`, `patch-mode.md` and `ledger.md`, which are in `references/`
+beside this file. Its scripts are in `scripts/` beside this file: `window-watch.py`, `watch-step.py`,
 `pr-reply.py`, `pr-watch.sh` and `dequeue-diagnosis.sh`. `SKILL.md` is always
 `<project-lead-dir>/SKILL.md`. `crew-record.py` and `spend.py` are in
 `<project-lead-dir>/scripts/`, and a `<skill-dir>` in a command those files
@@ -89,19 +89,18 @@ lines. A `deploy-timeout` is not a watch that ran out of time. It says that
 the deploy never showed. Decide it as "The word that the work shipped" says.
 
 **A `ready` line produces one sentence** in your next message to the
-principal, that the PR is ready for review, **and nothing else.** "Mark the
-PR ready" stays the only place where crew marks the PR ready.
+principal, that the PR is ready for review, **and nothing else.** Crew never
+marks a PR ready: the PR opens ready, or, under `PR: draft`, the principal
+marks it.
 
 **A `push` line is sorted by its sha.** A `push` is a notice when its sha
-equals `run.watch.head`, `run.review_pending.head`, or the `Reviewed:` sha of
-the latest `reviews/skeptical-r<n>.md`. Any other `push` is a head move. A
-push by another person is a head move, and it changes the head the run
-answers for. Run `crew-record.py <record-dir> arm-review --head <sha>`. On a
-review run, the skeptical review runs on it, as `skeptical-review.md`'s "When
-the review runs" says for a head that moves in the delivered window. **On a
-goal run, a head move after the goal check runs no review.** The same write
-arms nothing and lists the head as `goal-check-done` (`goal-check.md`'s "One
-round"), and no message names it.
+equals `run.watch.head`, or, on a review run, `run.review_pending.head` or the
+`Reviewed:` sha of the latest `reviews/skeptical-r<n>.md`. Any other `push` is
+a head move. A push by another person is a head move, and it changes the head
+the run answers for. **On a goal run, a head move runs no review and writes
+nothing**, and no message names it. On a review run, run `crew-record.py
+<record-dir> arm-review --head <sha>`: the skeptical review runs on it, as
+`/crew:review` says.
 
 **A `merged` line** in a goal run starts the deploy watch, or is the ship
 word under `Deploy: none` (see "The deploy watch"). In a `run.kind: review`
@@ -167,7 +166,7 @@ opens no round, takes no gate and gets no reply. Every other item opens its roun
 
 A change request from the watch is adjudicated like a finding, because the
 principal did not ask for it. A question from the watch takes the disposition
-`answered` (`skeptical-review.md`'s "Adjudication is a ledger").
+`answered` (`ledger.md`'s "The dispositions").
 
 **A `run.kind: review` run reads no check**, as `/crew:review`'s "Review"
 says. Its watch prints no `check` line, and no item opens a `ci` round,
@@ -255,26 +254,23 @@ path the run took: an IC makes the edit, and you verify it yourself (design
    That keeps the commits of a killed IC. Otherwise run
    `git switch -C crew/pr-<n> <head>`, which resets a stale branch to that
    head. Write no `checkout_branch`.
-   `review-runner.md`'s "Never review in the run's own checkout" says why the
-   worktree never holds `<headRefName>`.
+   `/crew:review` says why the worktree never holds `<headRefName>`.
 4. **Run `simple-path.md`'s "Dispatch the IC" through "Integrate"** on that
    package. Every rule of those sections holds, including the package's own
    `base` and the deliverable's terminal state: one with a PR stays
    `draft-pr-opened`, and a `work-complete` one stays `work-complete`.
    "Integrate" runs in full, with one substitution. **Its last act is
-   `crew-record.py integrate <package-id> --review-head <head sha>`**, run
-   after every integration edit, after the preference write-back commit,
-   after the status sweep, after the final verification and after the diff
-   write. Read the head at that point. It marks the package `integrated` and
-   arms the review for that head in one write, so the record never holds a
-   head that is integrated and unarmed (`skeptical-review.md`). On a goal run
-   after its goal check, the same write lists the head instead
-   (`goal-check.md`'s "One round").
+   `crew-record.py integrate <package-id>`**, run after every integration
+   edit, after the preference write-back commit, after the status sweep, after
+   the final verification and after the diff write. It marks the package
+   `integrated`. On a `run.kind: review` run, add `--review-head <head sha>`,
+   read at that point: the same write arms the review for that head, so the
+   record never holds a head that is integrated and unarmed (`/crew:review`).
+   A goal run arms nothing, and `crew-record.py` exits 2 on the flag there.
 5. **Push, and never before that write** (`record-format.md`). A
    deliverable with a PR updates it; open no second one. A branch with no
    remote, or a push the remote refuses again, skips the push and keeps the
-   local head: the review reads a sha and needs no remote
-   (`skeptical-review.md`). **Set `pushed_at` only after a push that
+   local head. **Set `pushed_at` only after a push that
    succeeded.** A refusal here leaves the field `null`, and you say so to the
    principal, whose request this answers. On a `run.kind: review` run, the
    push is `git push origin crew/pr-<n>:<headRefName>`. Before the push,
@@ -314,8 +310,8 @@ login with `gh api user --jq .login` in each window session. A `principal` round
 `pr-comments` round posts with no wait there too. Its
 skeptical rounds differ: round 1 takes the gate. **A round takes no gate,
 round 1 included, when its report states no finding and its ledger holds no
-`bot` claim that posts**: the first case of `skeptical-review.md`'s "The
-adjudication is complete". Its escalation records the answer
+`bot` claim that posts**: the first case of the skeptical round's
+"adjudication is complete" rule in `/crew:review`. Its escalation records the answer
 `auto: no findings`. A round where you held any finding back as
 `don't post`, `not real` or `out of scope` takes the gate. That includes a
 finding that "The label rule" drops as a tool's own output. A later skeptical
@@ -376,9 +372,8 @@ clear `run.window.awaiting` first:
 Then go on at "Push once". A principal who declines every item still gets
 every reply posted, except for an item marked `no reply`.
 
-**An event can arrive while a skeptical round runs.**
-Its patch waits for the review's report (`skeptical-review.md`'s "When the
-review runs").
+**An event can arrive while a skeptical round of a review run runs.**
+Its patch waits for the review's report (`/crew:review`).
 
 ## The deploy watch
 
@@ -410,8 +405,8 @@ shipped" says what each one does.
 
 ## A round killed mid-flight
 
-`skeptical-review.md`'s "A round killed mid-flight" owns the recovery of a
-package left `pending` or `in-flight` by a kill.
+`ledger.md`'s "A round killed mid-flight" owns the recovery of a package left
+`pending` or `in-flight` by a kill.
 
 ## The word that the work shipped
 
@@ -453,8 +448,8 @@ On the word:
 3. Stop the watch: `window-watch.py stop <record-dir> --session <name>`.
    It turns off event intake and starts no new session. Your tab stays open
    until step 8.
-4. Remove each deliverable's review worktree, as `review-runner.md`'s "Never
-   review in the run's own checkout" says.
+4. On a review run, remove each deliverable's review worktree, as
+   `/crew:review` says.
 5. `<project-lead-dir>/scripts/spend.py --write --results`, so the figure
    covers this window. `--results` reads the two result counts of each PR
    (`record-format.md`'s `deliverables[].results`). On exit 1, name the PR in
@@ -478,15 +473,14 @@ watcher, and the next session takes up the owed work (`project-lead`'s
 The project lead runs this section last, in its own session. It ends the
 project lead's turn. No project lead session waits for a PR event.
 
-1. `crew-step.py hand-over` starts the watcher held (`crew-step.md` owns
-   the call). The watcher polls and queues every event, and starts no session.
-2. The goal check, the ready mark and the ready line run as `goal-check.md`
-   says. On a review run, the post runs instead, as `/crew:review` says.
-3. Write `handover.md`, with the nine headings of `record-format.md`. An
+1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:
+   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher
+   polls and queues every event, and starts a window session for each burst.
+   On a review run, the post runs instead, as `/crew:review` says.
+2. Write `handover.md`, with the nine headings of `record-format.md`. An
    empty heading says `none`.
-4. Run `window-watch.py release <record-dir>`. The queued events that need a
-   session form the first burst.
-5. Print the `say` command of "The go-ahead gate" for a person, and end the
+3. Under an orchestrator, send it the ready line that its goal message names.
+4. Print the `say` command of "The go-ahead gate" for a person, and end the
    turn. Start no watch of your own and no recurring job. The orchestrator
    closes the tab at the close of the item, or the principal does.
 

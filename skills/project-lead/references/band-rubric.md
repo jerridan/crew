@@ -84,15 +84,11 @@ the records (design §15.77).
 No band and no path takes this step away: every change goal gets a spec
 (`SKILL.md`'s "Write the spec").
 
-**The goal check takes no band either** (`review-runner.md`'s "The default
-command").
-
 ## Critics and reviewers take their own model
 
 A band is for a **package**. `crew:spec-critic` and `crew:split-critic` are
-not packages, and neither of them gets a band. The goal check and the
-skeptical review are not packages either, and `review-runner.md`'s "The
-default command" names the model each command passes.
+not packages, and neither of them gets a band. The skeptical review of a
+review run is not a package either.
 
 **Pass no spawn-time `model` when you dispatch one.** Each definition already
 carries the model its job needs, and a spawn-time value silently overrides it

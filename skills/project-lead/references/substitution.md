@@ -2,11 +2,12 @@
 
 The principal can name another reviewer for a review step, in plain
 language: "use Codex for the spec review". Two steps take a replacement, and
-no other step does — the spec critic, and the review of the finished diff
-(design §15.94d). That review is the goal check on a goal run, and the
-skeptical review on a review run (`run.kind: review`). `SKILL.md`'s "Standing
-instructions" resolved each one from five sources and recorded it in
-`run.substitutions_requested`. This file runs it.
+no other step does — the spec critic, and the skeptical review of a review
+run (`run.kind: review`) (design §15.94d). A goal run has no review of its
+finished diff, so it has one step to replace: the spec critic. `SKILL.md`'s
+"Standing instructions" resolved each one from five sources and recorded it in
+`run.substitutions_requested`. This file runs the replacement. A review run
+reads `/crew:review` for what its skeptical review adds.
 
 ## What the replacement is told
 
@@ -15,7 +16,7 @@ Give the replacement what the step's own reviewer would have had:
 | The step | What the replacement gets |
 |---|---|
 | spec critic | the whole body of `agents/spec-critic.md` below its frontmatter, `review-output.md` and `skills/review/references/severity-rubric.md` whole, the standing instructions as `SKILL.md`'s "Standing instructions" says, and the absolute paths of `spec.md` and `charter.md` |
-| goal check, skeptical review | the instructions file that `review-run.py --replacement` builds (`review-runner.md`'s "A replacement runner"), which already carries `review-output.md`, `severity-rubric.md` and the standing instructions, plus the branch at `run.review_pending.head` and the base ref |
+| skeptical review | the instructions file that `review-run.py --replacement` builds, which already carries `review-output.md` and the standing instructions, plus the branch at `run.review_pending.head` and the base ref. `/crew:review` says how the project lead runs the script |
 
 **The spec critic's whole body, never the seven checks alone.** The scope
 limit, the over-specification checks, the rule against `re-spec needed` for
@@ -25,31 +26,24 @@ a replacement given the checks by themselves loses every one of them.
 **Add one sentence, and only this one**: it names the absolute report path
 that "Read or write the report file" below gives, and tells the replacement
 to write the complete report there and to return it as its output too. For
-the goal check and the skeptical review, it is the sentence in
+the skeptical review, it is the sentence in
 `reviewer-blocks/replacement-sentence.md`, and the block is otherwise
 unchanged. The script writes the whole file to
-`<record-dir>/reviews/<prefix>-r<n>-instructions.md`, the shape
-`review-runner.md` defines. For the spec critic, write the whole of what you
-assembled there.
+`<record-dir>/reviews/<prefix>-r<n>-instructions.md`. For the spec critic,
+write the whole of what you assembled there.
 
 **`<prefix>` is the step's file prefix, and the step name is not always it:**
 
 | The step | `<prefix>` |
 |---|---|
 | `spec-critic` | `spec-critic` |
-| `goal-check` | `skeptical` |
 | `skeptical-review` | `skeptical` |
 
-Every file this file names uses `<prefix>`, so a substituted goal check or
-skeptical review writes the same names the rest of the run already looks for
-(`record-format.md`, and `skeptical-review.md`'s resume list).
-
-**The step name follows the run kind.** On a goal run, the step is
-`goal-check`, and the `Reviewers` words "goal check" and "skeptical review"
-both name it. A goal run's record from before T90 names it
-`skeptical-review`: read that entry as `goal-check`. On a review run, the
-step is `skeptical-review`. Write the step name of the run kind to
-`run.substitutions_requested` and to each `run.steps_substituted` entry.
+Every file this file names uses `<prefix>`, so a substituted step writes the
+same names the rest of the run already looks for (`record-format.md`). Write
+the step name to `run.substitutions_requested` and to each
+`run.steps_substituted` entry. An older goal record may hold the step
+`goal-check`, from a review that no longer runs: read it as no request.
 
 ## Running it
 
@@ -62,12 +56,15 @@ comes back on stdout.
 timeout 15 codex --version
 ```
 
-`review-runner.md`'s "The startup check and the cap" owns the timeout tool,
-the retries and the escalation for this check.
+`timeout` is GNU coreutils. On macOS it comes from Homebrew, as `timeout` or
+`gtimeout`: use whichever exists, and with neither, run the check with no
+limit. A non-zero exit or a timeout is an environment fault. Retry it three
+times at one-minute intervals, then escalate, as `autonomy-contract.md`'s
+"Retry an environment fault" says.
 
 Write this script to `<record-dir>/reviews/<prefix>-r<n>-run.sh`, with
 `<dir>` set to `run.repo` for a spec review and to the review worktree
-`review-run.py --replacement` prints for a goal check or a skeptical review:
+`review-run.py --replacement` prints for a skeptical review:
 
 ```
 cd <dir> || exit 1
@@ -98,15 +95,12 @@ kill "$tail_pid"
 The runner writes its output to `-result.txt` and its progress to
 `-result.stderr`, where it prints its session id. `tail -f` shows the
 progress in a pane. A later round of a review run changes only the `codex
-exec` line, as `review-runner.md`'s "A replacement runner" says. **A goal
-check runs one round**, so it has no `codex exec resume` line: an extra
-goal check that the principal asks for runs this script as round 1 does.
+exec` line, as `/crew:review` says.
 
 **The watchdog stops a hung runner.** When `-result.txt` and `-result.stderr`
 both stay unchanged for 600 seconds, the script kills the runner and its
 child processes. It writes the watchdog line to `-result.stderr` and 124 to
-`-result.exit`. Check 1 of `review-runner.md`'s "Check the review before you
-read it" reads that exit as a failed run.
+`-result.exit`. A skeptical review's check 1 reads that exit as a failed run.
 
 **The exit file goes in the same script as the command.** `$?` holds the
 runner's status only until the next command runs, and a status you keep in
@@ -196,23 +190,19 @@ is for a replacement alone. The default Claude runner stays headless.
 review the Claude runner ran saves its own JSON output; a
 replacement saves the runner's output as text and its status beside it, under
 the round's name, and a retry retires all of them the same way
-(`record-format.md`). A resumed session reads the same list in
-`skeptical-review.md`'s "Resume in the delivered window", with those two files
-standing in for `-result.json` wherever entries 11 and 12 name it. **A
-`-result.txt` with no `-result.exit` is an incomplete attempt**: the shell
-never reached the status write, so entry 11's rule holds — retire the attempt
-and retry the round.
+(`record-format.md`). **A `-result.txt` with no `-result.exit` is an
+incomplete attempt**: the shell never reached the status write, so retire the
+attempt and retry the round. `/crew:review` names the resume entries that read
+these files on a review run.
 
-## The lifecycle holds; three checks change
+## The lifecycle of a skeptical review holds; three checks change
 
-`skeptical-review.md` owns the rounds of that step, `goal-check.md` owns the
-goal check's one round, and `review-runner.md` owns the mechanics. A
-replacement changes none of it: the detached worktree, the
-pending head, the round reserved before the review starts, the `Reviewed:`
-first line, the three closing lines, the one retry on a failure, and the
-adjudication that clears `review_pending`. Three of the four checks in
-`review-runner.md`'s "Check the review before you read it" are the Claude
-runner's own. Map them:
+This section is for a review run. A replacement changes none of the
+lifecycle: the detached worktree, the pending head, the round reserved before
+the review starts, the `Reviewed:` first line, the three closing lines, the
+one retry on a failure, and the adjudication that clears `review_pending`.
+Three of the four checks of the review runner are the Claude runner's own.
+Map them:
 
 | The Claude runner | Any other runner |
 |---|---|
@@ -224,8 +214,7 @@ The other two checks hold word for word for every runner: the report file
 exists, and its last two lines are the verdict pair while its first line is
 `Reviewed: <sha>`, matching `run.review_pending.head`.
 
-**A substituted goal check or skeptical review still writes
-`run.review_results[<n>]`**,
+**A substituted skeptical review still writes `run.review_results[<n>]`**,
 because that entry is what lets a later session adjudicate the report. `exit`
 is the runner's exit status, `denials_ok` is check 2 over the cases that
 hold, `denied` is the string above, and `report_ok` is the report check.
@@ -234,20 +223,18 @@ Nothing else about the round changes.
 ## Read or write the report file
 
 The report path is `<record-dir>/reviews/<prefix>-r<n>.md`. `<n>` is one more
-than the highest on disk for a spec review, and the round
-`skeptical-review.md` reserved for a goal check or a skeptical review.
+than the highest on disk for a spec review, and the reserved round
+(`run.review_pending.round`) for a skeptical review.
 
 First, read the file the runner wrote at that path. When it is missing, or
 does not end with the step's verdict pair, transcribe the output in
 `<prefix>-r<n>-result.txt` to that path instead. Open the report with
 `Reviewed: <sha>` when the runner did not. Put `Source: <runner> file` or
 `Source: <runner> output` on the next line, for the source you used. A spec
-review reads no sha, so it carries the source line alone. On a goal check,
-write `Check: goal` after the `Source:` line when the report lacks it. End
+review reads no sha, so it carries the source line alone. End
 the report with the three closing lines `review-output.md` gives, with the
 step's own verdict — `ready to split` or `re-spec needed` for the spec
-critic, `accepted` or `patch round needed` for the goal check and the
-skeptical review.
+critic, `accepted` or `patch round needed` for the skeptical review.
 Adjudicate the findings as you adjudicate any review's. Nothing else in the
 run changes.
 
@@ -283,7 +270,7 @@ and append the entry:
 headless session. A slash command passed as the positional prompt does still
 run under `-p` — the old default of the review did exactly that, until
 §15.98 found it read the wrong ref and wrote no report, and retired it for a
-prompt piped on stdin (`review-runner.md`'s "The default command"). And a
+prompt piped on stdin. And a
 replacement you run inside this session spends your own context. A separate
 process keeps its working turns out of it, and the report you read back still
 costs you.

@@ -104,8 +104,8 @@ adds it is the head that group starts from, which is later.
 
 **The two bases answer two questions.** The package's `base` is what
 verification and recovery read, so each package is judged on its own commits.
-The deliverable's `base` is what the cumulative diff and the goal check
-read, because both want the whole change.
+The deliverable's `base` is what the cumulative diff reads, because it wants
+the whole change.
 
 **`base` stays `null` until the dispatch.** A `null` there is what says the
 package was never dispatched, and a resume dispatches it (`SKILL.md`).
@@ -287,14 +287,11 @@ closes the issue when the PR merges into the default branch.
 
 Run `crew-step.py hand-over` with `--body` and `--title`, or with `--local`
 for a branch that no PR carries (`crew-step.md` owns the command line and the
-steps). The PR stays a draft until the goal check is done. `goal-check.md`'s
-"Mark the PR ready" owns that step. The call records `pr_url`, sets the
-deliverable `draft-pr-opened` and `run_state: delivered`, and writes
-`run.review_pending` with the head the goal check is owed on, in one write, so
-a session that dies there still owes the review (`skeptical-review.md`). It
-also starts the watcher held: the watcher queues every PR event and starts no
-window session until "The delivered window" below releases it. A human merges
-the PR. The call also prices the run (`autonomy-contract.md`),
+steps). The PR opens ready for review. With the line `PR: draft` in
+`charter.md`, it opens as a draft, and the principal marks it ready. The call
+records `pr_url` and sets the deliverable `draft-pr-opened` and `run_state:
+delivered`, in one write. It also starts the watcher, which queues every PR
+event and starts a window session for each burst. A human merges the PR. The call also prices the run (`autonomy-contract.md`),
 and it prints the processes the run left listening. Stop each one that is
 yours (§15.50).
 
@@ -312,10 +309,9 @@ had a remote then. A push or `gh pr create` failure here is a different
 problem: expired auth, a rejected push, a repo setting. Ask the principal,
 plainly, and **wait for the answer**: `blocked` until it lands, then `active`.
 One who already refused the PR has answered; do not ask twice. Then run the
-call with `--local`: it records `work-complete`, `run_state: delivered` and
-`review_pending` in one write, with `pr_url` left `null`. Hand over the
-branch. **This ending takes the goal check too.** The review reads the
-branch, and a PR is only how a human reaches it (`skeptical-review.md`).
+call with `--local`: it records `work-complete` and
+`run_state: delivered` in one write, with `pr_url` left `null`. Hand over the
+branch.
 
 **A worktree you cut goes after the push.** The call removes it and deletes
 its `worktrees.json` entry, never with `--force` (`crew-step.md`). A refusal
@@ -331,24 +327,9 @@ both. When the call wrote a `FAIL orch` line, write the `decisions.md` note
 from it. Send the report to the principal the way the goal arrived
 (`autonomy-contract.md`). A pane is not a report when nobody is watching it.
 
-**The report ends the work. The goal check follows it.** Invoke the skill
+**The report ends the work. No review follows it.** Invoke the skill
 `crew:delivered-window` with the `Skill` tool, so its files resolve, then read
-"The goal check" below.
-
-## The goal check
-
-The work is handed over and `run_state` is `delivered`. Read
-`goal-check.md` and do what it says. It owns the step, on every path and at
-every band: the question, the one round, the verdicts and "Mark the PR
-ready". `skeptical-review.md` owns the round machinery it shares with a
-review run, and `review-runner.md` owns the mechanics.
-
-**A replacement named for this step runs in its place.** `substitution.md`
-owns that case.
-
-**Its findings are findings like any other source's.**
-`crew:delivered-window`'s "Findings from a review" owns all of them: the
-adjudication, the grouping, the patch and the reply.
+its "The hand-over".
 
 ## The delivered window
 
@@ -356,6 +337,6 @@ The skill `crew:delivered-window` owns the window after the hand-over, on
 every path. A watcher polls the PR, and a window session handles each burst of
 events: the messages, the patch rounds, the go-ahead gate and the ship word.
 You run none of them. `crew:delivered-window`'s "The hand-over" owns your last
-steps, which come after the goal check. Then you end your turn. You start no
+steps, which come after the report. Then you end your turn. You start no
 watch of your own, and you run no more turns for PR events. `resume.md` owns
 a resume of a delivered run.

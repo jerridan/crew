@@ -14,7 +14,7 @@ deliverable's PR from GitHub and stores them as `deliverables[].results`
 
 **The run's own sessions are the window.** `run.session_ids` in `state.json`
 names them, and `run.review_session_ids` names each headless skeptical review
-the run started (`review-runner.md`'s "Record the review's session id").
+the run started (`review-run.py` writes the ids).
 `run.park.waiter` and each `run.parks[].waiter` name the waiter session of a
 park (`park.md`). `run.window.session` and each `run.window.sessions[]` name
 a window session (`crew:delivered-window`).

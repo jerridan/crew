@@ -18,7 +18,7 @@ most expensive place to work. You verify each package yourself, and
 ## Where the rules live
 
 Every reference is in `references/`, beside this file, and every script in
-`scripts/` — `crew-record.py`, `spend.py`, `crew-step.py`, `review-run.py`
+`scripts/` — `crew-record.py`, `spend.py`, `crew-step.py`
 and `plan-review.py`. Every path you hand an
 agent is absolute: its cwd is not yours.
 
@@ -31,10 +31,7 @@ agent is absolute: its cwd is not yours.
 | `band-rubric.md` | the band: the model it buys | at the split |
 | `review-output.md` | the shape every review agent reports in | inject it whole into every review dispatch; you do not follow it |
 | `skills/review/references/severity-rubric.md` | the labels a reviewer proposes, and you give each finding again | inject it whole beside `review-output.md`; read it before you label |
-| `goal-check.md` | the goal check: the one review of the finished diff, its one round, and "Mark the PR ready" | at the hand-over |
-| `skeptical-review.md` | the review rounds every run shares: the arming, the resume list and the ledger | at the hand-over, and on a resume |
-| `review-runner.md` | how to run one round of a headless review with `scripts/review-run.py`: its output lines, and the rules it enforces for the worktree, the instructions file, the runner, the checks and the session id | when `goal-check.md` or `skeptical-review.md` sends you to it |
-| `substitution.md` | a review step the principal named another reviewer for | before you dispatch that step |
+| `substitution.md` | the spec critic, when the principal named another reviewer for it | before you dispatch that step |
 | `plan-review.md` | the review of every IC's plan before code: the planning stop, the run with `scripts/plan-review.py`, the skips, the adjudication, the start word and its resume | before the first dispatch of a simple-path or full-path run |
 | `writing-standard.md` | any instruction file you draft | before you draft one |
 | `ic-contract.md` | the IC's rules | you do not follow it |
@@ -166,9 +163,8 @@ model`. `scripts/spend.py` reads `Codex price`. You act on the other thirteen:
 
 | Section | What you do with it |
 |---|---|
-| `Reviewers` | the plain words that name a replacement for a review step, read as below |
-| `Known red tests` | on a goal run, it seeds `reviews/baseline.md` |
-| `Gates` | the exact verification commands. Check the scout's answer on the suite and the gates against it. A review run reads `Gates` not at all: it runs no local check. A `Gates` section whose only line is `ci` reads as no `Gates` section, so an old file does not run `ci` as a command; the scout's suite and gates stand for your verification and for the baseline |
+| `Reviewers` | the plain words that name a replacement for the spec review, read as below |
+| `Gates` | the exact verification commands. Check the scout's answer on the suite and the gates against it. A review run reads `Gates` not at all: it runs no local check. A `Gates` section whose only line is `ci` reads as no `Gates` section, so an old file does not run `ci` as a command; the scout's suite and gates stand for your verification |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run reads that bot's review as claims (`/crew:review`'s "Adjudicate"). With no section, nothing reads a bot's review |
 | `Hook workarounds` | read it before every push and every merge |
 | `Ticket defaults` | read it before you create or name a ticket. It answers that question without an escalation (`autonomy-contract.md`, "How to escalate") |
@@ -225,17 +221,17 @@ section of the same name.
 text**, whole, the repo file first. It goes after the contract and before
 the brief. Each dispatch site points here.
 
-**`Reviewers` names a replacement for a review step.** It holds the same
-plain words the principal types at launch. For each step, the most specific
-source that names a reviewer wins. That source can name the step's own
-reviewer — "use the default goal check" — and then it cancels a
-replacement from a source below it.
+**`Reviewers` names a replacement for the spec review.** It holds the same
+plain words the principal types at launch. The most specific source that
+names a reviewer wins. That source can name the step's own reviewer — "use the
+default spec review" — and then it cancels a replacement from a source below
+it. A goal run has no other review step to replace.
 
 Write each replacement that wins to `run.substitutions_requested` as `{step,
 replacement, source}`. A resumed session reads that field and nothing else,
 because the words that named the replacement are not in its context, and a
 file can change after the run starts. `references/substitution.md` owns what
-you then do with it, and the `step` name each run kind writes.
+you then do with it.
 
 ## Every dispatch is named
 
@@ -415,7 +411,7 @@ back in writing where it is wrong here. **A finding is a claim, not a verdict.**
 
 **Then label each finding again yourself**, by `severity-rubric.md`, with the
 artifact or the code open. This holds for every round of every source: a
-critic, the goal check, CI, a bot, a PR comment or review, the
+critic, CI, a bot, a PR comment or review, the
 principal's reading of the diff, a `/code-review` run, or any other reviewer.
 A finding with no proposed label gets yours alone. A critic's own definition
 of `blocking` holds for its artifact. A question or a notice is not a finding
@@ -424,9 +420,9 @@ is final, and it alone decides whether the finding takes action:
 
 | Your label | The action |
 |---|---|
-| `blocking` | a fix: your own edit of `spec.md` on a spec critic's finding, your own edit of `split.md` on a split critic's, or a patch-round package on the goal check's, or on any finding after the hand-over. Only a goal miss of the goal check is `blocking` (`goal-check.md`) |
-| `suggestion`, `nit` | a critic's: apply it inline to `spec.md` or `split.md`, or decline it. No writer round runs for it. The goal check's, or any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at "Integrate" ("Choose the shape"), so no inline edit is possible there |
-| `don't post`, `not real` | the ledger only: `decisions.md` for a critic, the reply file for the goal check |
+| `blocking` | a fix: your own edit of `spec.md` on a spec critic's finding, your own edit of `split.md` on a split critic's, or a patch-round package on any finding after the hand-over |
+| `suggestion`, `nit` | a critic's: apply it inline to `spec.md` or `split.md`, or decline it. No writer round runs for it. Any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at "Integrate" ("Choose the shape"), so no inline edit is possible there |
+| `don't post`, `not real` | the ledger only: `decisions.md` for a critic, the reply file after the hand-over |
 | `unsure` | one question to the principal, by `autonomy-contract.md`'s escalation rules |
 
 The label decides whether a finding takes action, as a package. It never
@@ -436,8 +432,8 @@ the item `no reply`.
 
 When your label differs from the reviewer's, the ledger names both. Each
 ledger line names the label. After the hand-over, the label decides only
-whether a finding takes action, and `skeptical-review.md`'s dispositions then
-decide what it becomes. A review run
+whether a finding takes action, and `crew:delivered-window`'s
+`references/ledger.md` dispositions then decide what it becomes. A review run
 (`run.kind: review`) uses `github-review.md`'s label rule instead.
 
 ## Sweep for preference questions

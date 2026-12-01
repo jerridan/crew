@@ -23,7 +23,7 @@ One directory per goal, outside the target repo (design §4):
 ├── plans/            one plan per package, written by its IC
 ├── diffs/            one diff per deliverable, written by the project lead
 ├── evidence/         investigation path only: one file per evidence dispatch
-├── review-worktrees/ one checkout per deliverable for its goal check or skeptical reviews, removed at ship (here when `run.worktree_base` is this directory)
+├── review-worktrees/ one checkout per deliverable for a review run's skeptical reviews, removed at ship (here when `run.worktree_base` is this directory)
 └── reviews/          raw critic and reviewer output
 ```
 
@@ -53,8 +53,8 @@ python3 <skill-dir>/scripts/crew-record.py <record-dir> run delete <dotted.field
 python3 <skill-dir>/scripts/crew-record.py <record-dir> run remove <dotted.field> '<json>'
 python3 <skill-dir>/scripts/crew-record.py <record-dir> escalation add "<trigger>" "<question>"
 python3 <skill-dir>/scripts/crew-record.py <record-dir> escalation answer <index> "<answer>"
-python3 <skill-dir>/scripts/crew-record.py <record-dir> integrate <package-id> --review-head <sha> [--published]
-python3 <skill-dir>/scripts/crew-record.py <record-dir> deliver <deliverable-id> draft-pr-opened --pr-url <url> --review-head <sha>
+python3 <skill-dir>/scripts/crew-record.py <record-dir> integrate <package-id> [--review-head <sha>] [--published]
+python3 <skill-dir>/scripts/crew-record.py <record-dir> deliver <deliverable-id> draft-pr-opened --pr-url <url> [--review-head <sha>]
 python3 <skill-dir>/scripts/crew-record.py <record-dir> ship
 python3 <skill-dir>/scripts/crew-record.py <record-dir> decision <route> "<title>" --answer "<text>" --citation "<text>" --confidence <high|medium|low> [--line "<Key>: <text>"]...
 python3 <skill-dir>/scripts/crew-record.py <record-dir> decision <route> "<title>" --pending [--line "<Key>: <text>"]...
@@ -68,8 +68,8 @@ python3 <skill-dir>/scripts/crew-record.py <record-dir> round drop <round-id>
 Write every path in these commands as a literal. A worktree-isolated session
 refuses a command that it cannot parse, such as one that builds a path from
 a shell variable or loops over files. A long command that names git goes in
-a script file in the record, run with `bash <file>`, as `review-runner.md`'s
-"The default command" does (design §15.126).
+a script file in the record, run with `bash <file>`, as `review-run.py`
+does (design §15.126).
 
 `decision` writes `decisions.md`, and "`decisions.md`" below owns its three
 forms. `round` writes `run.rounds`, and the `rounds` row below owns its
@@ -101,8 +101,8 @@ stamps `asked_at`, and prints the index that `escalation answer` takes. A
 batch of questions is one call per question.
 
 `init` creates the file with `created_at`. `integrate` writes a package
-`integrated` and, with `--review-head`, `run.review_pending` in the same
-write, which the delivered window requires (`crew:delivered-window`). Its
+`integrated` and, on a review run with `--review-head`, `run.review_pending`
+in the same write. Its
 `--published` flag stamps `pushed_at` in that same write, for a branch with
 no remote, where the commit is the publication. `deliver`
 writes the deliverable's terminal state and `run_state: delivered` together,
@@ -134,8 +134,9 @@ each on its own, anywhere in the file:
   slash command without its leading `/`, or an agent's frontmatter `name`.
   Without this line the run has none, and the project lead never dispatches
   one it finds in the repo but the charter does not name.
-- `PR: draft` — the PR stays a draft, and only the principal marks it ready
-  (`goal-check.md`'s "Mark the PR ready").
+- `PR: draft` — the PR opens as a draft, and only the principal marks it
+  ready. Without the line, `crew-step.py hand-over` opens the PR ready for
+  review.
 - `Issue: <owner>/<repo>#<n>` — a goal run's charter only, one line per
   GitHub issue the goal resolves. The PR body closes it
   (`simple-path.md`'s "End the run"), and the ship word closes it when the
@@ -259,8 +260,9 @@ naming convention. Do not mix their contents.
   three closing lines `Findings:`, `Verdict:` and `Blocking count:`
   (`review-output.md`).
   Five files per review round under the default runner, always, and six
-  under a replacement runner, always. A review round is the goal check on a
-  goal run, and a skeptical round on a review run, and both use these names.
+  under a replacement runner, always. A review round is a skeptical round of a review run. An
+  older goal record may hold the files of a goal check, which use the same
+  names.
   Either runner adds the conditional reply file, and a review run's later
   round that resumes its reviewer adds `reviews/skeptical-r<n>-resume.md`,
   the resume prompt, which retires to `skeptical-r<n>-resume-attempt<k>.md`.
@@ -271,9 +273,9 @@ naming convention. Do not mix their contents.
   report, whose **first line is `Reviewed: <sha>`** — the head that review
   read, which a resumed run matches against `run.review_pending.head` rather
   than trusting the file name, and whose second line is `Source: result
-  field` when the fallback supplied it. A goal check's report carries
-  `Check: goal` after its `Reviewed:` line and after any `Source:` line; an
-  older report has none (`goal-check.md`);
+  field` when the fallback supplied it. A report of an older goal
+  run's goal check carries `Check: goal` after its `Reviewed:` line and after
+  any `Source:` line, and `crew-stats.py` still reads it;
   `reviews/skeptical-r<n>-instructions.md`, the text the review was launched
   with; `reviews/skeptical-r<n>-result.json`,
   the child process's own JSON output, which the checks read;
@@ -315,16 +317,12 @@ naming convention. Do not mix their contents.
   findings — with the project lead's label and its disposition — accepted
   with the package id it became, declined with its reason, or out of scope
   with the goal proposed for it. When the project lead's label differs from
-  the reviewer's, the line names both. On a goal run, the file ends with one
-  closing line, `Verdict after labels: <accepted | patch round needed>`, the
-  verdict of the round once the project lead's labels apply
-  (`goal-check.md`'s "Labels and the verdict"). A resumed session reads the
-  verdict there, never from the report. A report whose verdict is `accepted` and which states no
-  findings needs no disposing of, so `skeptical-review.md`'s "Adjudication
-  is a ledger" writes none. On a review run, a claim in the auto-review
+  the reviewer's, the line names both. An older goal run's file ends with
+  one closing line, `Verdict after labels: <accepted | patch round needed>`,
+  which no run writes now. A report whose verdict is `accepted` and which states no
+  findings needs no disposing of, so a review run's ledger writes none. On a review run, a claim in the auto-review
   bot's review on the current head is also an item to dispose of, so a round
-  with one writes the file. `skeptical-review.md`'s "The adjudication is
-  complete" owns this.
+  with one writes the file.
 
   **The plan review writes six files, once per run** (`plan-review.md`):
   `reviews/plan-review-r1.md`, the report the project lead transcribes from
@@ -341,16 +339,8 @@ naming convention. Do not mix their contents.
   `plan-review-r1-result-attempt1.stderr` and
   `plan-review-r1-result-attempt1.exit`, and writes the script again.
 
-  **`reviews/baseline.md` is one file per deliverable of a goal run**,
-  written by the project lead before the goal check, and again before a
-  later round at a new base (`skeptical-review.md`'s "When the review
-  runs"). Its first line is `Base: <sha>`, the base it was measured at, so a resume can
-  tell a file from an old base. Then it holds one line per test or gate that
-  fails at that base, with its cause when known, and starts from the standing
-  instructions' `Known red tests` section. Under the no-suite outcome it
-  holds the `Base:` line and the line `No suite.` Every delivered-window IC
-  reads it, and adjudication declines a finding on it. The goal check does
-  not read it.
+  **`reviews/baseline.md` belongs to an older goal run.** The goal check
+  wrote it, and no run writes or reads it now. A record may still hold one.
 
   **A review run writes one more file per skeptical round**, before the
   gate ask: `reviews/github-r<n>.md`, the draft GitHub review for round
@@ -403,8 +393,8 @@ naming convention. Do not mix their contents.
   `run.rounds[<round-id>]` — `source`, `reply_to` and `opened_at`, with
   `replied_at: null`, and `go_ahead_at: null` on a round the go-ahead gate
   covers — from the file alone, when the kill landed between that
-  write and the one meant to follow it (`skeptical-review.md`'s resume
-  entry 1). Then
+  write and the one meant to follow it (`crew:delivered-window`'s
+  `references/ledger.md`, resume entry 1). Then
   `reviews/diagnosis-adversary.md` for the one advocate that argues against a
   report ending's root cause (design §9.5; the diagnosis is per goal, so this
   name carries no deliverable id). A goal can hold several deliverables, and a
@@ -536,7 +526,7 @@ One entry per deliverable (design §5):
 | `id` | referenced by each package's `deliverable` field |
 | `branch` | the deliverable branch every package's IC branches from (design §9.3). Always `crew/<goal-slug>/<deliverable-id>`, except on an `under-review` deliverable. The slug carries the run's random suffix, which is what keeps two runs in one repo from generating the same branch name — deliverable ids restart at 1 every run (design §15.34). `null` on an investigation run that ends in a report: nothing is edited, so no branch is created (design §9.5). |
 | `base` | the commit sha at the deliverable branch's head when it was created — the `<base>` in `git -C <wt> log <base>..HEAD` (design §10.1). `null` when `branch` is `null`. |
-| `state` | one of `pending`, `in-flight`, `draft-pr-opened`, `work-complete`, `under-review`, `abandoned`. `draft-pr-opened`, `work-complete` and `under-review` are a deliverable's own terminal states, not `integrated` — design §9.3 and §11 stop at opening a PR, so no crew state ever means a deliverable reached `main`. The state stays `draft-pr-opened` after the PR leaves draft (`goal-check.md`'s "Mark the PR ready", design §15.99). `work-complete` means the work is complete and trusted but no PR was opened; `abandoned` means the work is not trusted. `under-review` is written only by a review run, for the one deliverable that is the colleague's PR. Its `branch` is the PR's head ref, its `pr_url` is the PR, and its `base` is the merge base. |
+| `state` | one of `pending`, `in-flight`, `draft-pr-opened`, `work-complete`, `under-review`, `abandoned`. `draft-pr-opened`, `work-complete` and `under-review` are a deliverable's own terminal states, not `integrated` — design §9.3 and §11 stop at opening a PR, so no crew state ever means a deliverable reached `main`. The state stays `draft-pr-opened` whether the PR opened ready or as a draft, and after it leaves draft (design §15.99, §15.176). `work-complete` means the work is complete and trusted but no PR was opened; `abandoned` means the work is not trusted. `under-review` is written only by a review run, for the one deliverable that is the colleague's PR. Its `branch` is the PR's head ref, its `pr_url` is the PR, and its `base` is the merge base. |
 | `state_changed_at` | ISO-8601 UTC timestamp of this deliverable's last `state` transition |
 | `pr_url` | the PR opened in `draft-pr-opened` (design §9.3); `null` until then. Stays `null` in `work-complete`. There, the `branch` name is what the principal gets instead — or, for an investigation run that ends in a report and not a change, `diagnosis.md` (design §9.5). |
 | `checkout_branch` | the branch the checkout was on before the run switched it, so the run can put it back. Both paths switch it and both write this field: `simple-path.md`'s "Create the branch" on the simple path, `full-path.md`'s "Create the branch and the worktrees" on the full path. `base` holds the sha at the deliverable branch's head, which is not the same thing. `null` for a detached head, and `null` on an investigation run that ends in a report, which never switches the checkout (design §15.54, §9.5). Also `null` on a review run, which never switches the main working tree (`review-runner.md`, "Never review in the run's own checkout"). |
@@ -579,7 +569,7 @@ pending ──▶ in-flight ──▶ integrated   (terminal)
 ```
 
 - `pending → in-flight`: the project lead dispatches an IC for the package. Every package gets one, however small the change is (design §9.1).
-- `in-flight → integrated`: the project lead's verification passed (`simple-path.md`'s "Verify before you believe"), and the package's work is on the deliverable branch with the suite green there, or with the no-suite outcome `simple-path.md`'s "Verify before you believe" defines. On the full path that is its own merge and suite run; on the simple path the work is already on the branch, so it is the suite run alone. In the delivered window one write does it: `crew-record.py integrate <package-id> --review-head <sha>` marks the package and writes `run.review_pending` together, and the publication that follows is a timestamp on the package, not a state (`crew:delivered-window`).
+- `in-flight → integrated`: the project lead's verification passed (`simple-path.md`'s "Verify before you believe"), and the package's work is on the deliverable branch with the suite green there, or with the no-suite outcome `simple-path.md`'s "Verify before you believe" defines. On the full path that is its own merge and suite run; on the simple path the work is already on the branch, so it is the suite run alone. In the delivered window one write does it: `crew-record.py integrate <package-id>` marks the package (a review run adds `--review-head <sha>`, which writes `run.review_pending` in the same write), and the publication that follows is a timestamp on the package, not a state (`crew:delivered-window`).
 - `pending → abandoned` or `in-flight → abandoned`: a re-plan drops the
   package, or the fix-round breaker parks it (design §9.2, §10).
 - `integrated` and `abandoned` are both terminal. Neither has an outgoing
@@ -608,10 +598,8 @@ pending ──▶ in-flight ──┼──▶ work-complete     (terminal)
   opens the PR (design §9.3).
 - `in-flight → work-complete`: every package passed the project lead's own
   verification, and the push or the PR was impossible or refused
-  (`simple-path.md`'s "End the run"). The goal check is not a
-  precondition — it runs after this write, on the local head, like any other
-  hand-over (`skeptical-review.md`). This state is terminal: a review and its
-  patch rounds leave the deliverable `work-complete`. Or the run took the
+  (`simple-path.md`'s "End the run"). This state is terminal: a patch round
+  leaves the deliverable `work-complete`. Or the run took the
   investigation path and its `diagnosis.md` `Outcome` is `no change`, so there
   was never a PR to open (design §9.5).
 - `in-flight → under-review`: written only by a review run, in the `deliver`
@@ -679,7 +667,7 @@ from a `null` field:
 - **A package owes a publication** when it is `integrated`, its `pushed_at`
   is `null`, its branch has a remote and its round carries no
   `push_refused`. It owes nothing yet while any round the go-ahead gate
-  covers holds `go_ahead_at: null`. `skeptical-review.md`'s resume table
+  covers holds `go_ahead_at: null`. The resume list of `ledger.md`
   sends you here for the same push, from the head's side. Push, then stamp
   `pushed_at`. A branch with no remote owes nothing, because the
   integration stamped it, and a round that records
@@ -693,7 +681,7 @@ from a `null` field:
   An all-declined round that waits for the go-ahead owes nothing yet. The
   file is already on disk, so `reviews/<round-id>-reply.md` is sent as it
   stands and `replied_at` follows. A resumed session reaches this through
-  entry 7 of `skeptical-review.md`'s resume list, which owns the order, and
+  entry 7 of `ledger.md`'s resume list, which owns the order, and
   entry 6 there fills a ledger line the kill left empty.
 
 - **A run owes an answer** when `run.window.awaiting` is set. The ask went
@@ -701,29 +689,29 @@ from a `null` field:
   The session that the answer starts reads `awaiting`
   (`crew:delivered-window`'s "The go-ahead gate").
 
-Two obligations sit outside this rule. `run.review_pending` is
-`skeptical-review.md`'s alone. A package still `pending` or `in-flight`
-belongs to `skeptical-review.md`'s "A round killed mid-flight".
+Two obligations sit outside this rule. `run.review_pending` is a review
+run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
+"A round killed mid-flight".
 
 ### Per-run fields (inside `run`)
 
 | Field | Meaning |
 |---|---|
 | `run_state` | one of `active`, `blocked`, `delivered`, `interrupted`, `complete`. See `run_state` transitions below. `delivered` means every deliverable holds a terminal state and the project lead has ended its turn. A window session answers questions, changes to the PR, a review's findings and the word that the work shipped, from the principal or from the deploy poll (`crew:delivered-window`). The watcher starts each window session. `complete` means that word came. |
-| `kind` | a string. `"review"` on a review run, written by `/crew:review` with `run set kind` at the record's creation. Absent on a goal run, which means `goal`. A review run has no round limit: `crew-record.py`'s `arm_review` arms every head and appends nothing to `unreviewed_heads`. A goal run runs one goal check (`goal-check.md`). |
+| `kind` | a string. `"review"` on a review run, written by `/crew:review` with `run set kind` at the record's creation. Absent on a goal run, which means `goal`. A review run has no round limit: `crew-record.py`'s `arm_review` arms every head. A goal run runs no review and arms none. |
 | `path` | `"change"` or `"investigation"`: the path the project lead picked at `SKILL.md`'s "Take the goal". `crew-record.py init --path` writes it in the write that creates the record. A run that starts on the investigation path keeps `"investigation"` when it ends in a fix. A review run writes none. Absent on a record from before design §15.171. `crew-stats.py` counts the runs per path. |
 | `dispatch_modes` | an object keyed by session id, each value `"teammate"` or `"subagent"`: the mode `SKILL.md`'s "Every dispatch is named" read from that session's first dispatch, written with `run set dispatch_modes.<session id>`. A resumed session adds its own key, so a run that changed mode keeps both. Absent on a run from before design §15.131. |
 | `pr` | an object, written once by `/crew:review` at the record's creation, and absent on a goal run. It holds at least `owner`, `repo`, `url`, `author`, `base_ref`, `head_ref` and `merge_base` (strings), `number` (an integer) and `cross_repository` (a boolean). |
 | `session_ids` | a list, not a single id. The project lead's own session id, read from `$CLAUDE_CODE_SESSION_ID` (see below), appended to on every `--resume`, for the same reason as `worktrees.json`'s `session_ids` below. It is also what prices the run: `spend.py` reads each id's transcript subtree (Spend below). |
-| `review_rounds` | an integer: how many review rounds this run has entered, the goal check's on a goal run and the skeptical review's on a review run. Starts at 0, and absent means 0. It names the round whose files are `reviews/skeptical-r<n>.*`. `skeptical-review.md` owns when it moves and why a retry leaves it where it is. `goal-check.md` owns the one-round rule that reads it on a goal run. |
-| `review_pending` | `{head, round}` — the branch head sha a review round is owed on, and the round reserved for it — or `null` when none is owed. One object, not two fields, so the sha and the round it names cannot disagree. Every arming goes through `crew-record.py`'s `arm_review`, reached by `deliver --review-head` at the hand-over, by `integrate --review-head` when a delivered-window package integrates, and by `arm-review --head` on its own. `arm-review --head <sha> --past-cap` arms a head after a goal run's goal check, when the principal asks for one more check, and writes no `unreviewed_heads` entry. `run set review_pending null` is for clearing it and nothing else. `skeptical-review.md` owns every transition and what a set value means to a resumed run. |
-| `unreviewed_heads` | a list of `{head, reason, at}`, one per branch head that was handed over or pushed with no review armed for it. `reason` is `goal-check-done` when a goal run's goal check has already run (`goal-check.md`). No message to the principal names such a head. Two older reasons stay valid in a record from before T90: `cap`, a head the old three-round cap stopped, and `accepted-round`, a head that `integrate` or `deliver` with `--no-review accepted-round` stopped after an accepted verdict. The flag still writes it. Appended by `arm_review` in the same write that would have armed the head. Absent until the first one. |
-| `review_results` | an object keyed by round number, each value `{exit, denials_ok, report_ok, denied, at}`: the outcome of the four checks `scripts/review-run.py` runs over a finished review. `denials_ok` is the outcome of check 2. `denied` is a list of the `tool_input` strings of every denial the review hit, `[]` when it hit none, and `"not applicable: <runner>"` for a replacement, which reports no denials. Adjudication reads `denied`. An entry written before T79 has none. A round with no entry has not been checked, whatever sits in `reviews/`. Absent until the first check. `review-runner.md`'s "Check the review before you read it" owns the checks and what a passing entry permits. |
-| `review_session_ids` | a list of session ids, one per review process this run started, a goal check or a skeptical round. `scripts/review-run.py` generates each id and appends it **before** it launches that review, then passes it to the review as `--session-id`, so a review that dies halfway is still priced (`review-runner.md` owns the procedure). `spend.py` prices these transcripts into the run and `crew-stats.py` reports them. **Both hooks ignore this field.** An id here is a foreign session, so it never goes in `run.session_ids`, whose ending marks the whole run `interrupted` (`hooks/session-end.py`, design §15.90h). Absent until the first review. |
-| `review_sessions` | an object keyed by round id (`skeptical-r<n>`). Each value is `{runner: "claude" \| "codex", session_id, resumed_from: <round id> \| null, fresh_reason: null \| <string>}`: the reviewer session that round ran in, the round whose session it resumed, and, for a later round that launched fresh, why. A review run's round finds its predecessor's session here. A goal run writes none, because its goal check resumes no session. Codex ids go only here, never in `review_session_ids`, which `spend.py` prices as Claude sessions. `review-runner.md`'s "Resume the reviewer" owns every write, and `scripts/review-run.py` makes them. Absent on a record from before T76, so its next round launches fresh. |
-| `repo` | the absolute path to the target-repo clone the project lead was launched in, written at `SKILL.md`'s "Take the goal" from `git rev-parse --show-toplevel`, before any step can need it — a replacement for the spec review runs from it and no branch exists yet (`substitution.md`). On a free checkout the two are equal; on a held one, `checkout` is the worktree this run cut and `repo` is the clone it was cut from. **It is the path that outlives the run's own worktrees**, so every `worktree add`, `remove` and `prune` runs against it — the removal at "End the run", and every skeptical review (`review-runner.md`). Every run has one: "Take the goal" writes it before the path is chosen. |
+| `review_rounds` | an integer: how many review rounds this run has entered, the skeptical review's on a review run. Starts at 0, and absent means 0. It names the round whose files are `reviews/skeptical-r<n>.*`. A goal run's record from before the goal check was cut may hold a 1. |
+| `review_pending` | a review run's field: `{head, round}` — the branch head sha a review round is owed on, and the round reserved for it — or `null` when none is owed. One object, not two fields, so the sha and the round it names cannot disagree. Every arming goes through `crew-record.py`'s `arm_review`, reached by `deliver --review-head` at the hand-over, by `integrate --review-head` when a delivered-window package integrates, and by `arm-review --head` on its own. `crew-record.py` exits 2 on those on a goal run. `run set review_pending null` is for clearing it and nothing else. A goal run's record from before the goal check was cut may hold the field: no script reads it. |
+| `unreviewed_heads` | a list of `{head, reason, at}`, written by an older `crew-record.py` for each branch head that was handed over or pushed with no review armed for it. No script writes or reads it now. Absent on a record that never had one. |
+| `review_results` | an object keyed by round number, each value `{exit, denials_ok, report_ok, denied, at}`: the outcome of the four checks `scripts/review-run.py` runs over a finished review. `denials_ok` is the outcome of check 2. `denied` is a list of the `tool_input` strings of every denial the review hit, `[]` when it hit none, and `"not applicable: <runner>"` for a replacement, which reports no denials. Adjudication reads `denied`. An entry written before T79 has none. A round with no entry has not been checked, whatever sits in `reviews/`. Absent until the first check. A review run's checks decide what a passing entry permits. |
+| `review_session_ids` | a list of session ids, one per review process this run started, a skeptical round (or, in an older goal record, a goal check). `scripts/review-run.py` generates each id and appends it **before** it launches that review, then passes it to the review as `--session-id`, so a review that dies halfway is still priced. `spend.py` prices these transcripts into the run and `crew-stats.py` reports them. **Both hooks ignore this field.** An id here is a foreign session, so it never goes in `run.session_ids`, whose ending marks the whole run `interrupted` (`hooks/session-end.py`, design §15.90h). Absent until the first review. |
+| `review_sessions` | an object keyed by round id (`skeptical-r<n>`). Each value is `{runner: "claude" \| "codex", session_id, resumed_from: <round id> \| null, fresh_reason: null \| <string>}`: the reviewer session that round ran in, the round whose session it resumed, and, for a later round that launched fresh, why. A review run's round finds its predecessor's session here. Codex ids go only here, never in `review_session_ids`, which `spend.py` prices as Claude sessions. `scripts/review-run.py` makes every write. Absent on a record from before T76, so its next round launches fresh. |
+| `repo` | the absolute path to the target-repo clone the project lead was launched in, written at `SKILL.md`'s "Take the goal" from `git rev-parse --show-toplevel`, before any step can need it — a replacement for the spec review runs from it and no branch exists yet (`substitution.md`). On a free checkout the two are equal; on a held one, `checkout` is the worktree this run cut and `repo` is the clone it was cut from. **It is the path that outlives the run's own worktrees**, so every `worktree add`, `remove` and `prune` runs against it — the removal at "End the run", and every skeptical review. Every run has one: "Take the goal" writes it before the path is chosen. |
 | `rounds` | an object keyed by `<round-id>`, one entry per patch round, written with `round open` when the project lead opens the round and before it writes any package (`crew:delivered-window`'s "Findings from a review"). The clock writes the three stamps: `round open` writes `opened_at`, `round go-ahead` writes `go_ahead_at`, and `round replied` writes `replied_at`. Never write a stamp with `run set`. Each value holds: `source`, the `{kind, ref}` pair below; `reply_to`, where the reply goes; `opened_at`, an ISO-8601 UTC timestamp; `replied_at`, the timestamp of the send that delivered `reviews/<round-id>-reply.md`, `null` until it happens; `go_ahead_at`, the timestamp the principal's go-ahead to push and reply landed, `null` until it does, and absent on a round the go-ahead gate does not cover, a later skeptical round that posted with no wait included (`crew:delivered-window`'s "The go-ahead gate"); and `push_refused`, a `{at, reason}` written only when the remote refused this round's push twice. A round entry with a `null` `replied_at` is the one thing that says a reply is still owed, and a round with no package at all still has one, so an all-declined round knows its own reader. Absent until the first patch round. |
-| `rounds[].source` | `{kind, ref}`. `kind` is one of `ci`, `pr-comments`, `principal` and `skeptical`. `ref` names the one source of that kind. For `pr-comments` it is the PR URL. For `ci` it is the failing run's URL, or the PR's checks page URL, `<pr_url>/checks`, when one wake found failures in more than one run. For `principal` it is the principal's session name or `"typed"`, and for `skeptical` it is `skeptical-r<n>`. A goal check's round is `skeptical` too, so old and new records read the same way. |
+| `rounds[].source` | `{kind, ref}`. `kind` is one of `ci`, `pr-comments`, `principal` and `skeptical`. `ref` names the one source of that kind. For `pr-comments` it is the PR URL. For `ci` it is the failing run's URL, or the PR's checks page URL, `<pr_url>/checks`, when one wake found failures in more than one run. For `principal` it is the principal's session name or `"typed"`, and for `skeptical` it is `skeptical-r<n>`. |
 | `rounds[].posted_review_id` | an integer, the id of the GitHub review that a review-run round posted. Absent on a goal run. |
 | `rounds[].reply_to` | where this round's reply is sent, decided by `kind` and written when the round opens. **`pr-comments` and `ci` are the PR.** Each item gets its own reply there, placed by the kind and id on its ledger line: a `review-comment` in its own thread, a `review` or a `comment` as a PR comment that quotes its first line, and a `check` as a PR comment that links the failing run. **Every comment the project lead posts on the PR ends with the marker line `<!-- pr-review: <round-id> <item id> -->`**, the id of the item it answers, whatever the round's kind (`crew:delivered-window`'s "Send the reply file"). `principal` is the channel the message arrived on. `skeptical` is the record alone — the reply file is the reply, and the next status message to the principal names its path. On a `run.kind: review` run, a `skeptical` round's `reply_to` is the PR URL, and the reply is the review posted there. |
 | `watch` | `{last_polled_at, seen_ids, head, draft, held, queued}`, the cursor of the PR watch. `last_polled_at` is the ISO-8601 UTC time the next poll reads from: a `review` or `comment` older than it is not reported. `seen_ids` lists every item id the watcher has queued, a check's `<link>@<startedAt>` id included and the id of a `ready`, `merged`, `queued`, `dequeued` or `closed` line excluded. `head` is a sha, the last PR head the watcher knows. `draft` is the last draft state the watcher knows. `held` lists items that waited behind an open round of their kind. A window session writes none, and a record from before the window sessions may hold some. `queued` is a boolean, `true` while the PR is in the merge queue as far as the watcher knows, and `pr-watch.sh` reads it at start. An absent key reads as `false`. The watcher writes the cursor with `watch-step.py ack` after it queues each batch (`pr-watch.md`'s "The cursor write"), and `window-watch.py start` writes the first one (`pr-watch.md`'s "The first cursor"). A window session never writes it. The project lead writes no `run.watch` after `window-watch.py start`: its own pushes and ready flips go in `run.window.own`. Absent on a run that never had a PR. |
@@ -736,9 +724,9 @@ belongs to `skeptical-review.md`'s "A round killed mid-flight".
 | `window.own` | `{pushes, ready}`. `pushes` lists the head shas that a window session or the project lead pushed. `ready` lists the ISO-8601 UTC times of the ready flips that either made. The writer writes the whole list before the push or the flip, so the watcher starts no session for its own act. The watcher only reads it, and one `ready` entry covers one `ready` line. This holds for every push and flip after `window-watch.py start`, the project lead's included. |
 | `window.model` | the model of a window session. `window-watch.py start` writes it from `--model`, else from the standing-instruction section `Window model`, else `opus`. |
 | `window.merged_seen` | the `at` time of the `merged` line that the watcher already queued, so the `merged` line starts one session only. |
-| `window.hold`, `window.intake` | booleans. `hold` is `true` from `start --hold` until `release`: the watcher queues events and starts no session. `intake` is `true` after `start`, and `false` after `stop --session`: the watcher starts no new session. `window-watch.py status` prints both. |
+| `window.intake` | a boolean. It is `true` after `start`, and `false` after `stop --session`: the watcher starts no new session. `window-watch.py status` prints it. An older record may hold `window.hold`: the watcher ignores it. |
 | `window.poll`, `window.quiet`, `window.cap` | the seconds of the poll interval, of the quiet wait before a burst and of the burst cap, from the flags of `start`. |
-| `checkout` | the absolute path this run does its git work in, written at `simple-path.md`'s "Create the branch". It is the target repo the charter named, unless another run already held that checkout — then it is the worktree this run cut, registered in `worktrees.json`. On a `run.kind: review` run it is the review worktree, and `review-runner.md`'s "Never review in the run's own checkout" owns its path. Every git command, the test suite and the push run against it. It is not where the run's transcripts live: those follow the session's own working directory, which the launch fixed (design §15.90). Absent on an investigation run that ends in a report, which creates no branch. |
+| `checkout` | the absolute path this run does its git work in, written at `simple-path.md`'s "Create the branch". It is the target repo the charter named, unless another run already held that checkout — then it is the worktree this run cut, registered in `worktrees.json`. On a `run.kind: review` run it is the review worktree, and `/crew:review` owns its path. Every git command, the test suite and the push run against it. It is not where the run's transcripts live: those follow the session's own working directory, which the launch fixed (design §15.90). Absent on an investigation run that ends in a report, which creates no branch. |
 | `worktree_base` | the absolute path every worktree of this run lives under: territory worktrees and a held checkout under `worktrees/`, the review worktree under `review-worktrees/`. Written at the preference sweep by `full-path.md`'s launch check 1, with `run set worktree_base '"<path>"'`. It is `<record-dir>`, or `<repo>/.claude/worktrees/crew/<goal-slug>` in a worktree-isolated session whose guard refuses `<record-dir>` (design §15.126). Absent on a record written before T80 and on a review run: read `<record-dir>` then. |
 | `principal` | who to send an escalation to, when the goal did not arrive in this session. Set it with `run set principal '"<name>"'` from the `from-name` attribute of the `<cross-session-message>` that carried the goal — `from` only when there is no `from-name`, because `from` is a socket path that dies with its process (`autonomy-contract.md`, design §15.72f). When `run.orchestrator` is set, a later message can replace it (`orchestrator-report.md`'s "A new orchestrator name"). Absent when a human typed the goal in this session, and a `--resume` session that finds it absent escalates in its own pane. |
 | `orchestrator` | `{name, item}`, the orchestrator that started this run and the item id it uses for the run. `name` is the orchestrator's record name, fixed at its `init`. It can differ from the name of the orchestrator's session now, which `principal` holds. Written with `run set orchestrator <json>` when the goal carries an `Orchestrator: <name>, item <id>` line (`orchestrator-report.md`). Absent when no orchestrator started the run, and then the run reports to none. |
@@ -751,10 +739,10 @@ belongs to `skeptical-review.md`'s "A round killed mid-flight".
 | `escalations` | a list of questions the project lead asked the human (design §6 triggers). See Escalations below. |
 | `compactions` | a list of `{session_id, agent_id, agent, trigger, at}`, appended by the `PreCompact` hook whenever a session in this run compacts. `agent` is the teammate's or subagent's name, resolved from its transcript's `.meta.json`, or for a split-pane teammate from the `agentName` in its transcript; `null` with `agent_id` also `null` means the project lead's own session compacted; `null` with an `agent_id` is an unnamed subagent. `full-path.md`'s "Verify before you believe" and "The territory's next package" consume it. Absent until the first compaction. |
 | `steps_skipped` | history only: no new run writes it (design §15.174). A list of `{step, package, deliverable, reason, at}`, one entry per step an older run skipped by rule. An older record can hold a `spec-critic` or a `plan-review` entry. A record written before T58 or T59 can also hold a `plan-gate` or a `deliverable-review` entry (design §15.94d). Read each entry as history. `scripts/crew-stats.py` counts them in "Steps skipped by rule". |
-| `steps_substituted` | a list of `{step, round, replacement, at, usage, display, report_source}`, **one entry per invocation of a replacement**, a retry included (`substitution.md`). `step` is `spec-critic`, `goal-check` or `skeptical-review`, and nothing else: no other step takes a replacement. A goal run writes `goal-check`, and a goal run's entry from before T90 reads `skeptical-review`; a review run writes `skeptical-review` (`substitution.md`). `round` is the review round this invocation ran at, the same `<n>` as its report file. `replacement` is the principal's own words for what ran, such as `"use Codex for the spec review"` — crew holds no list of runners to name it from. `at` is an ISO-8601 UTC timestamp you write yourself, because `run set` stamps nothing. `display` is where the runner ran, one of `tmux-split`, `iterm2-split`, `tmux-session` or `headless` (`substitution.md`'s "Where it runs"); an entry written before T76 has none. `report_source` is where the project lead read the report: `file` when the runner wrote a usable report file, `output` when the project lead transcribed the runner's output (`substitution.md`'s "Read or write the report file"). An entry written before T79 has none. `usage` is an object with two optional keys, `tokens` (an integer) and `usd` (a number), holding whatever the runner reported; `null` when it reported neither. `crew-stats.py` prices `usd` and nothing else, so an entry carrying only `tokens` prints that count in its own `tokens` column, with `usd` reported as `unmeasured`. **A substituted step is not a skipped step.** The step ran, and its report sits at the step's own path under `reviews/`, so `steps_skipped` gets no entry for it. Absent until the first invocation. Write it with `run set steps_substituted <json>`, the whole list each time. |
+| `steps_substituted` | a list of `{step, round, replacement, at, usage, display, report_source}`, **one entry per invocation of a replacement**, a retry included (`substitution.md`). `step` is `spec-critic` or `skeptical-review`, and nothing else: no other step takes a replacement. An older goal record may hold `goal-check` or, from before T90, `skeptical-review` for a goal check (`substitution.md`). `round` is the review round this invocation ran at, the same `<n>` as its report file. `replacement` is the principal's own words for what ran, such as `"use Codex for the spec review"` — crew holds no list of runners to name it from. `at` is an ISO-8601 UTC timestamp you write yourself, because `run set` stamps nothing. `display` is where the runner ran, one of `tmux-split`, `iterm2-split`, `tmux-session` or `headless` (`substitution.md`'s "Where it runs"); an entry written before T76 has none. `report_source` is where the project lead read the report: `file` when the runner wrote a usable report file, `output` when the project lead transcribed the runner's output (`substitution.md`'s "Read or write the report file"). An entry written before T79 has none. `usage` is an object with two optional keys, `tokens` (an integer) and `usd` (a number), holding whatever the runner reported; `null` when it reported neither. `crew-stats.py` prices `usd` and nothing else, so an entry carrying only `tokens` prints that count in its own `tokens` column, with `usd` reported as `unmeasured`. **A substituted step is not a skipped step.** The step ran, and its report sits at the step's own path under `reviews/`, so `steps_skipped` gets no entry for it. Absent until the first invocation. Write it with `run set steps_substituted <json>`, the whole list each time. |
 | `plan_review` | the plan review's state and outcome, an object `{status, outcome, reason, at, started_at, attempts, labels, accepted, recommendations, tokens}`. `status` is `planning`, written at the first dispatch that carries `Plan stop: on`; `reviewing`, written just before the run script launches; or `started`, written once the start word has gone to every IC, and final. `outcome` is `null` until decided, then `ran`, `skipped` or `off`. `reason` is `null`, or for `skipped` one of `absent`, `not logged in`, `timeout`, `quota` or `failed`. A missing plan is not a reason, because the review still runs over the plans that exist. `at` is the ISO-8601 UTC time the script launched, `null` until one does. `started_at` is the ISO-8601 UTC time `status` became `started`, `null` until then. `attempts` is an integer, the number of script runs: 0 when none ran (`off`, or a skip before the launch), 1, or 2 after a resume rerun. `labels` is always an object of six integer counts by the project lead's label — `blocking`, `suggestion`, `nit`, `unsure`, `don't post` and `not real` — every one 0 until the adjudication. `accepted` is the integer count of findings sent to an IC, and `recommendations` the integer count of refactor recommendations. `tokens` is the integer on the line after the last line of `reviews/plan-review-r1-result.stderr` that is exactly `tokens used`, or `null` when the runner printed none. `scripts/plan-review.py` writes the whole object each time, with `run set plan_review <json>`. `plan-review.md`'s "The record" owns when each write happens. Absent on a record from before the plan review, and on an older record whose `steps_skipped` holds a `plan-review` entry. |
 | `standing_instructions` | an object, `{repo, machine}`, written once, at `SKILL.md`'s "Take the goal" or at `/crew:review`'s "Take the PR". `repo` is the path of `.claude/crew.md` in `run.repo`, or on a review run the string `origin/<baseRefName>:.claude/crew.md`, and `machine` the path of `~/.claude/crew/config.md`, each `null` when that file was missing. It says what the run read. A resumed session reads the files at those paths again, a review run from the base branch, and `SKILL.md`'s "Standing instructions" owns what it does with them. Absent on a record written before T79. Write it with `run set standing_instructions <json>`. |
-| `substitutions_requested` | a list of `{step, replacement, source}`, one entry per review step whose replacement won, written at `SKILL.md`'s "Take the goal" before any step runs. `step` is `spec-critic`, `goal-check` or `skeptical-review`, by the same rule as `steps_substituted`. `replacement` is the principal's words. `source` is `launch`, `goal`, `charter`, `repo` or `machine`, naming the source whose words won; `SKILL.md`'s "Standing instructions" owns what each one means and which one wins. A record written before T63 holds only the first three. **This field is the request, and `steps_substituted` is what ran.** A resumed session reads this one, because the words that named the replacement are in no later session's context. Absent when the principal named none. Write it with `run set substitutions_requested <json>`, the whole list each time. |
+| `substitutions_requested` | a list of `{step, replacement, source}`, one entry per review step whose replacement won, written at `SKILL.md`'s "Take the goal" before any step runs. `step` is `spec-critic` or `skeptical-review`, by the same rule as `steps_substituted`. `replacement` is the principal's words. `source` is `launch`, `goal`, `charter`, `repo` or `machine`, naming the source whose words won; `SKILL.md`'s "Standing instructions" owns what each one means and which one wins. A record written before T63 holds only the first three. **This field is the request, and `steps_substituted` is what ran.** A resumed session reads this one, because the words that named the replacement are in no later session's context. Absent when the principal named none. Write it with `run set substitutions_requested <json>`, the whole list each time. |
 | `instruments_used` | a list of `{instrument, dispatched_by, purpose, at}`, appended each time the project lead dispatches a charter-listed instrument (design §6.4). `instrument` is the name from the charter's `Instruments:` line, `dispatched_by` is `project-lead`, and `purpose` is one line naming the question the dispatch answered. Absent until the first dispatch. |
 
 **Read the session id, never invent it.** `echo $CLAUDE_CODE_SESSION_ID`
@@ -771,11 +759,11 @@ prices it.
 |---|---|---|
 | `active` or `delivered` | `blocked` | the project lead hits an escalation trigger (design §6) |
 | `blocked` | `active` or `delivered` | the principal answers; the project lead records it in `escalations`. Back to `delivered` when every deliverable holds a terminal state, and to `active` otherwise |
-| `active` or `blocked` | `interrupted` | `SessionEnd` fires on a crash (design §13.1). A `delivered` run stays `delivered` when the project lead's tab or a window tab closes, because no session of a delivered run is long-lived. The exception: the project lead's own session ends while `run.window.hold` is `true`, and the run goes `interrupted`, because the project lead has not made its last call |
+| `active` or `blocked` | `interrupted` | `SessionEnd` fires on a crash (design §13.1). A `delivered` run stays `delivered` when the project lead's tab or a window tab closes, because no session of a delivered run is long-lived. No exception holds: an older record's `run.window.hold` is ignored |
 | `interrupted` | `blocked` | `--resume`, when an `escalations` entry has no `answer` yet |
 | `interrupted` | `delivered` | `--resume`, when no answer is missing and every deliverable holds a terminal state |
 | `interrupted` | `active` | `--resume`, when no answer is missing and a deliverable is still open |
-| `active` | `delivered` | the project lead hands the work over: the PR opens, or the run ends in `work-complete` (`simple-path.md`'s "End the run"). `crew-record.py deliver` takes `--review-head <sha>` here and writes `run.review_pending` in the same write, so the hand-over cannot land without the review it owes (`skeptical-review.md`) |
+| `active` | `delivered` | the project lead hands the work over: the PR opens, or the run ends in `work-complete` (`simple-path.md`'s "End the run"). `crew-record.py deliver` writes the deliverable's state and `run_state: delivered` in one write. A review run adds `--review-head <sha>`, which writes `run.review_pending` in that write, so its hand-over cannot land without the review it owes |
 | `delivered` | `complete` | the principal says the work shipped, the deploy poll queues `deployed` or `no-deploy`, or a merge lands under `Deploy: none`, and a window session writes `ship` (`crew:delivered-window`) |
 
 An `interrupted` run whose deliverables all hold a terminal state, and that
@@ -984,8 +972,7 @@ deliverable when another run already held the checkout, and that entry is
 keyed by the deliverable id, because no IC owns it (`simple-path.md`, "Create
 the branch"). A run that cut none writes no file. **A review worktree is not one of these.**
 The project lead alone makes it and removes it, and nothing registers it
-here. `review-runner.md`'s "Never review in the run's own checkout" owns its
-path and its removal, on a goal run and on a review run.
+here. `/crew:review` owns its path and its removal.
 
 **`crew-step.py` writes the entries**, and it makes the `crew-record.py`
 writes that go with them (`crew-step.md`).
@@ -1214,33 +1201,33 @@ Every name this file defines, with what consumes it.
 - `reports/` — consumer: Task 6 (`ic-contract.md` report contract); `simple-path.md` and `full-path.md` "Verify before you believe"; design §7 (the red commit's sha and its failing output)
 - `plans/` — consumer: Task 6 (`ic-contract.md`, "Write your plan first"); Task 7 (`crew:ic`)
 - `evidence/` — writer: the project lead, for each `Explore` subagent's finding. Consumer: `investigation-path.md` Phases 1 to 3; the advocate of an investigation council (design §9.5); `diagnosis.md`'s `## Evidence`
-- `reviews/` — writer: each review agent, at the path its dispatch names (`review-output.md`); the project lead transcribes a report whose write was denied, and writes the report itself for a substituted step (`substitution.md`). Consumer: stage 3 (`split-critic` output); `simple-path.md`'s "The goal check" (the goal check's report)
+- `reviews/` — writer: each review agent, at the path its dispatch names (`review-output.md`); the project lead transcribes a report whose write was denied, and writes the report itself for a substituted step (`substitution.md`). Consumer: stage 3 (`split-critic` output)
 - `charter.md` `Favour:` line — consumer: `full-path.md`'s "Write the split" (split shape)
 - `charter.md` `Instruments:` line — consumer: design §6.4 (what the project lead may dispatch)
 - `charter.md` `Gate: off` line — writer: the principal, or `SKILL.md`'s "Take the goal" when the principal asks, or its "Standing instructions" for a `Go-ahead: off` section. Consumer: `crew:delivered-window`'s "The go-ahead gate"
 - `charter.md` `Issue:` line — writer: `SKILL.md`'s "Take the goal". Consumer: `simple-path.md`'s "End the run" (the `Closes` line in the PR body); `crew:delivered-window`'s "The word that the work shipped" (the close after the merge)
 - `charter.md` `Assist: on` line — writer: the principal, or `/crew:review` when the principal asks. Consumer: `crew:delivered-window`'s "Findings from a review"
 - `run.checkout` — writer: the project lead, at `simple-path.md`'s "Create the branch". Consumer: every later git command of the run, and a human asking which tree the work happened in (design §15.90)
-- `run.worktree_base` — writer: the project lead, at `full-path.md`'s launch check 1, run at the preference sweep. Consumer: `full-path.md`'s territory worktrees; `simple-path.md`'s held checkout; `review-runner.md` (every review worktree)
+- `run.worktree_base` — writer: the project lead, at `full-path.md`'s launch check 1, run at the preference sweep. Consumer: `full-path.md`'s territory worktrees; `simple-path.md`'s held checkout
 - `run.session_ids` — writer: the project lead, at `init` and on every `--resume`. Consumer: `hooks/session-end.py` and `hooks/pre-compact.py` (which run this session belongs to); `scripts/spend.py` (the transcripts that price the run, design §15.90)
-- `run.repo` — writer: the project lead, at `SKILL.md`'s "Take the goal". Consumer: a replacement for the spec review, which runs from it (`substitution.md`); `simple-path.md`'s "End the run" (the worktree it removes); `review-runner.md` (every review worktree)
+- `run.repo` — writer: the project lead, at `SKILL.md`'s "Take the goal". Consumer: a replacement for the spec review, which runs from it (`substitution.md`); `simple-path.md`'s "End the run" (the worktree it removes); `scripts/review-run.py` (every review worktree)
 - `run.orchestrator` — writer: the project lead, at `orchestrator-report.md`. Consumer: the same file (every `crew-orch.py` call of the run); `crew:delivered-window` (the `merged` and `shipped` stage calls)
-- `run.review_rounds` — writer: the project lead, on first entry into a round (`skeptical-review.md`). Consumer: `skeptical-review.md` (the round's file names); `crew-record.py`'s `arm_review` (the one-round rule of `goal-check.md`)
-- `run.unreviewed_heads` — writer: `crew-record.py`'s `arm_review`, through any arming command, when the one-round rule or `--no-review accepted-round` stops a head being armed. Consumer: `skeptical-review.md`'s resume entry 9, which owes nothing for a listed head
-- `run.review_results` — writer: `scripts/review-run.py`, after the four checks over a finished review, or on the project lead's `record` call after a `Cannot verify` judgment. Consumer: `skeptical-review.md` (whether a report may be adjudicated)
-- `run.review_pending` — writer: `crew-record.py`'s `arm_review`, through `deliver --review-head`, `integrate --review-head` and `arm-review --head`, with or without `--past-cap`; the project lead clears it with `run set`. Consumer: `skeptical-review.md` (whether a resumed run owes a review, and on which head)
+- `run.review_rounds` — writer: the project lead, on first entry into a round on a review run. Consumer: `scripts/review-run.py` (the round's file names)
+- `run.unreviewed_heads` — an older `crew-record.py` wrote it. No script reads it
+- `run.review_results` — writer: `scripts/review-run.py`, after the four checks over a finished review, or on the project lead's `record` call after a `Cannot verify` judgment. Consumer: a review run (whether a report may be adjudicated)
+- `run.review_pending` — writer: `crew-record.py`'s `arm_review`, through `deliver --review-head`, `integrate --review-head` and `arm-review --head`, on a review run; the project lead of a review run clears it with `run set`. Consumer: a review run (whether a resumed run owes a review, and on which head)
 - `run.rounds` — writer: the project lead, with `round open` when it opens a patch round, with `run set` at a refusal, with `round go-ahead` at the go-ahead, and with `round replied` at the reply's send (`crew:delivered-window`'s "Findings from a review"). Consumer: this file's "What a delivered-window round still owes"; `packages[].round` points into it
-- `run.rounds[].go_ahead_at` — writer: the project lead, with `round go-ahead` when the principal's go-ahead lands (`crew:delivered-window`'s "The go-ahead gate"). Consumer: `skeptical-review.md`'s resume entries 1a, 5 and 7; this file's "What a delivered-window round still owes"
+- `run.rounds[].go_ahead_at` — writer: the project lead, with `round go-ahead` when the principal's go-ahead lands (`crew:delivered-window`'s "The go-ahead gate"). Consumer: `ledger.md`'s resume entries 1a, 5 and 7; this file's "What a delivered-window round still owes"
 - `run.watch` — writer: `window-watch.py start`, for the first cursor (`crew:delivered-window`'s `pr-watch.md`, "The first cursor"); the watcher, with `watch-step.py ack`, after each batch it queues. Consumer: the watcher's poll; `pr-watch.sh`, at start, for `queued`
 - `run.deploy` — writer: the watcher, with `watch-step.py deploy --setup-only` on a `merged` line, and with its cursor write for `ended` (`pr-watch.md`'s "The deploy poll"). Consumer: `skills/delivered-window/scripts/pr-watch.sh`, in its `deploy` and `deploy-once` modes; `crew:delivered-window`'s "The deploy watch"
 - `run.window` — writer: `window-watch.py`, through `crew-record.py run set`; a window session and the project lead, for `own`; a window session, for `awaiting`. Consumer: `window-watch.py`; `crew:delivered-window`; `resume.md`
 - `handover.md` — writer: the project lead, at the hand-over (`crew:delivered-window`'s "The hand-over"); each window session appends. Consumer: every window session
-- `run.review_session_ids` — writer: `scripts/review-run.py`, before it launches each goal check or skeptical round (`review-runner.md`). Consumer: `scripts/spend.py` and `scripts/crew-stats.py` (the transcripts that price the review into the run). Neither hook reads it
-- `run.review_sessions` — writer: `scripts/review-run.py`, once per skeptical round of a review run (`review-runner.md`'s "Resume the reviewer"), and the project lead for a replacement's round. Consumer: `scripts/review-run.py`, for the resume check on the next round. Neither hook reads it
+- `run.review_session_ids` — writer: `scripts/review-run.py`, before it launches each skeptical round. Consumer: `scripts/spend.py` and `scripts/crew-stats.py` (the transcripts that price the review into the run). Neither hook reads it
+- `run.review_sessions` — writer: `scripts/review-run.py`, once per skeptical round of a review run and the project lead for a replacement's round. Consumer: `scripts/review-run.py`, for the resume check on the next round. Neither hook reads it
 - `run.kind` — writer: `/crew:review`, with `run set kind` at the record's creation. Consumer: `crew-record.py`'s `arm_review` (no cap); `crew:delivered-window` (the gate, the notice sort, the assist rule and the ship word); `scripts/crew-stats.py` (the `kind` column)
 - `run.pr` — writer: `/crew:review`, once, at the record's creation. Consumer: `github-review.md`, which fills every `gh` command from it
 - `run.rounds[].posted_review_id` — writer: the project lead, when `/crew:review`'s "Post the review" posts. Consumer: `github-review.md`'s search for a review already posted, before a post
-- `run.escalations[].draft`, `run.escalations[].draft_changed` — writer: the project lead, with `escalation <index> set`, at `/crew:review`'s "Report and wait at the gate"; and `skeptical-review.md`'s resume entry 1a on a review run. Consumer: `scripts/crew-stats.py` (the untouched-draft rate)
+- `run.escalations[].draft`, `run.escalations[].draft_changed` — writer: the project lead, with `escalation <index> set`, at `/crew:review`'s "Report and wait at the gate"; and `ledger.md`'s resume entry 1a on a review run. Consumer: `scripts/crew-stats.py` (the untouched-draft rate)
 - `run.created_at` — writer: `crew-record.py init`. Consumer: `scripts/spend.py` (the checkout fallback only)
 - `run.delivered_at` — writer: `crew-record.py`, on the first `deliver`, `run state delivered`, or `run set run_state delivered`. Consumer: `scripts/crew-stats.py` (the end of an `interrupted` run that has delivered); a human, or a later session, asking when the work was handed over and how long the delivered window ran
 - `run.completed_at` — writer: `crew-record.py`, on `ship`, `run state complete`, and `run set run_state complete`. Consumer: `scripts/crew-stats.py` (`run_end`, design §15.51)
@@ -1326,8 +1313,6 @@ Every name this file defines, with what consumes it.
 - `run.session_ids` — consumer: stage 5 (resume, matches this run's project lead sessions)
 - `run.repo` — consumer: stage 5 (every worktree command of the run)
 - `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)
-- `run.unreviewed_heads` — consumer: the principal, told which heads shipped unreviewed and why, except a `goal-check-done` head, which no message names (`goal-check.md`'s "One round")
-- `run.review_results` — consumer: stage 5 (resume, which adjudicates only a checked report)
 - `run.review_pending` — consumer: stage 5 (resume in `delivered`, which owes a review on `head` when it is set)
 - `run.review_session_ids` — consumer: `scripts/spend.py` (pricing); never the hooks
 - `run.principal` — consumer: `autonomy-contract.md` (The principal); stage 5 (resume, which reads it instead of a message it no longer has)
@@ -1366,18 +1351,16 @@ Every name this file defines, with what consumes it.
 - `reports/<id>.md` — consumer: Task 6 (`ic-contract.md` report contract); the project lead at "Verify before you believe"
 - `plans/<id>.md` — consumer: Task 6 (`ic-contract.md`); Task 7 (`crew:ic`)
 - `reviews/<deliverable-id>-split-critic-r<n>.md` — consumer: stage 3 (`split-critic` output, one file per re-plan of this deliverable); stage 6 (re-plan, design §10)
-- `reviews/skeptical-r<n>.md` — writer: the goal check's or the skeptical review's own headless session, or the project lead when the fallback supplies it (`review-runner.md`). Consumer: `simple-path.md`'s "The goal check"; `scripts/crew-stats.py` (the review kind, its catch rate and the goal-check counts)
+- `reviews/skeptical-r<n>.md` — writer: the skeptical review's own headless session, or the project lead when the fallback supplies it. Consumer: a review run's adjudication; `scripts/crew-stats.py` (the review kind, its catch rate and the goal-check counts of older records)
 - `reviews/skeptical-r<n>-instructions.md` — writer: `scripts/review-run.py`, before it launches that review, or with `--replacement` before the project lead runs a replacement. Consumer: `--append-system-prompt-file` on the review's own command; a human asking what the reviewer was told
-- `reviews/skeptical-r<n>-resume.md` — writer: `scripts/review-run.py`, before it resumes the reviewer of round `<n-1>` (`review-runner.md`'s "Resume the reviewer"). Consumer: the resumed runner, on stdin
+- `reviews/skeptical-r<n>-resume.md` — writer: `scripts/review-run.py`, before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin
 - `reviews/skeptical-r<n>-result.json` — writer: the shell redirect on the review's own command. Consumer: the four checks of `scripts/review-run.py`, live and on a resume
 - `reviews/skeptical-r<n>-run.sh` — writer: `scripts/review-run.py`, before it runs the default command. Consumer: the same script, which runs it with `bash`
-- `reviews/skeptical-r<n>-setup-done` — writer: `scripts/review-run.py`, after it ran the setup command of a goal run in round `<n>`. Consumer: the same script, which skips the setup on the second call of that round after `BASELINE OWED:`
-- `reviews/skeptical-r<n>-result.stderr` — writer: the same shell line's `2>` redirect, on the default runner's own command (`review-runner.md`), or the run script's `tee` on a replacement's (`substitution.md`). Consumer: a human or the project lead reading why a check failed; the project lead, which reads a replacement's session id from it
+- `reviews/skeptical-r<n>-result.stderr` — writer: the same shell line's `2>` redirect, on the default runner's own command, or the run script's `tee` on a replacement's (`substitution.md`). Consumer: a human or the project lead reading why a check failed; the project lead, which reads a replacement's session id from it
 - `reviews/<prefix>-r<n>-run.sh` — writer: the project lead, before it runs a replacement (`substitution.md`). Consumer: the pane or the headless shell that runs it
 - `reviews/skeptical-r<n>-result.txt` — writer: the shell redirect on a replacement's own command, in place of the `.json` (`substitution.md`). Consumer: the project lead, which reads the report out of it when the runner wrote no usable report file, and runs the checks the runner supports
 - `reviews/skeptical-r<n>-result.exit` — writer: the same shell line's trailing `echo $? >`, on the default runner's own command and on a replacement's alike. Consumer: the exit check of `scripts/review-run.py` on the default runner, and the project lead's on a replacement, live and on a resume; its absence marks an attempt that never finished (`substitution.md`)
-- `reviews/baseline.md` — a goal run's file; a review run writes none. Writer: the project lead, once per deliverable base, before the goal check (`skeptical-review.md`). Consumer: every IC the delivered window dispatches (`crew:delivered-window`); adjudication, which declines a finding on it
-- `reviews/skeptical-r<n>-reply.md` — writer: the project lead, before it creates any package from that report. Consumer: a resumed session, which reads it to see which findings already have packages (`skeptical-review.md`)
+- `reviews/skeptical-r<n>-reply.md` — writer: the project lead, before it creates any package from that report. Consumer: a resumed session, which reads it to see which findings already have packages
 - `reviews/<round-id>-reply.md` — the same file for a patch round from any other source, with `<round-id>` from `run.rounds`. Writer and consumer as above; the send that closes it is `crew:delivered-window`'s "Send the reply file"
 - `reviews/plan-review-r1.md` — writer: `scripts/plan-review.py run`, transcribing the runner's output (`plan-review.md`'s "Run the review"). Consumer: the project lead's adjudication; `scripts/crew-stats.py` (the review kind `plan review`)
 - `reviews/plan-review-r1-instructions.md` — writer: `scripts/plan-review.py run` (`plan-review.md`'s "Run the review"). Consumer: the runner, on stdin

@@ -39,7 +39,8 @@ every file by its absolute path, and give every agent absolute paths.
 | `review-runner.md` | how to run `review-run.py`, and the rules it enforces | at "Review" |
 | `substitution.md` | a review the principal named another reviewer for | at "Review", when `run.substitutions_requested` names one |
 | `review-output.md` | the shape the reviewer reports in | `review-run.py` injects it whole into the instructions file |
-| `skeptical-review.md` | when the review runs, the ledger, and the resume list | at "Review" and "Adjudicate", and on a resume |
+| `skeptical-review.md` | when the review runs, the ledger of a skeptical round, and the resume entries that only a review run has | at "Review" and "Adjudicate", and on a resume |
+| `<plugin-dir>/skills/delivered-window/references/ledger.md` | the dispositions, the rubric between them, the resume list and the recovery of a round a kill stopped | at "Adjudicate", and on a resume |
 | `record-format.md` | every record file and field | before you create the record |
 | `autonomy-contract.md` | escalation, and who the principal is | before your first question |
 | `crew:delivered-window` and its `pr-watch.md` | the window session: the rounds, the gate, the replies and the merge, and the watcher's poll | at "Hand over to the window" |
@@ -157,8 +158,7 @@ sanitizing" says so.
 ## Review
 
 **A review run runs no local check.** It dispatches no scout, reads no
-`Gates` section and runs no setup command. It writes no `reviews/baseline.md`
-and runs no suite and no gate: tests, types, lint, format or build. This holds
+`Gates` section and runs no setup command. It runs no suite and no gate: tests, types, lint, format or build. This holds
 at the base and at every head, on every round, on a fork too, and no setting
 changes it. It reads no check run and no commit status. CI reports a failed
 check to the author, on the PR.
@@ -321,8 +321,6 @@ It runs as it stands, and it already carries the sentences for a
 - the first cursor starts at the time of `start`, so the PR's history opens no
   round: `pr-watch.md`'s "The first cursor".
 
-`goal-check.md`'s "Mark the PR ready" does not apply, and it says so.
-
 On a review run, a `skeptical` round's reply is the posted review. Every
 skeptical round runs "Review" to "Post the review" of this file, and "Later
 rounds" adds to it.
@@ -378,7 +376,8 @@ fix, push, re-review, approve, so an approval never lands before a fix:
    the fix at launch. The window's "A change request" step 3 puts the
    worktree on its branch. Its ledger names one
    package per group, it takes the gate as the window says, and a resume
-   recovers it through `skeptical-review.md`'s resume entries 1a to 7.
+   recovers it through the resume entries 1a to 7 of `crew:delivered-window`'s
+   `references/ledger.md`.
 4. **Push** to the PR's branch behind the gate, with the command that the
    window's "A change request" step 5 gives for a review run. The window's
    step 10 writes the head to `run.window.own.pushes` first, so the watcher
@@ -428,8 +427,8 @@ the record.
 
 `--resume <record slug>` reads `run.kind`. A run that has handed over runs
 `window-watch.py ensure`, as `<project-lead-dir>/references/resume.md` says
-for a delivered run. `skeptical-review.md`'s "Resume in the delivered
-window" owns the rest. Its entries 1a and 7 hold the review-run case. Entry
+for a delivered run. `ledger.md`'s "Resume in the delivered window", with the entries
+of `skeptical-review.md`'s "Resume in the delivered window", owns the rest. Its entries 1a and 7 hold the review-run case. Entry
 1a says when an accepted line with no package is complete: it carries its
 label and its comment text. It also sends a `skeptical` round with no ask to
 "Report and wait at the gate". Entry 7 sends its reply to "Post the review",

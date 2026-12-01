@@ -47,8 +47,8 @@ In order:
    `skills/project-lead/SKILL.md`'s "Every review in this run is adjudicated
    the same way" owns that map. On a review run, `github-review.md`'s "The
    label rule" does. A question or a notice gets no label. Then
-   `skeptical-review.md`'s "Adjudication is a ledger" owns the rubric that
-   decides and the dispositions. Each ledger line names the label. Write each
+   `ledger.md` owns the rubric that decides and the
+   dispositions. Each ledger line names the label. Write each
    decision in `decisions.md` as well, with `decision`, as `record-format.md`
    says.
 2. **An out-of-scope finding is a proposed new goal.** It is the rubric's
@@ -84,19 +84,15 @@ In order:
    answered.
 7. **Get the branch back**, as "A change request" says.
 8. **Take one group all the way through before you start the next.** Dispatch
-   its IC with `reviews/baseline.md` and its sentence, as `review-runner.md`'s
-   "Reviewer instructions" gives them. Every IC a goal run's window dispatches
-   gets both. A review run writes no baseline, so its IC gets neither the file
-   nor the sentence. On a review run, its brief names `ic-contract.md`'s
+   its IC. On a review run, its brief names `ic-contract.md`'s
    review-run exception to its test-first steps. Its brief
    asks for the whole defect class, as `simple-path.md`'s "Fix rounds" says.
    Run its "Verify before you believe", which greps for the pattern each
    finding named, run its "Fix rounds" where a check fails, then run its
    "Integrate" in full, with the substitution "A change request" names.
-   On a goal run, a package that answers the goal check integrates with
-   `--review-head` like any other, and no second goal check follows it
-   (`goal-check.md`'s "One round"). A review run arms every head
-   (`skeptical-review.md`'s "When the review runs"). One checkout holds
+   On a goal run, a package integrates with no `--review-head`: a goal run
+   arms no review. A review run arms every head, and `/crew:review` owns that.
+   One checkout holds
    one writer, and a group that finishes before the next one starts is a group
    a resume can tell apart. **Then complete every accepted item line
    that names this group's package**, in the reply file: the commit sha, one
@@ -141,18 +137,15 @@ In order:
 **A round where every finding is declined** has no package, no push and no
 new head, so it earns no new review. It still opens a round.
 
-**Adjudicating findings from outside clears no reservation.** Only
-adjudicating the review's own report, the goal check's or a skeptical
-round's, clears the `review_pending` it reserved (`skeptical-review.md`). A
-round that patches something re-points that reservation at the new head,
-which the integration does for you. A round that declines everything moves
-no head, so the reserved review runs on the head it already named.
+**Adjudicating findings from outside clears no reservation on a review
+run.** Only adjudicating the review's own report, a skeptical round's,
+clears the `review_pending` it reserved. A round that patches something
+re-points that reservation at the new head, which the integration does for
+you. A round that declines everything moves no head, so the reserved review
+runs on the head it already named. A goal run has no reservation.
 
-**When a source stops.** On a goal run, the goal check runs once, as
-`goal-check.md` says, and CI is quiet on a green run. A quiet source ends its
+**When a source stops.** CI is quiet on a green run. A quiet source ends its
 rounds. **A source a person drives is never quiet.** Nothing the principal or
 a bot sends ends it: the window stays open.
 
-**After the goal check.** `goal-check.md` owns the one-round rule and what
-you tell the principal. The goal check ends a goal run's reviews, never the
-window.
+

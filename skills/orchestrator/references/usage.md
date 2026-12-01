@@ -203,8 +203,7 @@ the mode and `slots.max` at each change of level. You write neither.
   each implementer above that number to pause: it finishes its current
   package, commits, and waits for the reset. Tell each implementer to defer optional work that starts a
   new process on the plan, until the reset, when the forecast says the limit
-  falls before it. A goal check, a skeptical review round and a push that
-  starts a CI run are such work.
+  falls before it. A push that starts a CI run is such work.
 - At `stopped`: tell each implementer to stop. It commits and starts no new
   step. Dispatch no new subagent.
 - At the reset: `wait` has set the mode to `normal` and restored `slots.max`

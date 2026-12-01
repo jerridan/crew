@@ -42,23 +42,22 @@ one session slot with `window-watch.py claim <record-dir> --session <name>`,
 with a name of your own. Exit 3 means a window session holds the slot: that
 session does the owed work, so say so and end. With the slot, invoke the skill
 `crew:delivered-window` and work as a window session. Which step you enter at
-is decided by one list, and only by it: `skeptical-review.md`'s "Resume in the
-delivered window". It covers every state this window can die in, and each
-entry names the file that owns the work it sends you to. Handle each
+is decided by one list, and only by it: `crew:delivered-window`'s
+`references/ledger.md`, "Resume in the delivered window". It covers every
+state this window can die in, and each entry names the file that owns the work
+it sends you to. Handle each
 obligation that `record-format.md`'s "What a delivered-window round still
 owes" lists, then run `window-watch.py done <record-dir> --session <name>` and
 end. No resumed session stays up for PR events. `window-watch.py status
-<record-dir>` prints `hold: true|false` and `intake: on|off`. `hold: true`
-means the project lead died before its last call: finish the goal check, then
-`goal-check.md`'s "The last call".
+<record-dir>` prints `intake: on|off`.
 
-**Read `run.review_pending` before you recover a package.** A head there
-means a review round is owed or half adjudicated, the goal check on a goal
-run, and its reply file may
-already name packages that `packages[]` does not hold yet — recover blind and
-you create one twice. Which comes first depends on the state, so take
-`skeptical-review.md`'s resume list from the top and do what the first
-matching entry says.
+**A goal run owes no review.** An older record may hold `run.review_pending`,
+`run.unreviewed_heads` or `run.window.hold` from a goal check that no longer
+runs. Read none of them, and write none. A reply file may already name
+packages that `packages[]` does not hold yet — recover blind and you create
+one twice. The list in `ledger.md` says which comes first, so take it from the
+top and do what the first matching entry says. A review run takes
+`/crew:review`'s resume.
 
 **A resume before the sweep re-enters the spec review by `SKILL.md`'s "Have
 the spec reviewed".** That section owns which spec critic report counts, and

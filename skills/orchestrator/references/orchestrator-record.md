@@ -224,7 +224,8 @@ figure. The account-wide plan figures live in `<record-root>/usage.json`, and
 ## The stages
 
 The closed list, in order: `queued`, `spec`, `split`, `build`, `review`, `pr`,
-`merged`, `shipped`, `closed`. The board draws `spec` to `pr` as five marks:
+`merged`, `shipped`, `closed`. A goal run's hand-over writes `pr` and never
+`review`. An older record may hold `review`. The board draws `spec` to `pr` as five marks:
 `●` for a stage passed, `◐` for the current one and `○` for one not reached.
 `queued` shows five `○`. `merged`, `shipped` and `closed` show five `●`.
 

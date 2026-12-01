@@ -181,15 +181,11 @@ absent from every other run. Five headings, in this order:
 - `## Root cause` — one paragraph, with the citation that proves it.
 - `## Ruled out` — one line per rejected hypothesis, each with the evidence
   that rejected it. A later run reads this as precedent (design §6.2), so an
-  empty entry costs the next run a council.
+  empty entry costs the next run those tests.
 - `## Outcome` — `fix`, with one line naming the change to make, or
   `no change`, with the reason. Nothing here names a deliverable: the fix's
   deliverable does not exist when this file is written. `no change` is what
   ends the run at `work-complete`.
-
-A council on competing hypotheses writes its own entry to `decisions.md` as
-usual. `diagnosis.md` names the winner and points there; it holds no second
-copy of the losing arguments.
 
 An `Outcome: no change` needs the adversary review design §9.5 requires:
 `reviews/diagnosis-adversary.md`, the case one `crew:council-advocate` made
@@ -236,8 +232,8 @@ naming convention. Do not mix their contents.
   the counter off disk for itself would give every file in the batch the same
   number. The counter keeps a later dispatch from overwriting an earlier
   finding, and a resumed run reads it off disk because no `state.json` field
-  holds it. These files are the evidence set every advocate in an
-  investigation council is given (`autonomy-contract.md`), and
+  holds it. These files are the evidence set the advocate of an
+  investigation council is given (`council.md`), and
   `diagnosis.md`'s `## Evidence` points at them.
 - **`reviews/`** — raw output from every critic and reviewer, one file per
   review, never overwritten by a later one:
@@ -1193,77 +1189,9 @@ Timestamp: 2026-08-24T14:30:00Z
 
 ### A council entry
 
-A council-route entry carries five more lines (design §6.1). `Prior`,
-`Positions` and `Losing` are what let an audit see the whole council rather
-than its winner.
-
-**A council entry is written twice.** `autonomy-contract.md` has the project
-lead write the question, `Prior` and `Positions` **before** it dispatches,
-which is what proves the routing came first:
-
-```
-python3 <skill-dir>/scripts/crew-record.py <record-dir> decision council "<question>" --pending --line "Prior: <the answer> (<confidence>)" --line "Positions: A. <first>. B. <second>."
-```
-
-That write holds `Answer: pending`, `Confidence: pending` and a `Timestamp:`.
-It holds no `Citation`, `Losing`, `Models` or `Spend`. The adjudication
-completes it, and gives neither `Prior` nor `Positions` again:
-
-```
-python3 <skill-dir>/scripts/crew-record.py <record-dir> decision update "<question>" --answer "<the winner>" --citation "<the evidence>" --confidence <high|medium|low> --line "Losing: <each loser>" --line "Models: <advocates>, <model>. Adjudicated at <model>." --line "Spend: <n> tokens"
-```
-
-- `Prior:` — the project lead's own answer, and the confidence it held that
-  answer at, as `<the answer> (<high | medium | low>)`. Every council entry
-  carries it. An investigation council with no leading hypothesis writes
-  `Prior: none`. Never rewrite it to match the winner: the whole point of the
-  line is that a later pass can compare it with `Answer:`.
-- `Positions:` — every position the project lead framed, in the order they
-  were framed. An adversary council holds two: the prior, and the position the
-  advocate argued against it. Never reorder them once the winner is known. On
-  a three-advocate entry that order is what shows an audit the council did not
-  simply ratify its first option. On an adversary entry the prior sits first
-  by construction, so `Prior:` carries that evidence instead: it says what the
-  project lead held before the advocate reported.
-- `Losing:` — one line per losing position: the best argument it made, and why
-  it lost. On an adversary entry whose prior survived, this line is the
-  project lead's written rebuttal of the adversary's strongest point. A
-  position whose advocate conceded (design §9.5) made no argument, so its line
-  reads `conceded` and carries the citation that contradicted it.
-- `Models:` — the model every advocate ran, as `1 advocate, <model>` or
-  `<n> advocates, <model>`.
-  Every advocate in one council runs the same model (`band-rubric.md`), so
-  this is one value, not one per advocate. Name your own adjudicating model
-  after it.
-- `Spend:` — the advocates' `total_tokens`, summed from their completion
-  notifications; `unmeasured` when a dispatch shape reported none.
-
-The default shape, one adversary against the project lead's prior, after the
-adjudication:
-
-```markdown
-## Where does the retry budget live: the client or the call site?
-Route: council
-Prior: the client owns it (medium)
-Positions: A. the client owns it. B. each call site owns it.
-Answer: A — the client owns it.
-Citation: src/http/client.ts:44 already holds the timeout and the backoff, and CLAUDE.md "HTTP" says one place owns transport policy.
-Losing: B argued call sites vary (src/sync/push.ts:80 retries 5 times). The client's per-request override at src/http/client.ts:61 already covers that, so the variation costs no second owner.
-Confidence: high
-Models: 1 advocate, sonnet. Adjudicated at opus.
-Spend: 14800 tokens
-Timestamp: 2026-08-24T14:32:00Z
-Updated: 2026-08-24T14:51:00Z
-```
-
-A three-advocate council (`autonomy-contract.md` names the two cases that earn
-one) writes the same fields. `Positions` then holds three, `Losing` one line
-per loser, and `Prior` the low-confidence answer that triggered it.
-
-A balanced council is not an entry to finish alone. When the project lead
-cannot pick a winner at medium confidence or better and the question is
-architecture-moving, it escalates (`autonomy-contract.md`), and the entry's
-`Answer` is the principal's.
+`council.md` owns the council entry: its three lines, its two writes and its
+example. The script's line order above holds for it. An old entry also holds
+`Positions:`, `Models:` and `Spend:`, and `crew-stats.py` still reads it.
 
 ## Authority rule
 
@@ -1287,11 +1215,11 @@ Every name this file defines, with what consumes it.
 - `Outcome` values `fix` and `no change` — consumer: design §9.5; this file's `in-flight → work-complete` transition
 - `split.md` — consumer: stage 3 (`crew:split-critic` and the `split.md` format)
 - `state.json` — consumer: stage 4 (project lead loop); stage 5 (recovery, design §10.1)
-- `decisions.md` — consumer: stage 6 (council + routing); Task 11 (copied into the PR body)
+- `decisions.md` — consumer: stage 6 (routing and `council.md`); Task 11 (copied into the PR body)
 - `worktrees.json` — consumer: stage 5 (full path: worktrees, merges, recovery); `simple-path.md`'s "End the run" (the deliverable checkout it removes, design §15.90)
 - `reports/` — consumer: Task 6 (`ic-contract.md` report contract); `simple-path.md` and `full-path.md` "Verify before you believe"; design §7 (the red commit's sha and its failing output)
 - `plans/` — consumer: Task 6 (`ic-contract.md`, "Write your plan first"); Task 7 (`crew:ic`)
-- `evidence/` — writer: the project lead, for each `Explore` subagent's finding. Consumer: `investigation-path.md` Phases 1 to 3; every advocate in an investigation council (design §9.5); `diagnosis.md`'s `## Evidence`
+- `evidence/` — writer: the project lead, for each `Explore` subagent's finding. Consumer: `investigation-path.md` Phases 1 to 3; the advocate of an investigation council (design §9.5); `diagnosis.md`'s `## Evidence`
 - `reviews/` — writer: each review agent, at the path its dispatch names (`review-output.md`); the project lead transcribes a report whose write was denied, and writes the report itself for a substituted step (`substitution.md`). Consumer: stage 3 (`split-critic` output); `simple-path.md`'s "The goal check" (the goal check's report)
 - `charter.md` `Favour:` line — consumer: `full-path.md`'s "Write the split" (split shape)
 - `charter.md` `Instruments:` line — consumer: design §6.4 (what the project lead may dispatch)
@@ -1433,11 +1361,11 @@ Every name this file defines, with what consumes it.
 - `Citation` — consumer: stage 6 (the confidence rule)
 - `Confidence` — consumer: stage 6 (the confidence rule)
 - `Confidence` values `high`, `medium`, `low` — consumer: stage 6
-- `Prior` — consumer: stage 6 (council entries only, design §6.1); a later pass measuring whether the adversary moved the answer
-- `Positions` — consumer: stage 6 (council entries only, design §6.1)
-- `Losing` — consumer: stage 6 (council entries only, design §6.1)
-- `Models` — consumer: stage 6 (council entries only); Task 5 (`band-rubric.md`'s promotion data covers councils, design §15.9)
-- `Spend` — consumer: stage 6 (council entries only)
+- `Prior` — consumer: `council.md`; `crew-stats.py`, which measures whether the adversary moved the answer
+- `Positions` — an old council entry only; `crew-stats.py` reads it
+- `Losing` — consumer: `council.md`, where it holds the rebuttal
+- `Models` — an old council entry only; `crew-stats.py` reads it
+- `Spend` — an old council entry only; `crew-stats.py` reads it
 - `Timestamp` — consumer: a human auditing the record's timeline; stage 6
 - `Updated` — writer: `crew-record.py`'s `decision update`. Consumer: a human auditing the record's timeline
 
@@ -1466,5 +1394,5 @@ Every name this file defines, with what consumes it.
 - `reviews/plan-review-r1-run.sh` — writer: `scripts/plan-review.py run`, and again on a resume rerun. Consumer: the headless shell that runs it
 - `reviews/plan-review-r1-result.txt`, `reviews/plan-review-r1-result.stderr`, `reviews/plan-review-r1-result.exit` — writer: the run script. Consumer: `scripts/plan-review.py`'s exit check, verdict-pair check and token read, and the project lead's quota read; a missing `-result.exit` marks an attempt that never finished (`plan-review.md`'s "Resume in the planning step")
 - `reviews/plan-review-r1-attempt1.md`, `reviews/plan-review-r1-instructions-attempt1.md`, `reviews/plan-review-r1-result-attempt1.txt`, `reviews/plan-review-r1-result-attempt1.stderr`, `reviews/plan-review-r1-result-attempt1.exit` — writer: the project lead, when it retires a dead attempt (`plan-review.md`'s "Resume in the planning step"). Consumer: a human; `scripts/crew-stats.py` counts none of them as a review
-- `evidence/<n>-<slug>.md` — consumer: `investigation-path.md` Phases 1 to 3 (the project lead reads the path, never the reading); an investigation council's spawn prompts
+- `evidence/<n>-<slug>.md` — consumer: `investigation-path.md` Phases 1 to 3 (the project lead reads the path, never the reading); an investigation council's spawn prompt
 - `reviews/diagnosis-adversary.md` — writer: the project lead, copying the case one `crew:council-advocate` returned on the investigation path; an advocate writes no file (`agents/council-advocate.md`). Consumer: design §9.5 (a report ending's only verification evidence, design §7)

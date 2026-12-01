@@ -24,7 +24,8 @@ agent is absolute: its cwd is not yours.
 
 | File | What it owns | When you read it |
 |---|---|---|
-| `autonomy-contract.md` | routing, councils, escalation, spend, and who the principal is | before your first question, not at one |
+| `autonomy-contract.md` | routing, escalation, spend, and who the principal is | before your first question, not at one |
+| `council.md` | the council: when you convene one, its one form, the adjudication and its entry | when a council starts |
 | `crew-step.md` | `crew-step.py`: the command line, the step lines, the evidence and the exit codes of the set-up, the verification of a package, the hand-over and the cleanup | when a path file tells you to run one of its subcommands |
 | `record-format.md` | the record: every file, field and state transition, and how `crew-record.py` writes `state.json` | before you create the record |
 | `band-rubric.md` | the band: the model it buys, and which review steps it skips | at the split, and again before you skip a step |
@@ -297,7 +298,7 @@ already read from the record, which a compaction does not touch.
 | Spec writer | `spec-writer-r<n>` |
 | Spec critic | `spec-critic-r<n>` |
 | Split critic | `split-critic-<deliverable id>-r<n>` |
-| Advocate | `advocate-c<council n>-<position>` |
+| Advocate | `advocate-c<council n>` |
 | Lookup | `lookup-<n>` |
 | IC | `ic-<package id>-r<n>` |
 
@@ -306,9 +307,8 @@ of the same role from sharing a name: the question for a scout, the round for a 
 dispatch for an IC — a fresh IC per fix round is still one package, so its
 round counts from that package's first dispatch, giving `r1`, `r2`, and on.
 A lookup's `<n>` counts every lookup dispatch in this session, `Explore` or
-otherwise. An advocate's id pairs its council number with its position, so a
-second council in the same run — the investigation path can run more than
-one — never collides with the first. The critics' and the ICs' round
+otherwise. An advocate's id carries its council number, so a
+second council in the same run never collides with the first. The critics' and the ICs' round
 numbers are the one exception: reading them from the record, not counting
 in-session, is what lets them keep advancing across the resume described
 above.

@@ -402,9 +402,7 @@ report, and never a second. On a resume, a report on disk is that one round:
 adjudicate it when `decisions.md` holds no `Spec critic r<n>: adjudication`
 entry for its `<n>`, and dispatch no critic.
 
-**This review runs on every spec.** `band-rubric.md` says which later steps a
-band skips, and the spec critic is not one of them: the split has not run yet,
-so no package has a band.
+**This review runs on every spec.**
 
 **A replacement named for this step runs in its place.**
 `references/substitution.md` owns that case. Read it before you dispatch.

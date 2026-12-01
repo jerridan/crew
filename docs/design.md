@@ -382,38 +382,22 @@ principal wants routes to §6.3's sweep or to an escalation.
 `Positions` holds two on such an entry, and the entry shape is otherwise the
 same one `record-format.md` already defines.
 
-**Three assigned advocates stay for two cases.** The first is a choice that is
-both costly to reverse and unclear in the moment: the prior carries low
-confidence, **and** the repo holds nothing analogous. Both conditions, and
-"no precedent" is read strictly — a partial or split precedent is precedent
-held, which keeps the question on one adversary (`autonomy-contract.md`). A
-low-confidence choice that is cheap to reverse is a fix round; a costly choice
-the project lead is confident in gets one adversary. The second is §9.5's
-investigation path, where competing root-cause hypotheses over one body of
-evidence is what assigned positions are for. Beyond those two, a full council
-is not worth its cost (§15.50, §15.64).
+**One form only.** The three-advocate form is cut, the investigation path
+included (§15.173). A hard question with two live answers gets one opposing
+case: the project lead names the second answer in its prior.
 
 A council is adversarial advocacy with one judge, not a poll. Agreement between
 agents from the same base model measures shared priors, not correctness, which is
 why positions are assigned rather than discovered.
 
-**The adversary is on probation.** After ten adversary entries exist across
-the records on one machine, compare each `Prior:` with its `Answer:`. An
-adversary that never moved an answer is not worth its dispatch, and the
-default becomes an inline answer with a citation, leaving only the two
-three-advocate cases above. `crew-stats.py` counts a council entry today but
-reads neither `Prior:` nor the advocate count, so nothing yet trips the
-tenth-entry threshold. T34 in `docs/tickets.md` owns the count and the
-decision.
+**The entry has three lines of its own:** `Prior:`, `Answer:` and `Losing:`,
+the rebuttal (`council.md`). `crew-stats.py` counts the councils and the
+changed answers from this shape and from the old one (§15.173).
 
-**When a council is balanced** — the project lead cannot pick a winner at medium
-confidence or better — **and the question is architecture-moving, the project lead
-escalates.** It does not flag and continue.
-
-This differs from `resolve-ticket`, deliberately. There, one ticket produces one
-PR a human reviews. Here, a wrong architecture-moving call propagates into the
-decomposition and then into every IC in parallel, so it costs the whole run.
-Same machinery, higher threshold, because the blast radius is larger.
+**A council the project lead cannot settle does not escalate.** The project
+lead decides, and lists the choice in the PR body (§15.173). An inline answer
+is a `precedent` entry with the citation for why each alternative is
+implausible.
 
 **Models.** Advocates run **sonnet**. The project lead adjudicates at its own
 model. Advocacy is evidence-gathering and synthesis; the judgment is the
@@ -421,17 +405,14 @@ expensive part, so the capable model goes on the judging, not the gathering.
 
 Two rules on top:
 
-- **Every advocate in one council runs the same model.** Mismatched advocates
-  measure model strength rather than argument strength, and the adjudicator then
-  picks a side for the wrong reason.
 - **Sonnet is the floor.** Haiku produces weak cases, which corrupts the
   adjudication in the same way.
 
-Raise every advocate to opus together when the decision is `deep`-band. Record
-which model a council used, so promotion data covers councils too.
+Raise the advocate to opus when the decision is `deep`-band.
 
-Council spend is logged. Three advocates cost about what a small package costs
-(§15.43, §15.47), which is the cost one adversary is meant to cut.
+Council spend is in the run's cost, which `spend.py` measures. Three advocates
+cost about what a small package costs (§15.43, §15.47), which is the cost one
+adversary cuts.
 
 ### 6.2 Precedent and competing patterns
 
@@ -567,7 +548,7 @@ Triggers are batched into one interruption where possible.
    project lead aborts before doing any work.
 2. A **preference** question that no instruction resolves — including a split
    precedent that does not track age (section 6.2).
-3. A **balanced council** on an architecture-moving question.
+3. Removed by §15.173. The project lead decides a council it cannot settle.
 4. Any action outside an isolated workspace: the main branch, production, or
    credentials.
 5. A package reached the fix-round breaker at the top band.
@@ -900,35 +881,13 @@ found to the record, and reads the paths. The same rule as a review diff
 (§9.2 step 5), for the same reason: the reading must not inflate the judge's
 context.
 
-#### Competing hypotheses go to a council
-
-Phase 3 tells one debugger to hold one hypothesis at a time. Crew has several
-agents and one judge, so it tests the survivors against each other instead.
+#### Competing hypotheses get one test each
 
 When Phase 2 leaves **more than one** hypothesis standing, the project lead
-convenes a council (§6.1) with three assigned advocates — §6.1's cap, and its
-full shape rather than a single adversary. Competing root causes over one body
-of evidence is what assigned positions are for. One surviving hypothesis is
-not a council. The project lead tests it under Phase 3 and moves on.
-
-§6.1 narrows the full council to two cases, and this is its second (§15.64).
-The entry carries `Prior:` like any other council entry; an investigation that
-holds no leading hypothesis writes `Prior: none`.
-
-Three rules on top of §6.1:
-
-- **Every advocate reads the same evidence set.** The project lead names the
-  paths in the spawn prompt. An advocate that gathers its own evidence is
-  arguing about a different bug.
-- **An advocate may concede.** A design council has no true answer, so a
-  losing case is still worth making. A root cause does have one, and an
-  advocate that argues a refuted hypothesis anyway hands the judge a case
-  built on nothing. An advocate that finds its assigned hypothesis
-  contradicted reports that, with the citation that contradicts it.
-- **The winner is a claim until a change proves it.** The adjudication picks
-  the hypothesis to test first. Phase 3 tests it minimally, and a failed test
-  returns to Phase 1 with what the failure taught, never to the runner-up by
-  default.
+tests each one minimally, in order of likelihood. A test that confirms a
+hypothesis ends the order, and a test that refutes one goes on to the next.
+No council runs over competing hypotheses (§15.173). When every test refutes
+its hypothesis, the path returns to Phase 1 with what the failures taught.
 
 #### The diagnosis artifact
 
@@ -938,7 +897,7 @@ with the evidence that ruled it out. `record-format.md` owns the name and the
 fields.
 
 The ruled-out list is the part that pays. A later run on the same symptom
-reads it as precedent (§6.2) and does not re-run the councils this one paid
+reads it as precedent (§6.2) and does not re-run the tests this one paid
 for.
 
 **A diagnosis is verified like any other claim.** §7 forbids a completion
@@ -1235,7 +1194,7 @@ Deliberately different:
 | Subagents throughout | Teammates for ICs, subagents for everything one-shot | Steering and attach |
 | One plan, one branch | Goal → deliverables → packages | A goal too large for one PR |
 | One worker per task | One IC per territory, several packages each | Agent-team guidance; fewer spawns |
-| `systematic-debugging` Phase 3: one debugger forms one hypothesis at a time | More than one surviving hypothesis goes to a three-advocate council over one shared evidence set (section 9.5) | Several agents and one judge; assigned positions beat one agent's prior |
+| `systematic-debugging` Phase 3: one debugger forms one hypothesis at a time | More than one surviving hypothesis gets one minimal test each, in order of likelihood (section 9.5) | One test is cheaper than a council, and a refuted hypothesis costs one test |
 | `systematic-debugging` Phase 4.5: after 3 failed fixes, "discuss with your human partner" | The fix-round breaker at five rounds, then escalation trigger 5 (sections 9.2, 6) | A later stop, reached by a rule instead of a conversation. Rounds 4 and 5 promote a band, which is crew's answer to "question the architecture" |
 | `systematic-debugging` Phase 4 invokes the TDD and verification skills | Section 7 and `ic-contract.md` carry the equivalents | crew never invokes a superpowers skill (section 2) |
 | `systematic-debugging` reads its human partner's wording for signs it is off track | The record: the evidence paths, the ruled-out list, and the council entry (section 9.5) | Nobody is watching a no-prompt run |
@@ -10738,3 +10697,43 @@ Deliberately different:
       second is the return of four lines, with the brief in a file. Leave
       out the forced hop loop.
     - **Unexercised.** No run has used the new investigation path text.
+
+173. **The council keeps one form: one adversary — 2026-12-01,
+    jerridan/crew#208.**
+    The council is rare and cheap: 20 entries in 148 records, 335k tokens in
+    total. Its rules are the cost. Every run read about 160 lines of
+    `autonomy-contract.md` and about 75 lines of `record-format.md` for it, and
+    an entry carried five fields.
+
+    | What ran | Entries | Notes |
+    |---|---|---|
+    | One adversary | 4 | Three changed the answer, each on a data-model or state question. The fourth kept the prior with a refinement. |
+    | Three advocates | 2 | A CSS port strategy and the name of a record state. Neither is hard to reverse. |
+    | Two advocates | 1 | Which ellipsis character a helper appends. That is a preference, and the rules have no two-advocate form. |
+    | No advocate, answered inline | 6 | A precedent decision with a council label. |
+    | Not recorded | 7 | Older records. |
+
+    No run used three advocates for competing root causes on the investigation
+    path.
+    Decision: keep the one-adversary council for a choice that is hard to
+    reverse, and cut the three-advocate form everywhere, the investigation
+    path included.
+    Now `council.md` owns the council, and a run reads it only when a council
+    starts. `autonomy-contract.md` keeps the route and points there. The
+    investigation path tests competing hypotheses one at a time, in order of
+    likelihood, and keeps one adversary on a `no change` diagnosis, where no
+    diff exists and the adversary is the only review. A council the project
+    lead cannot settle does not escalate: the project lead decides and lists
+    the choice in the PR body, and escalation trigger 3 is removed (its number
+    stays, so the other triggers keep theirs). An inline answer is a
+    `precedent` entry. The entry has three lines of its own, `Prior`, `Answer`
+    and `Losing`, the rebuttal. `Models`, `Spend` and the lettered
+    `Positions` are gone. `crew-stats.py` reads the new entry and the old one,
+    and counts a new entry whose answer is not its prior reworded as changed,
+    with no split between in part and overturned. `agents/council-advocate.md`
+    has two shapes, against a prior and against a root cause.
+    - **Risk.** A hard question with two live alternatives gets one opposing
+      case, not two. The project lead can name the second alternative in its
+      prior.
+    - **Unexercised.** Only the seeded test of `crew-stats.py` has run the new
+      entry. No run has written one.

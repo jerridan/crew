@@ -264,6 +264,9 @@ Each reference owns one subject and is canonical for it:
 
 - `autonomy-contract.md` — how a question is routed, when a project lead
   escalates and to whom, and how a run's spend is counted.
+- `council.md` — the council: when a project lead convenes one, its one form
+  with one advocate against the project lead's prior, the adjudication and the
+  entry.
 - `simple-path.md` — the loop for one package: one named IC subagent, one
   branch in this checkout, no merge. It also owns the **light path**, the
   same loop with no spec.

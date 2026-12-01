@@ -113,11 +113,11 @@ OLD_KEPT = council("Q4", "Prior: the client owns it (medium)", "Positions: A. th
 OLD_OVERTURNED = council("Q5", "Prior: a flag (low)", "Positions: A. a flag. B. a column.",
                          "Answer: B - a column.", "Citation: src/d.ts:4", "Losing: A lost.", "Confidence: medium",
                          "Models: 1 advocate, sonnet. Adjudicated at opus.", "Spend: 2,000 tokens")
-OLD_THREE = council("Q6", "Prior: a (low)", "Positions: A. a. B. b. C. c.", "Answer: B - b.",
-                    "Citation: src/e.ts:5", "Losing: A and C lost.", "Confidence: medium",
-                    "Models: 3 advocates, sonnet. Adjudicated at opus.", "Spend: 4,000 tokens")
+OLD_MANY = council("Q6", "Prior: a (low)", "Positions: A. a. B. b.", "Answer: B - b.",
+                    "Citation: src/e.ts:5", "Losing: A lost.", "Confidence: medium",
+                    "Models: 2 advocates, sonnet. Adjudicated at opus.", "Spend: 4,000 tokens")
 seed("new-council-run", {}, decisions=NEW_KEPT + "\n" + NEW_CHANGED + "\n" + NEW_PENDING)
-seed("old-council-run", {}, decisions=OLD_KEPT + "\n" + OLD_OVERTURNED + "\n" + OLD_THREE)
+seed("old-council-run", {}, decisions=OLD_KEPT + "\n" + OLD_OVERTURNED + "\n" + OLD_MANY)
 
 
 def run(args):
@@ -172,7 +172,7 @@ def main():
               new["council_tokens"] == 0 and not any("new-council-run" in x and "spend" in x for x in data["skipped"]))
         check("an old one-advocate entry still counts kept whole and overturned",
               old["adversary"] == {"entries": 2, "whole": 1, "part": 0, "overturned": 1, "changed": 0, "unparsed": 0})
-        check("an old three-advocate entry still counts as a council and is no adversary entry",
+        check("an old entry of two advocates still counts as a council and is no adversary entry",
               old["councils"] == 3 and old["council_tokens"] == 7000)
         t = run([])
         out = t.stdout

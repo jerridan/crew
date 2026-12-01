@@ -1,0 +1,164 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 224,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Name Opus, not Fable, as the project lead's model in the README and the design",
+      "draft": true,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/224"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "e55cf4c2a8f54a22f3f5a3c4e8656d0d15970cd2",
+    "head": "9b0357aa07f04c6a0ef699f6bc8dcea32c302ec6",
+    "started_at": "2026-12-01T16:15:42.136Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Name Opus, not Fable, as the project lead's model in the README and the design\n\n## Summary\n\nThe README now tells a person to start the project lead on Opus, not Fable. The design says the same in its model section and in a new finding. Opus costs less for equal PRs, and a project lead that an orchestrator starts already used Opus.\n\n**Ticket:** [#215](https://github.com/jerridan/crew/issues/215)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §8 and §15. `skills/project-lead/references/writing-standard.md` and `.claude/rules/readme.md` for the prose.\n\n### What changed, by file\n\n- `README.md`: the three launch commands use `--model opus`, and the Models table row for the project lead says use `opus`.\n- `docs/design.md`: §8 now says the project lead runs on Opus 5.5 and why. §15.170 is new and records the 64% A/B and the 68% figure from one machine's records.\n\n### Constraints that applied\n\nNo code change and no version bump: only `README.md` and `docs/` changed. The README holds actions only, with no figures, no reasoning and no section numbers. Prose follows ASD-STE100.\n\n### How this was verified\n\nRead the diff. `grep -i fable README.md` returns nothing. §8 and §15.170 state the same model and the same figures.\n\n### Known gaps\n\nThe A/B of 2026-09-25 ran on a second machine. Its record is not on this machine, so §15.170 holds only the 64% figure that the issue states. Someone must copy the full figures from that record into the finding.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZfPYkySMtrmMjxitEt\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": false,
+      "truncated": false
+    },
+    "injected": [],
+    "changed_files": [
+      {
+        "path": "README.md",
+        "hunks": 2
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "skip",
+    "tier_reason": "Skip rule skip.draft: the pull request is a draft.",
+    "selected_reviewers": [],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "skipped",
+    "coverage": {
+      "reviewers_ran": [],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6135241569,
+      "review_url": "https://github.com/jerridan/crew/pull/224#pullrequestreview-6135241569",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 142790903387
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [],
+    "total_cost_usd": 0,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 51,
+      "gather": 33,
+      "find_verify": 3,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

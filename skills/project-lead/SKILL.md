@@ -114,8 +114,9 @@ Then the record: `<record-root>/<slug>-<4 hex chars>/`, the suffix generated
 once; `record-format.md` says where the root is. A goal that names a ticket id
 starts its slug with that id in lowercase, so the sibling match finds it.
 Write `charter.md`, then `crew-record.py init` with `$CLAUDE_CODE_SESSION_ID`
-— read it, never invent it — and `run set principal` with the `from-name` you
-kept above when the goal arrived by message. A later message from an
+— read it, never invent it — and `--path change` or `--path investigation`
+for the path you picked. Then write `run set principal` with the `from-name`
+you kept above when the goal arrived by message. A later message from an
 orchestrator can change it (`orchestrator-report.md`'s "A new orchestrator
 name").
 
@@ -159,9 +160,9 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Eighteen exist. The orchestrator
+**Each file holds optional `##` sections.** Nineteen exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
-model`, and you act on the other thirteen:
+model`. `scripts/spend.py` reads `Codex price`. You act on the other thirteen:
 
 | Section | What you do with it |
 |---|---|
@@ -183,6 +184,7 @@ model`, and you act on the other thirteen:
 | `Merge` | prose steps that replace part of the orchestrator's merge procedure. `skills/orchestrator/SKILL.md` acts on it |
 | `Concurrency` | machine file only: how many implementers an orchestrator runs at once. `skills/orchestrator/SKILL.md` acts on it |
 | `Implementer model` | machine file only: the model of an implementer. `skills/orchestrator/SKILL.md` acts on it |
+| `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens. `scripts/spend.py` prices the run's Codex tokens with it (`record-format.md`'s `spend.codex`) |
 
 **`Deploy` names the signal that the work is live.** Its lines are:
 

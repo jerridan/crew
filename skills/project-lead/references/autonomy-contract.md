@@ -370,7 +370,9 @@ prices this run's own sessions — yours, your subagents' and the teammates' —
 into `spend.transcript` (`record-format.md`). Nothing else counts the project
 lead's own session or a teammate, and those were 90% of two measured runs
 (design §15.50). `<checkout>` is `run.checkout`, and the script reads it only
-when the run's sessions wrote no transcript.
+when the run's sessions wrote no transcript. The script also splits the cost
+by role and prints the Codex line apart from it (`record-format.md`'s Spend).
+State your own share and the Codex line in the closing report.
 
 **Spend is a report, not a gate.** No figure stops a run, and no trigger
 fires on cost (design §8, §15.76). State the run's spend in the closing

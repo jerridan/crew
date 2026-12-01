@@ -455,8 +455,10 @@ On the word:
    until step 8.
 4. Remove each deliverable's review worktree, as `review-runner.md`'s "Never
    review in the run's own checkout" says.
-5. `<project-lead-dir>/scripts/spend.py --write`, so the figure covers this
-   window.
+5. `<project-lead-dir>/scripts/spend.py --write --results`, so the figure
+   covers this window. `--results` reads the two result counts of each PR
+   (`record-format.md`'s `deliverables[].results`). On exit 1, name the PR in
+   its `FAIL results:` line in the closing message, and go on.
 6. Stop every process the run left listening, as `simple-path.md`'s "End the
    run" says.
 7. Say the run is closed and this session can be. After a `deployed` item,

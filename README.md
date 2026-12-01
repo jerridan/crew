@@ -449,7 +449,7 @@ yarn check-types-strict
    │ CRITICS        reject a bad spec or split     │
    └───────────────────────────────────────────────┘
       │
-      │   each package gets a band:  light / standard / deep
+      │   each package gets a band:  standard / deep
       │
       ├────────────────┬────────────────┐
       ▼                ▼                ▼
@@ -475,7 +475,7 @@ yarn check-types-strict
    └───────────────────────────────────────────────┘
       │                  │
       │ passed           └──▶  a failure goes back to that IC,
-      ▼                        up to five fix rounds
+      ▼                        up to two fix rounds
    ┌───────────────────────────────────────────────┐
    │ PROJECT LEAD   integrate, hand over as a      │
    │                draft PR                       │
@@ -512,7 +512,7 @@ Plan review: off
 ```
 
 The project lead checks every package itself. It runs the acceptance test and
-the suite, and a failure sends the package back, up to five times. Review
+the suite, and a failure sends the package back, up to two times. Review
 comes after the work is handed over: a separate session checks once that
 the diff does what your goal asked, with every constraint you stated, in a
 checkout of its own. It runs no tests, and it leaves bugs to your repo's own
@@ -552,10 +552,9 @@ A review run takes these steps:
 
 ## Models
 
-A package is `light`, `standard` or `deep`. Both `light` and `standard` run on
-`sonnet`; `deep` runs on `opus`. `standard` is the default. An IC that reports
-blocked is re-dispatched one band up. The band picks the model and nothing
-else: every package takes the same steps.
+A package is `standard` or `deep`. `standard` runs on `sonnet` and is the
+default; `deep` runs on `opus`. A package keeps its band. The band picks the
+model and nothing else: every package takes the same steps.
 
 | Agent | Model | Reasoning effort |
 |---|---|---|
@@ -585,7 +584,7 @@ to see every judgment call with its citation.
 ├── charter.md      the goal and its acceptance criterion
 ├── spec.md         the spec
 ├── split.md        packages, interfaces and bands
-├── state.json      package states, band history, spend, escalations
+├── state.json      package states, spend, escalations
 ├── decisions.md    every judgment call, with its citation
 ├── handover.md     what a window session must know that no other file holds
 ├── window/         the watcher's log, its queue of events and its inbox
@@ -613,7 +612,7 @@ To see what runs cost, from a checkout of this repo:
 python3 skills/project-lead/scripts/crew-stats.py
 ```
 
-It prints cost per band, fix rounds, promotions, councils, reviews, the
+It prints cost per band, fix rounds, councils, reviews, the
 plan reviews run and skipped, the review catch rate and the finding labels the reviewers proposed for each
 review kind, over every record.
 

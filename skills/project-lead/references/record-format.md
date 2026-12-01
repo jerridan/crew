@@ -471,7 +471,7 @@ Depends on: <deliverable-id> | nothing
 ### Package <package-id>
 
 Territory: <file-tree region>
-Band: <light | standard | deep>[ — <justification, required for deep>]
+Band: <standard | deep>[ — <justification, required for deep>]
 File set:
 - <path>
 - <path>
@@ -492,7 +492,7 @@ Rules the format carries:
   cannot see its siblings' worktrees, so this block is the only channel between
   packages.
 - **A `deep` band needs a written justification** on the `Band` line (design
-  §8). `light` and `standard` do not.
+  §8). `standard` does not.
 - **Territories set what runs in parallel**, not the deliverable. Territories
   run beside each other; the packages inside one territory run in order, top to
   bottom as listed, in one IC's worktree (design §5). `Depends on` orders the
@@ -554,13 +554,12 @@ Deliverables run sequentially (design §5), so at most one is ever
 | `territory` | the file-tree region this package's IC owns (design §5) |
 | `state` | one of `pending`, `in-flight`, `integrated`, `abandoned`. See State transitions below. |
 | `state_changed_at` | ISO-8601 UTC timestamp of this package's last `state` transition |
-| `band` | one of `light`, `standard`, `deep`. `band-rubric.md` is the authority for what a band means and when to promote one; this field only stores the current value. |
-| `band_history` | a list of `{predicted, actual, cause, at}` entries: one when the band is first predicted, and one more per promotion after that (design §8). `at` is an ISO-8601 UTC timestamp. |
+| `band` | one of `standard`, `deep`. `band-rubric.md` is the authority for what a band means; this field only stores the value, which never changes after the split. A record written before design §15.175 can carry the value `light`, and a `band_history` list; both are valid history, and `crew-stats.py` still reads them. |
 | `file_set` | the package's declared, disjoint file list (design §5 invariant 2). `split-critic` checks disjointness against this field. |
 | `interface_contract` | `{consumes, produces}` with exact signatures (design §5 invariant 3). The only channel between isolated ICs. |
 | `acceptance_criterion` | the executable test, or the checklist the project lead applies itself, that proves the package is done (design §5 invariant 1). Also what makes a respawn idempotent after a crash (design §10.1). |
 | `base` | the sha in this package's worktree when the project lead dispatched it. For a territory's first package that equals the deliverable's `base`; for each package after it, the worktree head when the previous package was accepted. `<base>..HEAD` is what makes a review diff cover this package and not its predecessors in the same worktree (design §15.37a). |
-| `fix_rounds_used` | integer, capped at five (design §9.2). After a crash, design §10.1 respawns an IC from its worktree. Without this persisted, the round count resets and the breaker never fires. |
+| `fix_rounds_used` | integer, capped at two (design §9.2). After a crash, design §10.1 respawns an IC from its worktree. Without this persisted, the round count resets and the breaker never fires. |
 | `nudges_used` | integer, capped at one per dispatch (`full-path.md`'s "The idle nudge"). Counts the current dispatch only, so every re-dispatch of the package resets it to 0. Persisted because a resumed session holds no memory of a nudge it already sent. The simple path leaves it 0: "The idle nudge" is a full-path step. |
 | `ic_name` | the name of the agent assigned to this package. On the full path it cross-references `worktrees.json`, which maps this name to a worktree path; without it, nothing maps a package back to the worktree that must verify it. `simple-path.md`'s "Dispatch the IC" and `full-path.md`'s "Create the branch and the worktrees" write it; `SKILL.md`'s "Every dispatch is named" owns the naming rule itself. |
 | `round` | the `<round-id>` of the round that wrote this package, a key into `run.rounds`. The round holds the source and the reply, so the package holds neither. A change-request package carries this field too, when the message that raised it also raised an accepted finding — `crew:delivered-window`'s "A message that holds a finding" — and not otherwise. Absent on every other package, and that absence is what says the package belongs to no round. |
@@ -655,7 +654,7 @@ either way. The one write protects the record, not the resume.
 
 ### At creation
 
-A new package starts `pending`, with `band_history: []`, `fix_rounds_used: 0`,
+A new package starts `pending`, with `fix_rounds_used: 0`,
 `nudges_used: 0`, `ic_name: null`, and `base: null` until it is dispatched.
 A package written in the delivered window starts with `pushed_at: null` as
 well, and carries a `round` only when a patch round wrote it.
@@ -886,9 +885,6 @@ One run, two packages, in different states:
       "state": "integrated",
       "state_changed_at": "2026-08-24T16:40:00Z",
       "band": "standard",
-      "band_history": [
-        { "predicted": "standard", "actual": "standard", "cause": null, "at": "2026-08-24T14:10:00Z" }
-      ],
       "file_set": ["src/middleware/logging.ts", "src/middleware/logging.test.ts"],
       "interface_contract": {
         "consumes": [],
@@ -909,10 +905,6 @@ One run, two packages, in different states:
       "state": "in-flight",
       "state_changed_at": "2026-08-24T16:05:00Z",
       "band": "deep",
-      "band_history": [
-        { "predicted": "standard", "actual": "standard", "cause": null, "at": "2026-08-24T14:10:00Z" },
-        { "predicted": "standard", "actual": "deep", "cause": "BLOCKED: log level schema is a new interface other packages depend on", "at": "2026-08-24T15:50:00Z" }
-      ],
       "file_set": ["src/config/logging-config.ts"],
       "interface_contract": {
         "consumes": ["export function requestLogger(req: Request): void"],
@@ -929,9 +921,6 @@ One run, two packages, in different states:
   ]
 }
 ```
-
-`logging-config`'s `band_history` shows both cases the table above
-describes: the initial prediction, then a promotion with its cause.
 
 ## `handover.md` and `window/`
 
@@ -1291,8 +1280,7 @@ Every name this file defines, with what consumes it.
 - `territory` — consumer: stage 5 (one IC dispatched per territory, design §5)
 - `state` — consumer: stage 4 (project lead loop); stage 5 (re-planning and recovery, design §10)
 - `state_changed_at` — consumer: a human auditing the record's timeline; stage 6
-- `band` — consumer: Task 5 (`band-rubric.md` defines what each value means and when to promote)
-- `band_history` — consumer: Task 5 (band-rubric.md's promotion-logging rule); stage 5 (promotion on `BLOCKED`/exhausted fix rounds/idle)
+- `band` — consumer: Task 5 (`band-rubric.md` defines what each value means)
 - `file_set` — consumer: Task 7 (`crew:ic` self-review checks its diff against this); stage 3 (`split-critic` disjointness check)
 - `interface_contract` — consumer: stage 3 (`split-critic` type-consistency check); Task 7/Task 8 (IC spawn prompt carries it, design §9.2 step 2)
 - `acceptance_criterion` — consumer: Task 6 (`ic-contract.md`, tells the IC when to stop); `simple-path.md` and `full-path.md` "Verify before you believe" (the project lead runs it)
@@ -1317,7 +1305,6 @@ Every name this file defines, with what consumes it.
 
 **`state.json` band values** (canonical definitions live in Task 5's
 `band-rubric.md`)
-- `light` — consumer: Task 5 (`band-rubric.md`)
 - `standard` — consumer: Task 5 (`band-rubric.md`); this file's worked example
 - `deep` — consumer: Task 5 (`band-rubric.md`); this file's worked example
 
@@ -1338,12 +1325,6 @@ Every name this file defines, with what consumes it.
 - `escalations[].question` — consumer: stage 6; the human answering it
 - `escalations[].asked_at` — consumer: stage 6 (ordering, this file's timestamp rule)
 - `escalations[].answer` — consumer: stage 6 (flips `run_state` back to the state it left, `active` or `delivered`)
-
-**`state.json` `band_history` entry fields**
-- `predicted` — consumer: Task 5 (`band-rubric.md`'s promotion-logging rule); stage 5
-- `actual` — consumer: Task 5 (`band-rubric.md`'s promotion-logging rule); stage 5
-- `cause` — consumer: Task 5 (`band-rubric.md`'s promotion-logging rule); stage 5
-- `at` — consumer: a human auditing the record's timeline; stage 6
 
 **`worktrees.json` fields**
 - `worktree` (path) — consumer: stage 5 (project lead verifies an IC against this path, design §7); `<run.worktree_base>/worktrees/<territory-slug>`

@@ -546,7 +546,8 @@ Triggers are batched into one interruption where possible.
 3. Removed by §15.173. The project lead decides a council it cannot settle.
 4. Any action outside an isolated workspace: the main branch, production, or
    credentials.
-5. A package reached the fix-round breaker at the top band.
+5. Removed by §15.175. After the second fix round, the project lead fixes the
+   package or hands over with the failure named.
 
 Everything else the project lead settles itself and records — unless it judges
 that getting it wrong would take the work off the rails, in which case it asks
@@ -650,7 +651,6 @@ an effort. A band sets a model, and nothing else.
 
 | Band | Model | The package looks like |
 |---|---|---|
-| light | sonnet | Follows an existing repo pattern verbatim; tests already cover the surface |
 | **standard** | **sonnet** | **default** |
 | deep | opus | A new interface others depend on; concurrency, security, migration, or a data-shape change; or the project lead had to *interpret* the acceptance criterion rather than read it off the charter |
 
@@ -658,11 +658,8 @@ Rules:
 
 - The default is `standard`. Choosing `deep` requires a written justification in
   `split.md`.
-- **Promotion:** an IC that reports `BLOCKED`, exhausts its fix rounds, or goes
-  idle without meeting its acceptance test is re-dispatched one band up. No human
-  involvement.
-- Every promotion is logged with predicted band, actual band, and cause. That
-  turns the rubric from a guess into a measurement.
+- A band never changes. No package moves up a band after a failure (§15.175).
+  The package's `band` and `fix_rounds_used` are the measurement.
 - No band and no path skips a review step. `run.steps_skipped` holds the
   skips of older records only (§15.77, §15.174).
 
@@ -679,7 +676,7 @@ A lead's own session runs from no checkout and writes no `state.json`, so
 the two portfolios measured, and nothing else counts it (§15.76).
 
 `skills/project-lead/scripts/crew-stats.py` reads the whole record root and
-prints cost per package by band, fix rounds by band, promotions, councils and
+prints cost per package by band, fix rounds by band, councils and
 their spend, escalations, compactions, review counts and each portfolio's
 lead cost beside its runs'. It imports `spend.py` for the prices, so there is
 one price table. A person runs it; no agent does. It turns this section's
@@ -688,10 +685,9 @@ rubric into a measurement.
 **Nothing stops a run on cost.** The token ceiling this section once required
 is gone (§15.50), and the charter budget that replaced it is gone too
 (§15.76). Spend is measured and reported, never gated: the loops that could
-run away are bounded by the fix-round cap, the nudge cap and one-band
-promotion, and the subscription limit fires before the list price matters.
+run away are bounded by the fix-round cap and the nudge cap, and the subscription limit fires before the list price matters.
 
-One `crew:ic` definition serves all three bands, because a spawn-time `model`
+One `crew:ic` definition serves both bands, because a spawn-time `model`
 overrides the definition's frontmatter (section 12).
 
 **The project lead runs on Opus 5.5 at high effort.** The seat is the run's
@@ -755,9 +751,9 @@ has a diagnosis to build from.
 5. The project lead verifies the worktree itself — no review agent runs over
    a package (section 7, "Verify before you believe" in `simple-path.md` and
    `full-path.md`, design §15.94d).
-6. Fix rounds, five maximum. Rounds 1-3 message the same IC, so it keeps its
-   context. Rounds 4-5 respawn a fresh IC one band up. Then the breaker: fix,
-   park with recorded reasoning, or defer.
+6. Fix rounds, two maximum. Both message the same IC, so it keeps its
+   context. Then the breaker: the project lead fixes the package, or parks it
+   with the failure named and hands over.
 7. Repeat for the IC's next package in its territory.
 
 ### 9.3 Integration
@@ -1181,13 +1177,13 @@ Deliberately different:
 | The spec review gate is the human's | The crew-owned spec critic plus the council are the review | Independence without a stop |
 | `writing-plans` offers an execution choice | The project lead picks the shape itself (section 9.1) | No prompt |
 | `finishing-a-development-branch` presents a 3-option integration menu | Hardcoded to push, open a draft PR, and mark it ready when the skeptical review stops | Not autonomous merging; not a menu either |
-| No cost policy beyond "promote on fix rounds 4-5" | Per-package bands, a rubric, promotion logging, a spend ceiling | Section 8 is a primary motive |
+| No cost policy beyond "promote on fix rounds 4-5" | Per-package bands, a rubric, spend measured from the transcripts | Section 8 is a primary motive |
 | SDD keeps a progress ledger | A record with an assumption trail, per-package state, and resume | Autonomy is only acceptable if auditable |
 | Subagents throughout | Teammates for ICs, subagents for everything one-shot | Steering and attach |
 | One plan, one branch | Goal → deliverables → packages | A goal too large for one PR |
 | One worker per task | One IC per territory, several packages each | Agent-team guidance; fewer spawns |
 | `systematic-debugging` Phase 3: one debugger forms one hypothesis at a time | More than one surviving hypothesis gets one minimal test each, in order of likelihood (section 9.5) | One test is cheaper than a council, and a refuted hypothesis costs one test |
-| `systematic-debugging` Phase 4.5: after 3 failed fixes, "discuss with your human partner" | The fix-round breaker at five rounds, then escalation trigger 5 (sections 9.2, 6) | A later stop, reached by a rule instead of a conversation. Rounds 4 and 5 promote a band, which is crew's answer to "question the architecture" |
+| `systematic-debugging` Phase 4.5: after 3 failed fixes, "discuss with your human partner" | The fix-round breaker at two rounds (sections 9.2, 6, §15.175) | A later stop, reached by a rule instead of a conversation |
 | `systematic-debugging` Phase 4 invokes the TDD and verification skills | Section 7 and `ic-contract.md` carry the equivalents | crew never invokes a superpowers skill (section 2) |
 | `systematic-debugging` reads its human partner's wording for signs it is off track | The record: the evidence paths, the ruled-out list, and the council entry (section 9.5) | Nobody is watching a no-prompt run |
 | Every superpowers workflow ends in a change | An investigation run can end at `diagnosis.md` with no change, as `work-complete` | A diagnosis is a deliverable |
@@ -10760,3 +10756,38 @@ Deliberately different:
       more context. No run has measured it.
     - **Unexercised.** No orchestrator run has used the wider test, and no
       project lead has run without the sizing step.
+
+175. **Two bands, and no promotion, `band_history` or five-round cap —
+    2026-12-01, jerridan/crew#210.**
+    The band rubric had three bands, a promotion rule, a history log and a
+    cap of five fix rounds. Most of it had no use on record.
+
+    | Band | Model | Packages | Packages with a fix round |
+    |---|---|---|---|
+    | light | Sonnet | 57 | 9% |
+    | standard | Sonnet | 288 | 17% |
+    | deep | Opus | 177 | 17% |
+
+    - Promotions: 0 in 536 packages on one machine, and 1 in 625 on a second.
+    - `band_history` held entries in 4 of 148 records, in more than one
+      shape.
+    - No package was abandoned.
+
+    `standard` and `deep` have the same fix rate. That is what correct
+    banding gives: harder work on the stronger model, with the same result.
+    Decision: keep the choice of model per package, Sonnet where it is
+    enough and Opus for complex work, and remove the parts around it.
+    Now `band-rubric.md` names two bands, `standard` and `deep`, and no
+    band changes after the split. `light` bought the same model as
+    `standard`, and the light path that read it went in §15.174. A fix
+    round is capped at two: after the second round, the project lead fixes
+    the package itself or hands over with the failure named. Escalation
+    trigger 5 reads "Removed" and keeps its number, as trigger 3 does. A
+    `capability` block counts as a failure that earns a fix round, and an
+    `environment` block is the project lead's to fix, as before.
+    `crew-record.py` refuses a band other than `standard` or `deep` on
+    `package add` and on `package <id> set band`. `crew-stats.py` still
+    reads `light` and `band_history` in old records, and prints no
+    promotion count. The spec writer, the critics, the reviewers and the
+    council advocate keep their own models.
+    - **Unexercised.** No run has used the two-round cap.

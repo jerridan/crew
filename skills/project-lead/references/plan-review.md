@@ -249,9 +249,9 @@ to `plans/<id>.md`, under the transcription line of "The planning stop".
 Set `nudges_used` to 0 on each package that a start word names. When the start word has gone to every IC,
 write `status: started` ("The record").
 
-**A respawn after the review carries the plan review in its brief.** Three
+**A respawn after the review carries the plan review in its brief.** Two
 causes respawn an IC after the start word: a compaction that
-`run.compactions` names, four finished packages, and fix rounds 4 and 5. The
+`run.compactions` names, and four finished packages. The
 new IC's brief carries the absolute paths of its territory's plans, every
 accepted finding on them, and `Plan stop: off`.
 

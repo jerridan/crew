@@ -12,12 +12,11 @@ this rubric. This file is the only place a model is chosen.
 
 | Band | Model | The package looks like |
 |---|---|---|
-| light | sonnet | Follows an existing repo pattern verbatim. Tests already cover the surface. |
 | **standard** | **sonnet** | **Default.** |
 | deep | opus | A new interface others depend on. A concurrency, security, migration, or data-shape change. Or the project lead had to *interpret* the acceptance criterion rather than read it off the charter. |
 
-`light` and `standard` share a model. Keep them as two bands: `crew-stats.py`
-counts a promotion from a band change, not from a model change.
+A package has one of two bands, and its band never changes. An older record can
+carry the value `light`; read it as `standard`.
 
 ## Haiku runs only an agent whose tools need no approval
 
@@ -38,38 +37,28 @@ and advocate carries `Bash`, `Write`, or `Edit`, and takes
 Answer these from the package's file set and acceptance criterion before you
 assign a band:
 
-- Does an analogous implementation already exist in this repo?
-- Do tests already cover the surface this package touches?
 - Does the package define a new interface that other packages depend on?
 - Is this a concurrency, security, migration, or data-shape change?
 - Did the project lead have to interpret the acceptance criterion, rather than
   read it directly off the charter?
 
-Any "yes" past the first two is a signal toward `deep`.
+Any "yes" is a signal toward `deep`.
 
 ## Rules
 
-- Assign `light` when the first two observable inputs are both yes and every
-  other one is no.
-- Assign `standard` by default — every other case, including a `light`
-  candidate that fails on any one of its two conditions.
+- Assign `standard` by default.
 - Assigning `deep` requires a written justification in `split.md`. An
   unjustified `deep` assignment is a defect.
 - **Size never changes who does the work.** A one-line change is a package
   like any other. It takes a band from the rules above, and an IC does it
   (design §9.1).
-- **Promotion.** Re-dispatch a package one band up, with no human
-  involvement, when its IC reports `BLOCKED` with a `capability` cause,
-  exhausts its fix rounds, or goes idle without meeting its acceptance
-  test (design §8). A `deep` package cannot promote further — at the top
-  band, the fix-round breaker escalates instead (design §6 trigger 5).
-- **An `environment` block never promotes.** A bigger model hits the same
-  denied permission or missing tool. The project lead fixes the
+- **A band never changes.** No package moves up a band after a failure. A
+  failure earns a fix round, and after the second round you fix the package
+  yourself or hand over with the failure named (`simple-path.md`'s "Fix
+  rounds").
+- **An `environment` block is yours to fix.** The project lead fixes the
   environment or performs the blocked action itself — `ic-contract.md`'s
   `BLOCKED` row owns the two causes.
-- Log every prediction and every promotion into `state.json`'s
-  `band_history` (see `record-format.md`'s `band_history` row for its
-  fields). Logging it turns the rubric from a guess into a measurement.
 - **A territory runs at the band of the package it starts on**, and keeps
   that model for every package the same IC carries, whatever those
   packages' own bands say. A `deep` first package therefore puts the whole
@@ -84,14 +73,14 @@ Any "yes" past the first two is a signal toward `deep`.
 **No band skips a review step.** The spec critic is the only review step a
 band could reach, and it runs on every spec.
 
-| Step | `light` | `standard` | `deep` |
-|---|---|---|---|
-| spec critic | runs | runs | runs |
+| Step | `standard` | `deep` |
+|---|---|---|
+| spec critic | runs | runs |
 
 **The spec critic never skips a spec.** The run writes `spec.md` before the
 split, so no package has a band yet when the critic reads it (`SKILL.md`'s
 order). It also earns its cost: it sent a spec back on 9 of 27 reviews across
-the records, and on 1 of the 3 that ran over a `light` package (design §15.77).
+the records (design §15.77).
 No band and no path takes this step away: every change goal gets a spec
 (`SKILL.md`'s "Write the spec").
 
@@ -120,7 +109,7 @@ always given.
 |---|---|---|
 | A read-only lookup (`crew:scout`, `Explore`) | `haiku` | its tools are `Read`, `Glob` and `Grep`, which need no approval (see above) |
 | The brief check: the brief and the whole diff in one file, and the deviations back | `sonnet` | it compares a diff with a brief, and that takes judgment |
-| A subagent item, by the band its work would get | `light` and `standard`: `sonnet`. `deep`: `opus` | the band rules above apply to its work as to a package |
+| A subagent item, by the band its work would get | `standard`: `sonnet`. `deep`: `opus` | the band rules above apply to its work as to a package |
 | A subagent item whose tools are `Read`, `Glob` and `Grep` alone | `haiku` | no tool of it needs approval |
 
 A subagent item with `Bash`, `Write` or `Edit` never gets `haiku`. The

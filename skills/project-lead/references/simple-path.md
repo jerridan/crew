@@ -236,8 +236,7 @@ for the round already used, so a crash respawn never reuses it — so its
 prompt describes what is already committed — `git log --oneline` plus
 `git diff --stat` — and carries the failing output word for word. Write the
 new name to `ic_name` the same way "Dispatch the IC" does, before you
-dispatch. Rounds 4 and 5 promote a band; `band-rubric.md` says what a `deep`
-package does instead.
+dispatch. A round never changes the package's band.
 
 **A fix-round brief, and a patch-round brief, ask for the whole defect
 class.** Tell the IC: before you report, search the whole diff of this
@@ -249,8 +248,8 @@ contract").
 **Every round goes back through "Verify before you believe"** — a fix you did
 not re-run is a claim. Leave only when every check there passes. Increment
 `fix_rounds_used` **before** the round runs, so a crash mid-round leaves the
-count true. Five is the cap: at it, fix the package yourself or park it as
-`abandoned` with your reasoning recorded. At the top band, escalate instead.
+count true. Two is the cap: after the second round, fix the package yourself,
+or park it as `abandoned` and hand over with the failure named.
 
 ## Integrate
 

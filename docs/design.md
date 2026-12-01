@@ -646,7 +646,7 @@ Before "implementing properly", grep for real usage. Unused means remove it.
 
 Model is chosen **per package, after scouting**. Effort cannot be set per
 teammate — a teammate inherits the project lead's effort — so a band never sets
-an effort. A band sets a model, and which review steps run.
+an effort. A band sets a model, and nothing else.
 
 | Band | Model | The package looks like |
 |---|---|---|

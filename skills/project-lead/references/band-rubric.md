@@ -1,7 +1,7 @@
 # Band rubric
 
 This file decides what a package or a council gets for its band: the model
-(design §8, §6.1), and, for a package, which review steps run (design §15.77).
+(design §8, §6.1). No band changes which review steps run (design §15.77).
 
 **A band sets a model, never an effort, and a spawn-time `model` overrides an
 agent's frontmatter.** `reasoning_effort` cannot travel that way — a teammate

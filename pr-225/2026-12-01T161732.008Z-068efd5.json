@@ -1,0 +1,1329 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 225,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Remove crew:researcher",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/225"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "e55cf4c2a8f54a22f3f5a3c4e8656d0d15970cd2",
+    "head": "068efd57f6c5a18ec005741716df12dcb3d1a2f2",
+    "started_at": "2026-12-01T16:17:32.008Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Remove crew:researcher\n\n## Summary\n\nCrew no longer has a research agent. No run ever used it, and the one path that could call it used plain lookups in all three runs on record. An investigation run now gathers its evidence with lookup subagents alone, and the project lead writes each evidence file.\n\n**Ticket:** [jerridan/crew#209](https://github.com/jerridan/crew/issues/209)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.172 (new). `skills/project-lead/references/investigation-path.md` owns the evidence dispatch. `band-rubric.md` owns the model floors. `record-format.md` owns `evidence/` and `run.instruments_used`. `skills/project-lead/SKILL.md` owns the name table.\n\n### What changed, by file\n\n- `agents/researcher.md`: deleted.\n- `skills/project-lead/references/investigation-path.md`: an `Explore` lookup is the only evidence dispatch, and the project lead writes each `evidence/` file.\n- `skills/project-lead/references/band-rubric.md`: deleted \"Researcher model rules\" and the researcher in the Haiku floor list.\n- `skills/project-lead/SKILL.md`: deleted the researcher from the name table and the naming text.\n- `skills/project-lead/references/record-format.md`: the project lead is the only writer of `evidence/` and of `run.instruments_used`.\n- `README.md`: deleted the researcher from Roles and Models.\n- `CLAUDE.md`: agent count is six, and the build state says the investigation path uses `Explore` lookups alone.\n- `docs/tickets.md`: reworded each mention so no file names the role.\n- `docs/design.md`: new finding §15.172 with the decision and the \"If it comes back\" notes.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.137 to 0.1.138.\n\n### Constraints that applied\n\nThe plugin version is bumped in both manifests, and the two values are equal. Prose follows ASD-STE100. The frozen files `docs/implementation-plan.md` and `docs/stage-2-run/` are unedited, and they had no hit. No script names a researcher, so old records stay readable.\n\n### How this was verified\n\nA case-insensitive grep for \"researcher\" over the whole repo, outside `.git`, finds only `docs/design.md`. I read each edited passage after the edit. No script or fixture changed, so no seeded test ran.\n\n### Known gaps\n\nNo run has used the new investigation path text.\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 2
+      },
+      {
+        "path": "agents/researcher.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/tickets.md",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/investigation-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 4
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The change deletes an agent definition and rewrites the instruction files that the project-lead agent runs on (dispatch naming, evidence writer rules, record format), so leftover references or a rule that no longer holds could break runs.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "docs",
+        "convention",
+        "other"
+      ],
+      "hotspots": [
+        "agents/researcher.md (deleted; look for dangling references elsewhere, including scripts, hooks, types and other agents)",
+        "skills/project-lead/references/investigation-path.md (evidence writer rule rewritten)",
+        "skills/project-lead/references/record-format.md (evidence/ and instruments_used writer; old records must stay valid)",
+        "skills/project-lead/SKILL.md (name table and counter rules)",
+        "skills/project-lead/references/band-rubric.md (researcher rules removed)",
+        "CLAUDE.md (agent counts: seven to six, workers six to five)"
+      ],
+      "file_notes": [
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump to 0.1.138"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump to 0.1.138"
+        },
+        {
+          "file": "agents/researcher.md",
+          "note": "agent deleted; check that nothing still dispatches or lists it"
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "agent counts and investigation-path sentence updated; check the counts are right"
+        },
+        {
+          "file": "README.md",
+          "note": "two researcher table rows removed"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new §15.172 recording the removal"
+        },
+        {
+          "file": "docs/tickets.md",
+          "note": "historical tickets reworded to say \"research agent\"; some lines are now long"
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "researcher removed from the name table and compaction text"
+        },
+        {
+          "file": "skills/project-lead/references/band-rubric.md",
+          "note": "researcher model rules section removed"
+        },
+        {
+          "file": "skills/project-lead/references/investigation-path.md",
+          "note": "the project lead now writes every evidence file"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "project lead is the only writer of evidence/ and instruments_used; scripts may still validate the value researcher"
+        }
+      ],
+      "summary": "The change removes the `crew:researcher` agent, which no run ever dispatched. On the investigation path, `Explore` lookups become the only evidence dispatch, and the project lead writes every `evidence/` file. It also removes the researcher rows and rules from the README, the band rubric, the naming table and the record format, adds design §15.172, and bumps the version to 0.1.138."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The change deletes an agent definition and rewrites the instruction files that the project-lead agent runs on (dispatch naming, evidence writer rules, record format), so leftover references or a rule that no longer holds could break runs.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5263,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14467,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014567000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 374,
+              "cacheReadInputTokens": 34600,
+              "cacheCreationInputTokens": 14144,
+              "webSearchRequests": 0,
+              "costUSD": 0.12756800000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 59,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.12902470000000002
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9309,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14469,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014569000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 810,
+              "cacheReadInputTokens": 59946,
+              "cacheCreationInputTokens": 14923,
+              "webSearchRequests": 0,
+              "costUSD": 0.1475972,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 182,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1490541
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 78,
+            "end_line": 78,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The design's §3 role table still lists the removed researcher agent.",
+            "evidence": "| **Researcher** | named agent, new `crew:researcher` | per band | one question |",
+            "suggested_fix": "Delete the row or mark it removed (§15.172).",
+            "explanation": "The living spec still describes an agent that §15.172 removes.",
+            "needs_context": false
+          },
+          {
+            "file": "docs/design.md",
+            "start_line": 592,
+            "end_line": 592,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "§6.4 still says a researcher may dispatch an instrument, but record-format.md now names only the project lead.",
+            "evidence": "**Only the project lead or a researcher may dispatch a listed instrument**,",
+            "suggested_fix": "Change it to \"Only the project lead may dispatch a listed instrument\".",
+            "explanation": "It conflicts with the new single-writer rule for instruments_used.",
+            "needs_context": false
+          },
+          {
+            "file": "docs/design.md",
+            "start_line": 895,
+            "end_line": 899,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "§9 Phase 1 still says the project lead dispatches crew:researcher on the investigation path.",
+            "evidence": "`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists",
+            "suggested_fix": "Say that the project lead dispatches Explore lookups alone, and point to §15.172.",
+            "explanation": "investigation-path.md now makes an Explore lookup the only evidence dispatch.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10675,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14457,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014557,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1151,
+              "cacheReadInputTokens": 76740,
+              "cacheCreationInputTokens": 22669,
+              "webSearchRequests": 0,
+              "costUSD": 0.219752,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 41,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2212077
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 5399,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 36254,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0036354000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 315,
+              "cacheReadInputTokens": 46381,
+              "cacheCreationInputTokens": 46614,
+              "webSearchRequests": 0,
+              "costUSD": 0.1942521,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 111,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.19788750000000002
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1555,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14463,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014563000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 89,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 21419,
+              "webSearchRequests": 0,
+              "costUSD": 0.1737518,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1752081
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4194,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14465,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014565000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 237,
+              "cacheReadInputTokens": 28318,
+              "cacheCreationInputTokens": 22445,
+              "webSearchRequests": 0,
+              "costUSD": 0.0949898,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 34,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0964463
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 78,
+          "end_line": 78,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The design's §3 role table still lists the removed researcher agent.",
+          "evidence": "| **Researcher** | named agent, new `crew:researcher` | per band | one question |",
+          "suggested_fix": "Delete the row or mark it removed (§15.172).",
+          "explanation": "The living spec still describes an agent that §15.172 removes.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| **Researcher** | named agent, new `crew:researcher` | per band | one question |"
+          ],
+          "rationale": "The §3 role table at line 78 still lists the researcher, and the PR removed the agent and only appended §15.172 to design.md. The roles table is a living spec, so it is now stale. design.md is also a historical log, so some mentions are expected, which keeps this minor.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| **Researcher** | named agent, new `crew:researcher` | per band | one question |",
+            "172. **`crew:researcher` is removed — 2026-12-01, jerridan/crew#209.**",
+            "`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists"
+          ],
+          "rationale": "The §3 roles table at line 78 still lists `crew:researcher`, but this change deletes agents/researcher.md and adds §15.172, which records the removal. The change leaves the living role table out of date. The body text at line 897 is also still stale.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| **Researcher** | named agent, new `crew:researcher` | per band | one question |",
+            "172. **`crew:researcher` is removed — 2026-12-01, jerridan/crew#209.**",
+            "`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists"
+          ],
+          "rationale": "The §3 roles table at line 78 still lists `crew:researcher`, but this change deletes agents/researcher.md and adds §15.172, which records the removal. The change leaves the living role table out of date. The body text at line 897 is also still stale.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 592,
+          "end_line": 592,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "§6.4 still says a researcher may dispatch an instrument, but record-format.md now names only the project lead.",
+          "evidence": "**Only the project lead or a researcher may dispatch a listed instrument**,",
+          "suggested_fix": "Change it to \"Only the project lead may dispatch a listed instrument\".",
+          "explanation": "It conflicts with the new single-writer rule for instruments_used.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Only the project lead or a researcher may dispatch a listed instrument**,"
+          ],
+          "rationale": "Section 6.4 of design.md still lets a researcher dispatch instruments. This PR deletes the researcher role and makes the project lead the only writer of `run.instruments_used`. The line is now stale, and the PR's own \"no file names the role\" intent leaves it behind.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Only the project lead or a researcher may dispatch a listed instrument**,"
+          ],
+          "rationale": "Section 6.4 of design.md still lets a researcher dispatch instruments. This PR deletes the researcher role and makes the project lead the only writer of `run.instruments_used`. The line is now stale, and the PR's own \"no file names the role\" intent leaves it behind.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 895,
+          "end_line": 899,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "§9 Phase 1 still says the project lead dispatches crew:researcher on the investigation path.",
+          "evidence": "`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists",
+          "suggested_fix": "Say that the project lead dispatches Explore lookups alone, and point to §15.172.",
+          "explanation": "investigation-path.md now makes an Explore lookup the only evidence dispatch.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "here the project lead dispatches `Explore` subagents and\n`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists\nfor the hop-by-hop question a one-shot scout cannot answer (§3), and this path\nis its first caller."
+          ],
+          "rationale": "§9.5 Phase 1 in design.md still says the project lead dispatches crew:researcher and calls this path its first caller. The change deleted the agent and only appended §15.172, so the live design text is now stale and contradicts it.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "here the project lead dispatches `Explore` subagents and\n`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists\nfor the hop-by-hop question a one-shot scout cannot answer (§3), and this path\nis its first caller."
+          ],
+          "rationale": "§9.5 Phase 1 in design.md still says the project lead dispatches crew:researcher and calls this path its first caller. The change deleted the agent and only appended §15.172, so the live design text is now stale and contradicts it.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "docs/design.md",
+        "start_line": 78,
+        "end_line": 78,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The design's §3 role table still lists the removed researcher agent.",
+        "evidence": "| **Researcher** | named agent, new `crew:researcher` | per band | one question |",
+        "suggested_fix": "Delete the row or mark it removed (§15.172).",
+        "explanation": "The living spec still describes an agent that §15.172 removes.",
+        "needs_context": false,
+        "fingerprint": "e13684ad027cd4e0",
+        "severity": "suggestion",
+        "score": 95,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| **Researcher** | named agent, new `crew:researcher` | per band | one question |",
+            "172. **`crew:researcher` is removed — 2026-12-01, jerridan/crew#209.**",
+            "`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists"
+          ],
+          "rationale": "The §3 roles table at line 78 still lists `crew:researcher`, but this change deletes agents/researcher.md and adds §15.172, which records the removal. The change leaves the living role table out of date. The body text at line 897 is also still stale.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "span_text": "| **Researcher** | named agent, new `crew:researcher` | per band | one question |",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 895,
+        "end_line": 899,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "§9 Phase 1 still says the project lead dispatches crew:researcher on the investigation path.",
+        "evidence": "`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists",
+        "suggested_fix": "Say that the project lead dispatches Explore lookups alone, and point to §15.172.",
+        "explanation": "investigation-path.md now makes an Explore lookup the only evidence dispatch.",
+        "needs_context": false,
+        "fingerprint": "c1dc0b87c388e5e7",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "here the project lead dispatches `Explore` subagents and\n`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists\nfor the hop-by-hop question a one-shot scout cannot answer (§3), and this path\nis its first caller."
+          ],
+          "rationale": "§9.5 Phase 1 in design.md still says the project lead dispatches crew:researcher and calls this path its first caller. The change deleted the agent and only appended §15.172, so the live design text is now stale and contradicts it.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "Phase 1 is scouting with a different question. §9.1's step 2 asks what the repo already does; here the project lead dispatches `Explore` subagents and `crew:researcher` to ask where the value goes wrong. `crew:researcher` exists for the hop-by-hop question a one-shot scout cannot answer (§3), and this path is its first caller.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 592,
+        "end_line": 592,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "§6.4 still says a researcher may dispatch an instrument, but record-format.md now names only the project lead.",
+        "evidence": "**Only the project lead or a researcher may dispatch a listed instrument**,",
+        "suggested_fix": "Change it to \"Only the project lead may dispatch a listed instrument\".",
+        "explanation": "It conflicts with the new single-writer rule for instruments_used.",
+        "needs_context": false,
+        "fingerprint": "6b6ef7fc65479f9d",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Only the project lead or a researcher may dispatch a listed instrument**,"
+          ],
+          "rationale": "Section 6.4 of design.md still lets a researcher dispatch instruments. This PR deletes the researcher role and makes the project lead the only writer of `run.instruments_used`. The line is now stale, and the PR's own \"no file names the role\" intent leaves it behind.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "**Only the project lead or a researcher may dispatch a listed instrument**,",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6135285039,
+      "review_url": "https://github.com/jerridan/crew/pull/225#pullrequestreview-6135285039",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [
+        "e13684ad027cd4e0",
+        "c1dc0b87c388e5e7",
+        "6b6ef7fc65479f9d"
+      ],
+      "check_run": {
+        "id": 142792729128
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7515,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13062,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013162000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 998,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 12575,
+            "webSearchRequests": 0,
+            "costUSD": 0.0604102,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0617264
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1555,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14463,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014563000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 89,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 21419,
+            "webSearchRequests": 0,
+            "costUSD": 0.1737518,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1752081
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5263,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14467,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014567000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 374,
+            "cacheReadInputTokens": 34600,
+            "cacheCreationInputTokens": 14144,
+            "webSearchRequests": 0,
+            "costUSD": 0.12756800000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 59,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12902470000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5399,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 36254,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0036354000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 315,
+            "cacheReadInputTokens": 46381,
+            "cacheCreationInputTokens": 46614,
+            "webSearchRequests": 0,
+            "costUSD": 0.1942521,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 111,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.19788750000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4194,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14465,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014565000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 237,
+            "cacheReadInputTokens": 28318,
+            "cacheCreationInputTokens": 22445,
+            "webSearchRequests": 0,
+            "costUSD": 0.0949898,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 34,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0964463
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 9309,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14469,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014569000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 810,
+            "cacheReadInputTokens": 59946,
+            "cacheCreationInputTokens": 14923,
+            "webSearchRequests": 0,
+            "costUSD": 0.1475972,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 182,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1490541
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10675,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14457,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014557,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1151,
+            "cacheReadInputTokens": 76740,
+            "cacheCreationInputTokens": 22669,
+            "webSearchRequests": 0,
+            "costUSD": 0.219752,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 41,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2212077
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4918,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9599,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009714000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 537,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 13475,
+            "webSearchRequests": 0,
+            "costUSD": 0.05927400000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 223,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.060245400000000005
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6221,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10211,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010331000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 500,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 14087,
+            "webSearchRequests": 0,
+            "costUSD": 0.061352000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 136,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.062385100000000006
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7336,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8018,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008118000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 643,
+            "cacheReadInputTokens": 11894,
+            "cacheCreationInputTokens": 12303,
+            "webSearchRequests": 0,
+            "costUSD": 0.0568394,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 203,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0576512
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10530,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8028,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008128000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1077,
+            "cacheReadInputTokens": 24608,
+            "cacheCreationInputTokens": 13281,
+            "webSearchRequests": 0,
+            "costUSD": 0.1327336,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 411,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1335464
+      }
+    ],
+    "total_cost_usd": 1.3443828999999998,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 47,
+      "gather": 418,
+      "triage": 8543,
+      "find_verify": 31235,
+      "merge": 15
+    },
+    "errors": []
+  }
+}

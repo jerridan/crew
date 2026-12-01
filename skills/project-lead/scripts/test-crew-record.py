@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seeded test of `run append`, `run delete`, `run remove`, the `--if` of
-`run set` and `run append`, and the two-band check of `package add` and
-`package set band` of crew-record.py.
+`run set` and `run append`, the two-band check of `package add` and
+`package set band`, and the `--path` of `init`, of crew-record.py.
 
 usage: python3 skills/project-lead/scripts/test-crew-record.py
 
@@ -137,6 +137,24 @@ try:
     refused("--if with bad JSON", "run", "set", "x", "1", "--if", "park.at=bare words")
     refused("--if with no value", "run", "set", "x", "1", "--if")
     refused("--if on run delete", "run", "delete", "flag", "--if", "gone=null")
+
+    # init --path writes run.path in the write that creates the record.
+    for value in ("change", "investigation"):
+        d = os.path.join(T, "path-" + value)
+        r = subprocess.run([sys.executable, SCRIPT, d, "init", "g", "g-slug", "s1", "--path", value],
+                           capture_output=True, text=True)
+        with open(os.path.join(d, "state.json"), encoding="utf-8") as handle:
+            written = json.load(handle)
+        check("init --path %s writes run.path" % value, r.returncode == 0 and written["run"].get("path") == value)
+        check("init --path %s keeps the session id" % value, written["run"]["session_ids"] == ["s1"])
+    for label, extra in (("another value", ["--path", "other"]), ("no value", ["--path"])):
+        d = os.path.join(T, "path-bad-" + label.replace(" ", "-"))
+        r = subprocess.run([sys.executable, SCRIPT, d, "init", "g", "g-slug", "s1"] + extra,
+                           capture_output=True, text=True)
+        check("init --path with %s: exit 2" % label, r.returncode == 2)
+        check("init --path with %s: a message" % label, bool(r.stderr.strip()))
+        check("init --path with %s: no record" % label, not os.path.exists(d))
+    check("init with no --path writes no path", "path" not in state()["run"])
 
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda n: rec("run", "append", "many", str(n)), range(16)))

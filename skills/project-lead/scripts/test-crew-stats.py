@@ -116,6 +116,11 @@ OLD_OVERTURNED = council("Q5", "Prior: a flag (low)", "Positions: A. a flag. B. 
 OLD_MANY = council("Q6", "Prior: a (low)", "Positions: A. a. B. b.", "Answer: B - b.",
                     "Citation: src/e.ts:5", "Losing: A lost.", "Confidence: medium",
                     "Models: 2 advocates, sonnet. Adjudicated at opus.", "Spend: 4,000 tokens")
+NEW_NONE = council("Q7", "Prior: none", "Answer: a column.", "Citation: src/f.ts:6", "Losing: x.", "Confidence: low")
+NEW_NO_ANSWER = council("Q8", "Prior: a flag (low)", "Citation: src/g.ts:7", "Confidence: low")
+OLD_NO_SPEND = council("Q9", "Prior: a (low)", "Positions: A. a. B. b.", "Answer: A - a.", "Citation: src/h.ts:8",
+                       "Losing: B lost.", "Confidence: low", "Models: 1 advocate, sonnet. Adjudicated at opus.")
+seed("edge-council-run", {}, decisions=NEW_NONE + "\n" + NEW_NO_ANSWER + "\n" + OLD_NO_SPEND)
 seed("new-council-run", {}, decisions=NEW_KEPT + "\n" + NEW_CHANGED + "\n" + NEW_PENDING)
 seed("old-council-run", {}, decisions=OLD_KEPT + "\n" + OLD_OVERTURNED + "\n" + OLD_MANY)
 
@@ -169,7 +174,15 @@ def main():
         check("a three-line entry that keeps the Prior counts as kept whole, one that changes it as changed",
               new["adversary"] == {"entries": 2, "whole": 1, "part": 0, "overturned": 0, "changed": 1, "unparsed": 0})
         check("a three-line entry has no spend and gives no skip line",
-              new["council_tokens"] == 0 and not any("new-council-run" in x and "spend" in x for x in data["skipped"]))
+              new["council_tokens"] == 0 and not [x for x in data["skipped"]
+                                                  if x.startswith("new-council-run:") and not x.startswith("new-council-run: no cost")])
+        edge = recs["edge-council-run"]
+        edge_skips = [x for x in data["skipped"] if x.startswith("edge-council-run:")]
+        check("a three-line entry with Prior: none or no answer is unparsed, with a skip line each, and the old entry is read",
+              edge["adversary"] == {"entries": 3, "whole": 1, "part": 0, "overturned": 0, "changed": 0, "unparsed": 2}
+              and sum("adversary entry" in x and "does not parse" in x for x in edge_skips) == 2)
+        check("an old entry with no Spend line gives a no-spend skip line, a three-line entry none",
+              sum("no council spend" in x for x in edge_skips) == 1 and "Q9" in " ".join(edge_skips))
         check("an old one-advocate entry still counts kept whole and overturned",
               old["adversary"] == {"entries": 2, "whole": 1, "part": 0, "overturned": 1, "changed": 0, "unparsed": 0})
         check("an old entry of two advocates still counts as a council and is no adversary entry",

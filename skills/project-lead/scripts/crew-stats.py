@@ -796,10 +796,10 @@ def read_decisions(record: Path, skips: list) -> tuple[int, int, int, dict]:
             continue
         councils += 1
         title = entry.splitlines()[0].strip()
-        # `Spend:` reads `unmeasured` when the dispatch reported no tokens,
-        # and a council still awaiting adjudication has no `Spend:` line at
-        # all (`record-format.md`). Both leave the token total short, so both
-        # get a skip line.
+        # An old-shape entry has a `Spend:` line. It reads `unmeasured` when
+        # the dispatch reported no tokens, and an old entry still awaiting
+        # adjudication has none. Both leave the token total short, so both
+        # get a skip line. A three-line entry has no `Spend:` line and gets none.
         models = field_text(entry, "Models")
         old_shape = models is not None or field_text(entry, "Positions") is not None
         found = re.search(r"^Spend:[^\d\n]*([\d,]+)\s*tokens", entry, flags=re.M)
@@ -813,7 +813,7 @@ def read_decisions(record: Path, skips: list) -> tuple[int, int, int, dict]:
             outcome = classify_adversary(entry)
         else:
             answer = field_text(entry, "Answer")
-            if field_text(entry, "Prior") is None or answer is None or answer.strip().lower() == "pending":
+            if field_text(entry, "Prior") is None or (answer or "").strip().lower() == "pending":
                 continue
             outcome = classify_three_line(entry)
         adversary["entries"] += 1

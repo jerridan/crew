@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Seeded test of `run append`, `run delete`, `run remove` and the `--if` of
-`run set` and `run append` of crew-record.py.
+"""Seeded test of `run append`, `run delete`, `run remove`, the `--if` of
+`run set` and `run append`, and the two-band check of `package add` and
+`package set band` of crew-record.py.
 
 usage: python3 skills/project-lead/scripts/test-crew-record.py
 
@@ -141,6 +142,16 @@ try:
         list(pool.map(lambda n: rec("run", "append", "many", str(n)), range(16)))
     check("parallel appends lose none", sorted(state()["run"]["many"]) == list(range(16)))
     check("no temp file is left", not [n for n in os.listdir(T) if n.endswith(".tmp")])
+
+    # Two bands: a new package takes `standard` or `deep`, never `light`.
+    refused("package add with the light band", "package", "add", '{"id": "pl", "band": "light"}')
+    check("a refused package add adds no package", not state().get("packages"))
+    check("package add with the standard band", rec("package", "add", '{"id": "ps", "band": "standard"}').returncode == 0)
+    check("package add with the deep band", rec("package", "add", '{"id": "pd", "band": "deep"}').returncode == 0)
+    check("package add with no band", rec("package", "add", '{"id": "pn"}').returncode == 0)
+    refused("package set band light", "package", "ps", "set", "band", '"light"')
+    check("package set band deep", rec("package", "ps", "set", "band", '"deep"').returncode == 0
+          and state()["packages"][0]["band"] == "deep")
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

@@ -127,6 +127,23 @@ seed("new-council-run", {}, decisions=NEW_KEPT + "\n" + NEW_CHANGED + "\n" + NEW
 seed("old-council-run", {}, decisions=OLD_KEPT + "\n" + OLD_OVERTURNED + "\n" + OLD_MANY)
 
 
+# An older record: a `light` package, a package that moved up a band with a
+# `band_history` list, and a two-band package. crew-stats.py still reads all
+# three, and no longer prints a promotion count (design section 15.175).
+d = os.path.join(T, "old-band-run")
+os.makedirs(os.path.join(d, "reviews"))
+with open(os.path.join(d, "state.json"), "w") as f:
+    json.dump({"run": {"run_state": "delivered"}, "packages": [
+        {"id": "a", "band": "light", "band_history": [{"predicted": "light", "actual": "light", "cause": None}],
+         "fix_rounds_used": 1},
+        {"id": "b", "band": "deep", "fix_rounds_used": 2, "band_history": [
+            {"predicted": "standard", "actual": "standard", "cause": None},
+            {"predicted": "standard", "actual": "deep", "cause": "BLOCKED"}]},
+        {"id": "c", "band": "standard"}]}, f)
+with open(os.path.join(d, "charter.md"), "w") as f:
+    f.write("charter\n")
+
+
 def run(args, root=None):
     return subprocess.run([PY, SCRIPT, "--record-root", root or T] + args, capture_output=True, text=True)
 
@@ -221,6 +238,13 @@ def main():
         finally:
             shutil.rmtree(bare, ignore_errors=True)
         check("the text report lists the plan review kind", "plan review" in out)
+        old = recs["old-band-run"]
+        check("an old record keeps its light band", old["by_band"].get("light", {}).get("packages") == 1
+              and old["by_band"].get("deep", {}).get("fix_rounds") == 2 and "unknown" not in old["by_band"])
+        check("an old record's band_history gives no skip", not [x for x in data.get("skips", []) if "old-band-run" in x])
+        check("no promotion count is reported", "promotions" not in old and "promos" not in out
+              and "promotions" not in out)
+        check("the text report has a light row", any(line.startswith("light") for line in out.splitlines()))
     except Exception as e:  # a crash counts as one failed check
         check("crashed: %r" % (e,), False)
     finally:

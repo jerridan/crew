@@ -1,0 +1,1076 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 229,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Keep two bands, and cut the light band, promotion, band_history and the five-round cap",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/229"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "64cfa4be159df0a5b50c1bb8e26562c245e26b5b",
+    "head": "1761a013f0ac59f59db9296d93a3b6d48861984d",
+    "started_at": "2026-12-01T16:44:35.437Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Keep two bands, and cut the light band, promotion, band_history and the five-round cap\n\n## Summary\n\nA package now has one of two bands, `standard` or `deep`. The `light` band, the promotion of a package to a higher band, the band history and the five-round cap on fix rounds are gone. A package gets at most two fix rounds. After the second round, the project lead fixes the package itself or hands over with the failure named. Old records still read in the stats script.\n\n**Ticket:** [#210](https://github.com/jerridan/crew/issues/210)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §8, §9.2, §6 (escalation triggers) and the new §15.175. `band-rubric.md` owns the bands. `simple-path.md` and `full-path.md` own the fix rounds. `record-format.md` owns the package fields.\n\n### What changed, by file\n\n- `skills/project-lead/references/band-rubric.md`: two bands, no promotion, no `band_history`, the dispatch table has no `light`.\n- `skills/project-lead/references/simple-path.md`, `full-path.md`: a cap of two fix rounds, no round that respawns one band up.\n- `skills/project-lead/references/autonomy-contract.md`: trigger 5 reads \"Removed\" and keeps its number; the spend paragraph drops one-band promotion.\n- `skills/project-lead/references/ic-contract.md`: a `capability` block earns a fix round and never a new band.\n- `skills/project-lead/references/record-format.md`: `band` takes `standard` or `deep`; `band_history` is gone from the fields, the example and the consumer list; `fix_rounds_used` caps at two.\n- `skills/project-lead/references/plan-review.md`: two causes respawn an IC after the start word.\n- `skills/project-lead/scripts/crew-record.py`: `package add` and `package <id> set band` refuse a band other than `standard` or `deep`.\n- `skills/project-lead/scripts/crew-stats.py`: no promotion count; `light` and `band_history` in old records still read.\n- `skills/project-lead/scripts/test-crew-record.py`, `test-crew-stats.py`: seeded checks for both, written first.\n- `README.md`, `CLAUDE.md`, `docs/design.md`, `docs/tickets.md`: the current design states two bands; design §15.175 records the decision and the evidence.\n- `.claude-plugin/plugin.json`, `marketplace.json`: version 0.1.141.\n\n### Constraints that applied\n\nBoth manifests carry the same version. A rule lives in one file: the cap of two is in the path files and the band rule is in `band-rubric.md`. Prose follows ASD-STE100. `docs/implementation-plan.md` and `docs/stage-2-run/` are not edited. The `Rounds:` cap of a review run's assist path is a separate setting and is not changed.\n\n### How this was verified\n\nRan `test-crew-record.py` (103 of 103), `test-crew-stats.py` (39 of 39), `test-crew-step.py` (268 of 268), `test-spend.py` (5 of 5), `hooks/test-session-end.sh` and `hooks/test-session-start.sh` (all checks passed). The new checks failed before the script change. A grep over the repo, with §15 and the frozen files excepted, finds no third, fourth or fifth fix round.\n\n### Known gaps\n\nNo run has used the two-round cap. Old build tickets in `docs/tickets.md` still describe the removed rules as the history of their time.\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 2
+      },
+      {
+        "path": "README.md",
+        "hunks": 6
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 8
+      },
+      {
+        "path": "docs/tickets.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes script logic (band validation in crew-record.py, removal of promotion stats in crew-stats.py) and rewrites the agent-facing workflow rules (fix-round cap 5→2, no promotion, escalation trigger removed).",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "convention",
+        "docs",
+        "test",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-record.py: check_band and its calls in package add / package set (rest[2] indexing, json.loads before check)",
+        "skills/project-lead/scripts/crew-stats.py: removal of promotions from per_band, the Runs table, band table and totals; column/header alignment",
+        "skills/project-lead/references/full-path.md: fix-round rules rewritten, respawn-at-higher-band removed; leftover references to rounds 4/5 or promotion",
+        "skills/project-lead/references/plan-review.md: respawn causes list reduced",
+        "skills/project-lead/references/record-format.md: band_history removed from schema and example, fix_rounds_used cap",
+        "skills/project-lead/scripts/test-crew-stats.py and test-crew-record.py: new checks correctness"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "new band validation: standard/deep only on package add and package set band; `light` now refused"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "promotion counting and columns removed; light and band_history still read from old records"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "new tests for band check"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "new old-record fixture and checks that promotions are gone"
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "fix-round cap 2, no respawn one band up, no top-band escalation"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "fix-round cap 2"
+        },
+        {
+          "file": "skills/project-lead/references/band-rubric.md",
+          "note": "light band and promotion rules removed"
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "escalation trigger 5 removed"
+        },
+        {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "note": "BLOCKED row semantics changed"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "schema: band_history removed, fix_rounds cap 2, example updated"
+        },
+        {
+          "file": "skills/project-lead/references/plan-review.md",
+          "note": "respawn causes updated"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new §15.175 and edits to match"
+        },
+        {
+          "file": "docs/tickets.md",
+          "note": "title annotation"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        },
+        {
+          "file": "README.md",
+          "note": "docs updated for two bands and two fix rounds"
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "docs table updates"
+        }
+      ],
+      "summary": "Removes the `light` band, band promotion, `band_history` and the five-round fix cap. Bands are now `standard` and `deep`, the cap is two fix rounds, and escalation trigger 5 is dropped. crew-record.py now rejects other bands, crew-stats.py no longer reports promotions, and the docs and tests are updated to match. The version goes from 0.1.140 to 0.1.141."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes script logic (band validation in crew-record.py, removal of promotion stats in crew-stats.py) and rewrites the agent-facing workflow rules (fix-round cap 5→2, no promotion, escalation trigger removed).",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5843,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 24793,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0024908,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 510,
+              "cacheReadInputTokens": 37675,
+              "cacheCreationInputTokens": 33455,
+              "webSearchRequests": 0,
+              "costUSD": 0.285391,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 152,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2878818
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 22086,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 24793,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0024893000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 2131,
+              "cacheReadInputTokens": 242588,
+              "cacheCreationInputTokens": 40479,
+              "webSearchRequests": 0,
+              "costUSD": 0.41502559999999994,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 567,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.41751489999999997
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9520,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 24799,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0024914,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 848,
+              "cacheReadInputTokens": 72864,
+              "cacheCreationInputTokens": 32733,
+              "webSearchRequests": 0,
+              "costUSD": 0.29342080000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 132,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2959122
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 9340,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 53315,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0053445,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 839,
+              "cacheReadInputTokens": 130520,
+              "cacheCreationInputTokens": 61415,
+              "webSearchRequests": 0,
+              "costUSD": 0.267114,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 442,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2724585
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1645,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 24787,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0024917000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 65,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 31745,
+              "webSearchRequests": 0,
+              "costUSD": 0.25587980000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.25837150000000003
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/test-crew-stats.py",
+            "start_line": 241,
+            "end_line": 247,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new old-record checks bundle several behaviours, and the light-row check matches any line that starts with 'light'.",
+            "evidence": "check(\"the text report has a light row\", any(line.startswith(\"light\") for line in out.splitlines()))",
+            "suggested_fix": "Match the band table row by its columns, and split the promotion check into one check for the JSON field and one for the text columns.",
+            "explanation": "The check can pass on an unrelated line. The 'no promotion count' check also joins three assertions, so a failure does not say which one broke.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8740,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 24791,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0024886,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 676,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 32528,
+              "webSearchRequests": 0,
+              "costUSD": 0.1371819,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 375,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1396705
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "start_line": 241,
+          "end_line": 247,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new old-record checks bundle several behaviours, and the light-row check matches any line that starts with 'light'.",
+          "evidence": "check(\"the text report has a light row\", any(line.startswith(\"light\") for line in out.splitlines()))",
+          "suggested_fix": "Match the band table row by its columns, and split the promotion check into one check for the JSON field and one for the text columns.",
+          "explanation": "The check can pass on an unrelated line. The 'no promotion count' check also joins three assertions, so a failure does not say which one broke.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check(\"the text report has a light row\", any(line.startswith(\"light\") for line in out.splitlines()))",
+            "check(\"no promotion count is reported\", \"promotions\" not in old and \"promos\" not in out\n              and \"promotions\" not in out)"
+          ],
+          "rationale": "The light-row check does match any line starting with \"light\", and the promotion check joins three assertions, two of which test the same string. The risk is small, though. Only the old-band-run record has a light band, so a false pass is unlikely.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check(\"the text report has a light row\", any(line.startswith(\"light\") for line in out.splitlines()))",
+            "check(\"no promotion count is reported\", \"promotions\" not in old and \"promos\" not in out\n              and \"promotions\" not in out)",
+            "BANDS = [\"light\", \"standard\", \"deep\"]"
+          ],
+          "rationale": "The claim is true: the light-row check only tests the start of a line, and the promotion check joins three conditions. But \"light\" appears in crew-stats.py only as a band name, so the check is narrow enough in practice, and the bundling only makes a failure harder to diagnose. It does not give a wrong result.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check(\"the text report has a light row\", any(line.startswith(\"light\") for line in out.splitlines()))",
+            "check(\"no promotion count is reported\", \"promotions\" not in old and \"promos\" not in out\n              and \"promotions\" not in out)",
+            "BANDS = [\"light\", \"standard\", \"deep\"]"
+          ],
+          "rationale": "The claim is true: the light-row check only tests the start of a line, and the promotion check joins three conditions. But \"light\" appears in crew-stats.py only as a band name, so the check is narrow enough in practice, and the bundling only makes a failure harder to diagnose. It does not give a wrong result.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6135754600,
+      "review_url": "https://github.com/jerridan/crew/pull/229#pullrequestreview-6135754600",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 142812361621
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8843,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 23008,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023113,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1309,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 22521,
+            "webSearchRequests": 0,
+            "costUSD": 0.1033042,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1056155
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1645,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24787,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024917000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 65,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 31745,
+            "webSearchRequests": 0,
+            "costUSD": 0.25587980000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.25837150000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5843,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24793,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024908,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 510,
+            "cacheReadInputTokens": 37675,
+            "cacheCreationInputTokens": 33455,
+            "webSearchRequests": 0,
+            "costUSD": 0.285391,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 152,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2878818
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9520,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24799,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024914,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 848,
+            "cacheReadInputTokens": 72864,
+            "cacheCreationInputTokens": 32733,
+            "webSearchRequests": 0,
+            "costUSD": 0.29342080000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 132,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2959122
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9340,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 53315,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0053445,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 839,
+            "cacheReadInputTokens": 130520,
+            "cacheCreationInputTokens": 61415,
+            "webSearchRequests": 0,
+            "costUSD": 0.267114,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 442,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2724585
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8740,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24791,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024886,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 676,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 32528,
+            "webSearchRequests": 0,
+            "costUSD": 0.1371819,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 375,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1396705
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3900,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11855,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001199,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 489,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 11364,
+            "webSearchRequests": 0,
+            "costUSD": 0.050786700000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 133,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0519857
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 22086,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24793,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024893000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 2131,
+            "cacheReadInputTokens": 242588,
+            "cacheCreationInputTokens": 40479,
+            "webSearchRequests": 0,
+            "costUSD": 0.41502559999999994,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 567,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.41751489999999997
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7330,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11865,
+            "outputTokens": 194,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012835000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 170,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 759,
+            "cacheReadInputTokens": 20104,
+            "cacheCreationInputTokens": 11756,
+            "webSearchRequests": 0,
+            "costUSD": 0.1132648,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 233,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11454830000000002
+      }
+    ],
+    "total_cost_usd": 1.9439589000000002,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 39,
+      "gather": 822,
+      "triage": 9564,
+      "find_verify": 24411,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

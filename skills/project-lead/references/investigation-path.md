@@ -98,24 +98,19 @@ it does not reach Phase 3.
 
 ## Phase 3. Hypothesis
 
-**One surviving hypothesis is not a council.** Test it minimally yourself, or
-with one read-only lookup dispatch, named the same way, and go on to the
-diagnosis.
+**Test one hypothesis minimally.** Do it yourself, or with one read-only
+lookup dispatch, named the same way. When the test confirms the hypothesis, go
+on to the diagnosis.
 
-**More than one goes to a three-advocate council.** This is one of the two
-cases that earn a full council; `autonomy-contract.md` owns the council, its
-three investigation rules, and the entry you write before you dispatch.
-Name the same evidence paths in every advocate's prompt, and send every
-dispatch in one message.
+**Several hypotheses get one minimal test each, in order of likelihood.**
+Start with the one the evidence supports best. A test that confirms a
+hypothesis ends the order. A test that refutes one goes on to the next. No
+council runs over competing hypotheses.
 
-**Copy the entry from `record-format.md`'s council template**, field for
-field, the same four lines Ending two below names. Here `Models:` reads
-`<n> advocates, <model>`.
-
-**Return to Phase 1 twice at most.** A failed minimal test sends you back
-there — that is the third of `autonomy-contract.md`'s three rules. On a third
-return, escalate instead: the trigger list is a floor, and an investigation
-that will not converge in three passes is spending the run on one symptom.
+**Return to Phase 1 when every test refutes its hypothesis.** Take with you
+what the failures taught. Return at most twice. On a third return, escalate
+instead: the trigger list is a floor, and an investigation that will not
+converge in three passes is spending the run on one symptom.
 
 ## The diagnosis
 
@@ -125,8 +120,8 @@ order. That file owns every field. Two of them decide what happens next:
 `## Outcome` picks the ending below.
 
 `## Ruled out` is the part that pays. A later run on the same symptom reads it
-as precedent (design §6.2) and skips the council this one paid for. An empty
-list costs that run a council.
+as precedent (design §6.2) and skips the tests this one paid for. An empty
+list costs that run those tests.
 
 ## Ending one: `Outcome: fix`
 
@@ -173,21 +168,12 @@ when the diagnosis says there is no change to make in this repo, and
 
 **Verify the diagnosis before you end on it.** A report ending produces no
 diff, so no reviewer can run over it, and your own artifact would otherwise be
-its own evidence (design §7). Write the council entry first, then dispatch one
-`crew:council-advocate`, named for this council's number as `SKILL.md`'s
+its own evidence (design §7). `council.md` owns the council. Write its entry
+first, then dispatch one `crew:council-advocate`, named for this council's number as `SKILL.md`'s
 "Every dispatch is named" says, at `band-rubric.md`'s council model. Give it
 your root cause as the position to argue against, and the same evidence
-paths.
-
-**This is a one-advocate council, and its entry is the default shape**
-`record-format.md` shows. Take that template field for field, and four lines
-must match it exactly: `Positions:` letters each position (`A. … B. …`),
-`Answer:` opens with the winning letter and a dash, `Models:` reads `1
-advocate, <model>`, and `Spend:` ends in the word `tokens`. Design §6.1 counts
-ten adversary entries before it decides whether the adversary earns its
-dispatch. `crew-stats.py` finds the entry by the last two lines and reads the
-outcome from the first two, so an entry that paraphrases any of the four
-counts as nothing.
+paths. The entry is the one `council.md` shows, and `Prior:` holds your root
+cause.
 
 **You save its case yourself**, to `reviews/diagnosis-adversary.md`. An
 advocate writes nothing outside its report (`agents/council-advocate.md`), so

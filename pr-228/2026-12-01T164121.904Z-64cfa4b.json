@@ -1,0 +1,1059 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 228,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Delete the light path and widen the subagent item test",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/228"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "9c3323f5c14d5540c7069a2c169b2493d6dc0099",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-228/2026-12-01T163741.722Z-9c3323f.json",
+      "open": [
+        "c7acf6af242ed6f9"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "e6d9f988591df0a0532d2dab32cdfb08217a6cc5",
+    "head": "64cfa4be159df0a5b50c1bb8e26562c245e26b5b",
+    "started_at": "2026-12-01T16:41:21.904Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Delete the light path and widen the subagent item test\n\n## Summary\n\nA project lead now writes a spec for every change goal. It no longer has a shortcut path that skipped the spec, the spec critic and the plan review for small work. Small, plain work goes to another tool instead: the orchestrator gives it to one subagent, or the person uses a one-off session. The test for that subagent work is wider. The size of the change no longer decides it. The ticket must state the whole outcome, and the work must need no design choice and no open preference.\n\n**Ticket:** https://github.com/jerridan/crew/issues/206\n**Type:** Refactor\n\nCloses jerridan/crew#206\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §9.1 (choosing the shape), §5 (shared files), §8 (bands), and the new finding §15.174.\n- `skills/project-lead/SKILL.md` owns the rule that every change goal gets a spec (\"Write the spec\").\n- `skills/orchestrator/references/subagent-items.md` owns the subagent item test and the `larger` escape.\n- `skills/project-lead/references/record-format.md` owns `run.steps_skipped`, which is now history only.\n- `skills/project-lead/references/resume.md` owns the resume of an older run that has no `spec.md`.\n\n### What changed, by file\n\n- `skills/project-lead/SKILL.md`: \"Size the work\" is gone. \"Write the spec\" opens with \"Every change goal gets a spec\". The description, the reference table and \"Choose the shape\" no longer name a light path.\n- `skills/project-lead/references/simple-path.md`: \"The light path\" section is gone, with the one-shared-file rule and the promotion in place. The `charter.md` PR-body exception is gone.\n- `skills/project-lead/references/band-rubric.md`: \"What the light path skips\" is gone. No band and no path skips a review step.\n- `skills/project-lead/references/plan-review.md`: the light-path skip and its promotion cases are gone.\n- `skills/project-lead/references/record-format.md`: `steps_skipped` is history only, with no writer. The shared-file exception is gone. The `plan_review` row no longer names the light path.\n- `skills/project-lead/references/resume.md`: new rule. An older run that has a dispatched package and no `spec.md` finishes with no spec, and its PR body holds `charter.md` in place of the spec.\n- `skills/project-lead/references/ic-contract.md`: an IC never edits a shared file. The permission for a shared file in its file set is gone.\n- `skills/project-lead/references/full-path.md`, `crew-step.md`, `orchestrator-report.md`, `park.md`, `agents/scout.md`: the light-path and sizing mentions are gone.\n- `skills/orchestrator/references/subagent-items.md`: new four-condition test with a ten-row example table. Work that needs a judgment on how to reach the outcome has a design choice. \"The one-line fix\" is now \"Before the ready line\", for every subagent that changes a repo. The brief check sends a diff that makes a choice the ticket leaves open to \"Larger than it looked\".\n- `skills/orchestrator/SKILL.md`: the description says \"an item whose ticket states the whole outcome\" in place of \"a small item\".\n- `skills/project-lead/scripts/crew-stats.py`: every `steps_skipped` step name is retired. The table prints a row only for a step that a record skipped. Old records still parse.\n- `skills/project-lead/scripts/test-crew-stats.py`: an older record with `spec-critic` and `plan-review` skips counts both, and a root with no skip prints no zero row.\n- `skills/project-lead/scripts/test-crew-step.py`: case b7 is named for what it tests, a rerun of `branch` with territories.\n- `README.md`: the path table has no light row and says which work to give a project lead. The orchestrator, Models and Roles text no longer say \"small item\".\n- `CLAUDE.md`: build state and authority list updated. The project lead now has three paths.\n- `docs/tickets.md`: the done tickets T51 and T53 are marked removed. Each light-path mention in a done ticket is now \"no-spec path\". The open ticket T71 no longer names it.\n- `docs/design.md`: the main sections changed as above, and finding §15.174 is new.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.139 to 0.1.140.\n\n### Constraints that applied\n\n- A rule lives in one file. The spec rule is in `SKILL.md`, the subagent test is in `subagent-items.md`, and the history meaning of `steps_skipped` is in `record-format.md`. Other files point at these files.\n- Version bump in both manifests, with equal values.\n- The frozen files `docs/implementation-plan.md` and `docs/stage-2-run/` are not edited.\n- The `light` band, band promotion and the goal check stay. #210 and #211 own them.\n- ASD-STE100 prose. Test first for the script change.\n\n### How this was verified\n\n- `test-crew-stats.py`: the new check failed before the script change (34 of 35), then 35 of 35 passed.\n- `test-crew-step.py`: 268 of 268. `test-crew-record.py`: 92 of 92. `test-plan-review.py`: 45 of 45.\n- A search of every tracked file except `docs/design.md` for `light[-\\s]+path`, `size\\s+the\\s+work`, `sizes\\s+the\\s+work`, `promoted\\s+light`, `one\\s+shared\\s+file\\s+the` and `light,\\s+full`, across line breaks, gives no hit.\n- No script reads `spec.md` except `plan-review.py`, and it reads the file only when it exists. `crew-step.py hand-over` takes the body from `--body`, and its seeded tests run with no `spec.md`. So a record with no `spec.md` causes no failure.\n\n### Known gaps\n\n- No orchestrator run has used the wider subagent item test, and no project lead has run without the sizing step.\n- The orchestrator's brief check of a larger diff costs more context. No run has measured it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZfPYkySMtrmMjxitEt\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 3
+      },
+      {
+        "path": "README.md",
+        "hunks": 7
+      },
+      {
+        "path": "agents/scout.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 7
+      },
+      {
+        "path": "docs/tickets.md",
+        "hunks": 13
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/subagent-items.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/park.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The change removes the light path and changes behavior defined in instruction files that agents execute, the orchestrator's subagent-item test, and the logic of crew-stats.py, plus related tests.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "docs",
+        "test",
+        "convention",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-stats.py (RETIRED_STEPS = set(SKIPPABLE_STEPS) and the row filter in report())",
+        "skills/orchestrator/references/subagent-items.md (widened four-part test and \"Before the ready line\")",
+        "skills/project-lead/SKILL.md (removed \"Size the work\"; dangling references to it)",
+        "skills/project-lead/references/resume.md (new rule for old records with no spec.md)",
+        "skills/project-lead/references/ic-contract.md (shared-file rule loosened/tightened; the IC no longer has permission to edit a shared file its file set names)",
+        "skills/project-lead/references/simple-path.md (removed light path; check remaining cross-references)",
+        "skills/project-lead/references/record-format.md (steps_skipped now history only)",
+        "skills/project-lead/scripts/test-crew-stats.py and test-crew-step.py (updated fixtures)"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "RETIRED_STEPS now covers all four steps, so the skipped-steps table prints a row only for steps that old records skipped. Check the row filter still works."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "Fixtures renamed from light-run to old-skip-run. Adds a bare-root test for no zero rows. Adds a root parameter to run()."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "Renames and reword of the promotion test. The behavior under test is unchanged."
+        },
+        {
+          "file": "skills/orchestrator/references/subagent-items.md",
+          "note": "Behavioral change: the subagent-item test is wider, and the one-line-fix rules become general pre-ready-line rules."
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Removes the sizing step and the light-path routing. Adds a spec-for-every-change rule."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Removes the light path section and its mentions in the plan-review conditions."
+        },
+        {
+          "file": "skills/project-lead/references/resume.md",
+          "note": "New rule: a record with a package and no spec.md finishes without a spec."
+        },
+        {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "note": "Shared-file rule rewritten. The carve-out for a shared file named in the file set is removed."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "steps_skipped redefined as history only. The shared-file exception for the light path is removed."
+        },
+        {
+          "file": "skills/project-lead/references/band-rubric.md",
+          "note": "Removes the light-path skip section."
+        },
+        {
+          "file": "skills/project-lead/references/plan-review.md",
+          "note": "Removes the light-path text and the promotion handling."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds §15.174 and edits the sections that mentioned the light path."
+        },
+        {
+          "file": "docs/tickets.md",
+          "note": "Reword of historical tickets to say no-spec path."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Build-state text updated. Note that it now says 'all three' paths."
+        },
+        {
+          "file": "README.md",
+          "note": "User docs updated for the removal of the light path and the wider subagent item."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.140."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.140."
+        },
+        {
+          "file": "agents/scout.md",
+          "note": "Description text only."
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "Description text only."
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "Example reworded."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Removes the promoted-run sentence."
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "Removes the light path row from the stage-call table."
+        },
+        {
+          "file": "skills/project-lead/references/park.md",
+          "note": "Removes 'light' from the list of paths."
+        }
+      ],
+      "summary": "The change removes the project lead's light path (no spec, no spec critic, no plan review) and its \\\"Size the work\\\" step. The project lead now writes a spec for every change goal. It widens the orchestrator's subagent-item test, so an item passes on whether its ticket states the whole outcome and needs no design choice, not on diff size. crew-stats.py now treats every skipped-step name as retired, and a resume rule is added for old records that have no spec. Docs, tests and version manifests are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The change removes the light path and changes behavior defined in instruction files that agents execute, the orchestrator's subagent-item test, and the logic of crew-stats.py, plus related tests.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 972,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5445,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005545000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 10312,
+              "cacheCreationInputTokens": 4954,
+              "webSearchRequests": 0,
+              "costUSD": 0.0427624,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0433169
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/resume.md",
+            "start_line": 16,
+            "end_line": 21,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new no-spec rule comes before the `complete` and all-deliverables-terminal rules, so a reader may apply \"Finish it as it started\" to an old record that is already closed or delivered.",
+            "evidence": "**A record that holds a package and no `spec.md` is an older run that wrote\nno spec** (design §15.174), whether the package was dispatched or not. Finish\nit as it started:",
+            "suggested_fix": "Say that the rule only changes how the rest of the work runs (no spec, no critic, no plan review, charter.md in the PR body), and that the `complete` and delivered rules below still decide where the run re-enters.",
+            "explanation": "The rule matches any old record with a package, including a `complete` or `delivered` one. It does not say that the `complete` and delivered-window rules below still take precedence.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 39821,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5463,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005548,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 22,
+              "outputTokens": 3963,
+              "cacheReadInputTokens": 254740,
+              "cacheCreationInputTokens": 25128,
+              "webSearchRequests": 0,
+              "costUSD": 0.33132000000000006,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1820,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3318748
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8018,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5457,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005557,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 729,
+              "cacheReadInputTokens": 40926,
+              "cacheCreationInputTokens": 6109,
+              "webSearchRequests": 0,
+              "costUSD": 0.07166120000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 41,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0722169
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 13219,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 34988,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0035088,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 825,
+              "cacheReadInputTokens": 148521,
+              "cacheCreationInputTokens": 36686,
+              "webSearchRequests": 0,
+              "costUSD": 0.1698621,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 305,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1733709
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1467,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 68,
+              "cacheReadInputTokens": 10506,
+              "cacheCreationInputTokens": 4966,
+              "webSearchRequests": 0,
+              "costUSD": 0.0431972,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0431972
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 1177,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5471,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005571,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 11281,
+              "cacheCreationInputTokens": 4984,
+              "webSearchRequests": 0,
+              "costUSD": 0.0215981,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0221552
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/references/resume.md",
+          "start_line": 16,
+          "end_line": 21,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new no-spec rule comes before the `complete` and all-deliverables-terminal rules, so a reader may apply \"Finish it as it started\" to an old record that is already closed or delivered.",
+          "evidence": "**A record that holds a package and no `spec.md` is an older run that wrote\nno spec** (design §15.174), whether the package was dispatched or not. Finish\nit as it started:",
+          "suggested_fix": "Say that the rule only changes how the rest of the work runs (no spec, no critic, no plan review, charter.md in the PR body), and that the `complete` and delivered rules below still decide where the run re-enters.",
+          "explanation": "The rule matches any old record with a package, including a `complete` or `delivered` one. It does not say that the `complete` and delivered-window rules below still take precedence.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**A record that holds a package and no `spec.md` is an older run that wrote\nno spec** (design §15.174), whether the package was dispatched or not.",
+            "**A record whose `run_state` is already `complete` is closed.** Resume\nnothing, and say so in the closing message."
+          ],
+          "rationale": "The rule is worded broadly and comes first, but its content only changes how the work runs (no spec, no critic). It also enters at \"Dispatch the IC\" only for an undispatched package. A reader would likely still apply the later complete and delivered rules. The ambiguity is real but minor.",
+          "score": 35,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**A record that holds a package and no `spec.md` is an older run that wrote\nno spec** (design §15.174), whether the package was dispatched or not.",
+            "**A record whose `run_state` is already `complete` is closed.** Resume\nnothing, and say so in the closing message."
+          ],
+          "rationale": "The rule is worded broadly and comes first, but its content only changes how the work runs (no spec, no critic). It also enters at \"Dispatch the IC\" only for an undispatched package. A reader would likely still apply the later complete and delivered rules. The ambiguity is real but minor.",
+          "score": 35,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6135704233,
+      "review_url": "https://github.com/jerridan/crew/pull/228#pullrequestreview-6135704233",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 142810355290
+      },
+      "cleanup_comment_id": null,
+      "resolved": [
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-Kz7a",
+          "fingerprint": "c7acf6af242ed6f9"
+        }
+      ],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 12936,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33139,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033239000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1774,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 32652,
+            "webSearchRequests": 0,
+            "costUSD": 0.1484782,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1518021
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1467,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 68,
+            "cacheReadInputTokens": 10506,
+            "cacheCreationInputTokens": 4966,
+            "webSearchRequests": 0,
+            "costUSD": 0.0431972,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0431972
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 972,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5445,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005545000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 10312,
+            "cacheCreationInputTokens": 4954,
+            "webSearchRequests": 0,
+            "costUSD": 0.0427624,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0433169
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1177,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5471,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005571,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 11281,
+            "cacheCreationInputTokens": 4984,
+            "webSearchRequests": 0,
+            "costUSD": 0.0215981,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0221552
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8018,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5457,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005557,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 729,
+            "cacheReadInputTokens": 40926,
+            "cacheCreationInputTokens": 6109,
+            "webSearchRequests": 0,
+            "costUSD": 0.07166120000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 41,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0722169
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 13219,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 34988,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0035088,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 825,
+            "cacheReadInputTokens": 148521,
+            "cacheCreationInputTokens": 36686,
+            "webSearchRequests": 0,
+            "costUSD": 0.1698621,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 305,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1733709
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 39821,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5463,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005548,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 22,
+            "outputTokens": 3963,
+            "cacheReadInputTokens": 254740,
+            "cacheCreationInputTokens": 25128,
+            "webSearchRequests": 0,
+            "costUSD": 0.33132000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1820,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3318748
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2643,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6601,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006711000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 379,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 6110,
+            "webSearchRequests": 0,
+            "costUSD": 0.0286707,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0293418
+      }
+    ],
+    "total_cost_usd": 0.8672757999999999,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 56,
+      "gather": 1382,
+      "scope": 17,
+      "triage": 13797,
+      "find_verify": 44729,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

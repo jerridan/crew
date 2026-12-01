@@ -170,6 +170,32 @@ try:
     refused("package set band light", "package", "ps", "set", "band", '"light"')
     check("package set band deep", rec("package", "ps", "set", "band", '"deep"').returncode == 0
           and state()["packages"][0]["band"] == "deep")
+
+    # A goal run owes no review: no arming, and `deliver` writes no review_pending.
+    rec("deliverable", "add", '{"id": "d1", "state": "in-progress"}')
+    refused("arm-review on a goal run", "arm-review", "--head", "abc")
+    refused("deliver --review-head on a goal run", "deliver", "d1", "draft-pr-opened", "--review-head", "abc")
+    refused("deliver --no-review on a goal run", "deliver", "d1", "draft-pr-opened", "--no-review", "accepted-round")
+    refused("integrate --review-head on a goal run", "integrate", "ps", "--review-head", "abc")
+    check("deliver with no review flag writes no review_pending",
+          rec("deliver", "d1", "draft-pr-opened", "--pr-url", "u").returncode == 0
+          and "review_pending" not in state()["run"] and "unreviewed_heads" not in state()["run"]
+          and state()["run"]["run_state"] == "delivered")
+    # A review run arms every head.
+    rec("run", "set", "kind", '"review"')
+    check("arm-review on a review run writes review_pending, round one",
+          rec("arm-review", "--head", "abc").returncode == 0
+          and state()["run"]["review_pending"] == {"head": "abc", "round": 1})
+    rec("run", "set", "review_rounds", "3")
+    rec("arm-review", "--head", "def")
+    check("arm-review on a review run arms at any round count",
+          state()["run"]["review_pending"] == {"head": "def", "round": 4} and "unreviewed_heads" not in state()["run"])
+    check("deliver --review-head on a review run arms the head",
+          rec("deliver", "d1", "under-review", "--review-head", "ghi").returncode == 0
+          and state()["run"]["review_pending"]["head"] == "ghi")
+    refused("arm-review --past-cap", "arm-review", "--head", "x", "--past-cap")
+    refused("deliver --no-review on a review run", "deliver", "d1", "under-review", "--review-head", "x",
+            "--no-review", "accepted-round")
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

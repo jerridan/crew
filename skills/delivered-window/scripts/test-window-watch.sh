@@ -172,7 +172,7 @@ P1=$(pid_of main)
 yes_if 'start: run.window.watcher.pid is a live process' alive "$P1"
 chk 'start: model defaults to opus' "$(sj main window.model)" '"opus"'
 chk 'start: poll, quiet and cap are the flag values' "$(sj main window.poll) $(sj main window.quiet) $(sj main window.cap)" '1 2 5'
-chk 'start: hold is false and intake is true' "$(sj main window.hold) $(sj main window.intake)" 'false true'
+chk 'start: window.hold is absent and intake is true' "$(sj main window.hold) $(sj main window.intake)" 'null true'
 chk 'start: session null, sessions empty, own empty, awaiting null' \
   "$(sj main window.session) $(sj main window.sessions) $(sj main window.own) $(sj main window.awaiting)" \
   'null [] {"pushes": [], "ready": []} null'
@@ -328,7 +328,7 @@ ww stop "$R" --session claimer
 chk 'stop by the holder exits 0' "$rc" 0
 ww status "$R"
 chk 'status prints intake: off after stop' "$(printf '%s\n' "$out" | grep -c '^intake: off$')" 1
-chk 'status prints hold: false' "$(printf '%s\n' "$out" | grep -c '^hold: false$')" 1
+chk 'status prints no hold line' "$(printf '%s\n' "$out" | grep -c '^hold:')" 0
 emit main "review 501 erin $TS COMMENTED while intake is off"
 sleep 3
 chk 'with intake off the watcher queues nothing and starts nothing' "$(nwin main) $(nlines "$R/window/pending.jsonl")" '3 0'
@@ -374,21 +374,22 @@ chk 'check 11: a deploy timeout starts one session' "$(nwin dep)" 2
 chk 'the deploy line is recorded as the end of the deploy watch' "$(sj dep deploy.ended)" '"deploy-timeout"'
 ww done "$RECS/dep" --session dep-w2
 
-# ---- hold and release
+# ---- no hold: the watcher starts released
 mkrec hold
 ww start "$RECS/hold" --hold --poll 1 --quiet 2 --cap 5
-ww status "$RECS/hold"
-chk 'status prints hold: true under --hold' "$(printf '%s\n' "$out" | grep -c '^hold: true$')" 1
+chk 'start --hold is refused: exit 2' "$rc" 2
+ww release "$RECS/hold"
+chk 'release is refused: exit 2' "$rc" 2
+# An old record may hold window.hold true. The watcher ignores it.
+mkrec hold
+ww start "$RECS/hold" --poll 1 --quiet 2 --cap 5
+rec "$RECS/hold" run set window.hold true > /dev/null
 rec "$RECS/hold" run set window.own.pushes '["77aa777"]' > /dev/null
 emit hold "push 77aa777bb me $TS new head"
 emit hold "review 601 gina $TS CHANGES_REQUESTED fix this"
-sleep 5
-chk 'hold: events queue and start no session' "$(nwin hold) $(nlines "$RECS/hold/window/pending.jsonl")" '0 1'
-ww release "$RECS/hold"
-chk 'release exits 0' "$rc" 0
 waitfor 12 "[ \"\$(nwin hold)\" -ge 1 ]"
 sleep 3
-chk 'release: the queued events start exactly one session' "$(nwin hold) $(nlines "$RECS/hold/window/events-1.jsonl")" '1 1'
+chk 'an old window.hold of true holds nothing: the queued events start exactly one session' "$(nwin hold) $(nlines "$RECS/hold/window/events-1.jsonl")" '1 1'
 
 # ---- a launch that fails keeps its burst and retries
 mkrec lf
@@ -575,16 +576,8 @@ chk 'a closed project-lead session leaves a delivered run delivered' "$(python3 
 python3 "$REC_PY" "$HR/held" init g held "sid-held" > /dev/null
 python3 "$REC_PY" "$HR/held" run state delivered > /dev/null
 python3 "$REC_PY" "$HR/held" run set window.hold true > /dev/null
-python3 "$REC_PY" "$HR/rel" init g rel "sid-held" > /dev/null
-python3 "$REC_PY" "$HR/rel" run state delivered > /dev/null
-python3 "$REC_PY" "$HR/rel" run set window.hold false > /dev/null
-python3 "$REC_PY" "$HR/other" init g other "sid-other" > /dev/null
-python3 "$REC_PY" "$HR/other" run state delivered > /dev/null
-python3 "$REC_PY" "$HR/other" run set window.hold true > /dev/null
 echo '{"session_id": "sid-held"}' | CREW_RECORD_ROOT="$HR" python3 "$HOOK"
-chk 'item 5: a held delivered run goes interrupted when its project lead session ends' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run"]["run_state"])' "$HR/held/state.json")" interrupted
-chk 'item 5: a released delivered run stays delivered' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run"]["run_state"])' "$HR/rel/state.json")" delivered
-chk 'item 5: a held run of another session is not touched' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run"]["run_state"])' "$HR/other/state.json")" delivered
+chk 'a delivered run with an old window.hold of true stays delivered when its project lead session ends' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run"]["run_state"])' "$HR/held/state.json")" delivered
 chk 'the hook still marks an active run interrupted' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run"]["run_state"])' "$HR/ac/state.json")" interrupted
 
 echo "$((total - fails)) of $total checks passed"

@@ -762,29 +762,29 @@ dl = deliverable(rec)
 gh = creates(d)
 check("R15 hand-over exits 0", rc == 0)
 check("R15 the branch is on the remote", g(bare, "rev-parse", DEL_BRANCH) == head)
-check("R15 gh saw --draft, the title and the body file",
-      len(gh) == 1 and gh[0][:2] == ["pr", "create"] and "--draft" in gh[0]
+check("R15 gh saw the title and the body file, and no --draft",
+      len(gh) == 1 and gh[0][:2] == ["pr", "create"] and "--draft" not in gh[0]
       and gh[0][gh[0].index("--title") + 1] == "My title"
       and gh[0][gh[0].index("--body-file") + 1] == bodyfile
       and gh[0][gh[0].index("--head") + 1] == DEL_BRANCH)
-check("R15 state.json holds pr_url, run_state delivered and review_pending",
+check("R15 state.json holds pr_url and run_state delivered, and no review_pending",
       dl.get("pr_url") == PR_URL and dl.get("state") == "draft-pr-opened"
-      and st["run"].get("run_state") == "delivered"
-      and (st["run"].get("review_pending") or {}).get("head") == head)
+      and st["run"].get("run_state") == "delivered" and "review_pending" not in st["run"]
+      and "unreviewed_heads" not in st["run"])
 orch = log_calls(d, "orch")
 check("R15 the stub orchestrator saw both calls",
       ["--orch", "orch-x", "item", "item-3", "pr", PR_URL] in orch
       and ["--orch", "orch-x", "stage", "item-3", "review"] in orch)
 check("R15 the stub spend.py saw --write", [rec, repo, "--write"] in log_calls(d, "spend"))
-check("watch: window-watch.py start <record> --hold ran once, after the PR opened",
-      log_calls(d, "window-watch") == [["start", rec, "--hold"]] and has(out, "ok watch:"))
+check("watch: window-watch.py start <record> ran once, with no --hold, after the PR opened",
+      log_calls(d, "window-watch") == [["start", rec]] and "ok watch: started" in lines(out))
 check("watch: the step line comes after orch and before the listeners",
       [x.split(":")[0] for x in lines(out) if x.startswith(("ok orch", "ok watch"))] == ["ok orch", "ok orch", "ok watch"])
 check("R15 prints the listeners evidence", "--- listeners" in markers(out) and has(out, "ok listeners:"))
 check("R18 a clean tree with checkout_branch switches back and writes true",
       g(repo, "branch", "--show-current") == "main" and dl.get("checkout_restored") is True)
 check("R19 the body file is unchanged", raw(bodyfile) == body_before)
-changed_at, pending = dl.get("state_changed_at"), st["run"].get("review_pending")
+changed_at = dl.get("state_changed_at")
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "My title", log=d)
 dl = deliverable(rec)
 check("PR4 a rerun skips push, pr and deliver as already done",
@@ -792,7 +792,7 @@ check("PR4 a rerun skips push, pr and deliver as already done",
       and "ok deliver: already done" in lines(out))
 check("PR4 a rerun makes one gh pr create call and one deliver write in all",
       len(creates(d)) == 1 and dl.get("state_changed_at") == changed_at
-      and state(rec)["run"].get("review_pending") == pending)
+      and "review_pending" not in state(rec)["run"])
 check("PR4 a rerun runs orch again", len(log_calls(d, "orch")) == 4)
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "My title", log=d,
                   STUB_WW_OUT="already running")
@@ -865,6 +865,18 @@ check("watch: a failing window-watch.py prints FAIL watch and the cleanup steps 
       rc == 1 and has(out, "FAIL watch:") and log_calls(d9, "spend") != [] and wt_json(rec9) == {}
       and deliverable(rec9).get("checkout_restored") is True)
 
+# The charter line `PR: draft` opens the PR as a draft. No other value does.
+d, repo, bare, rec, bodyfile = seed_handover("hd")
+write(os.path.join(rec, "charter.md"), "# Charter\n\nGoal: x\nPR: draft\n")
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+check("charter PR: draft opens the PR with --draft, and the watcher still starts with no --hold",
+      rc == 0 and len(creates(d)) == 1 and "--draft" in creates(d)[0]
+      and log_calls(d, "window-watch") == [["start", rec]])
+d, repo, bare, rec, bodyfile = seed_handover("hr")
+write(os.path.join(rec, "charter.md"), "# Charter\n\nGoal: x\nPR: ready\nNote: PR: draft in a sentence\n")
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+check("charter with PR: ready opens the PR with no --draft", rc == 0 and "--draft" not in creates(d)[0])
+
 d, repo, bare, rec, bodyfile = seed_handover("h9")
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--local", "--body", bodyfile, log=d)
 check("hand-over --local with --body is a usage error", rc == 2 and script_exists())
@@ -874,7 +886,7 @@ check("an unknown subcommand is a usage error", rc == 2 and script_exists())
 # cleanup on a delivered record: removal order, refusal, ownership, restore.
 d, repo, bare, rec, bodyfile = seed_handover("c1", orchestrator=False)
 head = g(repo, "rev-parse", "HEAD")
-rec_call(rec, "deliver", "deliverable-1", "draft-pr-opened", "--pr-url", PR_URL, "--review-head", head)
+rec_call(rec, "deliver", "deliverable-1", "draft-pr-opened", "--pr-url", PR_URL)
 wts = os.path.join(rec, "worktrees")
 dwt, a_wt, b_wt, stray = (os.path.join(wts, x) for x in ("deliverable-1", "alpha", "beta", "stray"))
 g(repo, "worktree", "add", "-q", dwt, "-b", "crew/%s/held" % SLUG)
@@ -888,7 +900,6 @@ write(os.path.join(rec, "worktrees.json"), json.dumps({
     "ic-beta-r1": {"worktree": b_wt, "branch": "crew/%s/beta" % SLUG, "session_ids": [SESSION], "orphaned": False},
 }))
 dl_before = deliverable(rec)
-pending = state(rec)["run"].get("review_pending")
 rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
 entries = wt_json(rec) or {}
 check("R17 a clean worktree is removed and its entry deleted",
@@ -902,10 +913,9 @@ order = [i for i, x in enumerate(lines(out)) if x.startswith("ok worktree-remove
 targets = [lines(out)[i] for i in order]
 check("R17 IC worktrees go first and the deliverable checkout last",
       len(targets) == 3 and dwt in targets[-1])
-check("PR3 cleanup leaves the deliverable state and review_pending unchanged",
+check("PR3 cleanup leaves the deliverable state unchanged",
       deliverable(rec).get("state") == "draft-pr-opened"
-      and deliverable(rec).get("state_changed_at") == dl_before.get("state_changed_at")
-      and state(rec)["run"].get("review_pending") == pending)
+      and deliverable(rec).get("state_changed_at") == dl_before.get("state_changed_at"))
 check("PR3 cleanup runs spend and restores the checkout",
       log_calls(d, "spend") != [] and deliverable(rec).get("checkout_restored") is True
       and g(repo, "branch", "--show-current") == "main")
@@ -1572,7 +1582,10 @@ else:
     old = subprocess.run([REAL_GIT, "-C", HERE, "show", mb.stdout.strip() + ":./crew-record.py"], env=ENV,
                          capture_output=True, text=True)
     usage = re.compile(r"^  crew-record\.py <record-dir> .*$", re.M)
-    old_lines = usage.findall(old.stdout) if old.returncode == 0 else []
+    # The goal check cut the `--no-review` and `--past-cap` forms: no step calls them.
+    cut = ("--no-review accepted-round", "arm-review --head <sha> [--past-cap]")
+    old_lines = [x for x in (usage.findall(old.stdout) if old.returncode == 0 else [])
+                 if not any(c in x for c in cut)]
     new_lines = usage.findall((raw(REAL_RECORD) or b"").decode())
     check("R20 every usage line of crew-record.py at the merge base with " + base_ref + " is still there",
           bool(old_lines) and all(x in new_lines for x in old_lines))

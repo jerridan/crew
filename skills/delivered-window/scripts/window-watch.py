@@ -2,8 +2,7 @@
 """The watcher of a delivered run: no model, one process per run.
 
 usage:
-  window-watch.py start <record-dir> [--hold] [--model <m>] [--poll <s>] [--quiet <s>] [--cap <s>]
-  window-watch.py release <record-dir>
+  window-watch.py start <record-dir> [--model <m>] [--poll <s>] [--quiet <s>] [--cap <s>]
   window-watch.py ensure <record-dir>
   window-watch.py claim <record-dir> --session <name>
   window-watch.py next <record-dir> --session <name>
@@ -264,7 +263,6 @@ def cmd_start(a):
     rec_set(record, "poll", a.poll)
     rec_set(record, "quiet", a.quiet)
     rec_set(record, "cap", a.cap)
-    rec_set(record, "hold", bool(a.hold))
     rec_set(record, "intake", True)
     for key, default in (("session", None), ("sessions", []), ("awaiting", None)):
         if key not in w:
@@ -293,13 +291,6 @@ def cmd_ensure(a):
     wdir(record)
     spawn(record)
     print("restarted")
-    return 0
-
-
-def cmd_release(a):
-    record = record_dir(a.record)
-    rec_set(record, "hold", False)
-    print("released")
     return 0
 
 
@@ -416,7 +407,6 @@ def cmd_status(a):
     pid = (w.get("watcher") or {}).get("pid")
     print("watcher: " + (f"pid {pid} {'alive' if pid_alive(pid) else 'dead'}" if pid else "none"))
     print(f"heartbeat: {wj.get('heartbeat_at') or 'none'}")
-    print(f"hold: {'true' if w.get('hold') else 'false'}")
     print(f"intake: {'off' if w.get('intake') is False else 'on'}")
     print(f"model: {w.get('model')}")
     sess = w.get("session")
@@ -803,7 +793,7 @@ def tick(record, ctx):
             wj_write(record, wj)
     elif sess and sess.get("status") == "live":
         check_stale(record, state, sess, wj)
-    elif not sess and intake and not w.get("hold"):
+    elif not sess and intake:
         if not read_lines(wdir(record) / "pending.jsonl"):
             wj["first_event_at"] = wj["last_event_at"] = None
         elif not wj.get("first_event_at"):
@@ -848,13 +838,12 @@ def build():
 
     s = sub.add_parser("start")
     s.add_argument("record")
-    s.add_argument("--hold", action="store_true")
     s.add_argument("--model")
     s.add_argument("--poll", type=int, default=60)
     s.add_argument("--quiet", type=int, default=120)
     s.add_argument("--cap", type=int, default=600)
     s.set_defaults(fn=cmd_start)
-    for name, fn in (("release", cmd_release), ("ensure", cmd_ensure), ("status", cmd_status)):
+    for name, fn in (("ensure", cmd_ensure), ("status", cmd_status)):
         s = sub.add_parser(name)
         s.add_argument("record")
         s.set_defaults(fn=fn)

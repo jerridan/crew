@@ -56,6 +56,7 @@ seed waitdead sess-from1 active park "$(wpark sess-from1 sess-pw1)"
 seed waitfrom sess-from2 active park "$(wpark sess-from2 sess-pw2)"
 seed waitother sess-from3 active park "$(wpark sess-from3 sess-pw3)"
 seed delivered sess-del delivered
+seed oldhold sess-oldhold delivered window '{"hold": true}'
 seed woke sess-woke active park null parks \
   '[{"reason": "pause", "by": "ann", "at": "2026-11-25T09:00:00Z", "until": null, "next": "go on", "from_session": "sess-woke", "prompt": "/x/prompt-1.md", "waiter": {"name": "pl", "session_id": "sess-waiter", "tab": "tmux:%9", "terminal": "tmux", "tab_group": "g", "model": "opus", "started_at": "2026-11-25T09:00:01Z"}, "woke": {"at": "2026-11-25T09:30:00Z", "by": "resume word", "session_id": "sess-waiter"}}]'
 python3 "$RECORD_PY" "$CREW_RECORD_ROOT/woke" session-id sess-waiter >/dev/null || fail "session-id woke"
@@ -94,6 +95,11 @@ pass
 STEP="a delivered run stays delivered"
 end sess-del || fail "exit non-zero"
 [ "$(field delivered)" = delivered ] || fail "run_state is $(field delivered)"
+pass
+
+STEP="a delivered run with an old window.hold of true stays delivered"
+end sess-oldhold || fail "exit non-zero"
+[ "$(field oldhold)" = delivered ] || fail "run_state is $(field oldhold)"
 pass
 
 STEP="the old session ends after the waiter's unpark: the run stays active"

@@ -95,7 +95,6 @@ with open(state + ".log", "a") as log:
     log.write(json.dumps({"args": args, "cwd": os.getcwd(), "stdin": stdin, "ids_at_launch": ids, "mode": mode}) + "\n")
 out = re.search(r"Write your whole report to (\S+) before", instr).group(1)
 sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-goal = "Check: goal" in instr
 closing = "\nFindings: 0 blocking\nVerdict: accepted\nBlocking count: 0\n"
 body = "### F1. x\nSeverity: nit\n" + closing
 report = "Reviewed: %%s\n\n%%s" %% (sha, body)
@@ -197,9 +196,9 @@ class Ctx:
     pass
 
 
-def seed(kind="goal", pending=None, rounds=0, baseline=True, run_extra=None, repo_ignore=False,
-         standing=True, base=None):
-    """One record and one clone, in a new directory. Returns a Ctx."""
+def seed(kind="review", pending=None, rounds=0, run_extra=None, repo_ignore=False, base=None):
+    """One record and one clone, in a new directory. Returns a Ctx. The kind
+    `goal` seeds a goal run, which the script refuses."""
     global ROUNDS
     ROUNDS += 1
     c = Ctx()
@@ -216,19 +215,10 @@ def seed(kind="goal", pending=None, rounds=0, baseline=True, run_extra=None, rep
     c.kind = kind
     run = {"run_state": "delivered", "repo": c.repo, "session_ids": ["main"], "review_pending": pending,
            "review_rounds": rounds}
+    c.wt = os.path.join(c.repo, ".claude", "worktrees", "crew-pr-7")
     if kind == "goal":
-        c.wt = os.path.join(c.rec, "review-worktrees", "d1")
-        crew = os.path.join(c.repo, ".claude", "crew.md")
-        os.makedirs(os.path.dirname(crew), exist_ok=True)
-        open(crew, "w").write("## Gates\nGOAL-STANDING\n")
-        machine = os.path.join(c.dir, "machine.md")
-        open(machine, "w").write("## Reviewers\nMACHINE-STANDING\n")
-        run["standing_instructions"] = {"repo": crew, "machine": machine} if standing else {"repo": None, "machine": None}
         open(os.path.join(c.rec, "charter.md"), "w").write("Goal: ship GOALTEXT.\n\nPR: draft\n")
-        if baseline:
-            open(os.path.join(c.rec, "reviews", "baseline.md"), "w").write("Base: %s\n" % C0)
     else:
-        c.wt = os.path.join(c.repo, ".claude", "worktrees", "crew-pr-7")
         run["kind"] = "review"
         run["checkout"] = c.wt
         run["pr"] = {"owner": "o", "repo": "r", "url": "u", "author": "a", "base_ref": "main", "head_ref": "feat",
@@ -303,58 +293,49 @@ UUID2 = "00000000-0000-0000-0000-000000000002"
 ALLOW = ("Read,Glob,Grep,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git rev-parse *),Bash(npm view *),"
          "Bash(npm ls *),Bash(pnpm ls *),Bash(pnpm why *),Bash(yarn why *),Bash(pip show *),Edit(//%s/reviews/**)")
 
-# ---- R1 step 1 to 14: a goal check that passes ------------------------------
+# ---- R1 step 1 to 14: a review run's round 1 that passes -------------------
 
 c = seed()
-rc = go(c, "--setup", "touch setup-ran")
+rc = go(c)
 r = run_of(c)
-check("goal pass: exit 0 and status PASSED", rc == 0 and "status: PASSED" in c.out)
-check("goal pass: review_rounds set to the pending round", r.get("review_rounds") == 1)
-check("goal pass: review_session_ids holds the new id", r.get("review_session_ids") == [UUID1])
-check("goal pass: the id was in the record before the stub ran",
-      nth(c, 0)["ids_at_launch"] == [UUID1])
+check("review pass: exit 0 and status PASSED", rc == 0 and "status: PASSED" in c.out)
+check("review pass: review_rounds set to the pending round", r.get("review_rounds") == 1)
+check("review pass: review_session_ids holds the new id", r.get("review_session_ids") == [UUID1])
+check("review pass: the id was in the record before the stub ran", nth(c, 0)["ids_at_launch"] == [UUID1])
 res = r.get("review_results", {}).get("1", {})
-check("goal pass: review_results[1] passing with the five fields",
+check("review pass: review_results[1] passing with the five fields",
       res.get("exit") == 0 and res.get("denials_ok") is True and res.get("report_ok") is True
       and res.get("denied") == [] and isinstance(res.get("at"), str))
 sh_text = read(c, "skeptical-r1-run.sh") or ""
 rec_path = c.rec.lstrip("/")
-check("goal pass: run.sh has the sonnet/900 command and the session id",
-      "timeout 900 claude -p --model sonnet --effort high --output-format json --session-id " + UUID1 in sh_text)
-check("goal pass: run.sh has the allow list with the record anchor",
+check("review pass: run.sh has the opus/2700 command and the session id",
+      "timeout 2700 claude -p --model opus --effort high --output-format json --session-id " + UUID1 in sh_text)
+check("review pass: run.sh has the allow list with the record anchor",
       "--allowedTools " + shlex.quote(ALLOW % rec_path) in sh_text)
-check("goal pass: run.sh has the three redirects and the exit file",
+check("review pass: run.sh has the three redirects and the exit file",
       ("> %s/reviews/skeptical-r1-result.json 2> %s/reviews/skeptical-r1-result.stderr; echo $? > %s/reviews/skeptical-r1-result.exit"
        % (c.rec, c.rec, c.rec)) in sh_text)
-check("goal pass: run.sh holds no placeholder and no variable but $?",
+check("review pass: run.sh holds no placeholder and no variable but $?",
       "<" not in sh_text and "$(" not in sh_text and "${" not in sh_text)
-check("goal pass: run.sh cds to the review worktree and pipes the prompt on stdin",
+check("review pass: run.sh cds to the review worktree and pipes the prompt on stdin",
       sh_text.startswith("cd %s && printf '%%s\\n' \"Review the finished change" % c.wt))
-check("goal pass: the stub ran in the worktree with the prompt on stdin",
-      nth(c, 0)["cwd"].endswith("review-worktrees/d1") and "Review the finished change" in nth(c, 0)["stdin"])
-check("goal pass: the worktree is detached at the pending head", git(c.wt, "rev-parse", "HEAD") == C1
+check("review pass: the stub ran in the worktree with the prompt on stdin",
+      nth(c, 0)["cwd"].endswith("crew-pr-7") and "Review the finished change" in nth(c, 0)["stdin"])
+check("review pass: the worktree is detached at the pending head", git(c.wt, "rev-parse", "HEAD") == C1
       and git(c.wt, "symbolic-ref", "-q", "HEAD") == "")
-check("goal pass: the setup command ran in the worktree", os.path.exists(os.path.join(c.wt, "setup-ran")))
 ins = read(c, "skeptical-r1-instructions.md") or ""
 out_md = open(os.path.join(PLUGIN, "skills/project-lead/references/review-output.md")).read()
 rubric = open(os.path.join(PLUGIN, "skills/review/references/severity-rubric.md")).read()
-check("goal pass: instructions open with review-output.md verbatim", ins.startswith(out_md))
-check("goal pass: severity-rubric.md follows it verbatim",
-      0 <= ins.find(out_md) and ins.find(out_md) + len(out_md) <= ins.find(rubric) < ins.find("GOAL-STANDING"))
-check("goal pass: standing instructions, repo then machine, then the goal-check block",
-      0 < ins.find("GOAL-STANDING") < ins.find("MACHINE-STANDING") < ins.find("You are checking one finished change"))
-check("goal pass: the block carries the goal text, sha, base and output path",
-      "ship GOALTEXT." in ins and "at " + C1 in ins and "git diff %s..HEAD" % C0 in ins
-      and "%s/reviews/skeptical-r1.md" % c.rec in ins and "<" + "goal text" + ">" not in ins)
-check("goal pass: the goal check keeps the principal's wording", "in the principal's own words" in ins)
-check("goal pass: report has Check: goal after Reviewed:",
-      (read(c, "skeptical-r1.md") or "").startswith("Reviewed: %s\nCheck: goal\n" % C1))
-check("goal pass: a goal run writes no review_sessions entry", "review_sessions" not in r)
-check("goal pass: summary names round, report, exit, denials_ok, report_ok, denied",
+check("review pass: instructions open with review-output.md verbatim", ins.startswith(out_md))
+check("review pass: the block carries the sha, base and output path",
+      "at " + C1 in ins and "git diff %s..HEAD" % C0 in ins and "%s/reviews/skeptical-r1.md" % c.rec in ins
+      and "<" + "goal text" + ">" not in ins)
+check("review pass: the report has no Check line", "Check:" not in (read(c, "skeptical-r1.md") or ""))
+check("review pass: summary names round, report, exit, denials_ok, report_ok, denied",
       all(k in c.out for k in ("round: 1", "report: %s/reviews/skeptical-r1.md" % c.rec, "exit: 0", "denials_ok: true",
                                 "report_ok: true", "denied: []")))
-check("goal pass: the startup check ran under timeout 15", "15 claude --version" in rd(c.state_stub + ".timeout"))
-check("goal pass: no failure decision", "failed" not in decisions(c))
+check("review pass: the startup check ran under timeout 15", "15 claude --version" in rd(c.state_stub + ".timeout"))
+check("review pass: no failure decision", "failed" not in decisions(c))
 
 # ---- startup check ----------------------------------------------------------
 
@@ -373,7 +354,7 @@ c = seed()
 rc = go(c, path=BARE)
 sh_text = read(c, "skeptical-r1-run.sh") or ""
 check("no timeout tool: the sentence names the tool and the round runs with no cap",
-      rc == 0 and "timeout" in c.out and "no cap" in c.out and "timeout 900" not in sh_text
+      rc == 0 and "timeout" in c.out and "no cap" in c.out and "timeout 2700" not in sh_text
       and " | claude -p" in sh_text)
 gt = os.path.join(T, "gt")
 os.makedirs(gt)
@@ -384,58 +365,7 @@ for name in ("claude", "uuidgen"):
 write_exec(os.path.join(gt, "gtimeout"), '#!/bin/sh\nshift\nexec "$@"\n')
 c = seed()
 rc = go(c, path=gt)
-check("gtimeout is used when timeout is missing", rc == 0 and "gtimeout 900 claude -p" in (read(c, "skeptical-r1-run.sh") or ""))
-
-# ---- the baseline and the setup ---------------------------------------------
-
-c = seed(baseline=False)
-rc = go(c)
-check("baseline owed: no file stops with BASELINE OWED and exit 11",
-      rc == 11 and "BASELINE OWED:" in c.out and not launches(c))
-check("baseline owed: no instructions file and no session id", read(c, "skeptical-r1-instructions.md") is None
-      and "review_session_ids" not in run_of(c))
-open(os.path.join(c.rec, "reviews", "baseline.md"), "w").write("Base: %s\n" % C0)
-rc = go(c)
-check("baseline owed: the second call, after the baseline is written, passes", rc == 0 and len(launches(c)) == 1)
-c = seed(baseline=False)
-open(os.path.join(c.rec, "reviews", "baseline.md"), "w").write("Base: %s\nFAIL x\n" % C1)
-rc = go(c)
-check("baseline owed: a Base line with another sha is owed again", rc == 11)
-
-c = seed(baseline=False)
-rc = go(c, "--setup", "exit 3")
-check("failed setup: a decision entry is written", "etup" in decisions(c) and "exit 3" in decisions(c))
-check("failed setup: baseline.md is the no-suite outcome", read(c, "baseline.md") == "Base: %s\nNo suite.\n" % C0)
-check("failed setup: the review goes on", rc == 0 and len(launches(c)) == 1)
-c = seed(baseline=False)
-open(os.path.join(c.rec, "reviews", "baseline.md"), "w").write("Base: %s\nRED test-a\n" % C0)
-rc = go(c, "--setup", "exit 3")
-check("failed setup: a current baseline.md keeps its measured red-test list",
-      rc == 0 and read(c, "baseline.md") == "Base: %s\nRED test-a\n" % C0)
-c = seed(baseline=False)
-open(os.path.join(c.rec, "reviews", "baseline.md"), "w").write("Base: %s\nRED test-a\n" % C1)
-rc = go(c, "--setup", "exit 3")
-check("failed setup: a baseline.md of another base becomes the no-suite outcome",
-      rc == 0 and read(c, "baseline.md") == "Base: %s\nNo suite.\n" % C0)
-c = seed()
-rc = go(c, "--setup", "echo x >> setup-count", seq="badsha,ok")
-check("setup runs once per round: the in-call retry does not run it again",
-      rc == 0 and len(launches(c)) == 2 and open(os.path.join(c.wt, "setup-count")).read() == "x\n")
-
-c = seed(pending={"head": C1, "round": 2}, rounds=1)
-add_worktree(c, C1)
-open(os.path.join(c.rec, "reviews", "skeptical-r1-setup-done"), "w").write("x\n")
-rc = go(c, "--setup", "touch setup-ran")
-check("setup runs in every round: round 2 on a tree that was not cut runs it after round 1's marker",
-      rc == 0 and os.path.exists(os.path.join(c.wt, "setup-ran")))
-check("setup marker is per round", os.path.exists(os.path.join(c.rec, "reviews", "skeptical-r2-setup-done"))
-      and not os.path.exists(os.path.join(c.rec, "reviews", "setup-done")))
-c = seed(baseline=False)
-go(c, "--setup", "echo x >> setup-count")
-open(os.path.join(c.rec, "reviews", "baseline.md"), "w").write("Base: %s\nNo suite.\n" % C0)
-go(c, "--setup", "echo x >> setup-count")
-check("setup runs once in a round: the second call after BASELINE OWED skips it",
-      open(os.path.join(c.wt, "setup-count")).read() == "x\n")
+check("gtimeout is used when timeout is missing", rc == 0 and "gtimeout 2700 claude -p" in (read(c, "skeptical-r1-run.sh") or ""))
 
 # ---- the checks and the failure path ----------------------------------------
 
@@ -443,7 +373,7 @@ c = seed()
 rc = go(c, seq="nofile")
 rep = read(c, "skeptical-r1.md") or ""
 check("fallback: the result field becomes the report in the layout",
-      rep.startswith("Reviewed: %s\nSource: result field\nCheck: goal\n\n" % C1) and rep.rstrip().endswith("Blocking count: 0"))
+      rep.startswith("Reviewed: %s\nSource: result field\n\n" % C1) and rep.rstrip().endswith("Blocking count: 0"))
 check("fallback: it is named in the output and the entry is written",
       "fallback:" in c.out and rc == 0 and run_of(c)["review_results"]["1"]["report_ok"] is True)
 
@@ -488,7 +418,7 @@ check("failure retry removes a stale review_results[n] (the second failure leave
 c = seed()
 rc = go(c, seq="noprompt,ok")
 check("a prompt that never arrived is a failure and puts the command line in the decision",
-      rc == 0 and "Input must be provided" in decisions(c) and "claude -p --model sonnet" in decisions(c))
+      rc == 0 and "Input must be provided" in decisions(c) and "claude -p --model opus" in decisions(c))
 
 c = seed()
 rc = go(c, seq="denials")
@@ -534,7 +464,7 @@ c = seed(rounds=1)
 os.makedirs(c.wt.rsplit("/", 1)[0], exist_ok=True)
 git(c.repo, "worktree", "add", "--detach", c.wt, C1)
 open(os.path.join(c.rec, "reviews", "skeptical-r1.md"), "w").write(
-    "Reviewed: %s\nCheck: goal\n\nFindings: 0\nVerdict: accepted\nBlocking count: 0\n" % C1)
+    "Reviewed: %s\n\nFindings: 0\nVerdict: accepted\nBlocking count: 0\n" % C1)
 c_state = state_of(c)
 c_state["run"]["review_results"] = {"1": {"exit": 0, "denials_ok": True, "report_ok": True, "denied": [], "at": "x"}}
 json.dump(c_state, open(os.path.join(c.rec, "state.json"), "w"))
@@ -544,7 +474,7 @@ check("saved passing entry: nothing launches and the status is PASSED",
 
 c = seed(rounds=1)
 open(os.path.join(c.rec, "reviews", "skeptical-r1.md"), "w").write(
-    "Reviewed: %s\nCheck: goal\n\nFindings: 0\nVerdict: accepted\nBlocking count: 0\n" % C1)
+    "Reviewed: %s\n\nFindings: 0\nVerdict: accepted\nBlocking count: 0\n" % C1)
 json.dump({"result": "done", "is_error": False, "permission_denials": []},
           open(os.path.join(c.rec, "reviews", "skeptical-r1-result.json"), "w"))
 open(os.path.join(c.rec, "reviews", "skeptical-r1-result.exit"), "w").write("0\n")
@@ -569,13 +499,18 @@ check("saved instructions with no JSON: the attempt is retired and the round lau
 
 # ---- refusals ---------------------------------------------------------------
 
-c = seed(run_extra={"substitutions_requested": [{"step": "goal-check", "replacement": "use codex", "source": "launch"}]})
+c = seed(kind="goal")
 rc = go(c)
-check("substitution of the goal check is refused", rc == 13 and "REFUSED:" in c.out and not launches(c))
+check("a goal run is refused and nothing launches or is written",
+      rc == 13 and "REFUSED:" in c.out and "review run" in c.out and not launches(c)
+      and run_of(c)["review_rounds"] == 0 and "review_results" not in run_of(c) and not os.path.exists(c.wt))
+c = seed(kind="goal", run_extra={"unreviewed_heads": [{"head": C0, "reason": "goal-check-done", "at": "x"}]})
+rc = go(c)
+check("an old goal record that holds unreviewed_heads is refused the same way", rc == 13 and not launches(c))
 c = seed(run_extra={"substitutions_requested": [{"step": "spec-critic", "replacement": "use codex", "source": "launch"}]})
 rc = go(c)
 check("a substitution of another step does not refuse", rc == 0)
-c = seed(kind="review", run_extra={"substitutions_requested": [{"step": "skeptical-review", "replacement": "codex",
+c = seed(run_extra={"substitutions_requested": [{"step": "skeptical-review", "replacement": "codex",
                                                                 "source": "launch"}]})
 rc = go(c)
 check("substitution of the skeptical review is refused on a review run", rc == 13 and not launches(c))
@@ -588,13 +523,7 @@ check("review_pending null launches nothing", rc == 13 and "REFUSED:" in c.out a
 
 # ---- the worktree -----------------------------------------------------------
 
-c = seed()
-os.makedirs(c.wt)
-open(os.path.join(c.wt, "junk"), "w").write("x")
-rc = go(c)
-check("broken worktree path: removed and cut again", rc == 0 and git(c.wt, "rev-parse", "HEAD") == C1
-      and not os.path.exists(os.path.join(c.wt, "junk")))
-c = seed()
+c = seed(rounds=1)
 add_worktree(c, C0)
 shutil.rmtree(c.wt)
 rc = go(c)
@@ -606,24 +535,24 @@ rc = go(c)
 check("an existing tree moves to the pending head, discarding changes",
       rc == 0 and git(c.wt, "rev-parse", "HEAD") == C1)
 
-c = seed(kind="review")
+c = seed()
 rc = go(c, "--reviewer-paragraph", c.paragraph)
 check("review run: the worktree is run.checkout, detached at the pending head",
       rc == 0 and git(c.wt, "rev-parse", "HEAD") == C1)
 check("review run: no check-ignore means a notice", "notice:" in c.out)
-c = seed(kind="review", repo_ignore=True)
+c = seed(repo_ignore=True)
 git(c.repo, "add", ".gitignore")
 rc = go(c, "--reviewer-paragraph", c.paragraph)
 check("review run: an ignored folder prints no notice", rc == 0 and "notice:" not in c.out)
 
-c = seed(kind="review")
+c = seed()
 add_worktree(c, C1)
 rc = go(c, "--reviewer-paragraph", c.paragraph)
 check("review run: a listed path the record does not own escalates and cuts nothing",
       rc == 10 and "ESCALATE:" in c.out and os.path.exists(c.wt) and not launches(c))
 
 # round 1 of a review run: the record names run.checkout and no tree exists yet
-c = seed(kind="review", repo_ignore=True)
+c = seed(repo_ignore=True)
 git(c.repo, "add", ".gitignore")
 check("review r1 setup: run.checkout is set and no tree exists before the script runs",
       run_of(c)["checkout"] == c.wt and not os.path.exists(c.wt))
@@ -631,7 +560,7 @@ rc = go(c, "--reviewer-paragraph", c.paragraph)
 check("review r1: the script cuts the tree at the pending head and runs the ignore check",
       rc == 0 and git(c.wt, "rev-parse", "HEAD") == C1 and "notice:" not in c.out
       and "crew-pr-7" in git(c.repo, "worktree", "list", "--porcelain"))
-c = seed(kind="review")
+c = seed()
 git(c.repo, "worktree", "add", "--detach", c.wt, C0)
 rc = go(c, "--reviewer-paragraph", c.paragraph)
 check("review r1: a path that another tree holds escalates with the path, and nothing is cut over it",
@@ -639,7 +568,7 @@ check("review r1: a path that another tree holds escalates with the path, and no
       and not launches(c))
 
 # a cross-repository head is fetched as pull/<n>/head
-c = seed(kind="review", pending={"head": CX, "round": 1})
+c = seed(pending={"head": CX, "round": 1})
 st = state_of(c)
 st["run"]["pr"]["cross_repository"] = True
 st["run"]["pr"]["number"] = 9
@@ -650,7 +579,7 @@ check("cross-repository: the clone does not hold the head before the call",
 rc = go(c, "--reviewer-paragraph", c.paragraph)
 check("cross-repository: pull/<n>/head is fetched, so the tree is cut at the head",
       rc == 0 and git(c.wt, "rev-parse", "HEAD") == CX and "fetch of pull/9/head failed" not in c.out)
-c = seed(kind="review")
+c = seed()
 st = state_of(c)
 st["run"]["pr"]["cross_repository"] = True
 st["run"]["pr"]["number"] = 99
@@ -661,7 +590,7 @@ check("cross-repository: a failed fetch of pull/<n>/head is a notice and the rou
 
 # ---- a review run's round 1 -------------------------------------------------
 
-c = seed(kind="review")
+c = seed()
 rc = go(c, "--reviewer-paragraph", c.paragraph)
 sh_text = read(c, "skeptical-r1-run.sh") or ""
 ins = read(c, "skeptical-r1-instructions.md") or ""
@@ -681,15 +610,15 @@ check("review run r1: no later-round block", "previous round reviewed" not in in
 check("review run r1: the review_sessions entry is written, fresh, round 1",
       run_of(c).get("review_sessions", {}).get("skeptical-r1") == {
           "runner": "claude", "session_id": UUID1, "resumed_from": None, "fresh_reason": None})
-check("review run r1: no baseline is needed and the report has no Check: goal",
-      "Check: goal" not in (read(c, "skeptical-r1.md") or ""))
+check("review run r1: the report has no Check line",
+      "Check:" not in (read(c, "skeptical-r1.md") or ""))
 
 # ---- a review run's later round ---------------------------------------------
 
 
 def later(pending_head=C2, session=True, runner="claude", resume_attempt=False, reply=True, prev_head=C1, base=None,
           prev_result=None, sid="S1"):
-    c = seed(kind="review", pending={"head": pending_head, "round": 2}, rounds=1, base=base)
+    c = seed(pending={"head": pending_head, "round": 2}, rounds=1, base=base)
     add_worktree(c, prev_head)
     rs = {"1": {"exit": 0, "denials_ok": True, "report_ok": True, "denied": [], "at": "x"}}
     st = state_of(c)
@@ -842,14 +771,7 @@ log = nth(c, 0)["args"]
 check("a resume session id with shell text reaches the child as one argument and runs nothing",
       rc == 0 and not os.path.exists(mark3) and "--resume" in log and log[log.index("--resume") + 1] == "S1 $(touch %s)" % mark3)
 
-base_dir = os.path.join(T, "wtbase")
-c = seed(run_extra={"worktree_base": base_dir})
-rc = go(c)
-check("a goal run's worktree is under run.worktree_base/review-worktrees/<deliverable id>",
-      rc == 0 and os.path.isdir(os.path.join(base_dir, "review-worktrees", "d1", ".git")) is False
-      and git(os.path.join(base_dir, "review-worktrees", "d1"), "rev-parse", "HEAD") == C1)
-
-c = seed(run_extra={"substitutions_requested": [{"step": "goal-check", "replacement": "codex", "source": "launch"}]})
+c = seed(run_extra={"substitutions_requested": [{"step": "skeptical-review", "replacement": "codex", "source": "launch"}]})
 rc = go(c, "--replacement", "codex")
 ins = read(c, "skeptical-r1-instructions.md") or ""
 check("replacement: the files are built, nothing launches, and the status is BUILT",
@@ -859,7 +781,7 @@ check("replacement: the instructions end with the one added sentence naming the 
       " ".join(ins.split()).endswith("For a replacement runner: write the complete report to %s/reviews/skeptical-r1.md, "
                                       "and also return it whole as your output, `Reviewed: <sha>` first and the three "
                                       "closing lines last, whether or not the write succeeded." % c.rec)
-      and "You are checking one finished change" in ins)
+      and "You are reviewing one finished change" in ins)
 
 c = later(runner="codex")
 rc = go(c, "--replacement", "codex", "--reviewer-paragraph", c.paragraph)

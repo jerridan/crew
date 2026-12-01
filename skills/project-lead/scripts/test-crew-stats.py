@@ -283,6 +283,66 @@ scenario("misc", "k4", {"kind": "review", "spend": stored(1, by_role={"reviewer"
          {"deliverables": [{"id": "d1", "pr_url": "u4"}]})
 
 
+def entries(n, messages, checkout="-x-checkout", **extra):
+    """A transcript of session `n`: each message is `(id, usd, timestamp)`."""
+    path = os.path.join(PROJECTS, checkout, sid(n) + ".jsonl")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        for msg_id, usd, at in messages:
+            f.write(json.dumps(dict({"type": "assistant", "uuid": msg_id, "timestamp": at,
+                                     "message": {"id": msg_id, "model": "claude-haiku-4",
+                                                 "usage": {"input_tokens": 0, "output_tokens": int(usd * 200000)}}},
+                                    **extra)) + "\n")
+
+
+# Two roots of one run share message ids: the later session copies the
+# earlier one's history. And two records, each with one root, do the same.
+entries(20, [("m-a", 4, "2026-01-02T00:00:00Z"), ("m-b", 1, "2026-01-02T00:01:00Z")])
+entries(21, [("m-a", 4, "2026-01-02T00:00:00Z"), ("m-b", 1, "2026-01-02T00:01:00Z"),
+             ("m-c", 2, "2026-01-03T00:00:00Z")])
+scenario("dup", "d1", {"session_ids": [sid(21), sid(20)]})
+entries(22, [("m-x", 3, "2026-01-02T00:00:00Z")])
+entries(23, [("m-x", 3, "2026-01-02T00:00:00Z"), ("m-y", 1, "2026-01-03T00:00:00Z")])
+scenario("dup-records", "xr", {"session_ids": [sid(22)]})
+scenario("dup-records", "yr", {"session_ids": [sid(23)]})
+# One session that two records name in different fields, with a split-pane
+# teammate. The project-lead role wins in both record orders, so the
+# teammate counts in both.
+entries(24, [("m-lead", 5, "2026-01-02T00:00:00Z")])
+entries(25, [("m-mate", 3, "2026-01-02T00:00:00Z")], teamName="session-" + sid(24)[:8], agentName="ic-p1-r1")
+scenario("order-a", "a1", {"review_session_ids": [sid(24)]})
+scenario("order-a", "a2", {"session_ids": [sid(24)]})
+scenario("order-b", "b1", {"session_ids": [sid(24)]})
+scenario("order-b", "b2", {"review_session_ids": [sid(24)]})
+
+
+def dedup_checks():
+    r, data, recs = stats("dup")
+    check("dup: a message id that two roots of one run hold counts once", near(data.get("usd_total"), 7))
+    probe = os.path.join(T2, "probe")
+    shutil.copytree(os.path.join(ROOTS, "dup", "d1"), probe)
+    s = subprocess.run([PY, os.path.join(HERE, "spend.py"), probe, "/x/none", "--write"], capture_output=True,
+                       text=True, env=env())
+    with open(os.path.join(probe, "state.json")) as f:
+        spent = json.load(f)["run"]["spend"]["transcript"]
+    check("dup: the crew-stats.py total equals the spend.py total", s.returncode == 0
+          and near(spent["usd_list_price"], data.get("usd_total")))
+    sessions = spent.get("by_session") or {}
+    check("dup: the by_session figures sum to the total",
+          near(sum(e["usd"] for e in sessions.values()), spent["usd_list_price"]))
+    check("dup: a copied message belongs to the root whose transcript starts first",
+          near(sessions.get(sid(20), {}).get("usd"), 5) and near(sessions.get(sid(21), {}).get("usd"), 2))
+    r, data, recs = stats("dup-records")
+    check("dup records: a message id that the roots of two records hold counts once",
+          near(data.get("usd_total"), 4) and near(recs["xr"]["usd"], 3) and near(recs["yr"]["usd"], 1))
+    totals = []
+    for root in ("order-a", "order-b"):
+        r, data, recs = stats(root)
+        totals.append(data.get("usd_total"))
+    check("a shared session takes the project-lead role in either record order, with its teammate",
+          near(totals[0], 8) and near(totals[1], 8))
+
+
 def machine_price(value):
     d = os.path.join(HOME, ".claude", "crew")
     os.makedirs(d, exist_ok=True)
@@ -487,6 +547,7 @@ def main():
               and "promotions" not in out)
         check("the text report has a light row", any(line.startswith("light") for line in out.splitlines()))
         cost_checks()
+        dedup_checks()
     except Exception as e:  # a crash counts as one failed check
         check("crashed: %r" % (e,), False)
     finally:

@@ -1,0 +1,2141 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 232,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Cut the goal check and its baseline on goal runs",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/232"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "33f82b82ae0323ca408c38c164b9e6417ae98c00",
+    "head": "48554bbbc7b1e062111f128eee1da40e3cac1c24",
+    "started_at": "2026-12-01T20:28:21.598Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Cut the goal check and its baseline on goal runs\n\n## Summary\n\nA goal run now hands over a PR that is ready for review, and its project lead ends with no review step. Before, a separate session read the whole diff against the goal after the hand-over, the PR stayed a draft until that check was adjudicated, and the check needed a baseline of red tests. About 30 checks on one machine and 8 of 8 on another were accepted, and the two blocking reports named a miss that the project lead had already written down. A review run keeps its skeptical review on every head.\n\n**Ticket:** [jerridan/crew#211](https://github.com/jerridan/crew/issues/211)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.176 (new) holds the decision, the evidence and the risk. `crew-step.md` owns the hand-over call. `record-format.md` owns the fields. `skills/delivered-window/references/ledger.md` (new) now owns what every round shares. `skeptical-review.md` and `review-runner.md` now serve a review run only.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: `hand-over` opens the PR ready unless `charter.md` holds `PR: draft`. It arms no review, starts the watcher with no `--hold`, and writes the orchestrator stage `pr`, not `review`.\n- `skills/project-lead/scripts/crew-record.py`: `arm_review` arms only a run with `run.kind: review`. `--review-head` and `arm-review` exit 2 on a goal run. `--no-review` and `--past-cap` are removed. It writes no `unreviewed_heads`.\n- `skills/project-lead/scripts/review-run.py`: it refuses a run that is not a review run. `--setup`, the baseline, `BASELINE OWED:` and the goal-run model are removed.\n- `skills/delivered-window/scripts/window-watch.py`: `--hold`, `release` and the hold state are removed. A `window.hold` in an older record is ignored.\n- `hooks/session-end.py`: a delivered run stays delivered, with or without `window.hold`.\n- Tests: `test-review-run.py`, `test-crew-record.py`, `test-crew-step.py`, `test-window-watch.sh` and `test-session-end.sh` changed first, then the scripts. `test-crew-stats.py` still covers old goal checks.\n- `skills/project-lead/references/goal-check.md` and `reviewer-blocks/goal-check.md`: deleted.\n- `skills/delivered-window/references/ledger.md`: new. The dispositions, the rubric, the resume list and the recovery of a killed round, moved out of `skeptical-review.md`, so a goal run reads none of the three review files.\n- `skeptical-review.md`, `review-runner.md`, `substitution.md`: reduced to a review run. `substitution.md` covers the spec review, and the review-run parts moved to `review-runner.md`.\n- `SKILL.md` (project lead), `simple-path.md`, `full-path.md`, `resume.md`, `crew-step.md`, `orchestrator-report.md`, `record-format.md`, `review-output.md`, `band-rubric.md`, `autonomy-contract.md`, `plan-review.md`: the goal check, the baseline, the hold and the ready mark are removed.\n- `skills/delivered-window/SKILL.md`, `references/patch-mode.md`, `skills/orchestrator/SKILL.md`, `references/orchestrator-record.md`, `references/usage.md`, `skills/review/SKILL.md`: the same cut, and pointers to `ledger.md`.\n- `README.md`, `CLAUDE.md`, `docs/design.md`: updated. Both manifests go to 0.1.143.\n\n### Constraints that applied\n\nA change to what the plugin loads bumps both manifests, which are equal at 0.1.143. A rule lives in one file. Prose follows ASD-STE100. The frozen `docs/implementation-plan.md` and `docs/stage-2-run/` are not edited. `watch-step.py` keeps its `--hold` and `release`, which no caller uses.\n\n### How this was verified\n\nThe seeded tests of every touched script pass: `test-review-run.py`, `test-crew-record.py`, `test-crew-step.py`, `test-crew-stats.py`, `test-plan-review.py`, `test-spend.py`, `test-window-watch.sh`, `test-watch-step.sh`, `test-session-end.sh`, `test-session-start.sh` and `test-crew-orch.sh`. A grep shows that no file a goal run reads names `goal-check.md`, `skeptical-review.md` or `review-runner.md`.\n\n### Known gaps\n\nNo run has handed over a ready PR with the new `hand-over`. The risk is that a goal miss the project lead does not know about reaches the principal or the repo's own reviewer. The records hold no case of that kind.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZfPYkySMtrmMjxitEt\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 4
+      },
+      {
+        "path": "README.md",
+        "hunks": 11
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 5
+      },
+      {
+        "path": "hooks/session-end.py",
+        "hunks": 2
+      },
+      {
+        "path": "hooks/test-session-end.sh",
+        "hunks": 2
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/delivered-window/references/ledger.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 4
+      },
+      {
+        "path": "skills/delivered-window/scripts/window-watch.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/usage.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/goal-check.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 23
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/review-output.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/review-runner.md",
+        "hunks": 17
+      },
+      {
+        "path": "skills/project-lead/references/reviewer-blocks/goal-check.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/skeptical-review.md",
+        "hunks": 14
+      },
+      {
+        "path": "skills/project-lead/references/substitution.md",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/review-run.py",
+        "hunks": 19
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/test-review-run.py",
+        "hunks": 20
+      },
+      {
+        "path": "skills/review/SKILL.md",
+        "hunks": 5
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "full",
+    "tier_reason": "Triage failed, so the review is full.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-stats.py",
+            "start_line": 52,
+            "end_line": 52,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "New citations write \"design 15.176\" without the section sign the repo uses everywhere else (\"design §15.176\").",
+            "evidence": "round (the goal check, removed in design 15.176). The `skeptical review` kind",
+            "suggested_fix": "Write `design §15.176` in crew-stats.py and test-crew-stats.py.",
+            "explanation": "Every other design citation in the repo, including other parts of this diff, uses the form `§15.x`, so these citations do not match.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/references/record-format.md",
+            "start_line": 1344,
+            "end_line": 1344,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "high",
+            "claim": "The edit removed the parenthetical reference but left no sentence break, so the writer clause runs straight into \"Consumer:\".",
+            "evidence": "before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin",
+            "suggested_fix": "Add a period after `<n-1>`.",
+            "explanation": "Every other entry in this list ends the writer clause before \"Consumer:\"; here a period is missing.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10677,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 125957,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.06303850000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1038,
+              "cacheReadInputTokens": 146088,
+              "cacheCreationInputTokens": 126464,
+              "webSearchRequests": 0,
+              "costUSD": 1.0617055999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 449,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.1247441
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 849,
+            "end_line": 855,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "`hand-over` now starts the watcher released, so it can start a window session while the project lead is still running its last steps, including writing `handover.md`.",
+            "evidence": "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+            "suggested_fix": "Keep a hold until the project lead's final step: start the watcher held and release it after `handover.md` is written. Or write `handover.md` before `hand-over` runs.",
+            "explanation": "The `--hold`/`release` pair made sure no window session started until the project lead had written `handover.md` and made its last call. Without it, a burst (for example a bot review on the now-ready PR) can start a window session that reads a missing `handover.md` and writes the record at the same time as the project lead.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 757,
+            "end_line": 763,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "`charter_wants_draft` only matches a bare `PR: draft` line, so a charter that writes it as a Markdown list item or in backticks opens a ready PR.",
+            "evidence": "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+            "suggested_fix": "Strip leading list markers and backticks before the match, e.g. `re.match(r\"[-*\\s`]*PR:\\s*draft`?\\s*$\", ...)`.",
+            "explanation": "A line such as `- PR: draft` or `` `PR: draft` `` is not matched, so the principal's request for a draft PR is silently ignored and reviewers start on a PR the principal wanted to keep as a draft.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 34270,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 125965,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.06303249999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 3429,
+              "cacheReadInputTokens": 711261,
+              "cacheCreationInputTokens": 134621,
+              "webSearchRequests": 0,
+              "costUSD": 1.2878481999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1844,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.3508806999999998
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/SKILL.md",
+            "start_line": 159,
+            "end_line": 161,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "high",
+            "claim": "The section count still says eighteen after the change removed `Known red tests`, but five plus twelve is now seventeen.",
+            "evidence": "**Each file holds optional `##` sections.** Eighteen exist. The orchestrator",
+            "suggested_fix": "Change \"Eighteen exist\" to \"Seventeen exist\".",
+            "explanation": "The orchestrator reads five sections and the project lead acts on twelve, so the total is seventeen, not eighteen.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/references/record-format.md",
+            "start_line": 1303,
+            "end_line": 1303,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "high",
+            "claim": "The consumer list still says `arm_review` reads `review_rounds` for the one-round rule, but the change removed that rule.",
+            "evidence": "- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)",
+            "suggested_fix": "Say instead that `arm_review` reads it to compute the reserved round.",
+            "explanation": "`GOAL_CHECK_ROUNDS` and the one-round rule were deleted from crew-record.py.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/delivered-window/SKILL.md",
+            "start_line": 474,
+            "end_line": 477,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "Hand-over step 1 says \"the post runs instead\" on a review run, but the goal check it once replaced is gone, so \"instead\" no longer points at anything.",
+            "evidence": "On a review run, the post runs instead, as `/crew:review` says.",
+            "suggested_fix": "Rewrite it as: \"On a review run, round 1 runs and its review posts, as `/crew:review` says.\"",
+            "explanation": "The word \"instead\" referred to the removed goal-check step.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 14560,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 125961,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.06303049999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1522,
+              "cacheReadInputTokens": 145912,
+              "cacheCreationInputTokens": 126462,
+              "webSearchRequests": 0,
+              "costUSD": 1.0713344,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 671,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.1343649
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 13559,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 156401,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0782505,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1056,
+              "cacheReadInputTokens": 177140,
+              "cacheCreationInputTokens": 157654,
+              "webSearchRequests": 0,
+              "costUSD": 0.658898,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 675,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.7371485
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6037,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 125955,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0630275,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 488,
+              "cacheReadInputTokens": 10505,
+              "cacheCreationInputTokens": 125464,
+              "webSearchRequests": 0,
+              "costUSD": 1.0155809999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 59,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.0786084999999999
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/test-crew-step.py",
+            "start_line": 1586,
+            "end_line": 1588,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The R20 usage-line compatibility test was weakened by filtering out the removed usage lines with a hard-coded literal list.",
+            "evidence": "    cut = (\"--no-review accepted-round\", \"arm-review --head <sha> [--past-cap]\")",
+            "suggested_fix": "Limit the exclusion to the exact removed usage lines, or drop the compatibility check for them with a comment that names the design section.",
+            "explanation": "The filter restates the code change and silently excludes the lines from the check, so any later removal that matches these substrings passes unnoticed.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 11918,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 125965,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.06303249999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 988,
+              "cacheReadInputTokens": 148038,
+              "cacheCreationInputTokens": 126250,
+              "webSearchRequests": 0,
+              "costUSD": 0.5296918,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 535,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.5927243000000001
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "start_line": 52,
+          "end_line": 52,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "New citations write \"design 15.176\" without the section sign the repo uses everywhere else (\"design §15.176\").",
+          "evidence": "round (the goal check, removed in design 15.176). The `skeptical review` kind",
+          "suggested_fix": "Write `design §15.176` in crew-stats.py and test-crew-stats.py.",
+          "explanation": "Every other design citation in the repo, including other parts of this diff, uses the form `§15.x`, so these citations do not match.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "round (the goal check, removed in design 15.176). The `skeptical review` kind",
+            "Step 3 prices two runs that shared one checkout apart, because a session\nsubtree belongs to one run (design §15.90)."
+          ],
+          "rationale": "The new citations write \"design 15.176\" without the § sign, while the same file cites \"design §15.90\" and \"§15.51\". This is a real but cosmetic inconsistency.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "round (the goal check, removed in design 15.176). The `skeptical review` kind",
+            "Step 3 prices two runs that shared one checkout apart, because a session\nsubtree belongs to one run (design §15.90)."
+          ],
+          "rationale": "The new citations write \"design 15.176\" without the § sign, while the same file cites \"design §15.90\" and \"§15.51\". This is a real but cosmetic inconsistency.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/record-format.md",
+          "start_line": 1344,
+          "end_line": 1344,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "high",
+          "claim": "The edit removed the parenthetical reference but left no sentence break, so the writer clause runs straight into \"Consumer:\".",
+          "evidence": "before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin",
+          "suggested_fix": "Add a period after `<n-1>`.",
+          "explanation": "Every other entry in this list ends the writer clause before \"Consumer:\"; here a period is missing.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin"
+          ],
+          "rationale": "The diff removed the parenthetical and left no period before \\\"Consumer:\\\"; the line at 1344 shows it. It is a small punctuation slip in a doc.",
+          "score": 97,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin"
+          ],
+          "rationale": "The diff removed the parenthetical and left no period before \\\"Consumer:\\\"; the line at 1344 shows it. It is a small punctuation slip in a doc.",
+          "score": 97,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/SKILL.md",
+          "start_line": 159,
+          "end_line": 161,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "high",
+          "claim": "The section count still says eighteen after the change removed `Known red tests`, but five plus twelve is now seventeen.",
+          "evidence": "**Each file holds optional `##` sections.** Eighteen exist. The orchestrator",
+          "suggested_fix": "Change \"Eighteen exist\" to \"Seventeen exist\".",
+          "explanation": "The orchestrator reads five sections and the project lead acts on twelve, so the total is seventeen, not eighteen.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Each file holds optional `##` sections.** Eighteen exist. The orchestrator",
+            "model`, and you act on the other twelve:"
+          ],
+          "rationale": "The table has 17 rows: five the orchestrator reads and twelve the project lead acts on. The change removed `Known red tests` and updated \"thirteen\" to \"twelve\" but left \"Eighteen exist\".",
+          "score": 96,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Each file holds optional `##` sections.** Eighteen exist. The orchestrator",
+            "model`, and you act on the other twelve:"
+          ],
+          "rationale": "The table has 17 rows: five the orchestrator reads and twelve the project lead acts on. The change removed `Known red tests` and updated \"thirteen\" to \"twelve\" but left \"Eighteen exist\".",
+          "score": 96,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/record-format.md",
+          "start_line": 1303,
+          "end_line": 1303,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "high",
+          "claim": "The consumer list still says `arm_review` reads `review_rounds` for the one-round rule, but the change removed that rule.",
+          "evidence": "- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)",
+          "suggested_fix": "Say instead that `arm_review` reads it to compute the reserved round.",
+          "explanation": "`GOAL_CHECK_ROUNDS` and the one-round rule were deleted from crew-record.py.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)"
+          ],
+          "rationale": "Line 1303 still names the one-round rule, which goal-check.md owned and this change removes. The same diff rewrites the other `run.review_rounds` entries to drop it, so the line is stale and the change left it behind.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)"
+          ],
+          "rationale": "Line 1303 still names the one-round rule, which goal-check.md owned and this change removes. The same diff rewrites the other `run.review_rounds` entries to drop it, so the line is stale and the change left it behind.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/SKILL.md",
+          "start_line": 474,
+          "end_line": 477,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "Hand-over step 1 says \"the post runs instead\" on a review run, but the goal check it once replaced is gone, so \"instead\" no longer points at anything.",
+          "evidence": "On a review run, the post runs instead, as `/crew:review` says.",
+          "suggested_fix": "Rewrite it as: \"On a review run, round 1 runs and its review posts, as `/crew:review` says.\"",
+          "explanation": "The word \"instead\" referred to the removed goal-check step.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "On a review run, the post runs instead, as `/crew:review` says."
+          ],
+          "rationale": "The previous step 2 (goal check) that \"instead\" contrasted with was removed. The sentence now has no referent, but the meaning stays understandable: a review run posts instead of just opening the PR ready.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:\n   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher\n   polls and queues every event, and starts a window session for each burst.\n   On a review run, the post runs instead, as `/crew:review` says.",
+            "Run this step once, after round 1's post and its `round replied`. In order:",
+            "The PR already exists, so the run is `delivered` from its first write, and"
+          ],
+          "rationale": "In the new step 1, \"instead\" refers to the step's own action. That action is `crew-step.py hand-over` opening the PR. A review run never does this: the PR is already open, so it posts its review and starts the watcher through `/crew:review`'s \"Hand over to the window\". The word still points at something, and the sentence is at most slightly loose.",
+          "score": 25,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:\n   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher\n   polls and queues every event, and starts a window session for each burst.\n   On a review run, the post runs instead, as `/crew:review` says.",
+            "Run this step once, after round 1's post and its `round replied`. In order:",
+            "The PR already exists, so the run is `delivered` from its first write, and"
+          ],
+          "rationale": "In the new step 1, \"instead\" refers to the step's own action. That action is `crew-step.py hand-over` opening the PR. A review run never does this: the PR is already open, so it posts its review and starts the watcher through `/crew:review`'s \"Hand over to the window\". The word still points at something, and the sentence is at most slightly loose.",
+          "score": 25,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "start_line": 1586,
+          "end_line": 1588,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The R20 usage-line compatibility test was weakened by filtering out the removed usage lines with a hard-coded literal list.",
+          "evidence": "    cut = (\"--no-review accepted-round\", \"arm-review --head <sha> [--past-cap]\")",
+          "suggested_fix": "Limit the exclusion to the exact removed usage lines, or drop the compatibility check for them with a comment that names the design section.",
+          "explanation": "The filter restates the code change and silently excludes the lines from the check, so any later removal that matches these substrings passes unnoticed.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "cut = (\"--no-review accepted-round\", \"arm-review --head <sha> [--past-cap]\")"
+          ],
+          "rationale": "The PR deliberately removes `--no-review` and `--past-cap` from crew-record.py, so the compatibility check must exclude exactly those usage lines. The filter is narrow, and a comment documents it. This is a necessary update, not a weakening.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "cut = (\"--no-review accepted-round\", \"arm-review --head <sha> [--past-cap]\")",
+            "if not any(c in x for c in cut)]",
+            "  crew-record.py <record-dir> deliver <deliverable-id> <deliverable-state> [--pr-url <url>] [--review-head <sha>]",
+            "  crew-record.py <record-dir> arm-review --head <sha>"
+          ],
+          "rationale": "The change does drop whole merge-base usage lines that match a hard-coded substring list, so the reduced `deliver` and `arm-review` lines are not checked for this change. But the removal is deliberate and matches the design. Once this change merges, the merge base holds the new lines and the filter matches nothing, so the gap only lasts while this change is open.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "cut = (\"--no-review accepted-round\", \"arm-review --head <sha> [--past-cap]\")",
+            "if not any(c in x for c in cut)]",
+            "  crew-record.py <record-dir> deliver <deliverable-id> <deliverable-state> [--pr-url <url>] [--review-head <sha>]",
+            "  crew-record.py <record-dir> arm-review --head <sha>"
+          ],
+          "rationale": "The change does drop whole merge-base usage lines that match a hard-coded substring list, so the reduced `deliver` and `arm-review` lines are not checked for this change. But the removal is deliberate and matches the design. Once this change merges, the merge base holds the new lines and the filter matches nothing, so the gap only lasts while this change is open.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 849,
+          "end_line": 855,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "`hand-over` now starts the watcher released, so it can start a window session while the project lead is still running its last steps, including writing `handover.md`.",
+          "evidence": "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+          "suggested_fix": "Keep a hold until the project lead's final step: start the watcher held and release it after `handover.md` is written. Or write `handover.md` before `hand-over` runs.",
+          "explanation": "The `--hold`/`release` pair made sure no window session started until the project lead had written `handover.md` and made its last call. Without it, a burst (for example a bot review on the now-ready PR) can start a window session that reads a missing `handover.md` and writes the record at the same time as the project lead.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+            "2. Write `handover.md`, with the nine headings of `record-format.md`. An"
+          ],
+          "rationale": "The PR drops `--hold`, so the watcher starts released inside `hand-over`. The delivered-window SKILL has the project lead write `handover.md` after that call, so an early event burst could start a window session before the file exists. The window is narrow, and the PR did this on purpose along with the goal-check cut.",
+          "score": 70,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+            "1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:\n   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher\n   polls and queues every event, and starts a window session for each burst.",
+            "2. Write `handover.md`, with the nine headings of `record-format.md`. An\n   empty heading says `none`.",
+            "hand-over` starts a watcher with no model, `window-watch.py`, held. The\n      project lead runs the goal check, marks the PR ready, writes\n      `handover.md` and runs `window-watch.py release` as its last call."
+          ],
+          "rationale": "The change drops `--hold`, so the watcher can start a window session as soon as `hand-over` returns. The documented order still writes `handover.md` in step 2, after `hand-over`, and the window session reads `handover.md`. Before this change, the hold and the release made the project lead finish first. The watcher waits 120 seconds with no new event before it starts a session, so the race window is short and the race is not certain. It is still real, and the PR is now ready at once.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+            "1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:\n   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher\n   polls and queues every event, and starts a window session for each burst.",
+            "2. Write `handover.md`, with the nine headings of `record-format.md`. An\n   empty heading says `none`.",
+            "hand-over` starts a watcher with no model, `window-watch.py`, held. The\n      project lead runs the goal check, marks the PR ready, writes\n      `handover.md` and runs `window-watch.py release` as its last call."
+          ],
+          "rationale": "The change drops `--hold`, so the watcher can start a window session as soon as `hand-over` returns. The documented order still writes `handover.md` in step 2, after `hand-over`, and the window session reads `handover.md`. Before this change, the hold and the release made the project lead finish first. The watcher waits 120 seconds with no new event before it starts a session, so the race window is short and the race is not certain. It is still real, and the PR is now ready at once.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 757,
+          "end_line": 763,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "`charter_wants_draft` only matches a bare `PR: draft` line, so a charter that writes it as a Markdown list item or in backticks opens a ready PR.",
+          "evidence": "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+          "suggested_fix": "Strip leading list markers and backticks before the match, e.g. `re.match(r\"[-*\\s`]*PR:\\s*draft`?\\s*$\", ...)`.",
+          "explanation": "A line such as `- PR: draft` or `` `PR: draft` `` is not matched, so the principal's request for a draft PR is silently ignored and reviewers start on a PR the principal wanted to keep as a draft.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)"
+          ],
+          "rationale": "The regex matches only a bare `PR: draft` line, so list or backtick forms are ignored. But the project lead's own SKILL.md writes the exact line, and the tests pin that format, so the failure needs a hand-edited charter.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+            "\"\"\"True when the charter holds the line `PR: draft`. No charter or any other line is false.\"\"\"",
+            "- `PR: draft` — the PR opens as a draft, and only the principal marks it",
+            "them or as the project lead expanded a goal string. Nine optional lines,\neach on its own, anywhere in the file:"
+          ],
+          "rationale": "The regex does reject `- PR: draft` and a backticked form. But record-format.md says each charter line stands on its own, and the project lead's own SKILL.md writes that bare `PR: draft` line. So the strict match follows the documented contract, and a list-item form is off-contract input.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return any(re.match(r\"PR:\\s*draft\\s*$\", line.strip(), re.I) for line in f)",
+            "\"\"\"True when the charter holds the line `PR: draft`. No charter or any other line is false.\"\"\"",
+            "- `PR: draft` — the PR opens as a draft, and only the principal marks it",
+            "them or as the project lead expanded a goal string. Nine optional lines,\neach on its own, anywhere in the file:"
+          ],
+          "rationale": "The regex does reject `- PR: draft` and a backticked form. But record-format.md says each charter line stands on its own, and the project lead's own SKILL.md writes that bare `PR: draft` line. So the strict match follows the documented contract, and a list-item form is off-contract input.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 849,
+        "end_line": 855,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "`hand-over` now starts the watcher released, so it can start a window session while the project lead is still running its last steps, including writing `handover.md`.",
+        "evidence": "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+        "suggested_fix": "Keep a hold until the project lead's final step: start the watcher held and release it after `handover.md` is written. Or write `handover.md` before `hand-over` runs.",
+        "explanation": "The `--hold`/`release` pair made sure no window session started until the project lead had written `handover.md` and made its last call. Without it, a burst (for example a bot review on the now-ready PR) can start a window session that reads a missing `handover.md` and writes the record at the same time as the project lead.",
+        "needs_context": false,
+        "fingerprint": "14e021f82161cae5",
+        "severity": "suggestion",
+        "score": 78,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)])",
+            "1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:\n   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher\n   polls and queues every event, and starts a window session for each burst.",
+            "2. Write `handover.md`, with the nine headings of `record-format.md`. An\n   empty heading says `none`.",
+            "hand-over` starts a watcher with no model, `window-watch.py`, held. The\n      project lead runs the goal check, marks the PR ready, writes\n      `handover.md` and runs `window-watch.py release` as its last call."
+          ],
+          "rationale": "The change drops `--hold`, so the watcher can start a window session as soon as `hand-over` returns. The documented order still writes `handover.md` in step 2, after `hand-over`, and the window session reads `handover.md`. Before this change, the hold and the release made the project lead finish first. The watcher waits 120 seconds with no new event before it starts a session, so the race window is short and the race is not certain. It is still real, and the PR is now ready at once.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "span_text": "result = run([sys.executable, WINDOW_WATCH, \"start\", os.path.abspath(rec)]) if result.returncode != 0: out.fail(\"watch\", err(result)) elif result.stdout.strip() == \"already running\": out.ok(\"watch\", \"already running\") else: out.ok(\"watch\", \"started\")",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/references/record-format.md",
+        "start_line": 1344,
+        "end_line": 1344,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "high",
+        "claim": "The edit removed the parenthetical reference but left no sentence break, so the writer clause runs straight into \"Consumer:\".",
+        "evidence": "before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin",
+        "suggested_fix": "Add a period after `<n-1>`.",
+        "explanation": "Every other entry in this list ends the writer clause before \"Consumer:\"; here a period is missing.",
+        "needs_context": false,
+        "fingerprint": "2dfac407d4c0f7ec",
+        "severity": "nit",
+        "score": 97,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin"
+          ],
+          "rationale": "The diff removed the parenthetical and left no period before \\\"Consumer:\\\"; the line at 1344 shows it. It is a small punctuation slip in a doc.",
+          "score": 97,
+          "severity": "nit"
+        },
+        "span_text": "- `reviews/skeptical-r<n>-resume.md` — writer: `scripts/review-run.py`, before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/SKILL.md",
+        "start_line": 159,
+        "end_line": 161,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "high",
+        "claim": "The section count still says eighteen after the change removed `Known red tests`, but five plus twelve is now seventeen.",
+        "evidence": "**Each file holds optional `##` sections.** Eighteen exist. The orchestrator",
+        "suggested_fix": "Change \"Eighteen exist\" to \"Seventeen exist\".",
+        "explanation": "The orchestrator reads five sections and the project lead acts on twelve, so the total is seventeen, not eighteen.",
+        "needs_context": false,
+        "fingerprint": "5da3736ba566d2af",
+        "severity": "nit",
+        "score": 96,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Each file holds optional `##` sections.** Eighteen exist. The orchestrator",
+            "model`, and you act on the other twelve:"
+          ],
+          "rationale": "The table has 17 rows: five the orchestrator reads and twelve the project lead acts on. The change removed `Known red tests` and updated \"thirteen\" to \"twelve\" but left \"Eighteen exist\".",
+          "score": 96,
+          "severity": "nit"
+        },
+        "span_text": "**Each file holds optional `##` sections.** Eighteen exist. The orchestrator reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer model`, and you act on the other twelve:",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-stats.py",
+        "start_line": 52,
+        "end_line": 52,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "New citations write \"design 15.176\" without the section sign the repo uses everywhere else (\"design §15.176\").",
+        "evidence": "round (the goal check, removed in design 15.176). The `skeptical review` kind",
+        "suggested_fix": "Write `design §15.176` in crew-stats.py and test-crew-stats.py.",
+        "explanation": "Every other design citation in the repo, including other parts of this diff, uses the form `§15.x`, so these citations do not match.",
+        "needs_context": false,
+        "fingerprint": "68c2e3af23dc32c7",
+        "severity": "nit",
+        "score": 90,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "round (the goal check, removed in design 15.176). The `skeptical review` kind",
+            "Step 3 prices two runs that shared one checkout apart, because a session\nsubtree belongs to one run (design §15.90)."
+          ],
+          "rationale": "The new citations write \"design 15.176\" without the § sign, while the same file cites \"design §15.90\" and \"§15.51\". This is a real but cosmetic inconsistency.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "span_text": "round (the goal check, removed in design 15.176). The `skeptical review` kind",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/references/record-format.md",
+        "start_line": 1303,
+        "end_line": 1303,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "high",
+        "claim": "The consumer list still says `arm_review` reads `review_rounds` for the one-round rule, but the change removed that rule.",
+        "evidence": "- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)",
+        "suggested_fix": "Say instead that `arm_review` reads it to compute the reserved round.",
+        "explanation": "`GOAL_CHECK_ROUNDS` and the one-round rule were deleted from crew-record.py.",
+        "needs_context": false,
+        "fingerprint": "84ad3d48894e0a5a",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)"
+          ],
+          "rationale": "Line 1303 still names the one-round rule, which goal-check.md owned and this change removes. The same diff rewrites the other `run.review_rounds` entries to drop it, so the line is stale and the change left it behind.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6139558276,
+      "review_url": "https://github.com/jerridan/crew/pull/232#pullrequestreview-6139558276",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "14e021f82161cae5",
+          "comment_id": 4760534342
+        },
+        {
+          "fingerprint": "2dfac407d4c0f7ec",
+          "comment_id": 4760534349
+        },
+        {
+          "fingerprint": "5da3736ba566d2af",
+          "comment_id": 4760534363
+        },
+        {
+          "fingerprint": "68c2e3af23dc32c7",
+          "comment_id": 4760534376
+        },
+        {
+          "fingerprint": "84ad3d48894e0a5a",
+          "comment_id": 4760534388
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 142968311492
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 13391,
+        "stop_reason": "tool_use",
+        "subtype": "error_max_budget_usd",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 124074,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0620895,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1836,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 123587,
+            "webSearchRequests": 0,
+            "costUSD": 0.5128382,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.5749277
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6037,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 125955,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0630275,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 488,
+            "cacheReadInputTokens": 10505,
+            "cacheCreationInputTokens": 125464,
+            "webSearchRequests": 0,
+            "costUSD": 1.0155809999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 59,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.0786084999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10677,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 125957,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.06303850000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1038,
+            "cacheReadInputTokens": 146088,
+            "cacheCreationInputTokens": 126464,
+            "webSearchRequests": 0,
+            "costUSD": 1.0617055999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 449,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.1247441
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 13559,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 156401,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0782505,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1056,
+            "cacheReadInputTokens": 177140,
+            "cacheCreationInputTokens": 157654,
+            "webSearchRequests": 0,
+            "costUSD": 0.658898,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 675,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.7371485
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 14560,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 125961,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.06303049999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1522,
+            "cacheReadInputTokens": 145912,
+            "cacheCreationInputTokens": 126462,
+            "webSearchRequests": 0,
+            "costUSD": 1.0713344,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 671,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.1343649
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4998,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12654,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012754,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 426,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12163,
+            "webSearchRequests": 0,
+            "costUSD": 0.0533527,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 103,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.054628100000000006
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3417,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 43852,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0043947000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 285,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 43361,
+            "webSearchRequests": 0,
+            "costUSD": 0.1767347,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1811294
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11918,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 125965,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.06303249999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 988,
+            "cacheReadInputTokens": 148038,
+            "cacheCreationInputTokens": 126250,
+            "webSearchRequests": 0,
+            "costUSD": 0.5296918,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 535,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.5927243000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2982,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24856,
+            "outputTokens": 259,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0026151,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 231,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 283,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 24365,
+            "webSearchRequests": 0,
+            "costUSD": 0.1007307,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1033458
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6541,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21756,
+            "outputTokens": 309,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023301000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 287,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 824,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21265,
+            "webSearchRequests": 0,
+            "costUSD": 0.0937407,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 277,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0960708
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6025,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 44913,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0045018,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 508,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 44422,
+            "webSearchRequests": 0,
+            "costUSD": 0.1832087,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1877105
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5700,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16686,
+            "outputTokens": 33,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016851000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 511,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16195,
+            "webSearchRequests": 0,
+            "costUSD": 0.07033070000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0720158
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 34270,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 125965,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.06303249999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 3429,
+            "cacheReadInputTokens": 711261,
+            "cacheCreationInputTokens": 134621,
+            "webSearchRequests": 0,
+            "costUSD": 1.2878481999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1844,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.3508806999999998
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10926,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16682,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016811999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1167,
+            "cacheReadInputTokens": 24921,
+            "cacheCreationInputTokens": 17709,
+            "webSearchRequests": 0,
+            "costUSD": 0.1700122,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 597,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1716934
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16910,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24870,
+            "outputTokens": 189,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025815,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 163,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 1731,
+            "cacheReadInputTokens": 157279,
+            "cacheCreationInputTokens": 28912,
+            "webSearchRequests": 0,
+            "costUSD": 0.2974198,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 515,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.30000129999999997
+      },
+      {
+        "role": "verifier",
+        "verification": 7,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4060,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13281,
+            "outputTokens": 327,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014916,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 302,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 480,
+            "cacheReadInputTokens": 21524,
+            "cacheCreationInputTokens": 13673,
+            "webSearchRequests": 0,
+            "costUSD": 0.061652399999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 62,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06314399999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 13833,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13252,
+            "outputTokens": 365,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015077,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 340,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1304,
+            "cacheReadInputTokens": 76492,
+            "cacheCreationInputTokens": 15668,
+            "webSearchRequests": 0,
+            "costUSD": 0.0833812,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 233,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0848889
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 7,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12195,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13293,
+            "outputTokens": 249,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014538,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 225,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1218,
+            "cacheReadInputTokens": 80798,
+            "cacheCreationInputTokens": 16556,
+            "webSearchRequests": 0,
+            "costUSD": 0.17300759999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 352,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1744614
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 18314,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13250,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013375,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 1984,
+            "cacheReadInputTokens": 103755,
+            "cacheCreationInputTokens": 19394,
+            "webSearchRequests": 0,
+            "costUSD": 0.21563100000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 539,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2169685
+      }
+    ],
+    "total_cost_usd": 8.2994566,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 45,
+      "gather": 1457,
+      "triage": 14276,
+      "find_verify": 68614,
+      "merge": 10
+    },
+    "errors": [
+      {
+        "stage": "triage",
+        "message": "limit: The result subtype is error_max_budget_usd: Reached maximum budget ($0.5)"
+      }
+    ]
+  }
+}

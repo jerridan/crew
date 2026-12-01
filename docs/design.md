@@ -35,8 +35,7 @@ behalf so you can audit them at review time.
 - **The lead tier**, in this repo and this plugin, as the stage after the
   project lead (§15.70). It holds a portfolio, spawns one project-lead session
   per item whatever the item's size, and answers their escalations.
-  `/crew:lead` builds it (§15.74), the project lead sizes the work and a small
-  item runs on the light path (§15.88), and two concurrent goals have run
+  `/crew:lead` builds it (§15.74), and two concurrent goals have run
   through it end to end (§15.80).
   A goal the principal cuts into stages carries a **gate** between them: one
   item per stage, and the lead holds the next stage until the principal's go
@@ -286,10 +285,6 @@ never in a package's file set. The project lead edits them at integration.
 In this repo that means `plugin.json` and `marketplace.json` specifically:
 `CLAUDE.md` requires both to change for any content change, so no two packages
 could ever own them disjointly.
-
-The rule is about disjointness, so it holds where two ICs run at once. The
-light path runs one IC on one branch and integrates nothing, and its package's
-file set may hold one registration line in a shared file (§15.83, §15.88).
 
 ### The critic
 
@@ -668,10 +663,8 @@ Rules:
   involvement.
 - Every promotion is logged with predicted band, actual band, and cause. That
   turns the rubric from a guess into a measurement.
-- A `light` package skips the plan gate on the simple path, and skips the
-  deliverable review on three conditions. Every band keeps the spec critic and
-  the package review. `band-rubric.md` holds the rule and `run.steps_skipped`
-  records each skip (§15.77).
+- No band and no path skips a review step. `run.steps_skipped` holds the
+  skips of older records only (§15.77, §15.174).
 
 Spend is measured from the transcripts. Every session that runs from the
 checkout — the project lead's own, each teammate, each subagent — writes its
@@ -723,7 +716,6 @@ for a conversation, not the size of the work.**
 
 | Situation | Shape |
 |---|---|
-| One package, the charter's criterion is the whole spec, and no judgment call is open | **Light path:** the simple path with no `spec.md` and no spec critic. One IC, one package review. It promotes in place to the row below when an answer turns out wrong (§15.88). |
 | One simple package | **Simple path:** one named agent, no worktree, working directly on the deliverable branch. No critic, no merge, no cleanup. §3's "The naming rule" says where its result is read. |
 | Several packages, or work long enough to need steering | **Full path:** IC teammates in worktrees |
 
@@ -734,13 +726,13 @@ tree costs nothing.
 The project lead dispatches every package, however small. Its own context is
 the most expensive place to do anything: it runs at your model and effort, and
 everything it reads inflates every later turn. A one-line change is one package
-with the same dispatch and the same package review as any other (§15.73). The
-light path takes the spec away, never the dispatch or the review.
+with the same dispatch and the same package review as any other (§15.73).
 
-**The project lead picks the row, and it is the only tier that can.** The row
-follows from what the code holds, and the lead above reads none of it
-(§15.88). So the light path is chosen after the scout and before the spec, and
-a row that turns out wrong is corrected in place rather than sent back up.
+**Every change goal gets a spec**, whatever its size (§15.174). The project
+lead picks the row after the scout, because the row follows from what the
+code holds (§15.88). Work that needs no spec goes to another tool before a
+project lead sees it: the orchestrator's subagent item, a one-off session or
+a background subagent.
 
 This table assumes the goal names a change. A goal that names a symptom takes
 the investigation path first (§9.5), and comes back to this table only when it
@@ -10737,3 +10729,34 @@ Deliberately different:
       prior.
     - **Unexercised.** Only the seeded test of `crew-stats.py` has run the new
       entry. No run has written one.
+
+174. **The light path is removed, and the subagent item test is wider —
+    2026-12-01, jerridan/crew#206.**
+    The light path was the simple path with no spec, no spec critic and no
+    plan review. Every other step ran in full. Its median cost was $8,
+    against $14 for a one-package run with a spec. Five of 46 orchestrator
+    items on one machine ran as subagent items, with no project lead.
+    Decision: the project lead behaves one way and writes a spec for every
+    change goal. The principal, a person or an orchestrator, gives each task
+    to the right tool.
+    Now `SKILL.md` has no "Size the work" step, `simple-path.md` has no light
+    path, `band-rubric.md` has no "What the light path skips", and no path
+    promotes in place. A package file set never names a shared file, so the
+    one-shared-file rule and the IC's matching permission are gone. No run
+    writes `run.steps_skipped`. `crew-stats.py` reads the old entries and
+    prints a row only for a step that an old record skipped. A resumed old
+    run with no `spec.md` finishes with no spec, and its PR body holds
+    `charter.md` in place of the spec (`resume.md`). An item is a subagent
+    item when it is one package, the ticket states the whole outcome, the
+    work needs no design choice and no preference is open. Work that needs
+    a judgment on how to reach the outcome has a design choice. The size of
+    the diff is not the test. A subagent that finds a judgment still returns
+    `larger`, and the item goes to a project lead.
+    - **What a wider subagent item gives up.** The project lead's read of
+      the diff: the brief check, CI and the PR review take its place. A
+      subagent item has no `state.json`, so `crew-stats.py` does not count
+      it.
+    - **Measure.** The brief check of a larger diff costs the orchestrator
+      more context. No run has measured it.
+    - **Unexercised.** No orchestrator run has used the wider test, and no
+      project lead has run without the sizing step.

@@ -89,16 +89,15 @@ is `$CREW_RECORD_ROOT` or, by default, `~/.claude/crew/`.
 ## Build state
 
 Stages 0 through 7 are built: six agents — the five workers and the
-read-only `crew:scout` — seventeen references, both hooks and all four of
+read-only `crew:scout` — seventeen references, both hooks and all three of
 `/crew:project-lead`'s paths. The **simple path** runs one package on
 one branch under one named agent; the **full path** runs several packages
 in worktrees under named IC teammates, with a merge per package and
 `--resume` recovery. Both paths ran end to end before T66.
 The **investigation path** takes a symptom to a diagnosis, then to a fix or to
 a report ending; both endings have run, and its evidence comes from `Explore`
-lookups alone (§15.172). The **light path** is the simple path
-with no spec and no spec critic. Four light-path items have run to a draft PR,
-and none promoted in place (§15.88, §15.91). A project lead stays in its
+lookups alone (§15.172). A project lead writes a spec for every change goal
+(§15.174). A project lead stays in its
 session after the hand-over: the run goes `delivered`, and `complete` only on
 the ship word. One item has run the whole window (§15.92). That window
 separates a **change request**, one more package, from **findings**, which go
@@ -229,7 +228,8 @@ run has used them.
 Subagent items are built: the orchestrator runs an item that passes its test
 under a subagent, with no implementer session, and the record marks it with
 the item field `subagent` (§15.157). Only the seeded tests have run it, and
-no orchestrator run has exercised it.
+no orchestrator run has exercised it. §15.174 widened its test: the size of
+the diff is not the test. No orchestrator run has used the wider test.
 
 The board pane is built: `crew-orch.py board --json` is the one source of the
 board, and the mod `hooks/orch-board.tsx` draws it in a pane that
@@ -268,8 +268,7 @@ Each reference owns one subject and is canonical for it:
   with one advocate against the project lead's prior, the adjudication and the
   entry.
 - `simple-path.md` — the loop for one package: one named IC subagent, one
-  branch in this checkout, no merge. It also owns the **light path**, the
-  same loop with no spec.
+  branch in this checkout, no merge.
 - `skills/delivered-window/SKILL.md` — the **delivered window** on every
   path: the PR watch, every message after the hand-over, the patch rounds,
   the go-ahead gate and the ship word.

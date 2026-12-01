@@ -1647,8 +1647,8 @@ unexercised — the task ran inside one long turn, and no message arrived
 mid-turn to be delayed (§15.72i, §15.79j).
 
 Superseded in part by T51, filed 2026-09-11. The sizing test and the
-task loop move out of the lead: the project lead sizes the work after it
-scouts the repo, and a small item runs on a light path inside its own
+task loop move out of the lead: the project lead sorts the work by size after it
+scouts the repo, and a small item runs on a no-spec path inside its own
 project-lead session. The lead keeps one shape for every item.
 
 ## T40 — Probe: launch a project-lead session as a native iTerm2 tab
@@ -1971,7 +1971,7 @@ item by size" and "You never touch a target repo"; `record-format.md` "The
 task record"; `ic-contract.md`.
 
 Superseded in part by T51, filed 2026-09-11. The registration-line
-exception moves from the lead's triage to the project lead's light path.
+exception moves from the lead's triage to the project lead's no-spec path.
 The reviewer rule (every shared file named by path, `[Critical]` only
 when the file set does not name it) stays as it is.
 
@@ -2059,7 +2059,7 @@ at it, and a request from a peer session has a written route.
 Read first: design §15.85, §15.72d; `skills/lead/SKILL.md`;
 `autonomy-contract.md`.
 
-## T51 — The project lead sizes the work, and a small item runs on a light path
+## T51 — The project lead sorts the work by size, and a small item runs on a no-spec path (removed, design §15.174)
 
 Status: done
 Depends on: T39, T42, T48, T49
@@ -2084,7 +2084,7 @@ between three paths. Three parts:
    record come out of `skills/lead/SKILL.md` and `record-format.md`. What
    stays: the gate loop (T49), the batch (T41), the wake and the resume
    (T44), and who may add an item (T50).
-2. **The project lead gains a light path.** After the scout, when the change
+2. **The project lead gains a no-spec path.** After the scout, when the change
    is one package, the charter's criterion is the spec, and the band is
    `light` or `standard` with no judgment call open, the project lead skips
    the spec and its critic and goes to one IC and one package review, with
@@ -2093,7 +2093,7 @@ between three paths. Three parts:
    `simple-path.md` owns the loop, and `band-rubric.md` owns what the path
    skips. An item that turns out bigger promotes in place to the simple or
    the full path, with no return to the lead. T48's registration-line rule
-   moves here: a light-path package may name a shared file the repo's
+   moves here: a no-spec package may name a shared file the repo's
    instruction file marks as the registration point.
 3. **One record shape.** Every item is a run record under
    `runs/<item-id>/<slug>/`, with `state.json`. `items[].task` goes;
@@ -2109,7 +2109,7 @@ minute or two longer to start. The principal accepted that on 2026-09-11 in
 exchange for a lead that is always free and a design with one session kind.
 
 Done when: a one-line task handed to the lead reaches a draft PR through a
-project-lead session on the light path, with no spec file and one review in
+project-lead session on the no-spec path, with no spec file and one review in
 its run record; the same lead takes a second item while the first runs; a
 goal handed the same way runs as before; `crew-stats.py` reads one record
 shape; and no file under `skills/lead/` names a task the lead runs itself.
@@ -2168,26 +2168,26 @@ Read first: design §15.88f, §15.88g, §15.51, §9.1; `skills/lead/SKILL.md`
 branch" and "End the run"; `full-path.md` on worktrees; `record-format.md`
 `worktrees.json` and the item's `repo`; `spend.py`.
 
-## T53 — Promote a light-path item in place
+## T53 — Promote a no-spec item in place (removed, design §15.174)
 
 Status: done
 Depends on: T51
 Stage: 7 (design §15.88h, §15.91)
 
-T51 gave the light path a promotion rule: the four answers can turn out wrong
+T51 gave the no-spec path a promotion rule: the four answers can turn out wrong
 once the IC reports or once the diff's file list is read, and the project
 lead then goes back to "Write the spec" in the same session, on the same
 branch, keeping every commit. No run has done it (§15.88h). Both live items
 sat in repos with one registration point and one deliverable, so nothing
 tested the seam.
 
-Force it. Seed the fixture so that an item reads as one package at "Size the
-work" and is not — for example, a helper the charter names in one line, in a
+Force it. Seed the fixture so that an item reads as one package at the sizing
+step and is not — for example, a helper the charter names in one line, in a
 fixture whose instruction file requires every new helper to ship a second
 thing in another territory that the sizing step would not see, such as a CLI
 subcommand under `bin/`; or an IC that reports `BLOCKED` on a scope it cannot
-hold. Pick a seed that forces the promotion after the dispatch, not at "Size
-the work". §15.71 says a project lead on a small fixture may read it directly
+hold. Pick a seed that forces the promotion after the dispatch, not at the sizing
+step. §15.71 says a project lead on a small fixture may read it directly
 instead of scouting, so the seed must survive a direct read too. If no seed
 can reach the seam, that is the finding: say why, and say what the promotion
 rule should become.
@@ -2195,18 +2195,18 @@ rule should become.
 Then check what the promotion did to the record: `decisions.md` holds the
 promotion entry, the deliverable keeps its branch and `base`, the IC's
 commits survive, the spec critic runs on the spec the promoted run writes,
-and `run.steps_skipped` either drops the light path's `spec-critic` entry or
+and `run.steps_skipped` either drops the no-spec path's `spec-critic` entry or
 keeps it with the reason updated. `record-format.md` decides which; write it
 down.
 
-Done when: one light-path item promotes in place to the simple or the full
+Done when: one no-spec item promotes in place to the simple or the full
 path and reaches a draft PR, its record shows the promotion and the commits
 from before it, and design §15 holds what the run showed — or §15 says why
 the seam cannot be reached, with the rule change that follows.
 
-Read first: design §15.88b, §15.88h, §15.71; `skills/project-lead/SKILL.md`
-"Size the work"; `simple-path.md` "The light path"; `band-rubric.md` "What
-the light path skips"; `record-format.md` `steps_skipped` and `decisions.md`;
+Read first: design §15.88b, §15.88h, §15.71; `skills/project-lead/SKILL.md`'s
+sizing step; the no-spec section of `simple-path.md`; `band-rubric.md`'s
+no-spec skips (all three removed, design §15.174); `record-format.md` `steps_skipped` and `decisions.md`;
 `ic-contract.md` report statuses.
 
 ## T54 — A project lead stays until the work ships
@@ -2412,7 +2412,7 @@ T56 stays open: it prices split-pane teammates, which a project lead a
 person launches into tmux still has. Re-read it after this ticket and drop
 the lead-specific sentences.
 
-Run it. One light-path item and one simple-path item through
+Run it. One no-spec item and one simple-path item through
 `/crew:project-lead`, launched by hand, one with a goal string and one with a
 charter path. Kill the project lead mid-run and confirm `session-end.py`
 marks the run `interrupted` and does not fail looking for a portfolio.
@@ -2450,7 +2450,7 @@ actually drove fix rounds: its own run of the acceptance test and the suite
 after each package.
 
 Scope. `band-rubric.md` loses the plan gate and the package review from "What
-a band skips", "What the light path skips" and "Critics and reviewers take
+a band skips", "What the no-spec path skips" and "Critics and reviewers take
 their own model". Its deliverable-review skip conditions keep their shape,
 but the second condition changes from "its package review reads `Verdict:
 accepted`" to "the project lead's own verification passed". `simple-path.md`
@@ -2480,12 +2480,12 @@ lists.
 `record-format.md` drops `plan_approved_at` and the package-review file name.
 It drops `plan-gate` from the `steps_skipped` values. `deliverable-review`
 stays there until T59 removes it. `spec-critic` stays there indefinitely,
-because the light path still skips the spec critic. `crew-stats.py` drops the
+because the no-spec path still skips the spec critic. `crew-stats.py` drops the
 package-review and plan-gate rows from its catch-rate section. The README and
 `CLAUDE.md` role tables lose the package reviewer. Bump `version` in both
 manifests.
 
-Run it. Take one light-path item to a draft PR against the fixture repo, and
+Run it. Take one no-spec item to a draft PR against the fixture repo, and
 one item whose package is prose, so `crew:ic-instructions` runs under the
 two-checklist rule. Seeding a failing test does not force a fix round,
 because the IC fixes it before it reports. Instead, after the IC's first
@@ -2660,7 +2660,7 @@ them. The rule that re-arms the deliverable review when a second package
 appears goes. `full-path.md` points at the simple-path section and states no
 rule of its own.
 
-Run it. Deliver one light-path item, then send it three seeded findings in
+Run it. Deliver one no-spec item, then send it three seeded findings in
 one message, with one of the three wrong. Kill the session twice: once after
 the group integrates and before the push, and once after the push and before
 the reply. Then send a second message whose findings are all wrong, so every
@@ -2997,7 +2997,7 @@ rule can send it another message:
 - A scout, the spec writer, a critic, a review and an advocate:
   after the project lead reads its result. A next round is a new dispatch
   with a new name.
-- A simple-path or light-path IC, and an IC for a change request or a patch
+- A simple-path IC, and an IC for a change request or a patch
   package: after "Verify before you believe" passes, or when a fix round
   replaces it. Each fix round is a fresh dispatch.
 - A full-path IC: `full-path.md` sends it its next package, fix rounds 1 to

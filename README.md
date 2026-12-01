@@ -28,7 +28,7 @@ Three entry points:
 
 | Command | Use it for |
 |---|---|
-| `/crew:project-lead` | One goal, run in the session you are in. It sizes the work itself and brings you every question it cannot answer. |
+| `/crew:project-lead` | One goal, run in the session you are in. It writes a spec for every change and brings you every question it cannot answer. |
 | `/crew:review` | One colleague's PR. It reviews the PR as a skeptical staff reviewer, posts the review on GitHub, and stays with the PR to the merge. |
 | `/crew:orchestrator` | Many goals at once. It splits the work, starts one project lead per item in its own terminal tab, answers their questions, and merges their PRs in order. |
 
@@ -116,11 +116,16 @@ machine file. To turn off a replacement from a file for one run, say "use the
 default goal check" with the goal. On `/crew:review`, the same step is the
 skeptical review.
 
-The run sizes the work itself and picks a path:
+Give a project lead a goal that needs a spec, a design choice or a
+judgment, or a symptom whose cause you do not know. It writes a spec for
+every change, however small. For a small change whose ticket states the
+whole outcome, use a one-off session or a background subagent, or let the
+orchestrator give it to a subagent.
+
+The project lead picks the path:
 
 | Path | When | What runs |
 |---|---|---|
-| Light | A small item whose acceptance criterion is the whole spec | One implementer, checked by the project lead. No spec. |
 | Simple | One package | Spec, spec critic, one implementer on one branch, checked by the project lead. |
 | Full | Several packages | Spec, both critics, one implementer per package in its own worktree, a merge per package. |
 | Investigation | A symptom | Reproduce, gather evidence, diagnose. Then a spec and a fix, or a report with no change. |
@@ -280,10 +285,11 @@ seconds before you start the orchestrator session:
 CREW_LAUNCHER_START_WAIT=90 claude --name my-orchestrator
 ```
 
-A small item that needs no spec, no design choice and no review, such as a
-move of tickets to a GitHub project, goes to a subagent of the orchestrator
-instead. It gets no tab and no project lead, and the board marks its row
-`subagent`. To choose for an item yourself, say so:
+An item whose ticket states the whole outcome, with no design choice and no
+open preference, goes to a subagent of the orchestrator instead. Examples are
+a move of tickets to a GitHub project, or a new flag that the ticket
+specifies whole. The size of the change does not decide it. The item gets
+no tab and no project lead, and the board marks its row `subagent`. To choose for an item yourself, say so:
 
 ```
 use a subagent for #42
@@ -435,7 +441,7 @@ yarn check-types-strict
       │
       ▼
    ┌───────────────────────────────────────────────┐
-   │ PROJECT LEAD   scout, size, spec, split       │
+   │ PROJECT LEAD   scout, spec, split             │
    └───────────────────────────────────────────────┘
       │
       ▼
@@ -498,8 +504,8 @@ and stops. One reviewer, run through the Codex CLI, reads all the plans
 together as a skeptical staff engineer. The project lead labels each finding,
 and sends each IC the ones it accepts. A blocking finding makes the IC revise
 its plan before it starts. The review runs once, and a run continues without
-it when Codex is not installed, not signed in, out of quota or slow. A small item on the light
-path gets no plan review. To turn it off for one run, say:
+it when Codex is not installed, not signed in, out of quota or slow. To turn
+the plan review off for one run, say:
 
 ```
 Plan review: off
@@ -556,7 +562,7 @@ else: every package takes the same steps.
 | Project lead | your session's: use `opus` | your session's: use `high` |
 | Orchestrator | your session's | your session's |
 | Project lead that an orchestrator starts | opus, unless you name another model or set `Implementer model` | your default |
-| Subagent that an orchestrator dispatches for a small item | sonnet, unless you name another model | your default |
+| Subagent that an orchestrator dispatches for an item | sonnet, unless you name another model | your default |
 | IC, Instruction IC | the package's band: sonnet or opus | your session's |
 | Scout | haiku | your session's |
 | Council advocate | sonnet, or opus for a deep decision | high |
@@ -615,9 +621,9 @@ review kind, over every record.
 
 | Role | What it does |
 |---|---|
-| Project lead | Runs one goal in your session: scouts, sizes the work, writes the spec, splits it, dispatches workers, integrates, opens the PR, runs the goal check and hands over to the watcher. |
+| Project lead | Runs one goal in your session: scouts, writes the spec, splits it, dispatches workers, integrates, opens the PR, runs the goal check and hands over to the watcher. |
 | Window session | Starts from the run's record when the watcher sees an event that needs a model: a review, a comment, a failed check, the merge, the deploy or your words. It fixes what lands, waits for your go-ahead before it answers another person's comment or a finding you sent, answers your questions, writes the record and closes. |
-| Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for a small item, answers their questions, keeps an inbox of what needs you, and merges in order. |
+| Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs you, and merges in order. |
 | IC | Implements one package of code, in its own worktree, test-first. |
 | Instruction IC | Implements one package of prose, such as a `CLAUDE.md`, a rule file, a `SKILL.md` or an agent definition, where a checklist decides done. |
 | Spec critic | Reviews the spec before any work starts. |

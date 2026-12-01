@@ -10718,3 +10718,25 @@ Deliberately different:
       default. §15.50 stays as history.
     - **To do.** Copy the figures of the A/B from the record on the second
       machine into this finding.
+
+172. **`crew:researcher` is removed — 2026-12-01, jerridan/crew#209.**
+    No run ever dispatched `crew:researcher`. The investigation path was its
+    only caller, and each of the three investigation runs on record used
+    plain lookups. The agent had three parts: a forced hop loop through
+    `Explore` subagents, a brief contract, and a return of four lines with
+    the brief in a file. The hop loop added cost and little else. Nothing
+    measured the value of the other two parts.
+    Now `agents/researcher.md` is gone. On the investigation path, an
+    `Explore` lookup is the only evidence dispatch, and the project lead
+    writes each `evidence/` file. `band-rubric.md` has no researcher rules,
+    the name table has no researcher row, and `record-format.md` names the
+    project lead as the only writer of `evidence/` and of
+    `run.instruments_used`. Old records that name a researcher stay valid:
+    the scripts still read them. The principal brings the agent back when
+    the need is clear.
+    - **If it comes back.** Keep two parts. The first is the brief contract:
+      a citation for every claim, one confidence level, a list of what it
+      could not determine, and the evidence against its own answer. The
+      second is the return of four lines, with the brief in a file. Leave
+      out the forced hop loop.
+    - **Unexercised.** No run has used the new investigation path text.

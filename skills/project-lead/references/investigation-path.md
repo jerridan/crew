@@ -73,27 +73,17 @@ to leave behind. "Gather more data" is the escalation, not a hypothesis.
 
 **Then ask where the value goes wrong.** `SKILL.md`'s "Scout" asked what the
 repo already does; this phase asks why it does the wrong thing. Dispatch an
-`Explore` subagent for a lookup, and `crew:researcher` for a question needing
-several hops and a synthesis — this path is its only caller (design §3) —
-each named as `SKILL.md`'s "Every dispatch is named" specifies.
-`band-rubric.md` bands a researcher dispatch.
+`Explore` subagent for each lookup, named as `SKILL.md`'s "Every dispatch is
+named" specifies. An `Explore` lookup is the only evidence dispatch on this
+path.
 
 **Evidence is a file, not a memory.** Every finding lands in
 `evidence/<n>-<slug>.md`, and you cite the path from then on. The *reading*
 must not inflate your context, for the same reason a review diff never enters
-it (`simple-path.md`'s "Integrate"). Two writers, because the two agents
-differ:
-
-- **`crew:researcher` writes its own file.** Name the absolute path in the
-  dispatch and it returns four lines, read as `SKILL.md`'s "Every dispatch
-  is named" says, the way a review agent does. Read the file only where you
-  need it.
-- **You write an `Explore` subagent's file.** `Explore` is read-only and
-  carries no `Write` tool. It has already done the reading, so what returns is
-  an answer with citations, not a dump: paste that into the file yourself.
-
-Say in either case which of you wrote the file. `record-format.md` owns the
-name and the counter.
+it (`simple-path.md`'s "Integrate"). You write each file. `Explore` is
+read-only and carries no `Write` tool. It has already done the reading, so
+what returns is an answer with citations, not a dump: paste that into the file
+yourself. `record-format.md` owns the name and the counter.
 
 ## Phase 2. Pattern
 

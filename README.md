@@ -563,7 +563,6 @@ else: every package takes the same steps.
 | IC, Instruction IC | the package's band: sonnet or opus | your session's |
 | Scout | haiku | your session's |
 | Council advocate | sonnet, or opus for a deep decision | high |
-| Researcher | sonnet, or opus for a deep question | high |
 | Spec critic | opus | high |
 | Decomposition critic | opus | high |
 | Plan review | `gpt-6.2-sol`, through the Codex CLI | medium |
@@ -629,7 +628,6 @@ review kind, over every record.
 | Plan review | Reads all the implementers' plans together before any code is written, through the Codex CLI. |
 | Goal check | Checks once that the whole diff does what your goal asked, after the work is handed over, in a checkout of its own. |
 | Skeptical review | In `/crew:review`, reviews a colleague's PR on every new push. |
-| Researcher | Answers one open question across several hops, with citations. |
 | Scout | Answers one lookup for the project lead, then exits. |
 | Advocate | Argues one assigned position in a council. |
 

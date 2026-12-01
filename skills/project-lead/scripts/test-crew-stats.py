@@ -34,7 +34,7 @@ def check(label, ok):
         print("FAIL " + label)
 
 
-def seed(name, run, files=None):
+def seed(name, run, files=None, decisions=None):
     d = os.path.join(T, name)
     os.makedirs(os.path.join(d, "reviews"))
     run = dict(run, run_state="delivered")
@@ -46,6 +46,9 @@ def seed(name, run, files=None):
     for fname, text in (files or {}).items():
         with open(os.path.join(d, "reviews", fname), "w") as f:
             f.write(text)
+    if decisions is not None:
+        with open(os.path.join(d, "decisions.md"), "w") as f:
+            f.write(decisions)
 
 
 def report(verdict, counts):
@@ -91,6 +94,32 @@ seed("goal-relabel-run", {}, {"skeptical-r1.md": goal_report("patch round needed
 seed("old-skeptical-run", {}, {"skeptical-r1.md": goal_report("patch round needed", 1, check=False)})
 
 
+def council(title, *lines):
+    return "## %s\nRoute: council\n%s\nTimestamp: 2026-12-01T10:00:00Z\n" % (title, "\n".join(lines))
+
+
+# The council entries. The three-line entry is `Prior`, `Answer` and `Losing`,
+# the rebuttal. The old entry shape adds `Positions`, `Models` and `Spend`.
+NEW_KEPT = council("Q1", "Prior: the client owns it (medium)", "Answer: The client owns it.",
+                   "Citation: src/a.ts:1", "Losing: the call-site case fails on src/a.ts:61.",
+                   "Confidence: high")
+NEW_CHANGED = council("Q2", "Prior: a flag (low)", "Answer: a column on the record table.",
+                      "Citation: src/b.ts:2", "Losing: the flag cannot hold two values.",
+                      "Confidence: medium")
+NEW_PENDING = council("Q3", "Prior: a flag (low)", "Answer: pending", "Confidence: pending")
+OLD_KEPT = council("Q4", "Prior: the client owns it (medium)", "Positions: A. the client owns it. B. each call site owns it.",
+                   "Answer: A - the client owns it.", "Citation: src/c.ts:3", "Losing: B lost.", "Confidence: high",
+                   "Models: 1 advocate, sonnet. Adjudicated at opus.", "Spend: 1,000 tokens")
+OLD_OVERTURNED = council("Q5", "Prior: a flag (low)", "Positions: A. a flag. B. a column.",
+                         "Answer: B - a column.", "Citation: src/d.ts:4", "Losing: A lost.", "Confidence: medium",
+                         "Models: 1 advocate, sonnet. Adjudicated at opus.", "Spend: 2,000 tokens")
+OLD_THREE = council("Q6", "Prior: a (low)", "Positions: A. a. B. b. C. c.", "Answer: B - b.",
+                    "Citation: src/e.ts:5", "Losing: A and C lost.", "Confidence: medium",
+                    "Models: 3 advocates, sonnet. Adjudicated at opus.", "Spend: 4,000 tokens")
+seed("new-council-run", {}, decisions=NEW_KEPT + "\n" + NEW_CHANGED + "\n" + NEW_PENDING)
+seed("old-council-run", {}, decisions=OLD_KEPT + "\n" + OLD_OVERTURNED + "\n" + OLD_THREE)
+
+
 def run(args):
     return subprocess.run([PY, SCRIPT, "--record-root", T] + args, capture_output=True, text=True)
 
@@ -134,8 +163,21 @@ def main():
               recs["goal-relabel-run"]["goal_checks"] == {"run": 1, "missed": 0, "misses": 0, "accepted": 1})
         check("a skeptical report with no Check: goal line is no goal check",
               recs["old-skeptical-run"]["goal_checks"] == {"run": 0, "missed": 0, "misses": 0, "accepted": 0})
+        new, old = recs["new-council-run"], recs["old-council-run"]
+        check("a three-line council entry counts as a council, a pending one too",
+              new["councils"] == 3 and new["decisions"] == 3)
+        check("a three-line entry that keeps the Prior counts as kept whole, one that changes it as changed",
+              new["adversary"] == {"entries": 2, "whole": 1, "part": 0, "overturned": 0, "changed": 1, "unparsed": 0})
+        check("a three-line entry has no spend and gives no skip line",
+              new["council_tokens"] == 0 and not any("new-council-run" in x and "spend" in x for x in data["skipped"]))
+        check("an old one-advocate entry still counts kept whole and overturned",
+              old["adversary"] == {"entries": 2, "whole": 1, "part": 0, "overturned": 1, "changed": 0, "unparsed": 0})
+        check("an old three-advocate entry still counts as a council and is no adversary entry",
+              old["councils"] == 3 and old["council_tokens"] == 7000)
         t = run([])
         out = t.stdout
+        check("the text report counts the changed answers of both shapes",
+              "changed (three-line entry)" in out and "overturned" in out)
         check("the text report has a Goal checks table with the reviewer's count row",
               "Goal checks" in out and "blocking findings in those reports" in out)
         check("the text report exits 0", t.returncode == 0)

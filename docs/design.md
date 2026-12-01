@@ -10691,6 +10691,17 @@ Deliberately different:
       them with their figures. A total never counts a session two times.
       A root session is priced live only when its own transcript exists, and
       a complete stored figure is never dropped for a partial live one.
+    - **One message, one count.** A resumed session can copy the earlier
+      history, so two roots can hold one message id. `crew-stats.py` prices
+      every live root of every record in one pass, so the id counts one time,
+      as `spend.py` counts it in one run. It belongs to the root that comes
+      first in a fixed order: the role (project lead, reviewer, waiter,
+      window), then the earliest first timestamp of the root's own
+      transcript, then the session id. A session that records name in
+      different fields takes the first role in that order, so its figure
+      does not depend on the order of the records. On this machine's records
+      the default totals did not move. With `--reprice` the total fell from
+      $2382.85 to $2375.51.
     - **The path.** `crew-record.py init --path` writes `run.path`, `change`
       or `investigation`. Old records have none, and the report counts them.
     - **Codex.** `spend.py` prices the plan review's Codex tokens and the

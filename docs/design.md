@@ -346,7 +346,8 @@ alternative is implausible. An inline answer with no citation is suspect; when i
 doubt, route to a council.
 
 **The council is discretionary.** The ladder is: confident → answer it and record
-why; unsure → convene a council; council inconclusive → flag it for the human.
+why; unsure and hard to reverse → convene a council; council close → the
+project lead decides and lists the choice in the PR body (§15.173).
 The project lead is not obliged to spin up a council for a question it can already
 answer.
 
@@ -370,17 +371,17 @@ principal wants routes to §6.3's sweep or to an escalation.
    `Prior:`, before it dispatches.
 2. It dispatches one `crew:council-advocate`, named as §3's "The naming rule"
    says, to argue the opposite, with citations. The definition carries the
-   rules: argue **for** your assigned position, gather cited evidence from
-   code and docs, make the strongest case, and name the strongest objection
-   to your own side.
+   rules: argue **against** the prior, gather cited evidence from code and
+   docs, make the strongest case, and name the strongest objection to your
+   own side.
 3. The project lead adjudicates. Keeping the prior costs a written rebuttal of
    the adversary's strongest point. A prior it cannot rebut in writing does
-   not stand: it adopts the adversary's position, or escalates.
+   not stand: it adopts the adversary's position.
 4. It records the decision, the losing argument, the citations, and a
    confidence level. Never record high confidence without a citation.
 
-`Positions` holds two on such an entry, and the entry shape is otherwise the
-same one `record-format.md` already defines.
+The entry holds three lines of its own: `Prior`, `Answer` and `Losing`, the
+rebuttal. `council.md` owns the shape.
 
 **One form only.** The three-advocate form is cut, the investigation path
 included (§15.173). A hard question with two live answers gets one opposing
@@ -390,9 +391,8 @@ A council is adversarial advocacy with one judge, not a poll. Agreement between
 agents from the same base model measures shared priors, not correctness, which is
 why positions are assigned rather than discovered.
 
-**The entry has three lines of its own:** `Prior:`, `Answer:` and `Losing:`,
-the rebuttal (`council.md`). `crew-stats.py` counts the councils and the
-changed answers from this shape and from the old one (§15.173).
+`crew-stats.py` counts the councils and the changed answers from this shape
+and from the old one (§15.173).
 
 **A council the project lead cannot settle does not escalate.** The project
 lead decides, and lists the choice in the PR body (§15.173). An inline answer

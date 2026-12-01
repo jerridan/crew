@@ -236,6 +236,23 @@ fixture = {
     # PR 9 fails at its first read.
     "repos/o/r/pulls/9": {"__fail__": "HTTP 502: Bad Gateway"},
 }
+# PR 4: the activity API answers, but its first entry is after ready, so it
+# says nothing of the head at ready time: the committer dates count.
+# PR 5: activity at ready time and no push after it: 0 commits by push.
+for n, activity in ((4, [{"timestamp": "2026-11-30T10:30:00Z", "activity_type": "push", "before": "f1", "after": "f2"}]),
+                    (5, [{"timestamp": "2026-11-30T09:00:00Z", "activity_type": "branch_creation", "before": "0",
+                          "after": "f1"}])):
+    fixture.update({
+        "repos/o/r/pulls/%d" % n: {"state": "open", "merged_at": None, "draft": False,
+                                   "created_at": "2026-11-30T08:00:00Z",
+                                   "head": {"ref": "b%d" % n, "sha": "f2", "repo": {"full_name": "o/r"}}},
+        "repos/o/r/issues/%d/timeline" % n: [{"event": "ready_for_review", "created_at": "2026-11-30T10:00:00Z"}],
+        "repos/o/r/pulls/%d/comments" % n: [],
+        "repos/o/r/pulls/%d/reviews" % n: [],
+        "repos/o/r/issues/%d/comments" % n: [],
+        "repos/o/r/pulls/%d/commits" % n: [commit("f1", "2026-11-30T09:00:00Z"), commit("f2", "2026-11-30T10:20:00Z")],
+        "repos/o/r/activity?ref=b%d&per_page=100" % n: activity,
+    })
 with open(FIXTURE, "w") as f:
     json.dump(fixture, f)
 
@@ -369,6 +386,18 @@ try:
           and three.get("commits_after_ready_method") is None and three.get("review_comments", {}).get("total") == 1)
     check("a deliverable with no pr_url gets no results", "results" not in dls[3])
     check("each list read is paginated", all("--paginate" in c for c in gh_calls() if c[1].endswith(("/comments", "/reviews", "/commits", "/timeline"))))
+
+    edges = record("results-edges", {"session_ids": [RES_LEAD]}, [deliverable(4, pr(4)), deliverable(5, pr(5))])
+    r = spend(edges, "--write", "--results")
+    dls = read_state(edges)["deliverables"]
+    four, five = dls[0].get("results") or {}, dls[1].get("results") or {}
+    check("no activity at or before ready falls back to the committer dates",
+          r.returncode == 0 and four.get("commits_after_ready_method") == "committer_date"
+          and four.get("commits_after_ready") == 1 and four.get("pushes_after_ready") is None)
+    check("activity at ready and no push after it gives 0 by push",
+          five.get("commits_after_ready_method") == "push" and five.get("commits_after_ready") == 0
+          and five.get("pushes_after_ready") == 0 and five.get("force_pushes_after_ready") == 0)
+    check("no push after ready reads no compare", not [c for c in gh_calls() if "/compare/" in c[1] and "f1" in c[1]])
 
     bad = record("results-bad", {"session_ids": [RES_LEAD]}, [deliverable(1, pr(9)), deliverable(2, pr(2))])
     r = spend(bad, "--write", "--results")

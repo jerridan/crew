@@ -1177,7 +1177,7 @@ Deliberately different:
 | The spec review gate is the human's | The crew-owned spec critic plus the council are the review | Independence without a stop |
 | `writing-plans` offers an execution choice | The project lead picks the shape itself (section 9.1) | No prompt |
 | `finishing-a-development-branch` presents a 3-option integration menu | Hardcoded to push, open a draft PR, and mark it ready when the skeptical review stops | Not autonomous merging; not a menu either |
-| No cost policy beyond "promote on fix rounds 4-5" | Per-package bands, a rubric, spend measured from the transcripts | Section 8 is a primary motive |
+| No cost policy beyond "promote after repeated fix rounds" | Per-package bands, a rubric, spend measured from the transcripts | Section 8 is a primary motive |
 | SDD keeps a progress ledger | A record with an assumption trail, per-package state, and resume | Autonomy is only acceptable if auditable |
 | Subagents throughout | Teammates for ICs, subagents for everything one-shot | Steering and attach |
 | One plan, one branch | Goal → deliverables → packages | A goal too large for one PR |

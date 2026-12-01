@@ -1556,7 +1556,7 @@ prompt and no escalation, and the project lead's transcript holds no `Edit` or
 package review together cost under $0.45 of $7.69, and the project lead's own
 seat is 82 percent of the run.
 
-The fix-round breaker still lets the project lead edit at the five-round cap.
+The fix-round breaker still lets the project lead edit at the fix-round cap.
 That is design §10's rule, out of this ticket's scope, and every file that
 states the prohibition now names it as the exception (§15.73b).
 
@@ -3000,10 +3000,10 @@ rule can send it another message:
 - A simple-path IC, and an IC for a change request or a patch
   package: after "Verify before you believe" passes, or when a fix round
   replaces it. Each fix round is a fresh dispatch.
-- A full-path IC: `full-path.md` sends it its next package, fix rounds 1 to
-  3, and a fix round after a red suite at "Integrate". Shut it down when every
-  package it owns has merged with a green suite or is `abandoned`. Rounds 4
-  and 5 "stand the IC down" before the respawn; that step becomes this
+- A full-path IC: `full-path.md` sends it its next package, its fix rounds, and
+  a fix round after a red suite at "Integrate". Shut it down when every
+  package it owns has merged with a green suite or is `abandoned`. The
+  respawn of an IC "stands the IC down" first; that step becomes this
   shutdown.
 
 A plain subagent, with the flag unset, exits when it returns, and needs no

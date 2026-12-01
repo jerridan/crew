@@ -1,6 +1,6 @@
 ---
 name: project-lead
-description: Take one goal to a PR ready for review. It stops for approval only in the delivered window, before a push or a reply on the PR. With `Gate: off` in the charter, nothing waits. Use for a whole goal, and for a one-line change too — it sizes the work itself and runs a small item on a light path. Triggers on "run this as a project", "hand this to crew".
+description: Take one goal to a PR ready for review. It stops for approval only in the delivered window, before a push or a reply on the PR. With `Gate: off` in the charter, nothing waits. It writes a spec for every change, then plans, builds and verifies the work. Use for a goal that needs a spec, a design choice or a judgment, and for a symptom whose cause is unknown. Triggers on "run this as a project", "hand this to crew".
 ---
 
 # Project lead
@@ -28,7 +28,7 @@ agent is absolute: its cwd is not yours.
 | `council.md` | the council: when you convene one, its one form, the adjudication and its entry | when a council starts |
 | `crew-step.md` | `crew-step.py`: the command line, the step lines, the evidence and the exit codes of the set-up, the verification of a package, the hand-over and the cleanup | when a path file tells you to run one of its subcommands |
 | `record-format.md` | the record: every file, field and state transition, and how `crew-record.py` writes `state.json` | before you create the record |
-| `band-rubric.md` | the band: the model it buys, and which review steps it skips | at the split, and again before you skip a step |
+| `band-rubric.md` | the band: the model it buys | at the split |
 | `review-output.md` | the shape every review agent reports in | inject it whole into every review dispatch; you do not follow it |
 | `skills/review/references/severity-rubric.md` | the labels a reviewer proposes, and you give each finding again | inject it whole beside `review-output.md`; read it before you label |
 | `goal-check.md` | the goal check: the one review of the finished diff, its one round, and "Mark the PR ready" | at the hand-over |
@@ -39,7 +39,7 @@ agent is absolute: its cwd is not yours.
 | `writing-standard.md` | any instruction file you draft | before you draft one |
 | `ic-contract.md` | the IC's rules | you do not follow it |
 | `investigation-path.md` | the loop from a symptom to a diagnosis | when the goal names a symptom |
-| `simple-path.md` | the rest of the run for one package, and the light path for a small one | at "Size the work", and again when the shape is one package |
+| `simple-path.md` | the rest of the run for one package | when the shape is one package |
 | `full-path.md` | the rest of the run for more than one | when the shape is more than one |
 | `orchestrator-report.md` | what a project lead writes and calls when its goal carries an `Orchestrator:` line | when the goal carries that line |
 | `park.md` | the park: when you end your session at a long wait, the call, the waiter's rules and the wake | before you park, and when your first prompt names the waiter |
@@ -348,39 +348,10 @@ Haiku runs only this agent.
 On the investigation path, read `investigation-path.md` now and run its phases.
 It sends you back to "Write the spec", or it ends the run itself.
 
-## Size the work
-
-The scout's answers say how big the change is. You size the work from the
-scout's report and `charter.md` (design §15.88). Ask four questions, and
-answer each from those two:
-
-1. Is the change one package — one file set one IC can hold?
-2. Is the charter's acceptance criterion the whole specification: runnable as
-   a command, with nothing in it left to interpret?
-3. Does `band-rubric.md` band the work `light` or `standard`?
-4. Is every preference question already settled by the charter or by this
-   repo's own instruction files?
-
-**Write the answer down first, whichever way it goes.** One `decisions.md`
-entry, the second in the record, on the precedent route. Its one-line
-`Answer:` names the answer that decided it:
-
-```
-crew-record.py <record-dir> decision precedent "Does the work take the light path?" --answer "<yes, or the first no>" --citation "<the scout's report and charter.md>" --confidence <level>
-```
-
-A run that leaves no entry cannot be told from one that never ran
-this step.
-
-**Four yeses take the light path.** Read `simple-path.md`'s "The light path".
-It owns the rest of the run: no `spec.md`, no spec critic, one IC, and your
-own verification of the package.
-
-**Any no goes on down this file**, to "Write the spec". A no is the safe
-answer: the spec costs a few dispatches, and work that needed one and did not
-get one costs the run.
-
 ## Write the spec
+
+**Every change goal gets a spec**, however small the change is. No size and
+no band skips this section.
 
 `spec.md` is done when it carries the requirements, an acceptance criterion per
 requirement that a command or a checklist can fail, the global constraints in
@@ -433,8 +404,7 @@ entry for its `<n>`, and dispatch no critic.
 
 **This review runs on every spec.** `band-rubric.md` says which later steps a
 band skips, and the spec critic is not one of them: the split has not run yet,
-so no package has a band. A light-path run writes no spec, which is a
-different thing and the same file states it.
+so no package has a band.
 
 **A replacement named for this step runs in its place.**
 `references/substitution.md` owns that case. Read it before you dispatch.
@@ -493,8 +463,6 @@ writes.
 | One package, short enough to run unattended | Read `references/simple-path.md`. It owns the rest of the run. |
 | More than one package, or work long enough to need steering | Read `references/full-path.md`. It owns the rest of the run. |
 
-Size adds no third row here. A run that reached this table did not take the
-light path at "Size the work", and a one-line change is one package on the
-simple path, dispatched like any other. You edit a file in the target repo at
-"Integrate", where the shared files live, and at the fix-round breaker your
-path file names (design §9.3, §10). Nowhere else.
+A one-line change is one package on the simple path, dispatched like any
+other. You edit a file in the target repo at "Integrate", where the shared
+files live, and at the fix-round breaker your path file names (design §9.3, §10). Nowhere else.

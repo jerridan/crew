@@ -139,9 +139,8 @@ checkout is cut as that section says, and this run's worktrees branch from it.
 Run `crew-step.py branch` with one `--territory <slug>=<ic-name>` for each
 territory, on every full-path run (`crew-step.md` owns the command line). The
 call also cuts the deliverable's branch and writes its entry, so one call does
-both. A promoted light-path run already has its branch and entry. The call
-reuses them, keeps their commits, and cuts only the territories. Pass the
-`--branch`, `--held` and `--start-point` flags as "Create the branch" says.
+both. Pass the `--branch`, `--held` and `--start-point` flags as "Create the
+branch" says.
 
 All territory worktrees branch from that same head, so integration is a merge
 and never a rebase (design §9.3). A `Branch names` section names the

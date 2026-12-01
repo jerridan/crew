@@ -13,6 +13,11 @@ re-run nothing already finished. With `worktrees.json`, `full-path.md`'s
 deliverable branch is the whole job. A resumed run writes no charter, no spec
 and no new branch, and creates no record directory.
 
+**A record with no `spec.md` and a dispatched package is an older run that
+wrote no spec** (design §15.174). Finish it as it started: write no spec, and
+run no spec critic and no plan review. Its PR body puts `charter.md` where
+`simple-path.md`'s "End the run" puts `spec.md`.
+
 **A record whose `run.park` is set was parked** (`park.md`). The session
 runs `crew-step.py unpark` first (`crew-step.md` says what it writes), then
 reads `handover.md` and the last `run.parks` entry with the rest of the

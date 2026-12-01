@@ -113,8 +113,8 @@ it and git holds it, on the recorded branch and path. That step prints
 `ok <step>: already done`. A resource the record names and git lacks is
 created. A resource git holds and the record does not name is `FAIL exists`.
 
-So a promoted light-path run, whose deliverable entry and branch exist, runs
-`branch --territory ...` and cuts only the territories.
+So a rerun with `--territory` flags, after the deliverable entry and branch
+exist, cuts only the territories.
 
 ## verify
 

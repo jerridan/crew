@@ -17,9 +17,7 @@ this rubric. This file is the only place a model is chosen.
 | deep | opus | A new interface others depend on. A concurrency, security, migration, or data-shape change. Or the project lead had to *interpret* the acceptance criterion rather than read it off the charter. |
 
 `light` and `standard` share a model. Keep them as two bands: `crew-stats.py`
-counts a promotion from a band change, not from a model change, and the
-`light` band still names the package shape that the light path (see below)
-and the simple path both read.
+counts a promotion from a band change, not from a model change.
 
 ## Haiku runs only an agent whose tools need no approval
 
@@ -94,31 +92,11 @@ band could reach, and it runs on every spec.
 split, so no package has a band yet when the critic reads it (`SKILL.md`'s
 order). It also earns its cost: it sent a spec back on 9 of 27 reviews across
 the records, and on 1 of the 3 that ran over a `light` package (design §15.77).
-No band takes this step away. Only the light path does, by writing no spec at
-all — see the section below.
+No band and no path takes this step away: every change goal gets a spec
+(`SKILL.md`'s "Write the spec").
 
 **The goal check takes no band either** (`review-runner.md`'s "The default
 command").
-
-## What the light path skips
-
-The light path is a path, not a band. It takes the spec critic and the plan
-review away at every band it carries (design §15.88). `simple-path.md`'s "The
-light path" states when a run takes it; this file states what it drops.
-
-| Step | On the light path |
-|---|---|
-| spec critic | skipped — the run writes no `spec.md`, so the critic has nothing to read |
-| plan review | skipped — the IC writes its plan with no stop; step `plan-review` (`plan-review.md`'s "When the plan review runs") |
-
-**Your own verification of the package is what makes both steps safe to
-drop.** You verify every package yourself, at every band and on every path.
-`simple-path.md`'s "Verify before you believe" owns what that runs, for a code
-package and for a prose one, and its "Fix rounds" owns what a failure costs.
-
-**Record every skip.** A run writes it to `state.json`'s `run.steps_skipped`
-(`record-format.md` owns the field). A step with no review file and no entry
-there reads as a step that failed to run.
 
 ## Critics and reviewers take their own model
 

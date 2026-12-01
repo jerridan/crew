@@ -67,7 +67,7 @@ this file asks for with `crew-record.py`'s `decision`, in the form
 | Route | For | How |
 |---|---|---|
 | precedent | Anything an instruction or the repo already settles | An explicit instruction wins over repo precedent, however common that precedent is. Then a prior decision from this run. Then the repo. |
-| council | Judgment on a data model, a public interface, a service boundary, or a cross-cutting pattern, **that the repo does not already settle** | Convene a council — the section below. Answer inline **only** if you can cite why every alternative is implausible. |
+| council | Judgment on a data model, a public interface, a service boundary, or a cross-cutting pattern, **that the repo does not already settle** and that is hard to reverse | Convene a council: `council.md`. Answer inline **only** if you can cite why every alternative is implausible, and write that answer as a `precedent` entry. |
 | preference | What the principal wants, where evidence cannot decide | Resolve from `CLAUDE.md`, `.claude/rules/`, or a prior decision. Otherwise decide it by the reversible rule in "The preference sweep", or escalate. Never debate a preference. |
 
 Answer a question inline only when you can cite why every alternative is
@@ -189,162 +189,8 @@ looked". `record-format.md` owns that entry.
 
 ## Council
 
-A council is adversarial advocacy with one judge. You hold a position, an
-advocate argues against it, and you decide. It is not a poll. Agreement
-between agents built on the same base model measures shared priors, not
-correctness, which is why you assign the opposing position instead of asking
-for an opinion.
-
-### What never reaches a council
-
-- **A question the repo settles.** Route it to precedent and record the
-  citation. An instruction, a prior decision from this run, or repo precedent
-  each end the question (Routing above). A council over settled ground buys a
-  second answer to a question that already has one.
-- **A preference question.** It goes to the sweep above, or to an escalation
-  when it surfaces later. Never debate what the principal wants.
-
-**The council is discretionary.** The ladder is: confident, so answer it and
-record why; unsure, so convene a council; council inconclusive, so escalate.
-You are not obliged to convene a council for a question you can already
-answer.
-
-One constraint on that discretion: **an architecture-moving question you
-answer inline must cite why every alternative is implausible.** Confidence
-with no citation is not confidence, and it routes to a council.
-
-### The default council is one adversary
-
-1. **Write your own answer first.** Put it on the `Prior:` line of the
-   entry's first write, `decision council "<question>" --pending`, with the
-   confidence you hold it at, before you dispatch. An answer written after
-   the advocate reports is a reaction, not a prior, and it cannot be
-   compared with the adjudication later.
-2. **Dispatch one `crew:council-advocate` to argue the opposite.** Give it the
-   question, its own assigned position, the repo path, and whatever context
-   you already hold. Name it as an advocate, per `SKILL.md`'s "Every dispatch
-   is named". Give it your prior as the position to argue against, and with
-   it the reasoning and the citations that produced the prior — an advocate
-   handed a bare answer has nothing to aim at. Take the model from
-   `band-rubric.md`; pass no `reasoning_effort`.
-3. **Adjudicate at your own model**, by the rules below.
-4. **Rebut the case in writing, or change your answer.** Keeping your prior
-   costs one written rebuttal on the entry's `Losing:` line, against the
-   adversary's strongest point, with a citation. A prior you cannot rebut in
-   writing does not stand: adopt the adversary's position when its case
-   decides the question. A council you can settle neither way is balanced —
-   see below. One exception: an adversary that concedes on the investigation
-   path (design §9.5) made no case, so nothing is left to rebut. Your prior
-   stands on the citation the concession carries, and that citation is what
-   `Losing:` holds.
-
-The entry shape does not change. `record-format.md` says what `Positions`
-holds on an adversary entry.
-
-### When three advocates are worth it
-
-Two cases, and nothing else. A full council costs about what a small package
-costs (design §15.47).
-
-1. **A choice that is both costly to reverse and unclear now.** Your prior
-   carries **low** confidence, **and** the repo holds no precedent. Both
-   conditions, not either. A low-confidence choice that is cheap to reverse is
-   a fix round, not a council. A costly choice you hold at medium confidence
-   or better gets one adversary.
-
-   **"No precedent" means nothing analogous in the repo, not "nothing that
-   decides it".** A partial precedent, a near neighbour and a split precedent
-   are each precedent held, and each puts the question back on one adversary.
-   Read this condition strictly: it is what stops case 1 from collapsing into
-   "a low-confidence prior", and three advocates cost about six times one.
-2. **Competing root-cause hypotheses on the investigation path** (design
-   §9.5), over one named evidence set. Assigned positions are what that shape
-   is for.
-
-Frame two or three positions. Each must be a position an advocate can argue
-from this repo's own evidence, not a preference. Write the question, the
-positions and your prior into `decisions.md` with the same `--pending` write
-before you dispatch, then send every dispatch in one message, or the advocates
-run one after another. Read each advocate's case from its final message, as
-`SKILL.md`'s "Every dispatch is named" says.
-
-### An investigation council
-
-Three rules on top, on both of the investigation path's councils — the three
-advocates over competing hypotheses, and the single adversary over a written
-root cause (design §9.5). `investigation-path.md` runs the loop that convenes
-them.
-
-- **Every advocate reads the same evidence set.** Name those paths in each
-  spawn prompt, and let no advocate gather its own. An advocate arguing from
-  evidence the others do not hold is arguing about a different bug.
-- **An advocate may concede.** A root cause has one true answer, so a case for
-  a refuted hypothesis gives you nothing. An advocate that finds its assigned
-  hypothesis contradicted reports that with the contradicting citation, and
-  item 4 of "The default council is one adversary" says what a concession
-  leaves you to rebut.
-- **The winner is a claim until a change proves it.** On the hypothesis
-  council, your adjudication picks the hypothesis to test first, and naming a
-  winner does not confirm it. Test it minimally. A failed test returns to
-  Phase 1 with what the failure taught, never to the runner-up by default.
-
-A council with no leading hypothesis writes `Prior: none`
-(`record-format.md`).
-
-### How to adjudicate
-
-Read every case at your own model, check each citation against the repo, and
-pick a winner. A case that cited a line that does not say what the advocate
-claimed loses on that. The judgment is the expensive part of a council, which
-is why the advocates run cheaper than you do.
-
-**Look each cited line up. Never judge an anchor by eye.** A project lead
-doing this from memory has already reported drift in citations that were
-correct (design §15.46), which costs an advocate a point it earned.
-
-Then record it — the section below.
-
-### When a council is balanced
-
-You cannot pick a winner at medium confidence or better, and the question is
-architecture-moving: **escalate**. Do not flag it and continue.
-
-A wrong architecture-moving call propagates into the split and then into every
-IC in parallel, so it costs the whole run rather than one package. That is why
-a balanced council escalates here and a balanced council in a one-ticket tool
-does not.
-
-### Record the decision
-
-Complete each council's entry with `decision update`, in `record-format.md`'s
-council entry shape. That file owns the five fields a council adds — `Prior`,
-`Positions`, `Losing`, `Models` and `Spend`. Three of them need saying why:
-
-- `Prior:`, your own answer and confidence, written before the dispatch. It is
-  what makes the adversary measurable: a later pass compares it with the
-  adjudication.
-- `Losing:`, the losing positions and the best argument each made. An audit
-  needs to see what was weighed, not only what won. On an adversary entry this
-  line carries your rebuttal.
-- `Models:`, the model every advocate ran. This is what lets promotion data
-  cover councils and not only packages.
-
-You wrote `Prior` and `Positions` before you dispatched. Leave both lines as
-they stand — rewriting a prior to match the winner, or reordering the
-positions to put the winner first, destroys the only evidence that the council
-was open when it started.
-
-A council entry with high confidence and no citation is a defect, the same as
-any other entry.
-
-### Council spend
-
-Write the advocates' `total_tokens`, summed from their completion
-notifications, on the entry's `Spend:` line (`record-format.md`). Read the
-number from the notification, not from `TaskOutput`, which returns the text
-alone; write `unmeasured` when no notification carried one. Your own
-adjudication is not in it. The run's dollar cost, adjudication included, is
-what `spend.py` measures (Spend below).
+`council.md` owns the council: when you convene one, its one form, the
+adjudication and its entry. Read it when a council starts.
 
 ## Escalation triggers
 
@@ -362,8 +208,8 @@ one interruption; a run built in the wrong direction costs a day.
 2. A preference question that no instruction resolves and the reversible
    rule in "The preference sweep" does not decide. The sweep above collects
    these before the split. One found later still stops the run.
-3. A balanced council on an architecture-moving question, or a council-route
-   question you can neither answer with a citation nor frame into positions.
+3. Removed. A question that no one can settle goes to the project lead's
+   decision, as `council.md` says.
 4. Any action outside the deliverable branch: the main branch, production,
    or credentials. A merge the principal asked for is the answer, not the
    trigger: `crew:delivered-window`'s "A merge request" runs it.

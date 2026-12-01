@@ -150,19 +150,11 @@ principal can name a model for an item, and the principal's word wins.
 
 ## Council model rules (design §6.1)
 
-- Every advocate in a council runs **sonnet**.
-- Every advocate in **one** council runs the **same** model. Mismatched
-  advocates measure model strength, not argument strength, and the project
-  lead then picks a side for the wrong reason.
+- The advocate of a council runs **sonnet**.
 - **Sonnet is the floor.** Haiku produces weak cases, which corrupts the
-  adjudication the same way a mismatch does.
-- Raise every advocate to **opus**, together, when the decision belongs to a
-  `deep`-band package. A council of one adversary takes the same promotion:
-  that one advocate runs opus.
-- Record which model the advocates ran, on the council entry's `Models:` line
-  (`record-format.md`). This is what lets promotion data cover councils, not
-  only packages.
+  adjudication.
+- Raise the advocate to **opus** when the decision belongs to a `deep`-band
+  package.
 
 `agents/council-advocate.md` carries `model: sonnet` as that default; the
-`opus` case is a spawn-time override, passed on every advocate dispatch the
-council makes.
+`opus` case is a spawn-time override, passed on the advocate dispatch.

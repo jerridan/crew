@@ -169,8 +169,7 @@ Gate: off
 Then nothing waits for your go-ahead, from the PR or from you.
 
 A question comes to you in the same session. The triggers are fixed: no
-testable acceptance criterion, a preference the repo cannot settle, a council
-that cannot decide, an action outside the deliverable branch, a fix loop that
+testable acceptance criterion, a preference the repo cannot settle, an action outside the deliverable branch, a fix loop that
 ran out, and the go-ahead before a push or a reply on the PR. Before the
 hand-over, answer in the session and the run continues. After it, a window
 session asks in its tab, prints the `say` command, and closes. Answer with
@@ -526,9 +525,7 @@ runs. To get one more review past that limit, say:
 run one more review
 ```
 
-A question with no precedent goes to a council, where each advocate argues an
-assigned position, so the project lead weighs arguments instead of counting
-votes. A question about what you want is never debated. It comes to you.
+A question with no precedent that is hard to reverse goes to a council. The project lead states its own answer, one advocate argues against it, and the project lead rebuts the case or changes its answer. It decides, and lists the choice in the PR body. A question about what you want is never debated. It comes to you.
 
 The PR is the end of the work. Crew merges only when you tell it to. The
 watcher and its window sessions stay until the work shipped.
@@ -629,7 +626,7 @@ review kind, over every record.
 | Goal check | Checks once that the whole diff does what your goal asked, after the work is handed over, in a checkout of its own. |
 | Skeptical review | In `/crew:review`, reviews a colleague's PR on every new push. |
 | Scout | Answers one lookup for the project lead, then exits. |
-| Advocate | Argues one assigned position in a council. |
+| Advocate | Argues against the project lead's answer in a council. |
 
 ## Help and contributing
 

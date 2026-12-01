@@ -285,7 +285,7 @@ teammate form of that question needs an interactive session and stays open.
 
 The "in a real run" clause closed the same day (§15.47). A
 `/crew:project-lead` run on T16 routed a naming question to a council itself,
-framed three positions, dispatched three advocates in one batch, adjudicated at
+framed three positions, dispatched one advocate per position in one batch, adjudicated at
 opus, and reached draft PR #16 with zero escalations and one forced fix round.
 The council cost 126,168 tokens of the run's 744,244. Its judge caught a losing
 advocate's two bad line anchors and named where the text actually sits, which
@@ -418,8 +418,8 @@ run meets them:
 2. **The diagnosis loop.** `Explore` subagents gather
    evidence; the project lead writes each file and reads the paths, never the
    reading.
-   More than one surviving hypothesis convenes a three-advocate council
-   (§6.1, T22 case 2) over one named evidence set.
+   More than one surviving hypothesis gets one minimal test each, in
+   order of likelihood (§9.5).
 3. **`diagnosis.md`.** Five headings, in `record-format.md`'s order. A
    diagnosis deliverable holds no package, so the first evidence dispatch is
    what moves it `in-flight`.
@@ -792,7 +792,7 @@ none and recorded `Answer: none` (design §6.3, §15.53).
 
 Read first: design §6, §6.2, §15.22b, §15.50, §15.53; `autonomy-contract.md`.
 
-## T22 — Redesign the council: one adversary by default, three advocates by exception
+## T22 — Redesign the council: one adversary by default, a full council by exception
 
 Status: done
 Depends on: T21
@@ -804,8 +804,8 @@ experiment. No council has yet produced an answer the record shows the
 project lead would not have reached alone, and the one judgment failure both
 A/B leads shared — answering a preference question as if it had precedent —
 is one a council would have buried, not caught (§15.50). A Fable project lead
-finds precedent reliably and judges sonnet advocates from above, so three
-advocates is the wrong shape for most questions.
+finds precedent reliably and judges sonnet advocates from above, so a full
+council is the wrong shape for most questions.
 
 Change three things, in `autonomy-contract.md`, which owns routing and the
 council, and `record-format.md`, which owns the entry:
@@ -818,7 +818,7 @@ council, and `record-format.md`, which owns the entry:
    `crew:council-advocate` to argue the opposite with citations. A prior the
    project lead cannot rebut in writing is an escalation. Same entry shape,
    `Positions` holding two.
-3. **Three assigned advocates stay for two cases only.** The first is a
+3. **A full council stays for two cases only.** The first is a
    choice that is both costly to reverse and unclear in the moment: the
    project lead's `Prior:` carries low confidence, and the repo holds no
    precedent. Both conditions, not either. A low-confidence choice that is
@@ -827,7 +827,7 @@ council, and `record-format.md`, which owns the entry:
    investigation path, where competing root-cause hypotheses over one body
    of evidence is what assigned positions are for. Beyond those two, a full
    council is not worth its cost (§15.50, and the 2026-09-04 runs under
-   T21: two advocates settled an ellipsis character the charter's own
+   T21: a council settled an ellipsis character the charter's own
    invariant already answered).
 
 Then measure: after ten adversary entries, compare `Prior:` with the
@@ -844,7 +844,8 @@ three rules, `record-format.md` owns the new `Prior:` field, and
 the same day: `slugify-helper-d1ad/` framed one adversary against a
 medium-confidence `Prior:`, kept the prior on the signature, and dropped its
 unknown-key guard on the adversary's evidence. It cost 16,027 tokens against
-a three-advocate council's 126,168 to 169,257 (design §6.1, §15.64).
+a full council's 126,168 to 169,257 (design §6.1, §15.64). Design §15.173
+later cut the full council.
 The measurement this ticket asks for needs ten adversary entries, and one
 exists. T34 owns it.
 
@@ -1172,7 +1173,7 @@ Status: done
 Depends on: T22
 Stage: after 4 (design §6.1, §9.5)
 
-Design §9.5 sends competing root causes to a three-advocate council. That is
+Design §9.5 sent competing root causes to a full council. That is
 T22's second exception, and `agents/council-advocate.md` cannot serve it yet.
 Two things are different from a design council.
 
@@ -1301,7 +1302,7 @@ Two pieces:
    two-state count is not enough.
 2. **Decide with the numbers.** An adversary that never moved an answer is
    cut, and §6.1's default becomes an inline answer with a citation, leaving
-   only the two three-advocate cases. An adversary that moved answers stays,
+   only the two full-council cases. An adversary that moved answers stays,
    and the probation clause comes out of §6.1.
 
 Done when: ten adversary entries are counted, and design §15 holds the

@@ -3,7 +3,8 @@
 atomic replace, under one exclusive lock per record (`state.json.lock`).
 
 usage:
-  crew-record.py <record-dir> init <goal> <goal-slug> <session-id> [--path change|investigation]
+  crew-record.py <record-dir> init <goal> <goal-slug> <session-id>
+  crew-record.py <record-dir> init <goal> <goal-slug> <session-id> --path change|investigation
   crew-record.py <record-dir> session-id <id>
   crew-record.py <record-dir> deliverable add <json-object>
   crew-record.py <record-dir> deliverable <id> state <state> [--pr-url <url>]

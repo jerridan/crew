@@ -734,7 +734,7 @@ check("R12 a worktree switched to another branch fails", rc == 1 and has(out, "F
 
 # --- hand-over and cleanup: R15 to R18, PR3, PR4 ---------------------------
 
-def seed_handover(name, remote=True, orchestrator=True, held_ic=False):
+def seed_handover(name, remote=True, orchestrator=True, held_ic=False, handover=True):
     d, repo, bare = make_repo(name, remote=remote)
     base = g(repo, "rev-parse", "HEAD")
     g(repo, "switch", "-q", "-c", DEL_BRANCH)
@@ -750,6 +750,8 @@ def seed_handover(name, remote=True, orchestrator=True, held_ic=False):
             "worktree": icwt, "branch": "crew/%s/alpha" % SLUG, "session_ids": [SESSION], "orphaned": False}}))
     bodyfile = os.path.join(d, "body.md")
     write(bodyfile, "The body.\n")
+    if handover:
+        write(os.path.join(rec, "handover.md"), "## Findings not on GitHub\n\nnone\n")
     return d, repo, bare, rec, bodyfile
 
 
@@ -778,8 +780,11 @@ check("R15 the stub orchestrator saw both calls",
 check("R15 the stub spend.py saw --write", [rec, repo, "--write"] in log_calls(d, "spend"))
 check("watch: window-watch.py start <record> ran once, with no --hold, after the PR opened",
       log_calls(d, "window-watch") == [["start", rec]] and "ok watch: started" in lines(out))
-check("watch: the step line comes after orch and before the listeners",
-      [x.split(":")[0] for x in lines(out) if x.startswith(("ok orch", "ok watch"))] == ["ok orch", "ok orch", "ok watch"])
+steps = [x for x in lines(out) if x.startswith(("ok ", "FAIL "))]
+check("watch: the watcher start is the last step line, after orch, spend and restore",
+      steps[-1].startswith("ok watch:") and [x.split(":")[0] for x in steps if x.startswith(("ok orch", "ok watch"))]
+      == ["ok orch", "ok orch", "ok watch"] and any(x.startswith("ok spend") for x in steps[:-1])
+      and any(x.startswith("ok restore") for x in steps[:-1]))
 check("R15 prints the listeners evidence", "--- listeners" in markers(out) and has(out, "ok listeners:"))
 check("R18 a clean tree with checkout_branch switches back and writes true",
       g(repo, "branch", "--show-current") == "main" and dl.get("checkout_restored") is True)
@@ -864,6 +869,16 @@ rc, out, _ = step("hand-over", rec9, "deliverable-1", "--body", body9, "--title"
 check("watch: a failing window-watch.py prints FAIL watch and the cleanup steps still run",
       rc == 1 and has(out, "FAIL watch:") and log_calls(d9, "spend") != [] and wt_json(rec9) == {}
       and deliverable(rec9).get("checkout_restored") is True)
+
+# No handover.md: hand-over stops before it pushes or opens a PR, and starts no watcher.
+d, repo, bare, rec, bodyfile = seed_handover("hm", handover=False)
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+check("a missing handover.md is FAIL handover, exit 1, with no PR, no push and no watcher",
+      rc == 1 and has(out, "FAIL handover:") and creates(d) == [] and log_calls(d, "window-watch") == []
+      and not has(out, "ok push") and deliverable(rec).get("state") == "in-flight")
+d, repo, bare, rec, bodyfile = seed_handover("hl", handover=False)
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--local", log=d)
+check("--local needs no handover.md", rc == 0 and not has(out, "FAIL handover:"))
 
 # The charter line `PR: draft` opens the PR as a draft. No other value does.
 d, repo, bare, rec, bodyfile = seed_handover("hd")

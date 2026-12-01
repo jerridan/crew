@@ -473,12 +473,14 @@ watcher, and the next session takes up the owed work (`project-lead`'s
 The project lead runs this section last, in its own session. It ends the
 project lead's turn. No project lead session waits for a PR event.
 
-1. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:
-   draft`, and starts the watcher (`crew-step.md` owns the call). The watcher
-   polls and queues every event, and starts a window session for each burst.
-   On a review run, the post runs instead, as `/crew:review` says.
-2. Write `handover.md`, with the nine headings of `record-format.md`. An
-   empty heading says `none`.
+1. Write `handover.md`, with the nine headings of `record-format.md`. An
+   empty heading says `none`. Leave the PR URL out: a window session reads it
+   from `state.json`. Make every other record write of the hand-over now.
+2. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:
+   draft`, and starts the watcher as its last step (`crew-step.md` owns the
+   call). The watcher polls and queues every event, and starts a window
+   session for each burst. Write nothing to the record after this call. On a
+   review run, the post runs instead, as `/crew:review` says.
 3. Under an orchestrator, send it the ready line that its goal message names.
 4. Print the `say` command of "The go-ahead gate" for a person, and end the
    turn. Start no watch of your own and no recurring job. The orchestrator

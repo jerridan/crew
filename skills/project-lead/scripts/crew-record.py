@@ -3,7 +3,7 @@
 atomic replace, under one exclusive lock per record (`state.json.lock`).
 
 usage:
-  crew-record.py <record-dir> init <goal> <goal-slug> <session-id>
+  crew-record.py <record-dir> init <goal> <goal-slug> <session-id> [--path change|investigation]
   crew-record.py <record-dir> session-id <id>
   crew-record.py <record-dir> deliverable add <json-object>
   crew-record.py <record-dir> deliverable <id> state <state> [--pr-url <url>]
@@ -37,7 +37,9 @@ usage:
 only; an older record keeps a `light` band and a `band_history` list, which
 `crew-stats.py` still reads.
 
-`init` creates state.json with `created_at`. `integrate` sets a package
+`init` creates state.json with `created_at`. `--path` writes `run.path`,
+`change` or `investigation`, in that same write. Another value, or no value,
+exits 2 and creates nothing. `integrate` sets a package
 `integrated`, which is the delivered window's own state write. Its
 `--published` flag stamps `pushed_at` in the same write, for a branch with no
 remote, where the commit is the publication and no push is ever owed.
@@ -389,6 +391,22 @@ def no_review_reason(rest: list[str]) -> str | None:
     return reason
 
 
+PATHS = ("change", "investigation")
+
+
+def take_path(rest: list[str]) -> tuple[list[str], str | None]:
+    """Split `--path <value>` from the other `init` arguments.
+
+    Exit 2 when the flag has no value or a value outside `PATHS`.
+    """
+    if "--path" not in rest:
+        return rest, None
+    i = rest.index("--path")
+    if i + 1 >= len(rest) or rest[i + 1] not in PATHS:
+        die(f"--path takes {' or '.join(PATHS)}")
+    return rest[:i] + rest[i + 2:], rest[i + 1]
+
+
 STAMPS = {"delivered": "delivered_at", "complete": "completed_at"}
 
 
@@ -616,6 +634,7 @@ def main_locked(argv: list[str]) -> None:
     kind, rest = argv[1], argv[2:]
 
     if kind == "init":
+        rest, path = take_path(rest)
         state = {
             "goal": arg(rest, 0),
             "goal_slug": arg(rest, 1),
@@ -629,6 +648,8 @@ def main_locked(argv: list[str]) -> None:
             },
             "packages": [],
         }
+        if path is not None:
+            state["run"]["path"] = path
         record.mkdir(parents=True, exist_ok=True)
         write_json(state_path, state)
         print("ok")
@@ -780,6 +801,8 @@ def main(argv: list[str]) -> None:
     it.
     """
     if len(argv) >= 2 and argv[1] == "init":
+        # A bad --path exits 2 before the directory exists.
+        take_path(argv[2:])
         Path(argv[0]).mkdir(parents=True, exist_ok=True)
     if len(argv) >= 2 and argv[0] not in ("--help", "-h") and Path(argv[0]).is_dir():
         with (Path(argv[0]) / "state.json.lock").open("a") as lock:

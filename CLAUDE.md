@@ -48,8 +48,8 @@ directory, runs `tests/orch-board.test.tsx` against the TypeScript mod
 | `.claude-plugin/plugin.json` | plugin manifest | the plugin loader |
 | `.claude-plugin/marketplace.json` | marketplace entry | `/plugin marketplace add` |
 | `agents/*.md` | definitions for dispatched agents | the dispatcher, at spawn time |
-| `skills/project-lead/SKILL.md` | the `/crew:project-lead` entry point — the goal, the scouting, the size, the spec and the shape, which review step the principal replaced, then a route to one path file | its skill trigger |
-| `skills/delivered-window/SKILL.md`, `skills/delivered-window/references/pr-watch.md`, `skills/delivered-window/references/patch-mode.md` | `crew:delivered-window`, the window session that the watcher starts for each burst of events after the hand-over, and the project lead's hand-over; the poll and the cursor of the watcher; the patch rounds of a review's findings | a window session, from its first prompt; the project lead, at the hand-over; a resume of a delivered run |
+| `skills/project-lead/SKILL.md` | the `/crew:project-lead` entry point — the goal, the scouting, the size, the spec and the shape, which review step the principal replaced (the spec review), then a route to one path file | its skill trigger |
+| `skills/delivered-window/SKILL.md`, `skills/delivered-window/references/pr-watch.md`, `skills/delivered-window/references/patch-mode.md`, `skills/delivered-window/references/ledger.md` | `crew:delivered-window`, the window session that the watcher starts for each burst of events after the hand-over, and the project lead's hand-over; the poll and the cursor of the watcher; the patch rounds of a review's findings; the dispositions, the resume list and the recovery of a round, for every run kind | a window session, from its first prompt; the project lead, at the hand-over; a resume of a delivered run |
 | `skills/delivered-window/scripts/window-watch.py`, `skills/delivered-window/scripts/test-window-watch.sh` | the watcher with no model: one detached process per delivered run that polls the PR and the deploy, queues events, and starts one window session per burst through `launcher.py window`; its inbox (`say`), the session slot (`claim`, `next`, `done`) and `ensure`; the seeded test | `crew-step.py hand-over`, a window session, a review run, a resume and the orchestrator, from Bash; a person runs the test |
 | `skills/delivered-window/scripts/pr-watch.sh`, `skills/delivered-window/scripts/dequeue-diagnosis.sh` | the PR watch poll: reads the PR and the cursor from `state.json`, and prints one line per new item; the diagnosis of a PR that left the merge queue | `window-watch.py`, on each poll; a window session, on a `dequeued` line |
 | `skills/delivered-window/scripts/test-pr-watch-deploy.sh` | the seeded test of the default deploy signal of `pr-watch.sh`, with a stub `gh` | a person |
@@ -62,11 +62,11 @@ directory, runs `tests/orch-board.test.tsx` against the TypeScript mod
 | `skills/review/scripts/review-json.py` | builds a review's post JSON from the draft file's bytes | the project lead, before every review post |
 | `skills/project-lead/references/park.md` | the park: when a project lead ends its session at a long wait, the waiter session that takes its place and the wake; `crew-step.md` owns the `park` and `unpark` command lines | a project lead with an orchestrator, at a long wait; a waiter, from its first prompt |
 | `skills/project-lead/references/*.md` | shared references, read with `Read` | whoever is pointed at one |
-| `skills/project-lead/references/reviewer-blocks/*.md` | the reviewer blocks of a headless review, one file each: the goal-check block, the review block, the later-round block with its parts, the resume prompt and the replacement sentence. A block lives in this one file | `review-run.py`, at run time |
-| `skills/project-lead/scripts/review-run.py`, `plan-review.py`, `test-review-run.py`, `test-plan-review.py` | one round of the headless review in one call, with its record writes; the plan review in a `run` call and a `decide` call; their seeded tests | the project lead, from Bash, as `review-runner.md` and `plan-review.md` say; a person runs the tests |
+| `skills/project-lead/references/reviewer-blocks/*.md` | the reviewer blocks of a headless review, one file each: the review block, the later-round block with its parts, the resume prompt and the replacement sentence. A block lives in this one file | `review-run.py`, at run time |
+| `skills/project-lead/scripts/review-run.py`, `plan-review.py`, `test-review-run.py`, `test-plan-review.py` | one round of a review run's headless review in one call, with its record writes (it refuses a goal run); the plan review in a `run` call and a `decide` call; their seeded tests | the project lead, from Bash, as `review-runner.md` (a review run) and `plan-review.md` say; a person runs the tests |
 | `skills/orchestrator/scripts/crew-usage.py`, `skills/orchestrator/references/usage.md` | the plan usage figures of the account in `<record-root>/usage.json`: the status line wrapper, the fresh reading, `show`, `check`, `watch` and `wait`; the reference that owns the figures, the levels and the slow-down | `crew-orch.py wait` and `launch`, and the orchestrator, from Bash; a project lead with a `Usage limit:` charter line; the launcher's `--settings` value |
 | `skills/orchestrator/scripts/test-crew-usage.py` | the seeded test of `crew-usage.py`, with a stub `claude` | a person |
-| `skills/project-lead/scripts/crew-record.py`, `spend.py`, `crew-stats.py`, `test-crew-stats.py` | `crew-record.py` writes one `state.json` field, appends to or deletes from one list or object of `run`, writes a `decisions.md` entry or a round stamp, and, with an `--if` condition, writes a `run set` or `run append` only when a field matches; `test-crew-record.py` is the seeded test of `run append`, `run delete` and `run remove`, of the `--if` condition of `run set` and `run append`, of the two-band check of `package add`, and of the `--path` of `init`; `spend.py` prices a run from its transcripts, by model and by role, prices its Codex tokens apart, and with `--results` reads the two result counts of each PR; `crew-stats.py` reports cost, the cost by role, the shared sessions counted once, the Codex cost, the paths, the result counts, bands, fix rounds, councils, reviews, the review catch rate, the finding labels the reviewers proposed per review kind, the skipped steps, the steps the principal replaced, the plan reviews run and skipped with their finding labels, a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`, and `test-spend.py` the seeded test of the sessions and roles that `spend.py` prices, its Codex line and its results | the project lead, from Bash; a person runs `crew-stats.py` and `test-crew-record.py` |
+| `skills/project-lead/scripts/crew-record.py`, `spend.py`, `crew-stats.py`, `test-crew-stats.py` | `crew-record.py` writes one `state.json` field, appends to or deletes from one list or object of `run`, writes a `decisions.md` entry or a round stamp, and, with an `--if` condition, writes a `run set` or `run append` only when a field matches; `test-crew-record.py` is the seeded test of `run append`, `run delete` and `run remove`, of the `--if` condition of `run set` and `run append`, of the two-band check of `package add`, of the `--path` of `init`, and of the arming that only a review run takes; `spend.py` prices a run from its transcripts, by model and by role, prices its Codex tokens apart, and with `--results` reads the two result counts of each PR; `crew-stats.py` reports cost, the cost by role, the shared sessions counted once, the Codex cost, the paths, the result counts, bands, fix rounds, councils, reviews, the review catch rate, the finding labels the reviewers proposed per review kind, the skipped steps, the steps the principal replaced, the plan reviews run and skipped with their finding labels, a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`, and `test-spend.py` the seeded test of the sessions and roles that `spend.py` prices, its Codex line and its results | the project lead, from Bash; a person runs `crew-stats.py` and `test-crew-record.py` |
 | `skills/project-lead/scripts/crew-step.py`, `skills/project-lead/scripts/test-crew-step.py`, `skills/project-lead/references/crew-step.md` | the fixed command sequences of a project lead, one call each: `launch-check`, `branch`, `verify`, `hand-over`, `cleanup`, `park` and `unpark`; the seeded test; the reference that owns the command line, the step lines and the exit codes | the project lead, from Bash; a person runs the test |
 | `skills/orchestrator/SKILL.md` | the `/crew:orchestrator` entry point: the intake, the split, the launch, the goal message, the inbox, the merge, the wait and the close of each item of many project-lead sessions | its skill trigger |
 | `skills/orchestrator/references/resume-and-close.md` | the resume of an orchestrator after a compaction or a restart, the close of an item and the close of a run | the orchestrator session |
@@ -147,8 +147,9 @@ an accepted verdict, a delta re-review, a round cap on the spec critic,
 whole-class fix rounds, and `crew-record.py`'s `decision` and `round`
 subcommands. No run has read any of it yet. T88 cut the spec critic to one
 round (§15.148), and T89 did the same for the split critic (§15.150). T90
-made a goal run's end-of-run review one **goal check**: one question, one
-round, no suite (§15.151). No run has used it. A review run keeps the
+made a goal run's end-of-run review one **goal check** (§15.151), and
+§15.176 cut it with its baseline: a goal run hands over a ready PR and ends
+with no review step. No run has exercised the cut. A review run keeps the
 skeptical review. T80 lets a worktree-isolated session run the full path:
 launch check 1 probes one worktree base for every worktree of a run
 (§15.126). No run has exercised it.
@@ -292,14 +293,16 @@ Each reference owns one subject and is canonical for it:
   `plan-review.py`, the skips, the adjudication, the start word and its resume.
 - `plan-reviewer.md` — the plan reviewer's own instructions, which
   `plan-review.py` pipes into `codex exec` and the project lead does not follow.
-- `goal-check.md` — a goal run's one review of the finished diff: its
-  question, its one round, and when the PR leaves draft.
-- `skeptical-review.md` — the review rounds both run kinds share, and a
-  review run's skeptical review.
-- `review-runner.md` — how to run `review-run.py`, and the rules it enforces
-  for a headless review: the detached worktree, the instructions file, the
+- `skills/delivered-window/references/ledger.md` — what every round of the
+  window shares: the dispositions, the rubric, the resume list and the
+  recovery of a round a kill stopped.
+- `skeptical-review.md` — a review run's skeptical review: its arming, its
+  resume entries and its ledger. A goal run never reads it.
+- `review-runner.md` — how a review run runs `review-run.py`, and the rules it
+  enforces for a headless review: the detached worktree, the instructions file, the
   runner, the checks and the session id.
-- `substitution.md` — how a review step the principal replaced runs.
+- `substitution.md` — how the spec review, or a review run's skeptical
+  review, runs when the principal replaced it.
 - `resume.md` — what `--resume` reopens, re-enters and re-runs.
 - `park.md` — when a project lead parks, the call, the waiter's rules and the
   wake.

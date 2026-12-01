@@ -7,11 +7,8 @@ your go-ahead before it pushes or replies.
 
 You hand a goal to a project lead. It reads its repo, writes the spec, splits
 the work, picks a model for each piece, dispatches implementers, checks each
-piece itself, integrates the work and hands it over as a PR. Only then is
-the whole diff checked, once. A separate session reads it against your goal
-and asks one question: does it do what you asked? A goal miss comes back as a
-patch on the same PR. When that check is done, the PR leaves draft. Merge it
-when you are ready, or tell crew to merge it. The project lead ends at the
+piece itself, integrates the work and hands it over as a PR that is ready for review. Merge
+it when you are ready, or tell crew to merge it. The project lead ends at the
 hand-over. A watcher with no model then watches the PR, CI and the deploy
 until the work ships. When something lands that needs a model, the watcher
 opens a small window session in a new tab. That session reads the run's
@@ -32,7 +29,7 @@ Three entry points:
 | `/crew:review` | One colleague's PR. It reviews the PR as a skeptical staff reviewer, posts the review on GitHub, and stays with the PR to the merge. |
 | `/crew:orchestrator` | Many goals at once. It splits the work, starts one project lead per item in its own terminal tab, answers their questions, and merges their PRs in order. |
 
-Crew is experimental. It has taken real goals to draft PRs, and the plugin
+Crew is experimental. It has taken real goals to PRs, and the plugin
 changes often. `/crew:review` has run once, and `/crew:orchestrator` has run
 only to build itself.
 
@@ -108,13 +105,13 @@ To name a reviewer for every run, write the same words in a file:
 | `.claude/crew.md` in the repo | every run in that repo |
 
 ```
-use Codex via tmux for the goal check
+use Codex via tmux for the spec review
 ```
 
 Words with the goal win over the repo file, and the repo file wins over the
 machine file. To turn off a replacement from a file for one run, say "use the
-default goal check" with the goal. On `/crew:review`, the same step is the
-skeptical review.
+default spec review" with the goal. On `/crew:review`, the same words name
+the skeptical review.
 
 Give a project lead a goal that needs a spec, a design choice or a
 judgment, or a symptom whose cause you do not know. It writes a spec for
@@ -131,9 +128,8 @@ The project lead picks the path:
 | Investigation | A symptom | Reproduce, gather evidence, diagnose. Then a spec and a fix, or a report with no change. |
 
 The result is a branch named `crew/<goal-slug>/<deliverable-id>` and a
-draft PR from it. The PR leaves draft when crew's goal check of it is done,
-so your automated reviewers start after that. To keep it a draft, say so in
-the goal. The run restores your checkout to the branch it started on, starts the
+PR from it that is ready for review, so your automated reviewers start at
+once. To open it as a draft, say so in the goal. The run restores your checkout to the branch it started on, starts the
 watcher, and ends its turn. The project lead prints a command for you to
 send words to the run after that, such as a question or a change to the same
 PR:
@@ -410,7 +406,6 @@ under a `##` heading with one of these names:
 | Section | What to write |
 |---|---|
 | `Reviewers` | the reviewer to use in place of a review step, in plain words |
-| `Known red tests` | the tests that already fail on the main branch, and why |
 | `Gates` | the exact commands CI runs: tests, types, lint and build. Only a goal run reads this section |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run checks that bot's blocking findings too |
 | `Hook workarounds` | what to do when a git hook stops a push or a merge |
@@ -427,9 +422,6 @@ under a `##` heading with one of these names:
 | `Deploy` | how crew sees that a merge is live: `environment: <name>`, `workflow: <name>`, `none` (the repo has no deploy, so the run closes at the merge) or `manual` (the repo deploys where GitHub cannot see, so crew waits for your word), and an optional `timeout: <minutes>` (default 180). With no section, crew looks for a successful production deployment, or a deploy or release workflow run, on GitHub. A repo with neither and no deploy or release workflow closes 2 minutes after the merge, unless the merged PR added or renamed a workflow file. A repo with such a workflow or such a file and no run closes 10 minutes after the merge |
 
 ```
-## Known red tests
-test_search_emits_analytics fails on main while the local search flag is on.
-
 ## Gates
 yarn test
 yarn check-types-strict
@@ -478,19 +470,11 @@ yarn check-types-strict
       │ passed           └──▶  a failure goes back to that IC,
       ▼                        up to two fix rounds
    ┌───────────────────────────────────────────────┐
-   │ PROJECT LEAD   integrate, hand over as a      │
-   │                draft PR                       │
+   │ PROJECT LEAD   integrate, hand over as a PR   │
+   │                that is ready for review       │
    └───────────────────────────────────────────────┘
       │
       ▼
-   ┌───────────────────────────────────────────────┐
-   │ GOAL CHECK     does the diff do what your     │
-   │                goal asked? once, in its own   │
-   │                checkout                       │
-   └───────────────────────────────────────────────┘
-      │                  │
-      │ accepted         └──▶  a goal miss: one patch on the same PR,
-      ▼                        and no second check, unless you ask
    you merge it, or tell the run to, and say when it shipped
 ```
 
@@ -569,7 +553,6 @@ model and nothing else: every package takes the same steps.
 | Spec critic | opus | high |
 | Decomposition critic | opus | high |
 | Plan review | `gpt-6.2-sol`, through the Codex CLI | medium |
-| Goal check | sonnet | high |
 | Skeptical review, in `/crew:review` | opus | high |
 
 The project lead, the ICs and the scouts take your session's effort, so set
@@ -594,9 +577,6 @@ to see every judgment call with its citation.
 ├── reviews/        every critic and reviewer output, and the reply to each
 └── diffs/          one diff per deliverable
 ```
-
-In a goal run, `reviews/baseline.md` lists the tests and checks that already
-fail before the change. A patch round does not count them as its own.
 
 A review run's directory is `pr-<owner>-<repo>-<n>-<hex>/`. Its drafts are
 `reviews/github-r<n>.md`, one per round.
@@ -623,7 +603,7 @@ commits pushed after the PR went ready. A session that several runs share counts
 
 | Role | What it does |
 |---|---|
-| Project lead | Runs one goal in your session: scouts, writes the spec, splits it, dispatches workers, integrates, opens the PR, runs the goal check and hands over to the watcher. |
+| Project lead | Runs one goal in your session: scouts, writes the spec, splits it, dispatches workers, integrates, opens the PR and hands over to the watcher. |
 | Window session | Starts from the run's record when the watcher sees an event that needs a model: a review, a comment, a failed check, the merge, the deploy or your words. It fixes what lands, waits for your go-ahead before it answers another person's comment or a finding you sent, answers your questions, writes the record and closes. |
 | Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs you, and merges in order. |
 | IC | Implements one package of code, in its own worktree, test-first. |
@@ -631,7 +611,6 @@ commits pushed after the PR went ready. A session that several runs share counts
 | Spec critic | Reviews the spec before any work starts. |
 | Decomposition critic | Reviews the work split before any IC starts. |
 | Plan review | Reads all the implementers' plans together before any code is written, through the Codex CLI. |
-| Goal check | Checks once that the whole diff does what your goal asked, after the work is handed over, in a checkout of its own. |
 | Skeptical review | In `/crew:review`, reviews a colleague's PR on every new push. |
 | Scout | Answers one lookup for the project lead, then exits. |
 | Advocate | Argues against the project lead's answer in a council. |

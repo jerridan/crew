@@ -1,24 +1,20 @@
 # Skeptical review
 
-This file owns the review rounds of the finished diff that both run kinds
-share: when a round is armed, `review_pending`, the launch, the resume list,
-the ledger and the recovery of a killed round. "When the review runs" below
-owns the arming, with `goal-check.md`'s one-round rule on a goal run.
-`review-runner.md` owns the mechanics: the detached worktree, the
-instructions file, the runner, the checks and the session id.
+This file owns the review of a review run (`run.kind: review`,
+`/crew:review`): when a round is armed, `review_pending`, the launch, the
+resume entries that only a review run has, the ledger of a skeptical round and
+the recovery of a killed round. A goal run runs no review of its own diff and
+never reads this file. `review-runner.md` owns the mechanics: the detached
+worktree, the instructions file, the runner, the checks and the session id.
+`crew:delivered-window`'s `references/ledger.md` owns what every round
+shares: the dispositions, the rubric, the resume list and the recovery of a
+package that a kill left open.
 
-The review has a different name and job on each run kind:
-
-- **A review run** (`run.kind: review`, `/crew:review`) runs the skeptical
-  review, on every new head. This file also owns its stance and its verdict
-  pair.
-- **A goal run**, any other run, runs the goal check: one round, at the
-  hand-over. `goal-check.md` owns its question, its one round, its labels
-  and "Mark the PR ready".
+The skeptical review runs on every new head of the PR.
 
 ## The stance
 
-These rules hold for a review run. A review that drops one is not this step.
+A review that drops one of these rules is not this step.
 
 - **Read the diff against the goal and the repo.** The goal is the author's
   text in `charter.md`, read as a claim (`/crew:review`'s "Review").
@@ -38,15 +34,11 @@ these.
 
 | Input | Where you read it |
 |---|---|
-| the goal text | `charter.md`. On a goal run, the goal as the principal wrote it, and every constraint the principal stated there. Its acceptance criteria go in as supplementary, never on their own. On a review run, the author's text (`/crew:review`'s "Review") |
+| the goal text | `charter.md`: the author's text (`/crew:review`'s "Review") |
 | the branch and its pending head | the deliverable's `branch`, at `run.review_pending.head` |
 | the base ref | the deliverable's `base` |
 | the output path | `<record-dir>/reviews/skeptical-r<n>.md` |
 | the instructions file | `<record-dir>/reviews/skeptical-r<n>-instructions.md`, which `review-run.py` assembles before it launches |
-
-**Send the goal, not the criterion.** A criterion is a test the goal has to
-pass, and a diff can pass every one of them and still miss what the principal
-asked for.
 
 **`<n>` is the reserved round**, `run.review_pending.round`, and never a
 number you pick. Every file of a round shares it, and a retry of a round
@@ -55,8 +47,7 @@ nothing.
 
 ## When the review runs
 
-This section decides it, with `goal-check.md`'s "One round" on a goal run.
-On a review run, two moments start a review:
+Two moments start a review:
 
 1. **The `deliver` write hands the work over**, whether or not a PR opened.
    A local-only ending gets the same review: the branch is what it reviews,
@@ -64,11 +55,7 @@ On a review run, two moments start a review:
 2. **The branch head moves in the delivered window** — a push, or a new
    commit on the branch when the run has no remote.
 
-**On a goal run, only the first moment starts a round.** `goal-check.md`
-owns what an arming after the goal check writes.
-
-**A deliverable whose `branch` is `null` is the only exclusion.** An
-investigation run that ended in a report produced no diff.
+**A deliverable whose `branch` is `null` is the only exclusion.**
 
 Both moments make a head that nothing has read, so each records it in
 `run.review_pending`, and each records it **durably, before the thing that
@@ -81,19 +68,17 @@ could fail**:
   the push, and `crew-record.py integrate <package-id> --review-head <sha>` is
   the one write that does it: the arming folds into the integration write,
   atomically. `arm-review --head <sha>` on its own is for recovery and
-  supersession instead — resume entries 8 and 9 below — and for the extra
-  goal check the principal asks for, never a follow-up's ordinary path. A
-  push that lands while the record still says nothing is owed is a head no
-  review would ever read. A branch with no remote, and a push the remote
-  refused, both record the head the same way and review the local head: the
-  review reads a sha, and a sha does not need a remote. On a goal run after
-  its goal check, the same write records the head as `goal-check-done`
-  instead (`goal-check.md`).
+  supersession instead — resume entries 8 and 9 below — never a follow-up's
+  ordinary path. A push that lands while the record still says nothing is
+  owed is a head no review would ever read. A branch with no remote, and a
+  push the remote refused, both record the head the same way and review the
+  local head: the review reads a sha, and a sha does not need a remote.
 
-**A review run arms every head, and has no round cap.** On a `run.kind:
-review` run, an accepted verdict stops nothing, and `--no-review
-accepted-round` exits 2. Crew's own assist push is a head like any other: its
-integration takes `--review-head`, and the next round reviews it.
+**A review run arms every head, and has no round cap.** An accepted verdict
+stops nothing. Crew's own assist push is a head like any other: its
+integration takes `--review-head`, and the next round reviews it. A goal run
+arms nothing: `crew-record.py` exits 2 on `--review-head` and `arm-review`
+there.
 
 **`review_pending` is an object, `{head, round}`**, not a bare sha. `head` is
 the sha owed a review, and `round` is the round that review will run at: one
@@ -105,38 +90,16 @@ the sha and the report name it expects cannot disagree (`record-format.md`).
 
 1. **Arm the head** — `deliver --review-head` at the hand-over,
    `integrate --review-head` as part of a follow-up package's own
-   integration write. Standalone `arm-review --head` is for recovery,
-   supersession and the extra goal check: entries 8 and 9 below, and
-   `goal-check.md`'s `--past-cap` command. It is never a follow-up's own
-   launch.
+   integration write. Standalone `arm-review --head` is for recovery and
+   supersession: entries 8 and 9 below. It is never a follow-up's own launch.
 2. **Set `review_rounds` to `review_pending.round`**, by the table below.
-   `review-run.py` does this, and steps 3, 5 and 6, in one call (`review-runner.md`
-   owns the call). It stops before step 5 on a goal run when step 4 is owed.
-3. **Cut or move the deliverable's review worktree** and, on a goal run, run
-   the setup command in it (`review-runner.md`).
-4. **On a goal run, write the baseline, before the first round at each
-   `base`.** A review run writes none. The script stops with `BASELINE OWED:`
-   when this step is owed. Run the script again after you write the file. Skip
-   this step when `reviews/baseline.md` exists and its first line names the
-   deliverable's `base`. A file with another sha there, or with no `Base:`
-   line, was measured at an old base: write it again. Move the worktree to
-   the deliverable's `base`, and run every gate there. The gates are the
-   standing instructions' `Gates` section, or the scout's record when there
-   is none (`SKILL.md`, "Standing instructions"). Then move the worktree
-   back to the pending head. Write `reviews/baseline.md` in one
-   write, after every gate ran, so a file on disk is a finished baseline.
-   Its first line is `Base: <sha>`, the base it was measured at. Then one
-   line per test or gate that fails at the base, with its cause when known.
-   The standing instructions' `Known red tests` section seeds the file:
-   write its lines first after the `Base:` line (`SKILL.md`, "Standing
-   instructions"). Under the no-suite outcome, the file holds the `Base:`
-   line and the line `No suite.` A run holds one deliverable
-   (`autonomy-contract.md`, trigger 7), so it holds one baseline file.
-5. **Write the instructions file**, and, on a review run's later round, the
-   resume prompt (`review-runner.md`).
-6. **Launch, or, on a review run's later round, resume the reviewer of the
-   round before** (`review-runner.md`'s "The default command" and "Resume the
-   reviewer").
+   `review-run.py` does this, and steps 3, 4 and 5, in one call
+   (`review-runner.md` owns the call).
+3. **Cut or move the deliverable's review worktree** (`review-runner.md`).
+4. **Write the instructions file**, and, on a later round, the resume prompt
+   (`review-runner.md`).
+5. **Launch, or, on a later round, resume the reviewer of the round before**
+   (`review-runner.md`'s "The default command" and "Resume the reviewer").
 
 **Every `<n>` in this file is `review_pending.round`, never `review_rounds`.**
 The two agree once step 2 has run, and they do not agree before it. A cleanup
@@ -174,82 +137,12 @@ next one. Leave that arithmetic alone.
 
 ## Resume in the delivered window
 
-**Read this list from the top and do what the first matching entry says.**
-Most entries end "re-enter": they changed what a later entry would read, so
-the list is read again from the top rather than fallen through. **Entries 2
-to 7 read every unfinished ledger** — every `run.rounds` entry whose
-`replied_at` is `null` — whatever round produced it, so a patch round from
-CI, a bot or the principal is carried by the same entries. Only entries 5
-and 7 skip a round the gate covers whose `go_ahead_at` is `null`: entry 5
-pushes nothing while one stands, and entry 7 sends it no reply. `<round>` is
-`review_pending.round`, and only entries 8–13 use `<round>`. **Every entry that runs git or dispatches an IC
-assumes the branch is back** — do "Get the branch back" from
-`crew:delivered-window`'s "A change request" once, before you read the list.
-Run `window-watch.py ensure` once too, and claim the slot, as `resume.md`
-says.
+A review run reads the list in `crew:delivered-window`'s
+`references/ledger.md` from the top, and adds the entries below. Entry 3 goes
+right after entry 2, and entries 8 to 13 go after entry 7. The two lists make
+one list, read from the top, and the first matching entry decides. `<round>`
+is `review_pending.round`.
 
-1. **A `run.rounds` entry and its ledger file disagree on whether the
-   round's open finished.** `crew:delivered-window`'s "Findings from a
-   review" writes the reply file first, then the round entry, so a kill of this
-   run's own open leaves at most the ledger, never the round entry alone:
-   - **`run.rounds[<round-id>]` exists and `reviews/<round-id>-reply.md`
-     does not.** Not a kill this run's own write order can produce — that
-     order writes the ledger first — so this is a pre-existing orphan: a
-     record from before this order, or a hand edit. Nothing on disk says
-     what the round would have answered. Tell the principal the message
-     needs sending again, then remove the orphan entry with `crew-record.py
-     <record-dir> round drop <round-id>`.
-   - **`reviews/<round-id>-reply.md` exists and `run.rounds[<round-id>]`
-     does not.** The reply file survived past the write that was meant to
-     follow it — the ordinary kill point under this run's own order.
-     Rebuild the entry from `record-format.md`'s reply-ledger header with
-     `crew-record.py <record-dir> round open <round-id> --kind <kind>
-     --ref "<ref>" --reply-to "<where>" --opened-at <the Opened at: line>`.
-     `--kind` and `--ref` come from its `Source:` line, and `--reply-to`
-     from its `Reply to:` line. Add `--gated` when the round takes the gate
-     (`crew:delivered-window`'s "The go-ahead gate").
-   Either way, re-enter: removing an orphan or rebuilding an entry proves
-   nothing about whatever else the record still owes. **This is first**,
-   before entry 2, because a kill here must not look like an ordinary
-   unfinished ledger: entry 2 assumes the round is open and the ledger names
-   real work, and an orphaned round entry with no ledger names none.
-1a. **A round has `go_ahead_at: null`, every package its ledger names
-   exists and is terminal, and every accepted line in its ledger is
-   complete.** An accepted line that names no package is complete when it
-   carries the finding's label and its comment text, as in a review run's
-   skeptical ledger. Only a round the gate covers carries the field, and
-   `crew:delivered-window`'s "The go-ahead gate" says which rounds those are.
-   Find the escalation whose trigger names the round, such as `go-ahead
-   (round pr-comments-r1)`:
-   - **None.** The kill came before the ask. Send the gate report now, with
-     the commits each item has on the local branch, as that skill says. On a
-     `run.kind: review` run, run `/crew:review`'s "Report and wait at the
-     gate" instead: the draft file and the two `escalation <index> set`
-     writes. One ask covers every round this entry finds with no
-     escalation. Re-enter.
-   - **It has no answer.** `autonomy-contract.md`'s re-send rule sent the
-     ask again before you read this list, so send nothing. Mark the round
-     waiting, in your own context. Re-enter. On re-entry this entry skips a
-     round it already marked.
-   - **It has an answer.** The kill came before the `go_ahead_at` write.
-     Finish what the answer asks, as that skill says, and run `round
-     go-ahead <round-id>`. On a review run, also set `draft_changed`, as that
-     section says. Re-enter.
-   **This comes right after entry 1**, so the report goes out as soon as a
-   gated round's work is in. Entries 2, 4 and 6 finish a round whose work is
-   still open.
-1b. **`run.watch.held` holds items of a kind with no open round of that
-   kind.** A record from before the window sessions can hold them. The kill
-   came after the open round's reply was sent, and before the held items
-   opened their own round. Open it, as `crew:delivered-window`'s
-   `references/patch-mode.md` says, then run `watch-step.py release
-   <record-dir> <id>...`. Re-enter.
-2. **An unfinished ledger names a package id that `packages[]` does not
-   hold.** Create that package from the ledger. Re-enter. **This comes right
-   after entry 1** because a kill during package creation must not look like
-   anything else. Entry 4 would recover the packages that do exist, and
-   their integration would arm a newer head, stranding the findings the
-   ledger had not yet turned into packages.
 3. **Every package id an open ledger's items name exists in `packages[]`,
    and `review_pending.head` equals the `Reviewed:` sha the round's own
    report opens with.** The ledger step this run skipped was clearing
@@ -258,34 +151,6 @@ says.
    would otherwise dispatch a package the ledger already created before the
    clear its own order puts first ("Adjudication is a ledger"'s **Clear
    `review_pending`**).
-4. **A follow-up or patch package is `pending` or `in-flight`.** Recover it,
-   as `skeptical-review.md`'s "A round killed mid-flight" says. Re-enter. An
-   unentered round waits behind it — that is the supersession rule, and this
-   entry is where it happens.
-5. **The branch head is not on the remote branch**, the branch has a remote,
-   no push was refused for it, and no round the gate covers has
-   `go_ahead_at: null`. Add the head sha to `run.window.own.pushes` first, then push. Re-enter. **This is judged on the
-   branch, not on the review**, so a head that no round reviews still
-   reaches the remote.
-6. **An unfinished ledger has an accepted entry whose package is terminal —
-   `integrated` or `abandoned` — and whose ledger entry lacks its outcome.**
-   Complete that entry from the record: `git log <package.base>..` on the
-   branch gives the commits it landed, and your own verification note gives
-   the result. An `abandoned` package is recorded as abandoned, with the
-   breaker's reason. Re-enter. **A ledger line is never written from
-   memory**, so a session that died between an integration and its line
-   finds the line missing and fills it from what landed.
-7. **An unfinished ledger has every accepted entry complete** (entry 1a says
-   when a line with no package is), and its round
-   is not one the gate covers with `go_ahead_at: null`. Send the file
-   to the round's `reply_to`, as `crew:delivered-window`'s "Send the reply
-   file" says, then run `round replied <round-id>`. Re-enter. An entry still
-   missing its outcome is entry 6's work, and a package still open is entry
-   4's; both come first (`record-format.md`, `crew:delivered-window`'s
-   "Findings from a review"). On a `run.kind: review` run, the reply of a
-   `skeptical` round is the posted GitHub review, so this entry runs
-   `/crew:review`'s "Post the review", whose owner file searches for a review
-   already posted before it posts.
 8. **`review_pending` is set, `review_rounds < review_pending.round`, and the
    branch head is an integrated commit that is not `pending.head`.** The
    round is unentered, so its reserved head is superseded:
@@ -295,14 +160,11 @@ says.
    once this one is adjudicated.
 9. **`review_pending` is `null`.** Compare the branch head with the last
    reviewed head:
-   - **The same** — owe nothing. On a goal run, take `goal-check.md`'s "Mark
-     the PR ready". Then stop.
-   - **Different, and the branch head is in `run.unreviewed_heads`** — owe
-     nothing. The one-round rule stopped this head on purpose, or, in an
-     older record, the cap or an accepted verdict. On a goal run, take
-     "Mark the PR ready". Then stop.
-   - **Different, and not listed there** — an integrated head was never
-     armed. `crew-record.py arm-review --head <branch head>`. Re-enter.
+   - **The same** — owe nothing. Stop.
+   - **Different** — an integrated head was never armed.
+     `crew-record.py arm-review --head <branch head>`. Re-enter. An older
+     record may list the head in `run.unreviewed_heads`: that list is no
+     longer read, so arm the head all the same.
 10. **`review_pending` is set and `run.review_results[<round>]` is present and
    passing.** Adjudicate the report. Read the round's reply file first when
    one exists: it is the hand-off between rounds. It says which findings
@@ -320,8 +182,8 @@ says.
    step 2.
 13. **`review_pending` is set and nothing for the round is on disk.** Run
    `review-run.py` (launch step 2). It sets `review_rounds` to the reserved
-   round first when the count is behind. **Never launch step 1.** The reservation already exists, and
-   arming again would advance the round, or end a goal run's one round, on a
+   round first when the count is behind. **Never launch step 1.** The
+   reservation already exists, and arming again would advance the round on a
    head that is already owed a review.
 
 **The last reviewed head** is the `Reviewed:` line of the highest-numbered
@@ -359,9 +221,7 @@ those rounds.
 
 1. **Write the reply file**, `reviews/skeptical-r<round>-reply.md`, opening
    with `record-format.md`'s header. It gives every finding in the report
-   your label and one of the dispositions below. It ends with the line
-   `Verdict after labels:` (`goal-check.md`'s "Labels and the verdict"). On
-   a review run, it is also the hand-off the next round reads: the resume
+   your label and one of the dispositions below. It is also the hand-off the next round reads: the resume
    prompt carries it to the reviewer (`review-runner.md`'s "Resume the
    reviewer").
 2. **Open the round.** Run `round open` from the header you just wrote,
@@ -372,48 +232,12 @@ those rounds.
    any work does.
 5. **Dispatch**, as `crew:delivered-window`'s "Findings from a review" says.
 
-**Every item takes one of four dispositions**, for every round of every
-source:
-
-- **accepted**, with the package id it will get;
-- **declined**, with the reason you would give the principal;
-- **out of scope**, written as the new goal you propose for it. A finding
-  outside the charter's goal is not yours to take, and naming the goal is how
-  it reaches the principal instead of being dropped;
-- **answered**, for a question the PR watch found, with the answer and no
-  package.
+**Every item takes one of four dispositions**, and the rubric decides between
+them (`crew:delivered-window`'s `references/ledger.md`).
 
 **Every line of a skeptical round's ledger names its source.** The source is
 `review` for a finding from the skeptical report, and `bot` for a claim from
 the auto-review bot that a review run reads (`/crew:review`'s "Adjudicate").
-
-**On a goal run, the label decides first.** Label each finding of every
-round, whatever its source, as `SKILL.md`'s "Every review in this run is
-adjudicated the same way" says. Its map decides whether the finding takes
-action, and each ledger line names the label. For one that does, the rubric
-below decides the disposition. So a `blocking` finding on pre-existing code
-can still go out of scope. A question gets no label. `goal-check.md`'s
-"Labels and the verdict" adds one limit for the goal check's own findings.
-
-**The rubric decides between the dispositions**, for every round of every
-source:
-
-- A bug the PR introduced is accepted, always.
-- A finding that names a test or gate listed in `reviews/baseline.md` is
-  declined with the reason `baseline`, and its ledger line says so. A finding
-  that a listed test fails differently is not on the list.
-- A pre-existing issue is accepted when it is a small cleanup related to the
-  change. Otherwise it is out of scope. The reply says it is left alone, and
-  names the goal it would be.
-- A request for a test that adds little value is declined, with the reason.
-- Anything else that is not necessary is declined, and the reply pushes back
-  gently, with the reason. Everything else is accepted.
-
-**The ids in the reply are what stop a finding being answered twice.** A
-resumed session reads the reply, sees which of its ids `packages[]` already
-holds, and creates only the rest. Without the ledger it would have to guess
-whether a package it finds came from this report or the last one, and the
-safe guess creates duplicates.
 
 **The adjudication is complete** when either of these holds, and at no
 earlier point:
@@ -424,9 +248,8 @@ earlier point:
   when the bot's review on the current head holds no claim. Otherwise, write
   the ledger for those claims, and the second case decides.
 - The round's reply file exists, **every** finding in the report carries one
-  of the dispositions above, **every** package an accepted finding named
-  exists in `packages[]`, and, on a goal run, the file ends with its
-  `Verdict after labels:` line.
+  of the dispositions, and **every** package an accepted finding named exists
+  in `packages[]`.
 
 A round that declines every finding is complete by the second rule, and so is
 one that sends every finding out of scope. Both reached the same end.
@@ -436,80 +259,38 @@ write of the report.**
 `crew-record.py run set review_pending null` is the clear, and it is the only
 `run set` this step takes: every arming goes through `deliver --review-head`
 at the hand-over, `integrate --review-head` as a follow-up's ordinary path, or
-standalone `arm-review --head` for recovery, supersession and the extra goal
-check. A field left set names a head nothing will ever patch or push. **Clear
+standalone `arm-review --head` for recovery and supersession. A field left set names a head nothing will ever patch or push. **Clear
 only the sha you adjudicated.** When an arming has moved `review_pending` on
 to a newer head, that head is owed its own review, so leave it alone.
 
 ## A round killed mid-flight
 
-On `--resume`, a `pending` or `in-flight` package under a terminal
-deliverable is a round that did not finish. The resume list above sends you
-here.
-
-**Get the branch back first**, as `crew:delivered-window`'s "A change
-request" says: switch `run.checkout` to the deliverable branch, or cut the
-worktree again. Every command below reads that tree, and a `git log` against
-the tree the principal left behind describes another branch.
-
-Then read the package's `base`:
-
-- **`base` is `null`.** The package was written and never dispatched. Run
-  `simple-path.md`'s "Dispatch the IC" now, which writes `base` from the
-  branch head as it goes.
-- **`base` is set.** The package was dispatched, so reconcile it from git the
-  way `full-path.md`'s "Resume after a kill" reconciles a worktree: `git -C
-  <run.checkout> status --porcelain` and `git -C <run.checkout> log
-  <base>..HEAD` are the evidence, and `state.json` is rewritten to match
-  them. Commit dirty work to the deliverable branch first. Then go to
-  `simple-path.md`'s "Verify before you believe" when the log holds commits,
-  or dispatch a fresh IC when it holds none.
-
-What a finished package still owes is `record-format.md`'s rule, not this
-one.
-
-`run_state` stays `delivered` throughout. An escalation raised in this window
-goes `delivered → blocked → delivered` (`record-format.md`).
+`crew:delivered-window`'s `references/ledger.md` owns the recovery of a
+package that a kill left `pending` or `in-flight`.
 
 ## Where a kill lands
 
-One row per point the session can die, and the entry above that catches it.
-A kill point with no entry is a defect in the list, not a case to handle
-somewhere else.
+One row per point the session can die in the launch and the ledger of a
+skeptical round, and the entry that catches it. `crew:delivered-window`'s
+`references/ledger.md` has the rows every round shares. A kill point with no
+entry is a defect in the list, not a case to handle somewhere else.
 
 | Killed after | Caught by | What happens |
 |---|---|---|
-| **Round pre-existing**, `run.rounds[<round-id>]` on disk with no reply file — never this run's own write order, only an older record or a hand edit | 1, first bullet | the orphan round entry is removed, and the list re-enters |
-| **Round 0**, the reply file written before `run.rounds[<round-id>]` — the ordinary kill point under this run's own order | 1, second bullet | the round entry is rebuilt from the reply's header, and the list re-enters |
 | **Launch 1**, the arming | 13, nothing on disk | `review_rounds` is set to the reserved round, then the review runs at launch step 2 |
 | **Launch 2**, `review_rounds` set | 13, nothing on disk | the review runs at launch step 2, in the same round |
-| **Launch 3**, the worktree cut or moved and, on a goal run, setup run | 13, nothing for the round on disk | the review runs at launch step 2, which checks the worktree again (`review-runner.md`) |
-| **Launch 4**, on a goal run, the baseline running or written | 13, nothing for the round on disk | the review runs at launch step 2. Step 3 moves the worktree back to the pending head, and step 4 runs again only when `reviews/baseline.md` is missing or its `Base:` line names another sha |
-| **Launch 5**, the instructions written, before the redirected command starts | 12, instructions and no JSON | the attempt is retired, then the review runs at launch step 2 |
-| **Launch 6**, the process launched and dead | 11, `-result.json` present (empty or partial; the shell's `>` redirect creates it before `claude` runs), no `-result.exit` | `review-runner.md`'s four checks run over that file; check 1 fails for the missing exit status, and the attempt is retired |
-| **Launch 6**, the process exited | 11, `-result.json` present | the four checks run over the saved JSON; passing they lead to entry 10, failing the attempt is retired |
+| **Launch 3**, the worktree cut or moved | 13, nothing for the round on disk | the review runs at launch step 2, which checks the worktree again (`review-runner.md`) |
+| **Launch 4**, the instructions written, before the redirected command starts | 12, instructions and no JSON | the attempt is retired, then the review runs at launch step 2 |
+| **Launch 5**, the process launched and dead | 11, `-result.json` present (empty or partial; the shell's `>` redirect creates it before `claude` runs), no `-result.exit` | `review-runner.md`'s four checks run over that file; check 1 fails for the missing exit status, and the attempt is retired |
+| **Launch 5**, the process exited | 11, `-result.json` present | the four checks run over the saved JSON; passing they lead to entry 10, failing the attempt is retired |
 | the four checks, before adjudicating | 10, a passing entry | the report is adjudicated |
 | **Follow-up 1**, the package `integrated` and the head armed (one write, `crew:delivered-window`'s "Take one group all the way through") | 5, the head is not on the remote | the push happens once no gated round waits; the round already runs on re-entry, since the integration write armed it |
-| **Follow-up 1**, on a goal run after its goal check, the head recorded in `unreviewed_heads` instead (same write) | 5, the head is not on the remote | the push happens first, once no gated round waits; re-entry 9 finds the head already listed and owes nothing |
 | **Follow-up 2**, the push | 10 to 13 for that round | the review runs, or its report is adjudicated |
-| **Ledger 1**, the reply written, before the round is opened | 1, second bullet | the round entry is rebuilt from the reply's header, then re-entry takes entry 2 |
-| **Ledger 2**, the round open, before any package exists | 2, ids the reply names and `packages[]` lacks | the packages are created from the ledger |
-| **Ledger 2**, some of the packages created | 2, the ids still missing | creation is finished from the ledger, then 4 recovers them |
 | **Ledger 3**, all the packages created, `review_pending` not yet cleared | 3, `review_pending.head` still matches the round's report | `review_pending` is cleared; re-entry 4 dispatches the packages |
 | **Ledger 4**, `review_pending` cleared, before dispatch | 4, an open package | the packages are recovered |
-| **Ledger 5**, the packages dispatched | 4, an open package | the packages are recovered, and integrating them arms a new head — so a review is owed again, except on a goal run after its goal check |
-| **Patch 1**, a group integrated, its ledger entry not completed | 6, a terminal package with no outcome on its line | the line is filled from the package's commits and your verification note |
-| **Gate**, a gated round's groups all in, before the ask was written | 1a, no escalation whose trigger names the round | the gate report is sent with the commits, and the round waits |
-| **Gate**, the ask sent, no answer yet | 1a, an escalation with no answer | the round waits; the re-send rule already sent the ask again, and entries 5 and 7 skip it |
-| **Gate**, the answer recorded, `go_ahead_at` not yet written | 1a, an answered escalation, or 2 to 6 for a package the answer added | the answer is finished and `go_ahead_at` written, then re-entry takes entry 5 |
-| **Gate**, `go_ahead_at` written, before the push | 5, the head is not on the remote | the push happens, then re-entry takes entry 7 |
-| **Patch 2**, every accepted entry complete and the round past its gate or not gated, the reply not sent, or posted on the PR in part | 7, a `null` `replied_at` | the reply file is sent as it stands; on the PR, the marker search skips each item already answered |
-| **Hold**, a round's reply sent, its held items not yet a round | 1b, `run.watch.held` with no open round of that kind | the held items open their round |
-| **Ready 1**, on a goal run, the loop idle, the PR still a draft | 9, owe nothing | `goal-check.md`'s "Mark the PR ready" runs, and the PR leaves draft |
+| **Ledger 5**, the packages dispatched | 4, an open package | the packages are recovered, and integrating them arms a new head, so a review is owed again |
 
 ## The verdict pair
-
-This section is for a review run. `goal-check.md` states the goal check's.
 
 Your two verdict strings are `accepted` and `patch round needed`. The
 verdict is `accepted` exactly when the report holds no `blocking` finding,

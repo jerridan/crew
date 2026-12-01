@@ -830,7 +830,7 @@ def cmd_hand_over(argv):
 
     orch = run_state.get("orchestrator")
     if orch and url:
-        for call in (["item", str(orch.get("item")), "pr", url], ["stage", str(orch.get("item")), "review"]):
+        for call in (["item", str(orch.get("item")), "pr", url], ["stage", str(orch.get("item")), "pr"]):
             result = run([sys.executable, ORCH, "--orch", str(orch.get("name"))] + call)
             if result.returncode == 0:
                 out.ok("orch", " ".join(call))

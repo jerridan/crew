@@ -5,8 +5,8 @@ This file owns the run for one deliverable with more than one package (design
 and the shape.
 
 The simple path is `simple-path.md`. Nothing here applies to it, and this file
-borrows five of its rules: "Create the branch", "Verify before you believe",
-"Integrate", "End the run" and "The goal check", named below. The third
+borrows four of its rules: "Create the branch", "Verify before you believe",
+"Integrate" and "End the run", named below. The third
 check under "Check the launch conditions" is the one exception: it runs once
 for every goal, at the preference sweep, before either path is chosen —
 `autonomy-contract.md` owns when.
@@ -445,11 +445,6 @@ that procedure too, and `record-format.md` owns what the state means.
 
 The call restores the checkout to `checkout_branch` at either end.
 
-## The goal check
-
-`simple-path.md`'s section of that name is the call site on every path, and
-`goal-check.md` owns the step.
-
 ## Clean up
 
 `hand-over` removes each IC worktree when the deliverable closes, and prunes
@@ -466,8 +461,7 @@ ownership (design §13.1).
 The work ends here, and your closing report says so. It lists every
 decision taken on a recommendation, as `simple-path.md`'s "End the run" says.
 Send it to the principal the way the goal arrived (`autonomy-contract.md`).
-A pane is not a report when nobody is watching it. Then run the goal check,
-and end your turn at the skill `crew:delivered-window`'s "The hand-over",
+A pane is not a report when nobody is watching it. Then end your turn at the skill `crew:delivered-window`'s "The hand-over",
 which "End the run" invoked. A window session owns the rest on every path. A
 change request there is one package on the simple path's loop, and a
 review's findings are a patch round on it. Neither is a new split.

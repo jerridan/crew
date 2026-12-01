@@ -49,7 +49,7 @@ The catch rate is one number per review kind: the share of that kind's reviews
 that returned an action verdict. A review file's `Verdict:` line gives the
 verdict. On a skeptical round whose reply file holds a `Verdict after labels:`
 line, that line gives it instead, because the project lead's labels decide the
-round (`goal-check.md`'s "Labels and the verdict"). The `skeptical review` kind
+round (the goal check, removed in design 15.176). The `skeptical review` kind
 counts every `skeptical-r<n>.md`, a goal check's and a review run's alike, as
 it did before the goal check existed. The record carries no
 per-finding adjudication beyond that line, so a review that was accepted and
@@ -77,7 +77,7 @@ shapes counts nothing.
 `--json` carries the totals under `labels`.
 
 A goal check is a `skeptical-r<n>.md` report whose header holds the line
-`Check: goal` (`goal-check.md`). An older report has none and is no goal
+`Check: goal` (the removed goal check, design 15.176). An older report has none and is no goal
 check. A goal check found a goal miss when its verdict is `patch round
 needed`: the reply file's `Verdict after labels:` line, or the report's own
 `Verdict:` line when no reply file holds one. That check adds its report's
@@ -216,7 +216,7 @@ DRAFT_REVIEW = re.compile(r"^github-r\d+\.md$")
 # accepts the artifact and the second sends it back for a fix (the spec
 # and split critics run one round, so a second verdict starts no new round;
 # older records may hold rounds 2 and 3, which are counted too)
-# (`agents/spec-critic.md`, `split-critic.md`, `references/goal-check.md`,
+# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,
 # `references/skeptical-review.md`,
 # and the two retired reviewers). A verdict outside these gets a skip line: it
 # is a drifted string, not a clean review, and counting it as clean would
@@ -247,11 +247,11 @@ OLD_TAG = re.compile(r"^[\s#>*\-\d.)]*(?:[A-Z]\d+[.)]?\s+)?[*`]*\[(" + "|".join(
 # unsure` that a transcribed output can quote is no finding, so a label
 # followed by `|` does not count.
 SEVERITY = re.compile(r"^Severity:\s*(" + "|".join(LABELS) + r")\b(?!\s*\|)", re.M)
-# The reply file's closing line (`goal-check.md`'s "Labels and the verdict").
+# The reply file's closing line (the goal check, removed in design 15.176).
 AFTER_LABELS = re.compile(r"Verdict after labels:\s*([^\n.]+)")
 SKEPTICAL_REPORT = re.compile(r"^skeptical-r(\d+)\.md$")
 # A goal check's header line, after `Reviewed:` and any `Source:` line
-# (`goal-check.md`). Only the first lines of a report are its header.
+# (the removed goal check, design 15.176). Only the first lines of a report are its header.
 CHECK_GOAL = re.compile(r"^Check:\s*goal\s*$", re.M | re.I)
 HEADER_LINES = 5
 # The last of the three closing lines (`review-output.md`).
@@ -1440,7 +1440,7 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
         rows.append([kind, total, acted, rate(acted, total), blank])
     print(table(["kind", "reviews", "acted", "rate", "unscored"], rows))
 
-    # The goal check is one round with one question (`goal-check.md`). Zero
+    # The goal check is one round with one question (the removed goal check, design 15.176). Zero
     # rows are expected on records from before it, so the table always prints.
     print("\nGoal checks (skeptical-r<n>.md reports with Check: goal)\n")
     rows = [

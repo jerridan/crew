@@ -774,7 +774,7 @@ check("R15 state.json holds pr_url and run_state delivered, and no review_pendin
 orch = log_calls(d, "orch")
 check("R15 the stub orchestrator saw both calls",
       ["--orch", "orch-x", "item", "item-3", "pr", PR_URL] in orch
-      and ["--orch", "orch-x", "stage", "item-3", "review"] in orch)
+      and ["--orch", "orch-x", "stage", "item-3", "pr"] in orch)
 check("R15 the stub spend.py saw --write", [rec, repo, "--write"] in log_calls(d, "spend"))
 check("watch: window-watch.py start <record> ran once, with no --hold, after the PR opened",
       log_calls(d, "window-watch") == [["start", rec]] and "ok watch: started" in lines(out))

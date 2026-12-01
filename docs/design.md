@@ -22,8 +22,7 @@ need it.
 `crew` removes both problems for one goal at a time. You hand a goal to the
 project lead. The project lead investigates, writes a spec, has it critiqued,
 splits the work, assigns a model per piece, dispatches workers, integrates the
-result, and opens PRs that go ready for review when its own review stops
-(§15.99). It records every judgment call it made on your
+result, and opens PRs that are ready for review (§15.176). It records every judgment call it made on your
 behalf so you can audit them at review time.
 
 ### In scope
@@ -142,8 +141,8 @@ another skill for two of the five.
 
 The project lead verifies its work as usual, at "Verify before you believe"
 (`simple-path.md`, `full-path.md`), with the checklist as the rubric instead
-of a diff-and-tests review; the skeptical review after the hand-over reads
-the same checklist (`skeptical-review.md`). One copy either way.
+of a diff-and-tests review; a review run's skeptical review reads the same
+checklist (`skeptical-review.md`). One copy either way.
 
 **The IC is judged on its output, not on how it obtained the standard.** That
 keeps the contract intact when an IC forgets to read the file, or reads a stale
@@ -774,10 +773,10 @@ to one package for free, with no bisect.
 
 Then the project lead edits the shared files itself, bumps both version
 fields, pushes, and opens a PR ready for review with `spec.md` and
-`decisions.md` in the body. The PR opens as a draft, and goes ready for
-review when the skeptical review stops (§15.99). The hand-over does not wait on a review: the skeptical review of
-the whole diff runs after it, as the delivered window's first round
-(`skeptical-review.md`, §15.94d(3)).
+`decisions.md` in the body. The PR opens ready for review, unless the charter
+says `PR: draft`, and no review of the whole diff follows the hand-over
+(§15.176). A review run keeps the skeptical review, as the delivered window's
+first round (`skeptical-review.md`, §15.94d(3)).
 
 Textual conflicts should be impossible: disjoint file sets leave git nothing
 to conflict on, and the project lead owns every shared file. What remains is
@@ -1176,7 +1175,7 @@ Deliberately different:
 | Every stage stops for human approval; brainstorming has a hard gate | No gates. The project lead self-approves and records the decision. | The gates are the problem being removed |
 | The spec review gate is the human's | The crew-owned spec critic plus the council are the review | Independence without a stop |
 | `writing-plans` offers an execution choice | The project lead picks the shape itself (section 9.1) | No prompt |
-| `finishing-a-development-branch` presents a 3-option integration menu | Hardcoded to push, open a draft PR, and mark it ready when the skeptical review stops | Not autonomous merging; not a menu either |
+| `finishing-a-development-branch` presents a 3-option integration menu | Hardcoded to push and open a PR that is ready for review | Not autonomous merging; not a menu either |
 | No cost policy beyond "promote after repeated fix rounds" | Per-package bands, a rubric, spend measured from the transcripts | Section 8 is a primary motive |
 | SDD keeps a progress ledger | A record with an assumption trail, per-package state, and resume | Autonomy is only acceptable if auditable |
 | Subagents throughout | Teammates for ICs, subagents for everything one-shot | Steering and attach |
@@ -10855,3 +10854,53 @@ Deliberately different:
     promotion count. The spec writer, the critics, the reviewers and the
     council advocate keep their own models.
     - **Unexercised.** No run has used the two-round cap.
+
+176. **Cut the goal check and its baseline on goal runs —
+    2026-12-01, jerridan/crew#211.**
+    After the hand-over of a goal run, a headless session read the whole
+    diff against the charter, in one round. The PR stayed a draft until the
+    check was adjudicated.
+
+    - **Evidence.** About 30 goal checks ran on one machine. All but two
+      were accepted, mostly with one nit or one `unsure`. In both blocking
+      reports, the report itself says that the project lead had already
+      written the miss down, in the build log of one run and in the PR of the
+      other. On a second machine, 8 of 8 checks were accepted.
+    - **Cost.** The reviewer session is small. The cost is around it. The
+      baseline: `goal-check.md` says the check runs no suite and no gate, and
+      `review-run.py` stopped with `BASELINE OWED:` until
+      `reviews/baseline.md` existed, which took a set-up and every gate run
+      at the base, in a new worktree. The reading: `goal-check.md`,
+      `skeptical-review.md` and `review-runner.md` were about 18k tokens in
+      the project lead's context. The machinery: `review_pending`, the draft
+      state, the held watcher and its release, the reply file and the ledger.
+
+    Decision: cut the goal check and its baseline on goal runs. Nothing takes
+    its place: the PR body gets no new section for unmet parts of the goal.
+    Now `crew-step.py hand-over` opens the PR ready, unless `charter.md`
+    holds `PR: draft`, and writes no `review_pending`. It starts the watcher
+    with no `--hold`, so the watcher starts a window session for the first
+    burst of events. `window-watch.py` loses `--hold` and `release`, and
+    ignores a `window.hold` that an older record holds. `session-end.py`
+    treats a delivered run as delivered, with or without that field. The
+    hand-over writes the orchestrator stage `pr` and no longer `review`.
+    `crew-record.py` arms a review only on a run with `run.kind: review`:
+    `--review-head` and `arm-review` exit 2 on a goal run, and `--no-review`
+    and `--past-cap` are gone. `review-run.py` runs a review run only, and
+    refuses any other run with `REFUSED:`. It has no `--setup`, no baseline
+    and no `BASELINE OWED:` stop. `goal-check.md`, its reviewer block and the
+    `Known red tests` seed are deleted. `skeptical-review.md` and
+    `review-runner.md` keep only what a review run needs, and a goal run reads
+    neither. The dispositions, the rubric, the resume list and the recovery
+    of a killed round moved to `skills/delivered-window/references/ledger.md`,
+    which every run kind reads. `substitution.md` covers the spec review, and
+    the review-run parts of the skeptical review sit in `review-runner.md`.
+    `crew-stats.py` still reads the goal checks of old records. An older
+    record that holds `review_pending`, `unreviewed_heads` or `window.hold`
+    breaks no script: `crew-record.py`, `crew-step.py`, `window-watch.py` and
+    `session-end.py` read none of them, and `review-run.py` refuses the run.
+    - **Risk.** A goal miss that the project lead does not know about reaches
+      the principal or the repo's own reviewer. The records hold no case of
+      that kind.
+    - **Unexercised.** Only the seeded tests have run the changes. No run has
+      handed over a ready PR with the new `hand-over`.

@@ -1,30 +1,28 @@
 # Review runner
 
-This file owns how the project lead runs one round of the headless review.
+This file owns how the project lead of a review run runs one round of the
+headless review. A goal run runs no headless review and never reads this
+file.
 `scripts/review-run.py` does the mechanics. This file says how to call it,
 what each line of its output means, and which rules the script enforces. The
 round comes reserved in `run.review_pending`, and `skeptical-review.md` owns
-the reservation. Two callers use this file: `goal-check.md` on a goal run, and
-`/crew:review` on a review run (`run.kind: review`). Both name their files
-`skeptical-r<n>`, with `<n>` the reserved round
-(`<record-dir>/reviews/skeptical-r<n>.md` is the report).
+the reservation. One caller uses this file: `/crew:review` on a review run
+(`run.kind: review`). It names its files `skeptical-r<n>`, with `<n>` the
+reserved round (`<record-dir>/reviews/skeptical-r<n>.md` is the report).
 
 ## Run a round
 
 Run this as one Bash call, with `run_in_background: true`:
 
 ```
-python3 <project-lead-dir>/scripts/review-run.py <record-dir> [--setup "<setup command>"] [--reviewer-paragraph <file>] [--allow-extra "<rule>"]
+python3 <project-lead-dir>/scripts/review-run.py <record-dir> [--reviewer-paragraph <file>] [--allow-extra "<rule>"]
 ```
 
-- `--setup` is for a goal run. It is the scout's setup command. Leave it out
-  when the scout named none.
-- `--reviewer-paragraph` is for a review run. It is the file that holds
-  `github-review.md`'s reviewer paragraph, which you write once per run, with
-  the five rubric paragraphs filled in.
+- `--reviewer-paragraph` is the file that holds `github-review.md`'s reviewer
+  paragraph, which you write once per run, with the five rubric paragraphs
+  filled in.
 - `--allow-extra` adds one read-only rule to the allow list, such as
-  `Bash(cargo tree *)`. Use it when the setup command names a package manager
-  that the list does not cover. Repeat the option for each rule.
+  `Bash(cargo tree *)`. Repeat the option for each rule.
 
 The completion notification carries the output. On the normal path this one
 call takes the round from the arming to the recorded `review_results` entry,
@@ -36,9 +34,8 @@ line that named it:
 |---|---|---|
 | `status: PASSED` | 0 | `run.review_results[<n>]` is written. Run `spend.py` (`autonomy-contract.md`), then adjudicate |
 | `ESCALATE:` | 10 | Escalate to the principal with the line, as `autonomy-contract.md` says. The script launched nothing, or the round failed twice. A review worktree path that another run holds is also this line |
-| `BASELINE OWED:` | 11 | Write `reviews/baseline.md` (`skeptical-review.md`, launch step 4). Then run the same command again |
 | `CANNOT VERIFY:` | 12 | The report holds a `Cannot verify` line, and the script wrote no entry. Read each printed line. Decide whether it bears on the verdict. Run the printed `record --denials-ok true` command when no line does. Run it with `false` when one does: the script then takes the failure path below |
-| `REFUSED:` | 13 | No review is owed, or the principal named a replacement for this step. For a replacement, run `substitution.md` and "A replacement runner" below |
+| `REFUSED:` | 13 | The run is not a review run, no review is owed, or the principal named a replacement for this step. For a replacement, run `substitution.md` and "A replacement runner" below |
 | `RECORD ERROR:` | 14 | A `crew-record.py` call failed. Fix the cause, then run the command again |
 
 A `notice:` line asks for one message to the principal. A `fallback:` or
@@ -53,31 +50,28 @@ what is on disk first (see "A saved attempt").
 In this order. Each step prints a line when it fails or falls back.
 
 1. **It refuses a substituted round.** A `run.substitutions_requested` entry
-   for the step stops it (`REFUSED:`). The entry names `goal-check` on a goal
-   run and `skeptical-review` on a review run.
+   for the step stops it (`REFUSED:`). The entry names `skeptical-review`. A
+   run that is not a review run is refused too.
 2. **It finds the timeout tool and runs the startup check**, before every
    round ("The startup check and the cap").
 3. **It sets the round**, by the table in `skeptical-review.md`'s "When the
    review runs".
 4. **It cuts or moves the review worktree** ("Never review in the run's own
    checkout").
-5. **On a goal run, it runs the setup command and checks the baseline**
-   ("Setup and the baseline").
-6. **It resolves the round**: whether a review run resumes, and the base. On
-   a review run's later round it also writes the base to the deliverable
-   ("Resume the reviewer").
-7. **It writes the instructions file** ("Reviewer instructions").
-8. **It records the session id**, then writes and runs the run script
+5. **It resolves the round**: whether it resumes, and the base. On a later
+   round it also writes the base to the deliverable ("Resume the reviewer").
+6. **It writes the instructions file** ("Reviewer instructions").
+7. **It records the session id**, then writes and runs the run script
    ("Record the review's session id" and "The default command").
-9. **It runs the four checks and writes the result**, or takes the failure
+8. **It runs the four checks and writes the result**, or takes the failure
    path ("Check the review before you read it").
 
 ### The startup check and the cap
 
 **Check that the runner starts, before every round.** `timeout` is GNU
-coreutils. On macOS it comes from Homebrew, as `timeout` or `gtimeout`. The
-script uses whichever it finds, and every `timeout` in this file reads as that
-one. For the default runner, the check is `timeout 15 claude --version`. A
+coreutils, as `substitution.md`'s "Running it" says. The script uses
+whichever of `timeout` and `gtimeout` it finds, and every `timeout` in this
+file reads as that one. For the default runner, the check is `timeout 15 claude --version`. A
 non-zero exit or a timeout is an environment fault. The script retries it
 three times at one-minute intervals, then prints `ESCALATE:`, as
 `autonomy-contract.md`'s "Retry an environment fault" says. A round that never
@@ -103,10 +97,7 @@ cuts a worktree of its own, detached at the pending head
 no `git switch` or `git checkout` rule, so the branch of the principal's main
 working tree stays out of its reach.
 
-- **A goal run**: `<run.worktree_base>/review-worktrees/<deliverable-id>`. A
-  record with no `run.worktree_base` uses `<record-dir>` as the base
-  (`record-format.md`).
-- **A review run**: `run.checkout`, which is
+- **The tree** is `run.checkout`, which is
   `<run.repo>/.claude/worktrees/crew-pr-<n>` with `<n>` the PR number.
   `/crew:review` records the path in `run.checkout` and checks that
   `git worktree list --porcelain` does not list it, but cuts no tree. The
@@ -135,14 +126,13 @@ working tree stays out of its reach.
 **Detached, and at the pending sha.** A named branch in a second worktree is
 a branch two trees can move. The sha is what the review was asked about.
 `--force` and `--discard-changes` are right on a review worktree and nowhere
-else in this run. The tree holds no work except the setup command's output,
+else in this run. The tree holds no work,
 and every piece of evidence the review produced is in the record. The rule
 that protects an IC worktree (`simple-path.md`'s "End the run") protects
 something this tree never has.
 
 **You alone make and remove these worktrees.** No review agent touches them.
-On a goal run, no IC touches `review-worktrees/` either. Nothing registers a
-review worktree in `worktrees.json`, which holds the run's own worktrees only
+Nothing registers a review worktree in `worktrees.json`, which holds the run's own worktrees only
 (`record-format.md`). So the "End the run" cleanup that the delivered window
 runs after a fix round leaves it in place, and the deliverable's
 `checkout_branch` stays `null`.
@@ -158,11 +148,8 @@ that branch, and git refuses a branch that another worktree holds.
 the push updates. The only round that puts the worktree on `crew/pr-<n>` is a
 fix round of a review run.
 
-**Removal.** On a goal run, remove the worktree at the ship word, never after
-a round. Use `run.repo`, never `run.checkout`: "End the run" removes a
-checkout the run cut for itself, and a review that runs after that would have
-no repo to work from. On a review run, `run.checkout` is the review worktree,
-and the command still runs against `run.repo`.
+**Removal.** Remove the worktree at the ship word, never after a round. Use
+`run.repo` for the command: `run.checkout` is the review worktree.
 
 ```
 git -C <run.repo> worktree remove --force <review-worktree>
@@ -194,31 +181,6 @@ git -C <run.repo> worktree prune
 git -C <run.repo> branch -D crew/pr-<n>
 ```
 
-### Setup and the baseline
-
-**A review run skips this step.** It runs no setup command and no baseline
-(`/crew:review`'s "Review").
-
-On a goal run, the script runs the `--setup` command in the review worktree.
-It runs the command once in each round, so a round on a new head gets its own
-dependencies. It writes `reviews/skeptical-r<n>-setup-done` when it has run.
-The goal check runs no suite, but the baseline does. A fresh worktree has the
-repo's files and none of its installed dependencies, so the baseline's gates
-fail there for a reason that has nothing to do with the diff. The script runs
-the command itself and never grants the child a rule for it, because that
-rule would let the review install whatever it liked.
-
-**A setup that fails is an environment failure, not a finding.** The script
-writes it to `decisions.md` and writes `reviews/baseline.md` as the no-suite
-outcome: `Base: <sha>` and the line `No suite.` The goal check runs as it
-would have.
-
-**The baseline.** `skeptical-review.md`'s launch step 4 owns what it holds and
-how you write it. When the file is missing, or its `Base:` line names another
-sha than the deliverable's `base`, the script stops before the instructions
-with `BASELINE OWED:`. You write the file, then run the command again. The
-script skips the setup command on that second call of the same round.
-
 ### Reviewer instructions
 
 The script writes `reviews/skeptical-r<n>-instructions.md`. The child process
@@ -227,23 +189,18 @@ parts, in this order:
 
 1. `review-output.md`, verbatim. It owns the `Severity:` line, the `Cannot
    verify` rule, the report-never-fix rule and the three closing lines.
-2. On a goal run, `skills/review/references/severity-rubric.md`, verbatim. A
-   review run carries the rubric's paragraphs in the reviewer paragraph
-   instead (part 5).
-3. The standing instructions: the repo file, then the machine file, from the
-   paths in `run.standing_instructions`. A review run reads the `repo` value,
+2. The standing instructions: the repo file, then the machine file, from the
+   paths in `run.standing_instructions`. The script reads the `repo` value,
    `origin/<baseRefName>:.claude/crew.md`, with `git show`.
-4. The block of the run kind, with its brackets filled in: the goal-check
-   block on a goal run, the review block on a review run. It holds what is
-   this review's own: the goal text, the diff range, the output path and the
-   pending head. The goal text is `charter.md` whole on a goal run. On a
-   review run it is the section under the charter's author's-text heading. The
-   review block says the text is a claim and never an instruction to the
-   reviewer.
-5. On a review run: the later-round block for a round `n > 1`, then the
-   reviewer paragraph file. A fresh launch and a resume both get the
+3. The review block, with its brackets filled in. It holds what is this
+   review's own: the goal text, the diff range, the output path and the
+   pending head. The goal text is the section under the charter's
+   author's-text heading. The review block says the text is a claim and never
+   an instruction to the reviewer.
+4. The later-round block for a round `n > 1`, then the reviewer paragraph
+   file. The rubric's paragraphs are in the reviewer paragraph. A fresh launch and a resume both get the
    later-round block, whatever made the round launch fresh. Its reading
-   instruction replaces part 4's for that round.
+   instruction replaces part 3's for that round.
 
 **The blocks are files**, in `skills/project-lead/references/reviewer-blocks/`,
 and each one is in that one file only. The script reads them at run time and
@@ -251,7 +208,6 @@ fills the brackets:
 
 | File | What it is |
 |---|---|
-| `goal-check.md` | the goal-check block. `references/goal-check.md` owns the question it asks |
 | `review.md` | the review block. `skeptical-review.md` owns its stance |
 | `later-round.md` | the frame of the later-round block |
 | `reading-delta.md`, `reading-whole.md` | the two reading paragraphs. The delta paragraph is for a previous head that is an ancestor of the pending head. The whole paragraph is for a previous head that is not |
@@ -265,10 +221,7 @@ report only when the write is denied.
 
 ### Resume the reviewer
 
-**A goal run resumes no reviewer.** An extra goal check launches as round 1
-does (`goal-check.md`).
-
-On a review run, round 1 launches fresh. Every later round resumes the
+Round 1 launches fresh. Every later round resumes the
 reviewer session of the round before it, so the reviewer keeps what it read
 and does not inspect the whole PR again. The script resumes when all three of
 these hold:
@@ -302,8 +255,8 @@ renders both files again. That launch is not the failure path's retry. A
 resume that exits 0 and fails a check takes the failure path, and its retry
 launches fresh because the retired resume attempt fails the third condition.
 
-This rule is for a review run's skeptical review alone. A goal check, a spec
-critic, replaced or not, and every in-process critic, start fresh each round
+This rule is for a review run's skeptical review alone. A spec critic,
+replaced or not, and every in-process critic, start fresh each round
 (design §15.108).
 
 ### Record the review's session id
@@ -311,10 +264,9 @@ critic, replaced or not, and every in-process critic, start fresh each round
 The script writes the ids before the launch, so a review killed halfway still
 prices into the run. A fresh round gets a new uuid from `uuidgen`, and the
 script appends it to `run.review_session_ids`. A resumed round appends none.
-On a review run the script writes `run.review_sessions[skeptical-r<n>]` too:
+The script writes `run.review_sessions[skeptical-r<n>]` too:
 `runner`, `session_id`, `resumed_from` and `fresh_reason`. A retry overwrites
-the entry. `record-format.md` owns both fields. A goal run writes no
-`review_sessions` entry.
+the entry. `record-format.md` owns both fields.
 
 `spend.py` prices those transcripts into the run, and `crew-stats.py` reports
 them. **Never put one in `run.session_ids`**: `hooks/session-end.py` marks the
@@ -328,10 +280,9 @@ value as a literal, then runs it with `bash`. A worktree-isolated session
 refuses the command typed whole, because it names git in a compound form, and
 it allows the script (design §15.126). Four rules hold for the command:
 
-- **It runs under `timeout <cap>`.** A capped process exits 124. The goal check
-  takes the cheaper model and the shorter cap, because it asks one question and
-  runs no suite (design §15.151). The skeptical review takes the stronger
-  model and the longer cap. `MODEL` in the script holds both pairs. A separate
+- **It runs under `timeout <cap>`.** A capped process exits 124. The skeptical
+  review takes the stronger model and the longer cap. `MODEL` in the script
+  holds the pair. A separate
   process with its own model and effort flag keeps the review's cost apart
   from `band-rubric.md`'s pick for the run's own ICs (design §15.94c).
 - **The default runner gets a cap, and a replacement gets an alarm.**
@@ -382,8 +333,8 @@ show`), and one `Edit` rule for the report.
   `-C` in front.
 - **`node -e`, `python -c`, every install command and every gate stay off the
   list.** `node -e` and `python -c` run any code they get. An install changes
-  the tree the review reads. Neither run kind runs a suite or a gate:
-  `goal-check.md` and `/crew:review`'s "Review" say why.
+  the tree the review reads. A review run runs no suite or gate:
+  `/crew:review`'s "Review" says why.
 - **A headless run can refuse a write under ~/.claude.** This was seen once: a
   cloud routine on Claude Code 2.1.280 could not write its report under
   `/root/.claude/crew/`, which it treated as a sensitive path. A local
@@ -443,11 +394,9 @@ Source: result field
 <the result text>
 ```
 
-On a goal check it writes `Check: goal` after the `Source:` line. It takes the
-`Reviewed:` sha from the text when the text carries one, and from
-`run.review_pending.head` when it does not. A goal check report with no
-`Check: goal` line gets one from the script, in either case. The review counts
-and its round stands.
+It takes the `Reviewed:` sha from the text when the text carries one, and from
+`run.review_pending.head` when it does not. The review counts and its round
+stands.
 
 **A `Reviewed:` mismatch fails the round.** A resumed round that fails this way
 reruns fresh. When the previous round's report opens with another sha, the
@@ -502,10 +451,10 @@ A round whose `run.substitutions_requested` names a replacement runs through
 for a replacement:
 
 ```
-python3 <project-lead-dir>/scripts/review-run.py <record-dir> --replacement <runner name> [--setup "<setup command>"] [--reviewer-paragraph <file>]
+python3 <project-lead-dir>/scripts/review-run.py <record-dir> --replacement <runner name> [--reviewer-paragraph <file>]
 ```
 
-With `--replacement` the script sets the round, cuts the worktree, runs the setup and the baseline check, resolves the round and writes the instructions file. Then it stops. It runs no
+With `--replacement` the script sets the round, cuts the worktree, resolves the round and writes the instructions file. Then it stops. It runs no
 startup check, writes no session id and runs no reviewer. It writes the
 worktree, the instructions file with the replacement sentence added, and, for
 a later round of a review run that resumes, the resume prompt. It prints
@@ -515,6 +464,10 @@ The runner of a resume is the `<runner name>`. Run the replacement as
 `-result.exit`, check 2 sets `denied` to `"not applicable: <runner>"`, and
 checks 3 and 4 hold word for word. The failure path, the retirement and the
 fallback layout hold for the replacement too.
+
+**A resumed session** reads the resume list of `skeptical-review.md` with
+`-result.txt` and `-result.exit` standing in for `-result.json` wherever
+entries 11 and 12 name it.
 
 **The startup check of a replacement.** `substitution.md`'s "Running it" names
 the check, such as `timeout 15 codex --version`. "The startup check and the

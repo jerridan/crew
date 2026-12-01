@@ -75,7 +75,6 @@ those stops is the whole point. Section 14 lists every deliberate deviation.
 | **Project lead** | `/crew:project-lead <goal>` in your session | your session's | the run |
 | **Scout** | named agent, new `crew:scout` | haiku | one question |
 | **Advocate** | named agent, new `crew:council-advocate` | sonnet | one position |
-| **Researcher** | named agent, new `crew:researcher` | per band | one question |
 | **Spec critic** | named agent, new `crew:spec-critic` | opus / high | one review |
 | **Split critic** | named agent, new `crew:split-critic` | opus / high | one review |
 | **IC** | named agent, `crew:ic` | per band | a territory |
@@ -589,7 +588,7 @@ list of repo-local skills or agents this run may dispatch, called its
 instruments. `record-format.md` owns the charter's `Instruments:` field and
 what it means for a run to have none.
 
-**Only the project lead or a researcher may dispatch a listed instrument**,
+**Only the project lead may dispatch a listed instrument**,
 and only during scouting or research, before any package is split out. An IC
 may not: its worktree and file set are already the bound on what it can touch
 (section 3, "What each role may not do"), and an instrument's access was
@@ -892,13 +891,12 @@ project lead follows it, and so does every IC it dispatches on this path.
 > **If 3+ fixes failed:** Question the architecture (see Phase 4.5)
 
 Phase 1 is scouting with a different question. §9.1's step 2 asks what the
-repo already does; here the project lead dispatches `Explore` subagents and
-`crew:researcher` to ask where the value goes wrong. `crew:researcher` exists
-for the hop-by-hop question a one-shot scout cannot answer (§3), and this path
-is its first caller.
+repo already does; here the project lead dispatches `Explore` subagents
+to ask where the value goes wrong. `Explore` lookups are the only evidence
+dispatch on this path, and no research agent exists (§15.172).
 
-Evidence is a file, not a memory. Each scout writes what it found to the
-record, and the project lead reads the paths. The same rule as a review diff
+Evidence is a file, not a memory. The project lead writes what each lookup
+found to the record, and reads the paths. The same rule as a review diff
 (§9.2 step 5), for the same reason: the reading must not inflate the judge's
 context.
 

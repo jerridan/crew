@@ -3,16 +3,16 @@
 recorded result, in one call.
 
 usage:
-  review-run.py <record-dir> [--setup "<setup command>"] [--reviewer-paragraph <file>]
+  review-run.py <record-dir> [--reviewer-paragraph <file>]
   review-run.py <record-dir> record --denials-ok true|false [same options]
-  review-run.py <record-dir> --replacement <runner name> [--setup ...] [--reviewer-paragraph <file>]
+  review-run.py <record-dir> --replacement <runner name> [--reviewer-paragraph <file>]
 
 `skills/project-lead/references/review-runner.md` owns how the project lead
-uses this script and what it does on each output prefix and exit status. The
+uses this script and what it does on each output prefix and exit status. This
+script runs a review run's skeptical review only: it refuses a goal run. The
 steps, in order: refuse a substituted round, look for a saved attempt, find
 the timeout tool, run the startup check, set `review_rounds`, cut or move the
-review worktree, on a goal run run the setup command and check the baseline,
-resolve the round's resume and base, write the instructions file, record the
+review worktree, resolve the round's resume and base, write the instructions file, record the
 session id, write and run `reviews/skeptical-r<n>-run.sh`, run the four
 checks, and write `run.review_results[<n>]`. A failed check retires the
 attempt and runs the round once more in the same call.
@@ -30,11 +30,10 @@ Exit status, and the line that starts the output:
   10  `ESCALATE:`        the startup check failed four times, the review
                          worktree path belongs to another run, or the round
                          failed twice
-  11  `BASELINE OWED:`   `reviews/baseline.md` is missing or names another base
   12  `CANNOT VERIFY:`   the report holds a `Cannot verify` line: judge it,
                          then run `record`
-  13  `REFUSED:`         no pending review, or the principal named a
-                         replacement for this step
+  13  `REFUSED:`         the run is not a review run, no review is pending, or
+                         the principal named a replacement for this step
   14  `RECORD ERROR:`    a `crew-record.py` call failed
 
 The last lines are the summary: `round`, `report`, `exit`, `denials_ok`,
@@ -63,11 +62,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 BLOCKS = REFS / "reviewer-blocks"
-RUBRIC = HERE.parent.parent / "review" / "references" / "severity-rubric.md"
 RECORD = HERE / "crew-record.py"
 
-OK, ESCALATE, OWED, CANNOT, REFUSED, ERROR = 0, 10, 11, 12, 13, 14
-STATUS = {OK: "PASSED", ESCALATE: "ESCALATE", OWED: "BASELINE-OWED", CANNOT: "CANNOT-VERIFY",
+OK, ESCALATE, CANNOT, REFUSED, ERROR = 0, 10, 12, 13, 14
+STATUS = {OK: "PASSED", ESCALATE: "ESCALATE", CANNOT: "CANNOT-VERIFY",
           REFUSED: "REFUSED", ERROR: "RECORD-ERROR"}
 
 PROMPT = ("Review the finished change on this detached head, following every instruction in your system prompt. "
@@ -75,7 +73,7 @@ PROMPT = ("Review the finished change on this detached head, following every ins
 ALLOW = ("Read,Glob,Grep,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git rev-parse *),"
          "Bash(npm view *),Bash(npm ls *),Bash(pnpm ls *),Bash(pnpm why *),Bash(yarn why *),Bash(pip show *),"
          "Edit(//%s/reviews/**)")
-MODEL = {"goal": ("sonnet", 900), "review": ("opus", 2700)}
+MODEL = ("opus", 2700)
 VERDICT = re.compile(r"^Verdict: (accepted|patch round needed)$")
 COUNT = re.compile(r"^Blocking count: \d+$")
 RETIRE = [("skeptical-r{n}.md", "skeptical-r{n}-attempt{k}.md"),
@@ -182,13 +180,14 @@ def git(*args, cwd=None):
 def basics(ctx):
     state = ctx.load()
     run = state.get("run", {})
-    ctx.review = run.get("kind") == "review"
+    if run.get("kind") != "review":
+        raise Stop(REFUSED, ["REFUSED: this run is not a review run. A goal run has no headless review, and this "
+                             "script runs a review run's skeptical review only."])
     ctx.runner = ctx.args.replacement or "claude"
-    step = "skeptical-review" if ctx.review else "goal-check"
     for entry in [] if ctx.args.replacement else run.get("substitutions_requested") or []:
-        if isinstance(entry, dict) and entry.get("step") == step:
-            raise Stop(REFUSED, ["REFUSED: the principal named a replacement for the %s. This script runs the default "
-                                 "runner only. Run the replacement as substitution.md says." % step])
+        if isinstance(entry, dict) and entry.get("step") == "skeptical-review":
+            raise Stop(REFUSED, ["REFUSED: the principal named a replacement for the skeptical review. This script "
+                                 "runs the default runner only. Run the replacement as substitution.md says."])
     pending = run.get("review_pending")
     if not isinstance(pending, dict) or not pending.get("head") or not pending.get("round"):
         raise Stop(REFUSED, ["REFUSED: run.review_pending is null. No review is owed. Arm a head first."])
@@ -198,11 +197,8 @@ def basics(ctx):
     ctx.summary["report"] = str(ctx.p(".md"))
     ctx.repo = run["repo"]
     ctx.did = state["deliverables"][0]["id"]
-    if ctx.review:
-        ctx.wt = Path(run["checkout"])
-    else:
-        ctx.wt = Path(run.get("worktree_base") or ctx.rec) / "review-worktrees" / ctx.did
-    ctx.model, ctx.cap = MODEL["review" if ctx.review else "goal"]
+    ctx.wt = Path(run["checkout"])
+    ctx.model, ctx.cap = MODEL
     ctx.reviews.mkdir(parents=True, exist_ok=True)
 
 
@@ -260,20 +256,19 @@ def listed(ctx):
 def prepare_worktree(ctx):
     run = ctx.run
     wt = ctx.wt
-    owned = (not ctx.review) or ctx.rounds_before >= 1
+    owned = ctx.rounds_before >= 1
     ctx.cut = False
     pr = run.get("pr") or {}
     git("-C", ctx.repo, "worktree", "prune")
-    if ctx.review:
-        argv = ["fetch", "origin", pr.get("base_ref") or "main"]
-        if pr.get("cross_repository"):
-            argv2 = ["fetch", "origin", "pull/%s/head" % pr.get("number")]
-            if git("-C", ctx.repo, *argv2).returncode:
-                ctx.event("notice", "fetch of pull/%s/head failed" % pr.get("number"))
-        else:
-            argv += [pr["head_ref"]] if pr.get("head_ref") else []
-        if git("-C", ctx.repo, *argv).returncode:
-            ctx.event("notice", "`git fetch origin` failed: the commits may be missing locally")
+    argv = ["fetch", "origin", pr.get("base_ref") or "main"]
+    if pr.get("cross_repository"):
+        argv2 = ["fetch", "origin", "pull/%s/head" % pr.get("number")]
+        if git("-C", ctx.repo, *argv2).returncode:
+            ctx.event("notice", "fetch of pull/%s/head failed" % pr.get("number"))
+    else:
+        argv += [pr["head_ref"]] if pr.get("head_ref") else []
+    if git("-C", ctx.repo, *argv).returncode:
+        ctx.event("notice", "`git fetch origin` failed: the commits may be missing locally")
     exists = wt.exists()
     if exists and git("-C", str(wt), "rev-parse", "--git-dir").returncode != 0:
         if not owned:
@@ -284,7 +279,7 @@ def prepare_worktree(ctx):
         git("-C", ctx.repo, "worktree", "prune")
         ctx.event("fallback", "the worktree path was broken, so it was removed and is cut again: %s" % wt)
         exists = False
-    if ctx.review and not owned and listed(ctx):
+    if not owned and listed(ctx):
         raise Stop(ESCALATE, ["ESCALATE: `git worktree list` already lists %s, and this record did not cut it. "
                               "Another run reviews this PR in this checkout. Nothing was cut or removed." % wt])
     if exists:
@@ -304,41 +299,7 @@ def prepare_worktree(ctx):
     ctx.cut = True
 
 
-# ---- step 5: setup and baseline (a goal run) --------------------------------
-
-def baseline_owed(ctx):
-    """The reason the baseline is owed, or None when baseline.md names the base."""
-    base = ctx.deliverable().get("base")
-    text = read_text(ctx.reviews / "baseline.md")
-    first = (text or "").split("\n", 1)[0].strip()
-    if not text:
-        return "missing"
-    return None if first == "Base: %s" % base else "measured at another base (%s)" % first
-
-
-def setup_and_baseline(ctx):
-    base = ctx.deliverable().get("base")
-    baseline = ctx.reviews / "baseline.md"
-    marker = ctx.reviews / ("skeptical-r%d-setup-done" % ctx.n)
-    if ctx.args.setup and (ctx.cut or not marker.exists()):
-        r = subprocess.run(ctx.args.setup, shell=True, cwd=str(ctx.wt), capture_output=True, text=True)
-        marker.write_text(now() + "\n", encoding="utf-8")
-        if r.returncode:
-            owed = baseline_owed(ctx)
-            ctx.event("fallback", "the setup command failed with exit %d%s" % (
-                r.returncode, ", so the baseline is the no-suite outcome" if owed else ", and the current baseline stays"))
-            ctx.decision("Review worktree setup failed", "environment failure, not a finding: no suite",
-                         "setup command `%s` exited %d: %s" % (ctx.args.setup, r.returncode,
-                                                                one_line(r.stderr or r.stdout, 300)))
-            if owed:
-                baseline.write_text("Base: %s\nNo suite.\n" % base, encoding="utf-8")
-    owed = baseline_owed(ctx)
-    if owed:
-        raise Stop(OWED, ["BASELINE OWED: reviews/baseline.md is %s. Write it as skeptical-review.md step 4 says, "
-                          "then run this script again with the same options." % owed])
-
-
-# ---- steps 6 and 7: the round, its resume and its base ----------------------
+# ---- steps 5 and 6: the round, its resume and its base ----------------------
 
 def prev_head_of(ctx):
     text = read_text(ctx.p(".md", ctx.n - 1))
@@ -351,7 +312,7 @@ def resolve_round(ctx, force=None):
     base = ctx.deliverable().get("base")
     plan = {"resume": False, "fresh_reason": None, "base": base, "prev_head": None, "ancestor": False,
             "session": None}
-    if ctx.review and ctx.n > 1:
+    if ctx.n > 1:
         prev_round = "skeptical-r%d" % (ctx.n - 1)
         prev_head = prev_head_of(ctx)
         entry = (run.get("review_sessions") or {}).get(prev_round)
@@ -382,8 +343,6 @@ def resolve_round(ctx, force=None):
 
 def goal_text(ctx):
     charter = read_text(ctx.rec / "charter.md") or ""
-    if not ctx.review:
-        return charter.strip("\n")
     lines = charter.split("\n")
     start = next((i for i, x in enumerate(lines) if x.startswith("## The author's text")), None)
     if start is None:
@@ -401,7 +360,7 @@ def standing_text(ctx):
     out = []
     repo = si.get("repo")
     if repo:
-        if ctx.review and ":" in str(repo) and not str(repo).startswith("/"):
+        if ":" in str(repo) and not str(repo).startswith("/"):
             r = git("-C", ctx.repo, "show", repo)
             text = r.stdout if r.returncode == 0 else None
         else:
@@ -438,17 +397,15 @@ def build_instructions(ctx):
     mapping = {"<goal text>": "", "<pending head sha>": ctx.head, "<base>": plan["base"],
                "<absolute output path>": out_path}
     parts = [(REFS / "review-output.md").read_text()]
-    if not ctx.review:
-        parts.append(RUBRIC.read_text())
     parts += standing_text(ctx)
-    block = (BLOCKS / ("review.md" if ctx.review else "goal-check.md")).read_text()
+    block = (BLOCKS / "review.md").read_text()
     block = fill(block, {k: v for k, v in mapping.items() if k != "<goal text>"})
     parts.append(block.replace("<goal text>", goal_text(ctx)))
     later = None
-    if ctx.review and ctx.n > 1:
+    if ctx.n > 1:
         later, _ = later_block(ctx)
         parts.append(fill(later, {k: v for k, v in mapping.items() if k in ("<pending head sha>", "<absolute output path>")}))
-    if ctx.review and ctx.args.reviewer_paragraph:
+    if ctx.args.reviewer_paragraph:
         text = read_text(ctx.args.reviewer_paragraph)
         if text is None:
             raise Stop(REFUSED, ["REFUSED: the reviewer paragraph file %s is missing" % ctx.args.reviewer_paragraph])
@@ -491,8 +448,7 @@ def new_session(ctx):
         ctx.run_set("review_session_ids", ids)
         entry = {"runner": "claude", "session_id": sid, "resumed_from": None,
                  "fresh_reason": plan["fresh_reason"] if n > 1 else None}
-    if ctx.review:
-        ctx.run_set("review_sessions.skeptical-r%d" % n, entry)
+    ctx.run_set("review_sessions.skeptical-r%d" % n, entry)
     return sid
 
 
@@ -553,8 +509,6 @@ def build_replacement(ctx):
     """The files of a round that a replacement runner reviews. Nothing launches."""
     round_table(ctx)
     prepare_worktree(ctx)
-    if not ctx.review:
-        setup_and_baseline(ctx)
     plan = resolve_round(ctx)
     build_instructions(ctx)
     lines = ["instructions: %s" % ctx.p("-instructions.md"), "worktree: %s" % ctx.wt, "base: %s" % plan["base"]]
@@ -570,8 +524,6 @@ def run_round(ctx):
     startup_check(ctx)
     round_table(ctx)
     prepare_worktree(ctx)
-    if not ctx.review:
-        setup_and_baseline(ctx)
     launch(ctx)
 
 
@@ -628,20 +580,13 @@ def evaluate(ctx):
             m = re.search(r"^Reviewed: (\S+)", result, re.M)
             sha = m.group(1) if m else ctx.head
             body = re.sub(r"\A\s*Reviewed: \S+\n", "", result + "\n").strip("\n")
-            head = "Reviewed: %s\nSource: result field\n" % sha + ("Check: goal\n" if not ctx.review else "")
+            head = "Reviewed: %s\nSource: result field\n" % sha
             report_path.write_text(head + "\n" + body + "\n", encoding="utf-8")
             text = read_text(report_path)
             ctx.event("fallback", "the report file was missing, so it was written from the result field")
     if text is None:
         reasons.append("no report came back, from the file or from the result field")
     else:
-        if not ctx.review and not re.search(r"^Check: goal$", text, re.M):
-            lines = text.split("\n")
-            at = 2 if len(lines) > 1 and lines[1].startswith("Source:") else 1
-            lines.insert(at, "Check: goal")
-            text = "\n".join(lines)
-            report_path.write_text(text, encoding="utf-8")
-            ctx.event("fallback", "the report had no Check: goal line, so it was added")
         first = text.split("\n", 1)[0].strip()
         bad = []
         if first != "Reviewed: %s" % ctx.head:
@@ -735,8 +680,6 @@ def settle(ctx, judged=None):
                                       "the project lead)"])
     if ev["cannot"] and judged is None:
         opts = ""
-        if ctx.args.setup:
-            opts += " --setup %s" % shlex.quote(ctx.args.setup)
         if ctx.args.reviewer_paragraph:
             opts += " --reviewer-paragraph %s" % shlex.quote(ctx.args.reviewer_paragraph)
         for rule in ctx.args.allow_extra or []:
@@ -793,7 +736,6 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("record_dir")
     ap.add_argument("mode", nargs="?", choices=["run", "record"], default="run")
-    ap.add_argument("--setup")
     ap.add_argument("--reviewer-paragraph")
     ap.add_argument("--denials-ok", choices=["true", "false"])
     ap.add_argument("--replacement")

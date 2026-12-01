@@ -22,9 +22,9 @@ usage:
   crew-record.py <record-dir> escalation add <trigger> <question>
   crew-record.py <record-dir> escalation answer <index> <answer>
   crew-record.py <record-dir> escalation <index> set <field> <json>
-  crew-record.py <record-dir> integrate <package-id> [--review-head <sha>] [--no-review accepted-round] [--published]
-  crew-record.py <record-dir> deliver <deliverable-id> <deliverable-state> [--pr-url <url>] [--review-head <sha>] [--no-review accepted-round]
-  crew-record.py <record-dir> arm-review --head <sha> [--past-cap]
+  crew-record.py <record-dir> integrate <package-id> [--review-head <sha>] [--published]
+  crew-record.py <record-dir> deliver <deliverable-id> <deliverable-state> [--pr-url <url>] [--review-head <sha>]
+  crew-record.py <record-dir> arm-review --head <sha>
   crew-record.py <record-dir> decision <route> "<title>" --answer "<text>" --citation "<text>" --confidence <high|medium|low> [--line "<Key>: <text>"]...
   crew-record.py <record-dir> decision <route> "<title>" --pending [--line "<Key>: <text>"]...
   crew-record.py <record-dir> decision update "<title>" --answer "<text>" --citation "<text>" --confidence <high|medium|low> [--line "<Key>: <text>"]...
@@ -52,17 +52,13 @@ review run's one deliverable, the colleague's PR.
 write, so a state change and the review it owes cannot come apart
 (`skeptical-review.md`). `arm-review --head` does the same arming on its own,
 for recovery and supersession — never a follow-up's own integration, which
-takes the flag on `integrate` instead. Every command that moves the branch
-head takes that flag under that name, and
-writes the head key beside the state key it already writes. `arm_review` is
-that shared step. The value
-is `{head, round}`, and `round` is one more than `run.review_rounds`: the
-round the owed review will run at, so the sha and the report name it expects
-are written together. On a goal run the goal check runs once: when
-`run.review_rounds` is 1 or more, the arming writes no pending head and
-appends the head to `run.unreviewed_heads` with the reason `goal-check-done`
-instead. A review run, with `run.kind` set to `"review"`, has no round limit:
-every head is armed. `ship` sets
+takes the flag on `integrate` instead. Only a review run, with `run.kind` set
+to `"review"`, takes these: every head is armed, at any round count. A goal
+run owes no review, so `--review-head` and `arm-review` exit 2 on it. The
+value is `{head, round}`, and `round` is one more than `run.review_rounds`:
+the round the owed review will run at, so the sha and the report name it
+expects are written together. An older goal record may hold `review_pending`
+or `unreviewed_heads`: this script leaves both as they are. `ship` sets
 `run_state: complete`. The first write that sets `run_state` to `delivered`
 stamps `run.delivered_at`, and a later one never moves it. A write that sets
 `run_state` to `complete` — `ship`, `run state complete`, or
@@ -116,16 +112,10 @@ removes a round. `round go-ahead` and `round replied` stamp `go_ahead_at` and
 `replied_at` from the clock. `replied` exits 2 on a gated round that has no
 `go_ahead_at`. Each `round` form but `open` exits 2 on a round id that is
 absent, and `open` exits 2 on an id that exists.
-`--past-cap` on `arm-review` arms the head after the goal check, for one more
-check the principal asked for, and appends nothing to `unreviewed_heads`.
-`--no-review accepted-round` on `integrate` or `deliver` does not arm the head
-at any round count. Old records and callers use it; no goal run needs it. It
-appends `{head, reason: "accepted-round", at}` to `unreviewed_heads` and needs
-`--review-head`. It exits 2 when `run.kind` is `"review"`: a review run arms
-every head.
-A flag a command does not take exits 2: `--pr-url` or `--past-cap` on
-`integrate`, `--published` or `--past-cap` on `deliver`, `--review-head`,
-`--no-review`, `--published` or `--pr-url` on `arm-review`, and a `round open`
+A flag a command does not take exits 2: `--pr-url`, `--past-cap` or
+`--no-review` on `integrate`, `--published`, `--past-cap` or `--no-review` on
+`deliver`, `--review-head`, `--no-review`, `--past-cap`, `--published` or
+`--pr-url` on `arm-review`, and a `round open`
 flag on any other `round` form.
 A decision value (the title, `--answer`, `--citation`, `--line`) is one line:
 a newline exits 2. `--opened-at` must read `YYYY-MM-DDTHH:MM:SSZ` and be no
@@ -305,71 +295,24 @@ def check_conditions(run: dict, conditions: list[tuple[str, object]]) -> None:
             sys.exit(NO_MATCH)
 
 
-# `goal-check.md` owns the one-round rule: a goal run runs one goal check.
-# This constant is where the record enforces it, so the two move together.
-GOAL_CHECK_ROUNDS = 1
+def arm_review(run: dict, head: str | None) -> None:
+    """Record the head a review round is owed on.
 
-
-def arm_review(run: dict, head: str | None, reason: str | None = None, past_cap: bool = False) -> None:
-    """Record the head a review round is owed on, or record that none is.
-
-    Every arming in the run comes through here: `deliver --review-head` folds
-    it into the hand-over write, and `integrate --review-head` folds it into
-    a follow-up package's own integration write, atomically. `arm-review
-    --head` on its own is for recovery and supersession, never a follow-up's
-    ordinary path (`skeptical-review.md`). On a goal run, once the goal check
-    has run, no further round runs, so the head is logged as unreviewed with
-    the reason `goal-check-done` instead of armed (`goal-check.md`). A review
-    run (`run.kind` is `"review"`) arms every head. `past_cap` arms the head
-    after the goal check too, for one more check the principal asked for, and
-    logs nothing.
-
-    `reason` names why a caller does not arm a head. `None` means the caller
-    wants the review, and the one-round rule may still stop it with the
-    reason `goal-check-done`.
-    `accepted-round` means an accepted verdict stopped the review, so the head
-    is never armed, at any round count. Both reasons leave a pending review
-    of another head running. For `goal-check-done` the head is listed and
-    the pending review stays. For `accepted-round`, a pending round not yet
-    entered (`review_rounds < pending["round"]`) moves to the given head and
-    keeps its number, and nothing is listed. An entered round keeps its head,
-    and the given head is listed, so a resume owes nothing for it.
+    Only a review run (`run.kind` is `"review"`) owes a review, and it arms
+    every head: `deliver --review-head` folds the arming into the hand-over
+    write, `integrate --review-head` into a follow-up package's own
+    integration write, and `arm-review --head` does it on its own, for
+    recovery and supersession (`skeptical-review.md`). A goal run owes no
+    review, so a head on any other run exits 2. A record of an older goal run
+    may hold `review_pending` or `unreviewed_heads`: this script leaves both
+    as they are and reads neither.
     """
     if not head:
         return
-    if reason == "accepted-round" and run.get("kind") == "review":
-        die("a review run arms every head: --no-review accepted-round is not allowed")
+    if run.get("kind") != "review":
+        die("only a review run arms a review: this run is not a review run")
     rounds = run.get("review_rounds")
     rounds = rounds if isinstance(rounds, int) and not isinstance(rounds, bool) else 0
-    checked = rounds >= GOAL_CHECK_ROUNDS and run.get("kind") != "review" and not past_cap
-    if reason is None and checked:
-        reason = "goal-check-done"
-    if reason is not None:
-        # A pending head other than this one still owes its review: this
-        # head's accepted verdict or the one-round rule says nothing about
-        # it. For an accepted round, a pending round not yet entered moves to
-        # this head and keeps its number, so one review covers both changes,
-        # and nothing is listed. An entered round keeps its head, and this
-        # head is listed, so a resume owes nothing for it.
-        pending = run.get("review_pending")
-        other = isinstance(pending, dict) and pending.get("head") != head
-        if not other:
-            run["review_pending"] = None
-        if other and reason == "accepted-round":
-            pending_round = pending.get("round")
-            if (
-                isinstance(pending_round, int)
-                and not isinstance(pending_round, bool)
-                and rounds < pending_round
-            ):
-                run["review_pending"] = {"head": head, "round": pending_round}
-                return
-        unreviewed = run.get("unreviewed_heads")
-        if not isinstance(unreviewed, list):
-            unreviewed = []
-        unreviewed.append({"head": head, "reason": reason, "at": now()})
-        run["unreviewed_heads"] = unreviewed
-        return
     run["review_pending"] = {"head": head, "round": rounds + 1}
 
 
@@ -378,18 +321,6 @@ def refuse_flags(command: str, rest: list[str], names: tuple[str, ...]) -> None:
     for name in names:
         if name in rest:
             die(f"{command} does not take {name}")
-
-
-def no_review_reason(rest: list[str]) -> str | None:
-    """The reason `--no-review` gives, or `None` when the flag is absent."""
-    if "--no-review" not in rest:
-        return None
-    reason = flag(rest, "--no-review")
-    if reason != "accepted-round":
-        die(f"--no-review takes accepted-round, got {reason}")
-    if not flag(rest, "--review-head"):
-        die("--no-review needs --review-head")
-    return reason
 
 
 PATHS = ("change", "investigation")
@@ -753,7 +684,7 @@ def main_locked(argv: list[str]) -> None:
         else:
             usage()
     elif kind == "integrate":
-        refuse_flags("integrate", rest, ("--pr-url", "--past-cap"))
+        refuse_flags("integrate", rest, ("--pr-url", "--past-cap", "--no-review"))
         pkg = find(state.get("packages", []), arg(rest, 0))
         pkg["state"] = "integrated"
         pkg["state_changed_at"] = now()
@@ -761,25 +692,25 @@ def main_locked(argv: list[str]) -> None:
         # integration stamps it and no push is ever owed (`record-format.md`).
         if "--published" in rest:
             pkg["pushed_at"] = now()
-        arm_review(run, flag(rest, "--review-head"), no_review_reason(rest))
+        arm_review(run, flag(rest, "--review-head"))
     elif kind == "deliver":
-        refuse_flags("deliver", rest, ("--published", "--past-cap"))
+        refuse_flags("deliver", rest, ("--published", "--past-cap", "--no-review"))
         dl = find(state.get("deliverables", []), arg(rest, 0))
         dl["state"] = arg(rest, 1)
         dl["state_changed_at"] = now()
         url = flag(rest, "--pr-url")
         if url:
             dl["pr_url"] = url
-        arm_review(run, flag(rest, "--review-head"), no_review_reason(rest))
+        arm_review(run, flag(rest, "--review-head"))
         before = run.get("run_state")
         run["run_state"] = "delivered"
         stamp_on_transition(run, before)
     elif kind == "arm-review":
-        refuse_flags("arm-review", rest, ("--review-head", "--no-review", "--published", "--pr-url"))
+        refuse_flags("arm-review", rest, ("--review-head", "--no-review", "--published", "--pr-url", "--past-cap"))
         head = flag(rest, "--head")
         if not head:
             usage()
-        arm_review(run, head, past_cap="--past-cap" in rest)
+        arm_review(run, head)
     elif kind == "round":
         round_cmd(run, rest)
     elif kind == "ship":

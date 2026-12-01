@@ -754,6 +754,15 @@ def open_pr(checkout, branch):
     return urls[0] if urls else None
 
 
+def charter_wants_draft(rec):
+    """True when the charter holds the line `PR: draft`. No charter or any other line is false."""
+    try:
+        with open(os.path.join(rec, "charter.md"), encoding="utf-8") as f:
+            return any(re.match(r"PR:\s*draft\s*$", line.strip(), re.I) for line in f)
+    except OSError:
+        return False
+
+
 def cmd_hand_over(argv):
     positional, opts = parse(argv, ("--body", "--title"), ("--local",))
     rec, did = want(positional, 2, "hand-over <record-dir> <deliverable-id> --body <file> --title <t> | --local")
@@ -802,7 +811,8 @@ def cmd_hand_over(argv):
             if url:
                 out.ok("pr", "already open " + url)
             else:
-                created = run(["gh", "pr", "create", "--draft", "--title", opts["--title"],
+                draft = ["--draft"] if charter_wants_draft(rec) else []
+                created = run(["gh", "pr", "create"] + draft + ["--title", opts["--title"],
                                "--body-file", os.path.abspath(opts["--body"]), "--head", branch], cwd=checkout)
                 urls = [line.strip() for line in created.stdout.splitlines() if line.strip().startswith("http")]
                 if created.returncode != 0 or not urls:
@@ -811,14 +821,10 @@ def cmd_hand_over(argv):
                     return out.finish()
                 url = urls[-1]
                 out.ok("pr", url)
-        head = git(checkout, "rev-parse", "HEAD")
-        if head.returncode != 0:
-            out.fail("deliver", err(head))
-            return out.finish()
         if local:
-            args = ["deliver", did, "work-complete", "--review-head", head.stdout.strip()]
+            args = ["deliver", did, "work-complete"]
         else:
-            args = ["deliver", did, "draft-pr-opened", "--pr-url", url, "--review-head", head.stdout.strip()]
+            args = ["deliver", did, "draft-pr-opened", "--pr-url", url]
         if not record_step(out, rec, args[2], args, step="deliver"):
             return out.finish()
 
@@ -840,13 +846,13 @@ def cmd_hand_over(argv):
     elif not url:
         out.ok("watch", "skipped, no PR")
     else:
-        result = run([sys.executable, WINDOW_WATCH, "start", os.path.abspath(rec), "--hold"])
+        result = run([sys.executable, WINDOW_WATCH, "start", os.path.abspath(rec)])
         if result.returncode != 0:
             out.fail("watch", err(result))
         elif result.stdout.strip() == "already running":
             out.ok("watch", "already running")
         else:
-            out.ok("watch", "started, held")
+            out.ok("watch", "started")
 
     cleanup(out, rec, did)
     return out.finish()

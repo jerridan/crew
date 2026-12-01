@@ -16,11 +16,8 @@ from pathlib import Path
 # A `delivered` run is not here. After the hand-over the project lead's
 # session and each window session may close, and the run stays `delivered`: a
 # watcher with no model owns the PR watch, and `window-watch.py ensure` brings
-# it back. Only a run that builds work dies with its session. One exception:
-# `crew-step.py hand-over` starts the watcher held, and only the project lead's
-# `window-watch.py release` lets it start a session. A project lead that ends
-# before the release leaves a held watcher and a run nobody finishes, so that
-# run is marked interrupted (`run.window.hold` is true).
+# it back. Only a run that builds work dies with its session. An older record
+# may hold `run.window.hold`: the watcher ignores it, so it changes nothing here.
 LIVE_STATES = ("active", "blocked")
 
 
@@ -55,9 +52,7 @@ def park_waiter_id(run: dict):
 
 
 def is_live(run: dict) -> bool:
-    if run.get("run_state") in LIVE_STATES:
-        return True
-    return run.get("run_state") == "delivered" and (run.get("window") or {}).get("hold") is True
+    return run.get("run_state") in LIVE_STATES
 
 
 def crew_roots() -> list[Path]:

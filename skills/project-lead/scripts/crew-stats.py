@@ -91,10 +91,14 @@ second price table. A run is priced in this order:
 
 1. `spend.py` over the checkout a `--repo <slug>=<checkout>` flag names. An
    explicit flag always wins, because a stored figure can be stale (§15.51).
-2. `run.spend.transcript.usd_list_price`, when `spend.py --write` stored it.
-   `--reprice` drops this step, so every run is measured again from its own
-   sessions — which is how a figure stored before §15.90 is corrected.
-3. `spend.py` over the transcripts of the sessions in `run.session_ids`.
+2. `run.spend.transcript.usd_list_price`, when `spend.py --write` stored it
+   and the record names no session that another record names. `--reprice`
+   drops this step, so every run is measured again from its own sessions —
+   which is how a figure stored before §15.90 is corrected.
+3. Each root session the record names (`spend.run_roots`: `run.session_ids`,
+   `run.review_session_ids`, the waiters and the window sessions), one at a
+   time: live from its transcript, else from the stored `by_session`. When a
+   root has neither, the stored total of step 2 stands if the record has one.
 4. `spend.py` over the checkout the record names in `repo`.
 5. Not priced. The run still counts everywhere else, and a skip line says so.
 
@@ -105,11 +109,15 @@ its window at `run.completed_at`, or at its latest `state_changed_at`, and a
 run with no recorded end prices open-ended with a skip line to say so. That
 bound under-counts by the run's own tail (§15.51), which step 3 keeps.
 
-Step 3 prices each root session on its own (`spend.run_roots`): live only
-when that session's own transcript exists, else from the stored
-`spend.transcript.by_session`. When a root has neither and the record holds a
-stored total, the stored total stands: a complete stored figure is never
-dropped for a partial live one.
+Step 3 prices a root live only when that session's own transcript exists,
+and a complete stored figure is never dropped for a partial live one. Every
+root that any record prices live is priced in one pass
+(`spend.measure_roots`), so a message id counts one time in every total,
+across the roots of one run and across records. It belongs to the root that
+`spend.rank` puts first: the first role in `spend.ROLE_ORDER`, then the
+earliest first timestamp of the root's own transcript, then the session id.
+A session that records name in different fields takes the first role in
+that same order, whatever the order of the records.
 
 **A session that two or more records name counts one time in every total**
 (design §15.171). A first pass over the record fields finds those sessions,
@@ -342,7 +350,7 @@ def sum_roles(figures) -> dict | None:
 
 
 def price_run(record: Path, state: dict, checkout: str | None, forced: bool, skips: list,
-              reprice: bool = False, shared: dict | None = None) -> dict:
+              reprice: bool = False, shared: dict | None = None, live: dict | None = None) -> dict:
     """Price one run, as `figure` shapes it. `usd` is None when nothing can price it.
 
     `shared` maps each session that two or more records name to its one
@@ -352,6 +360,7 @@ def price_run(record: Path, state: dict, checkout: str | None, forced: bool, ski
     partial live one.
     """
     shared = shared or {}
+    live = live or {}
     run = state.get("run") if isinstance(state.get("run"), dict) else {}
     stored = stored_transcript(state)
     stored_ok = isinstance(stored.get("usd_list_price"), (int, float)) and not isinstance(stored.get("usd_list_price"), bool)
@@ -372,7 +381,6 @@ def price_run(record: Path, state: dict, checkout: str | None, forced: bool, ski
     # that shared a checkout with another one (design §15.90). A transcript
     # that moves or fails to decode between the glob and the open costs this
     # run its price, never the other records their rows.
-    since = spend.since_of(run)
     per, missing = {}, []
     for sid, role in roots:
         found = None
@@ -383,7 +391,7 @@ def price_run(record: Path, state: dict, checkout: str | None, forced: bool, ski
                 if stored_ok and not reprice and sid in stored_sessions:
                     found = stored_session(stored_sessions[sid])
                 if found is None:
-                    found = spend.measure_root(sid, role, since)
+                    found = live.get(sid)
                 if found is None and sid in stored_sessions:
                     found = stored_session(stored_sessions[sid])
         except (OSError, ValueError) as err:
@@ -1015,7 +1023,8 @@ def read_results(state: dict, goal: bool) -> tuple[dict | None, int]:
 
 
 def read_record(record: Path, state: dict, checkout: str | None, forced: bool, skips: list,
-                reprice: bool = False, shared: dict | None = None, price: tuple | None = None) -> dict:
+                reprice: bool = False, shared: dict | None = None, price: tuple | None = None,
+                live: dict | None = None) -> dict:
     run = state.get("run")
     run = run if isinstance(run, dict) else {}
     listed = as_list(state.get("packages"))
@@ -1038,7 +1047,7 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
     decisions, councils, council_tokens, adversary = read_decisions(record, skips)
     bands = {p.get("id"): (p.get("band") if p.get("band") in BANDS else "unknown") for p in packages}
     reviews, catch, catch_by_band, labels = read_reviews(record, bands, skips)
-    priced = price_run(record, state, checkout, forced, skips, reprice, shared)
+    priced = price_run(record, state, checkout, forced, skips, reprice, shared, live)
     drafts = read_drafts(run)
     kind = run.get("kind") if isinstance(run.get("kind"), str) and run.get("kind") else "goal"
     path = run.get("path") if run.get("path") in PATHS else None
@@ -1080,29 +1089,64 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
     }
 
 
-def shared_figures(loaded: list, skips: list) -> dict:
+def naming_of(loaded: list) -> dict:
+    """Each root session id, mapped to the `(record, state, role)` of every record that names it."""
+    naming = {}
+    for record, state in loaded:
+        run = state.get("run") if isinstance(state.get("run"), dict) else {}
+        for sid, role in spend.run_roots(run):
+            naming.setdefault(sid, []).append((record, state, role))
+    return naming
+
+
+def live_figures(loaded: list, overrides: dict, reprice: bool, skips: list) -> dict:
+    """Price, in one pass, every root session that a record may price live.
+
+    A record may price live when no `--repo` flag names it and it has no
+    stored figure, or `--reprice` is given, or it names a shared session.
+    Each session takes the first role in `spend.ROLE_ORDER` that any record
+    gives it, so the figure does not depend on the order of the records. One
+    pass over all of them counts each message id one time
+    (`spend.measure_roots`).
+    """
+    naming = naming_of(loaded)
+    wanted = {}
+    for record, state in loaded:
+        if record.name in overrides:
+            continue
+        run = state.get("run") if isinstance(state.get("run"), dict) else {}
+        stored = stored_transcript(state).get("usd_list_price")
+        stored_ok = isinstance(stored, (int, float)) and not isinstance(stored, bool)
+        roots = spend.run_roots(run)
+        if stored_ok and not reprice and not any(len(naming[sid]) > 1 for sid, _ in roots):
+            continue
+        for sid, _ in roots:
+            wanted[sid] = naming[sid]
+    named = []
+    for sid, names in wanted.items():
+        role = spend.first_role([role for _, _, role in names])
+        since = min(spend.since_of(state.get("run") if isinstance(state.get("run"), dict) else {})
+                    for _, state, _ in names)
+        named.append((sid, role, since))
+    try:
+        return spend.measure_roots(named)
+    except (OSError, ValueError) as err:
+        skips.append(f"could not price the sessions live — {err}")
+        return {}
+
+
+def shared_figures(loaded: list, live: dict, skips: list) -> dict:
     """Every session that two or more records name, mapped to its one figure.
 
     The figure is the session priced live from its own transcript, or else
     the largest stored `by_session` figure a record holds for it, or None when
     neither exists. One figure per session, so the records cannot disagree.
     """
-    naming = {}
-    for record, state in loaded:
-        run = state.get("run") if isinstance(state.get("run"), dict) else {}
-        for sid, role in spend.run_roots(run):
-            naming.setdefault(sid, []).append((record, state, role))
     shared = {}
-    for sid, names in naming.items():
+    for sid, names in naming_of(loaded).items():
         if len(names) < 2:
             continue
-        since = min(spend.since_of(state.get("run") if isinstance(state.get("run"), dict) else {})
-                    for _, state, _ in names)
-        found = None
-        try:
-            found = spend.measure_root(sid, names[0][2], since)
-        except (OSError, ValueError) as err:
-            skips.append(f"session {sid}: could not price it — {err}")
+        found = live.get(sid)
         if found is None:
             stored = [stored_session((stored_transcript(state).get("by_session") or {}).get(sid))
                       for _, state, _ in names if isinstance(stored_transcript(state).get("by_session"), dict)]
@@ -1635,7 +1679,8 @@ def main(argv: list[str]) -> None:
 
     # Pass 1, from the record fields alone: the sessions that two or more
     # records name, each priced one time.
-    shared = shared_figures(loaded, skips)
+    live = live_figures(loaded, overrides, args.reprice, skips)
+    shared = shared_figures(loaded, live, skips)
     price = spend.codex_price()
 
     records = []
@@ -1646,7 +1691,7 @@ def main(argv: list[str]) -> None:
         checkout = overrides.get(record.name) or stored_repo
         # One malformed record must not take the other ten down with it.
         try:
-            read = read_record(record, state, checkout, forced, skips, args.reprice, shared, price)
+            read = read_record(record, state, checkout, forced, skips, args.reprice, shared, price, live)
         except (AttributeError, KeyError, TypeError, ValueError) as err:
             skips.append(f"{record.name}: unreadable record — {type(err).__name__}: {err}")
             continue

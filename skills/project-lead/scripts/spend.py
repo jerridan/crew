@@ -43,6 +43,12 @@ field wins for an id that two fields name. A file under a reviewer root is
 `agentName`, and its subtree takes the same role. A lookup that an
 in-process IC starts names no parent, so it is `other_subagent`.
 
+**A message id counts one time.** A resumed session can copy the earlier
+history, so two roots can hold one message. It belongs to the root that
+`rank` puts first: the first role in `ROLE_ORDER`, then the earliest first
+timestamp of the root's own transcript, then the session id. `by_session`
+and `by_role` count it there and nowhere else.
+
 **The checkout is the fallback**, for a record written before
 `run.session_ids` existed or one whose sessions wrote no transcript. It reads
 `~/.claude/projects/<escaped checkout path>/**/*.jsonl` and counts every
@@ -383,15 +389,60 @@ def stamp(entry: dict) -> float | None:
         return None
 
 
-def read_messages(tagged, since: float = 0.0, until: float | None = None) -> dict:
+# The order of the root roles. `run_roots` gives an id that two fields name
+# the first of these roles, and `rank` puts a message that two roots hold in
+# the root that comes first.
+ROLE_ORDER = ("project_lead", "reviewer", "waiter", "window")
+
+
+def first_role(roles) -> str:
+    """The role of a session that several fields or records name: the first in `ROLE_ORDER`."""
+    known = [r for r in roles if r in ROLE_ORDER]
+    return min(known, key=ROLE_ORDER.index) if known else next(iter(roles))
+
+
+def root_start(session_id: str, roots: list[Path]) -> float:
+    """The first timestamp in a root session's own transcript, or infinity when it has none."""
+    for path in own_files(session_id, roots):
+        try:
+            with open(path, encoding="utf-8", errors="ignore") as handle:
+                for n, line in enumerate(handle):
+                    if n >= 200:
+                        break
+                    try:
+                        at = stamp(json.loads(line))
+                    except (ValueError, AttributeError):
+                        continue
+                    if at is not None:
+                        return at
+        except OSError:
+            continue
+    return float("inf")
+
+
+def rank(session_id: str, role: str, roots: list[Path]) -> tuple:
+    """The fixed order of root sessions: the role in `ROLE_ORDER`, then the
+    first timestamp of the session's own transcript, then the session id.
+
+    A message id that two roots hold belongs to the root that comes first.
+    The order depends on no record and no field order, so `spend.py` and
+    `crew-stats.py` put a message in the same root.
+    """
+    position = ROLE_ORDER.index(role) if role in ROLE_ORDER else len(ROLE_ORDER)
+    return position, root_start(session_id, roots), session_id
+
+
+def read_messages(tagged, since: float = 0.0, until: float | None = None, ranks: dict | None = None) -> dict:
     """Every assistant message in the files, keyed by its own id.
 
     `tagged` is a list of `(path, role, root)`. `since` drops a whole file
     whose last modification is older than it. `until`, when given, closes the
     window at the entry level: an entry stamped after it is dropped, and so is
     one stamped before `since`. An entry that carries no timestamp stays,
-    because nothing places it. One message can appear in two files, so the
-    largest copy wins, with its file's role and root.
+    because nothing places it. One message can appear in two files, and it
+    counts once. With `ranks`, a map of root to `rank`, the copy in the root
+    that comes first wins. Inside one root, or with no `ranks`, the largest
+    copy wins. The winning copy keeps its file's role and root.
     """
     messages = {}
     for f, role, root in tagged:
@@ -425,7 +476,13 @@ def read_messages(tagged, since: float = 0.0, until: float | None = None) -> dic
                     role,
                     root,
                 )
-                if key not in messages or sum(rec[1:6]) > sum(messages[key][1:6]):
+                old = messages.get(key)
+                if old is None:
+                    messages[key] = rec
+                elif ranks and old[7] != root and old[7] in ranks and root in ranks:
+                    if ranks[root] < ranks[old[7]]:
+                        messages[key] = rec
+                elif sum(rec[1:6]) > sum(old[1:6]):
                     messages[key] = rec
     return messages
 
@@ -456,13 +513,14 @@ def totals_of(messages: dict, index: int = 0) -> dict:
     return totals
 
 
-def measure(tagged) -> dict:
+def measure(tagged, ranks: dict | None = None) -> dict:
     """Price tagged transcripts: `{by_model, by_role, by_session}`.
 
     `by_session` is keyed by root session id, each `{role, usd, by_role}`,
-    with `by_role` mapping a role to dollars.
+    with `by_role` mapping a role to dollars. Each message id counts once, in
+    the root that `ranks` puts first.
     """
-    messages = read_messages(tagged)
+    messages = read_messages(tagged, ranks=ranks)
     by_session = {}
     for rec in messages.values():
         entry = by_session.setdefault(rec[7], {"role": None, "usd": 0.0, "by_role": {}})
@@ -477,33 +535,42 @@ def measure_run(state: dict) -> dict | None:
     tagged = run_tagged(state)
     if not tagged:
         return None
-    measured = measure(tagged)
     roles = dict(run_roots(state.get("run")))
+    roots = project_roots()
+    measured = measure(tagged, {sid: rank(sid, role, roots) for sid, role in roles.items()})
     for sid, entry in measured["by_session"].items():
         entry["role"] = roles.get(sid)
     measured["files"] = len(tagged)
     return measured
 
 
-_ROOT_CACHE: dict = {}
+def measure_roots(named) -> dict:
+    """Price many root sessions together: `{session id: {role, usd, by_role}}`.
 
-
-def measure_root(session_id: str, role: str, since: float = 0.0) -> dict | None:
-    """One root session priced alone: `{role, usd, by_role}`, or None when its transcript is gone.
-
-    `crew-stats.py` prices a session that several records name through this,
-    so the records cannot disagree. The result is cached by session id.
+    `named` is a list of `(session id, role, since)`. Only a root whose own
+    transcript exists is priced, and it maps to a figure even when another
+    root owns every message it holds. Each message id counts once over all of
+    them, in the root that `rank` puts first. `crew-stats.py` prices every
+    live root of every record through one call, so a message that the roots
+    of two records hold counts once in its totals.
     """
-    if session_id in _ROOT_CACHE:
-        return _ROOT_CACHE[session_id]
     roots = project_roots()
-    result = None
-    if root_found(session_id, roots):
-        tagged = [(p.resolve(), r, session_id) for p, r in root_tagged(session_id, role, roots, since)]
-        entry = measure(tagged)["by_session"].get(session_id) or {"usd": 0.0, "by_role": {}}
-        result = {"role": role, "usd": entry["usd"], "by_role": entry["by_role"]}
-    _ROOT_CACHE[session_id] = result
-    return result
+    tagged, ranks, seen = [], {}, set()
+    for session_id, role, since in named:
+        if session_id in ranks or not root_found(session_id, roots):
+            continue
+        ranks[session_id] = rank(session_id, role, roots)
+        for path, file_role in root_tagged(session_id, role, roots, since):
+            resolved = path.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                tagged.append((resolved, file_role, session_id))
+    by_session = measure(tagged, ranks)["by_session"] if tagged else {}
+    roles = {session_id: role for session_id, role, _ in named}
+    return {session_id: {"role": roles[session_id],
+                         "usd": by_session.get(session_id, {}).get("usd", 0.0),
+                         "by_role": by_session.get(session_id, {}).get("by_role", {})}
+            for session_id in ranks}
 
 
 def collect(dirs: list[Path], since: float, until: float | None = None) -> dict:

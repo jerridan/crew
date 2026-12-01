@@ -11,34 +11,36 @@ item. `orchestrator-record.md` owns the field `subagent` and every
 
 At intake, an item is a subagent item when all four hold:
 
-1. The ticket states the whole outcome. The work needs no spec, no design
-   choice and no preference question for the principal.
-2. The work is mechanical steps, and a reader can check the result against the
-   ticket.
-3. It changes no code, no test, no config and no instruction file. Or it is an
-   obvious one-line fix, which may change any of them.
-4. It is one package, in the repo of the orchestrator's session or in none,
-   with at most one PR. An item in another repo is an implementer item. No item
-   waits on its interface, and it has no deploy to watch.
+1. It is one package, in the repo of the orchestrator's session or in none,
+   with at most one PR. An item in another repo is an implementer item. No
+   item waits on its interface, and it has no deploy to watch.
+2. The ticket states the whole outcome, and a reader can check the result
+   against the ticket.
+3. The work needs no design choice. The ticket, the repo's instruction files
+   and the code that exists give one way to do it. Work that needs a judgment
+   on how to reach the outcome has a design choice, even when the ticket
+   states the whole outcome.
+4. No preference question is open for the principal.
+
+**The size of the diff is not the test.** A change of many lines can pass all
+four, and a change of one line can fail one.
 
 | Item | Result |
 |---|---|
 | Move the tickets of a markdown file to a GitHub project | subagent item: all four hold |
-| A change to the orchestrator's design across several files | implementer item: 1 and 3 fail |
-| A fix to one line of a script, with a test beside it | subagent item: the fix is obvious and one line |
-| A typo or a wrong path in one line of an instruction file | subagent item: the fix is obvious and one line |
-| A one-line change with two possible fixes, or one that needs a choice | implementer item: 3 fails, because the fix is not obvious. The project lead's light path is for it |
-| A change of one rule that other files point at or copy | implementer item: 3 fails. The check of the other files is more than one line |
-
-An **obvious one-line fix** meets all of these. The ticket names the file and
-the wrong line, or the wrong line is plain from the ticket. The fix has one
-reading, so no choice is left for the principal. The diff changes one line of
-the fix, and at most a test of that line beside it. The change needs no
-change in another file, other than the test.
+| A fix to one line of a script, with a test beside it | subagent item: the ticket names the line and the fix |
+| A typo or a wrong path in one line of an instruction file | subagent item: the fix has one reading |
+| A new flag on a script, when the ticket gives its name, its values and its output, and the script has flags of the same kind, with its tests | subagent item: more than one line, and the ticket and the existing flags decide each choice |
+| A rename of one function and each of its callers in one repo, to a name the ticket gives | subagent item: many lines and no choice |
+| A one-line change with two possible fixes | implementer item: 3 fails |
+| A ticket that states the whole outcome, such as "the export keeps the last row", when the cause is not known or the code gives two ways to get there | implementer item: 3 fails, because the route needs a judgment |
+| A new option whose name or default the ticket leaves open | implementer item: 4 fails |
+| A change of one rule that other files point at or copy | implementer item: 3 fails, because each file that copies the rule needs a decision |
+| A change to the orchestrator's design across several files | implementer item: 2 and 3 fail |
 
 **The default is an implementer.** When one of the four is in doubt, the item
 gets an implementer. So does work that needs a spec, a design choice, a
-preference question, review, or more than one package.
+preference question or more than one package.
 
 **The principal's word wins** in both directions. It makes an item a subagent
 item or an implementer item, whatever the test gives.
@@ -77,28 +79,29 @@ with `told`.
   `Closes #<n>` line, and gives these rules: open the PR ready, not as a
   draft; never merge; reply in each review thread and resolve it, as
   `SKILL.md`'s "The goal message" says; leave each value that you own as a
-  placeholder; start no `claude` process. For an obvious one-line fix, it also
-  gives the rules of "The one-line fix", below. When the work needs a judgment, a
-  design choice or more work than the item said, commit what is done and
-  return `larger`.
+  placeholder; start no `claude` process. For work that changes a repo, it
+  also gives the rules of "Before the ready line", below. When the work needs
+  a judgment, a design choice or more work than the item said, commit what is
+  done and return `larger`.
 - The return: one final line. `ready <sha>: <PR URL>, ...` is a ready line, as
   `SKILL.md`'s "The goal message" defines it. `done: <outcome>` is for work
   with no PR. `larger: <what it found>` stops the subagent.
 
-## The one-line fix
+## Before the ready line
 
-Before its ready line, the subagent of an obvious one-line fix does this:
+Before its ready line, a subagent that changes a repo does this:
 
 - For code or config that the repo tests, it adds or changes a test that fails
-  before the fix and passes after it, and it runs the repo's own check. The
+  before the change and passes after it, and it runs the repo's own check. The
   ready line says what ran.
 - For an instruction file, it reads the standing instructions of the repo and
-  the file's rules, and it greps the key terms of the line against sibling
+  the file's rules, and it greps the key terms of the change against sibling
   files, so no rule gets a second copy. The ready line says what it checked.
 - It leaves the plugin version and any other value that the orchestrator owns
   as a placeholder.
 
-A change that needs more than this goes to "Larger than it looked".
+A judgment, a design choice or an open preference goes to "Larger than it
+looked".
 
 ## Slots and pace
 
@@ -121,9 +124,8 @@ It goes through every check of `SKILL.md`'s "The merge".
   line of `SKILL.md`'s "The merge".
 - Before the merge, run the brief check of `SKILL.md`'s "The merge". A diff
   that does more than the brief asked goes to "Larger than it looked", below.
-  For a one-line fix, the diff must be the one line and at most its test.
-  More lines, or a line that the ticket neither names nor makes plain, go
-  there too.
+  A diff that makes a choice the ticket leaves open goes there too, whatever
+  its size.
 - No implementer reports GitHub events. `crew-orch.py wait` polls the PR of
   the item like any other and wakes you on a red check, a conflict, a review
   or a comment (`SKILL.md`'s "The wait"). At each wake, run `digest` and read

@@ -72,7 +72,9 @@ seed("ran-run", {"plan_review": {"status": "started", "outcome": "ran", "reason"
 seed("timeout-run", {"plan_review": {"status": "started", "outcome": "skipped", "reason": "timeout",
                                      "attempts": 1, "labels": {k: 0 for k in LABELS}, "accepted": 0,
                                      "recommendations": 0, "tokens": 500}})
-seed("light-run", {"steps_skipped": [{"step": "plan-review"}]})
+OLD_SKIPS = [{"step": step, "package": None, "deliverable": None, "reason": "older record: no spec",
+              "at": "2026-10-01T00:00:00Z"} for step in ("spec-critic", "plan-review")]
+seed("old-skip-run", {"steps_skipped": OLD_SKIPS})
 seed("bad-run", {"plan_review": "broken"})
 seed("badlabels-run", {"plan_review": {"outcome": "ran", "labels": "none"}})
 seed("sound-run", {}, {"plan-review-r1.md": report("plans sound", "0 blocking, 0 suggestion, 0 nit, 0 unsure")})
@@ -125,8 +127,13 @@ seed("new-council-run", {}, decisions=NEW_KEPT + "\n" + NEW_CHANGED + "\n" + NEW
 seed("old-council-run", {}, decisions=OLD_KEPT + "\n" + OLD_OVERTURNED + "\n" + OLD_MANY)
 
 
-def run(args):
-    return subprocess.run([PY, SCRIPT, "--record-root", T] + args, capture_output=True, text=True)
+def run(args, root=None):
+    return subprocess.run([PY, SCRIPT, "--record-root", root or T] + args, capture_output=True, text=True)
+
+
+def skip_section(out):
+    """The text between the "Steps skipped by rule" heading and the "Plan reviews" heading."""
+    return out.split("Steps skipped by rule")[-1].split("Plan reviews")[0]
 
 
 def main():
@@ -144,7 +151,7 @@ def main():
         check("accepted is 3", pr.get("accepted") == 3)
         check("recommendations is 2", pr.get("recommendations") == 2)
         check("tokens sum is 1500", pr.get("tokens") == 1500)
-        check("the light-path record counts nowhere in plan_reviews", recs["light-run"].get("plan_review") is None)
+        check("the older skip record counts nowhere in plan_reviews", recs["old-skip-run"].get("plan_review") is None)
         check("the plan review count is 1 for the ran record", recs["ran-run"]["reviews"]["plan review"] == 1)
         check("companion and retired files are not counted as reviews",
               recs["ran-run"]["reviews"]["other"] == 0 and sum(recs["ran-run"]["reviews"].values()) == 1)
@@ -154,8 +161,9 @@ def main():
               recs["ran-run"]["catch"]["plan review"] == {"reviews": 1, "acted": 1, "unverdicted": 0})
         check("plans sound is a known verdict and no catch",
               recs["sound-run"]["catch"]["plan review"] == {"reviews": 1, "acted": 0, "unverdicted": 0})
-        check("steps skipped counts plan-review for the light record",
-              recs["light-run"]["steps_skipped"]["plan-review"] == 1)
+        check("steps skipped counts spec-critic and plan-review for the older record",
+              recs["old-skip-run"]["steps_skipped"]["spec-critic"] == 1
+              and recs["old-skip-run"]["steps_skipped"]["plan-review"] == 1)
         skipped = " ".join(data["skipped"])
         check("an unreadable plan_review gives a skip line", "bad-run" in skipped and "plan_review" in skipped)
         check("a labels value that is not an object gives a skip line",
@@ -195,8 +203,23 @@ def main():
               "Goal checks" in out and "blocking findings in those reports" in out)
         check("the text report exits 0", t.returncode == 0)
         check("the text report has a Plan reviews section", "Plan reviews" in out)
-        check("the text report lists plan-review under steps skipped",
-              "plan-review" in out.split("Steps skipped by rule")[-1])
+        check("the text report lists spec-critic and plan-review under steps skipped",
+              "spec-critic" in skip_section(out) and "plan-review" in skip_section(out))
+        bare = tempfile.mkdtemp(prefix="crew-stats-test-bare-")
+        try:
+            d = os.path.join(bare, "no-skip-run")
+            os.makedirs(os.path.join(d, "reviews"))
+            with open(os.path.join(d, "state.json"), "w") as f:
+                json.dump({"run": {"run_state": "delivered"}, "packages": []}, f)
+            with open(os.path.join(d, "charter.md"), "w") as f:
+                f.write("charter\n")
+            b = run([], bare)
+            section = skip_section(b.stdout)
+            check("a root with no skip prints no zero row for a removed step",
+                  b.returncode == 0 and "Steps skipped by rule" in b.stdout
+                  and "spec-critic" not in section and "plan-review" not in section)
+        finally:
+            shutil.rmtree(bare, ignore_errors=True)
         check("the text report lists the plan review kind", "plan review" in out)
     except Exception as e:  # a crash counts as one failed check
         check("crashed: %r" % (e,), False)

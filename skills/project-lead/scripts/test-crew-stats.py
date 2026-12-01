@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Seeded test of the plan review and goal check figures of crew-stats.py.
+"""Seeded test of crew-stats.py: the plan review and goal check figures, a
+session that several records share, the cost by role, the paths, the Codex
+cost and the result counts.
 
 usage: python3 skills/project-lead/scripts/test-crew-stats.py
 
-It builds a temporary record root, runs `crew-stats.py --record-root <tmp>`
-with `--json` and without, and checks the numbers. The last line is
+It builds temporary record roots and a temporary HOME with stub transcripts,
+runs `crew-stats.py --record-root <tmp>` with `--json` and without, and checks
+the numbers. The last line is
 `N of M checks passed`. The exit code is 0 only when N equals M.
 """
 
@@ -144,13 +147,251 @@ with open(os.path.join(d, "charter.md"), "w") as f:
     f.write("charter\n")
 
 
-def run(args, root=None):
-    return subprocess.run([PY, SCRIPT, "--record-root", root or T] + args, capture_output=True, text=True)
-
-
 def skip_section(out):
     """The text between the "Steps skipped by rule" heading and the "Plan reviews" heading."""
     return out.split("Steps skipped by rule")[-1].split("Plan reviews")[0]
+
+
+# The cost scenarios live apart from the record root above, so neither run
+# reads the other's records.
+T2 = tempfile.mkdtemp(prefix="crew-stats-cost-")
+HOME = os.path.join(T2, "home")
+PROJECTS = os.path.join(HOME, ".claude", "projects")
+ROOTS = os.path.join(T2, "roots")
+
+
+def env():
+    e = dict(os.environ, HOME=HOME)
+    e.pop("CLAUDE_CONFIG_DIR", None)
+    e.pop("CREW_RECORD_ROOT", None)
+    return e
+
+
+def run(args, root=None):
+    return subprocess.run([PY, SCRIPT, "--record-root", root or T] + args, capture_output=True, text=True, env=env())
+
+
+# --- the cost scenarios: shared sessions, roles, Codex, results ---------------
+# One haiku message prices at $5 per million output tokens, so `usd` dollars
+# is `usd * 200000` output tokens.
+
+def sid(n):
+    return "%08x-0000-4000-8000-%012x" % (n, n)
+
+
+def session(n, usd, checkout="-x-checkout"):
+    path = os.path.join(PROJECTS, checkout, sid(n) + ".jsonl")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    entry = {"type": "assistant", "uuid": "m%d" % n,
+             "message": {"id": "msg-%d-%s" % (n, checkout), "model": "claude-haiku-4",
+                         "usage": {"input_tokens": 0, "output_tokens": int(usd * 200000)}}}
+    with open(path, "w") as f:
+        f.write(json.dumps(entry) + "\n")
+
+
+def scenario(root, name, run_fields, state=None):
+    d = os.path.join(ROOTS, root, name)
+    os.makedirs(d)
+    full = dict({"run": dict({"run_state": "delivered", "created_at": "2026-01-01T00:00:00Z"}, **run_fields),
+                 "packages": [{"id": "p1", "band": "standard"}], "deliverables": []}, **(state or {}))
+    with open(os.path.join(d, "state.json"), "w") as f:
+        json.dump(full, f)
+    with open(os.path.join(d, "charter.md"), "w") as f:
+        f.write("charter\n")
+
+
+def stored(usd, by_session=None, by_role=None):
+    t = {"measured_at": "2026-01-02T00:00:00Z", "total_tokens": 1, "usd_list_price": usd, "by_model": {}}
+    if by_session is not None:
+        t["by_session"] = by_session
+    if by_role is not None:
+        t["by_role"] = {role: {"usd": v} for role, v in by_role.items()}
+    return {"transcript": t}
+
+
+def stats(root, *flags):
+    r = run(["--json"] + list(flags), os.path.join(ROOTS, root))
+    data = json.loads(r.stdout) if r.returncode == 0 else {}
+    return r, data, {x["run"]: x for x in data.get("records", [])}
+
+
+def text(root, *flags):
+    return run(list(flags), os.path.join(ROOTS, root))
+
+
+def near(a, b):
+    return a is not None and b is not None and abs(a - b) < 0.01
+
+
+A, B, A2, B2, C, D, E, F, G, U, S, V, FS, H, PM = (sid(n) for n in range(1, 16))
+session(1, 40)
+session(2, 30)
+session(9, 8)
+session(10, 2)
+session(12, 2)
+session(13, 2)
+session(14, 8)
+session(16, 7, "-x-fco")
+session(17, 4, "-x-pco")
+
+# The seven records of the issue, with their transcripts: four name A, three name B.
+for i in range(4):
+    scenario("seven-live", "a%d" % i, {("review_session_ids" if i == 3 else "session_ids"): [A],
+                                       "spend": stored(40)})
+for i in range(3):
+    scenario("seven-live", "b%d" % i, {"session_ids": [B], "spend": stored(30)})
+# The same seven with no transcript and no by_session: identical root sets.
+for i in range(4):
+    scenario("seven-stored", "a%d" % i, {"session_ids": [A2], "spend": stored(41 if i == 2 else 40)})
+for i in range(3):
+    scenario("seven-stored", "b%d" % i, {"session_ids": [B2], "spend": stored(30)})
+# Shared C, different root sets, no figure for C: both out of every total.
+scenario("differ", "x1", {"session_ids": [C, D], "spend": stored(50)})
+scenario("differ", "x2", {"session_ids": [C], "spend": stored(20)})
+scenario("differ", "z", {"session_ids": [sid(90)], "spend": stored(5)})
+# Shared E with stored per-session figures and no transcript.
+scenario("by-session", "y1", {"session_ids": [E], "spend": stored(12, {E: {"role": "project_lead", "usd": 12}})})
+scenario("by-session", "y2", {"session_ids": [E, F], "spend": stored(15, {E: {"role": "project_lead", "usd": 12},
+                                                                       F: {"role": "project_lead", "usd": 3}})})
+# One record holds shared and unshared cost.
+scenario("mix", "m1", {"session_ids": [G, U]})
+scenario("mix", "m2", {"session_ids": [G]})
+# The shared root S has no transcript, the unshared root V has one.
+scenario("partial", "q1", {"session_ids": [S, V], "spend": stored(9)})
+scenario("partial", "q2", {"session_ids": [S], "spend": stored(7)})
+scenario("partial", "z", {"session_ids": [sid(91)], "spend": stored(5)})
+# --repo wins, also for a record that shares a session.
+scenario("repo", "f", {"session_ids": [FS]})
+scenario("repo", "g1", {"session_ids": [H]})
+scenario("repo", "g2", {"session_ids": [H]})
+# --reprice with no session transcript falls back to the checkout.
+scenario("reprice", "p1", {"session_ids": [PM], "spend": stored(3, by_role={"project_lead": 3})},
+         {"repo": "/x/pco"})
+# Roles, paths, results and Codex.
+RESULT_PUSH = {"pr_url": "u1", "review_comments": {"total": 4, "inline": 2, "reviews": 1, "conversation": 1},
+               "commits_after_ready": 3, "commits_after_ready_method": "push"}
+RESULT_DATE = {"pr_url": "u3", "review_comments": {"total": 1, "inline": 0, "reviews": 0, "conversation": 1},
+               "commits_after_ready": 2, "commits_after_ready_method": "committer_date"}
+scenario("misc", "k1", {"path": "change", "plan_review": {"outcome": "ran", "labels": {}, "tokens": 1000000},
+                        "spend": stored(8, by_role={"project_lead": 6, "ic": 2})},
+         {"deliverables": [{"id": "d1", "pr_url": "u1", "results": RESULT_PUSH}]})
+scenario("misc", "k2", {"path": "investigation", "spend": stored(2)},
+         {"deliverables": [{"id": "d1", "pr_url": "u2"}]})
+scenario("misc", "k3", {"spend": stored(1, by_role={"project_lead": 1})},
+         {"deliverables": [{"id": "d1", "pr_url": "u3", "results": RESULT_DATE}]})
+scenario("misc", "k4", {"kind": "review", "spend": stored(1, by_role={"reviewer": 1})},
+         {"deliverables": [{"id": "d1", "pr_url": "u4"}]})
+
+
+def machine_price(value):
+    d = os.path.join(HOME, ".claude", "crew")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, "config.md")
+    if value is None:
+        if os.path.exists(path):
+            os.remove(path)
+    else:
+        with open(path, "w") as f:
+            f.write(value)
+
+
+def cost_checks():
+    r, data, recs = stats("seven-live")
+    check("seven live: exits 0", r.returncode == 0)
+    check("seven live: the two sessions add to the total one time each", near(data.get("usd_total"), 70))
+    check("seven live: each record gets an equal share",
+          all(near(recs["a%d" % i]["usd_attributed"], 10) for i in range(4))
+          and all(near(recs["b%d" % i]["usd_attributed"], 10) for i in range(3)))
+    shared = {x["session_id"]: x for x in data.get("shared_sessions", [])}
+    check("seven live: the shared sessions list their records",
+          sorted(shared.get(A, {}).get("records", [])) == ["a0", "a1", "a2", "a3"]
+          and sorted(shared.get(B, {}).get("records", [])) == ["b0", "b1", "b2"])
+    out = text("seven-live").stdout
+    check("seven live: the text has a Shared sessions table that names every record",
+          "Shared sessions" in out and all(n in out.split("Shared sessions")[1]
+                                           for n in ["a0", "a1", "a2", "a3", "b0", "b1", "b2"]))
+    check("seven live: the band table sums to the same total",
+          "70.00" in out.split("By band")[1].split("Adversary")[0])
+
+    r, data, recs = stats("seven-stored")
+    check("seven stored: one stored figure, the largest, counts one time per session",
+          near(data.get("usd_total"), 71))
+    check("seven stored: each record gets an equal share of it",
+          near(recs["a0"]["usd_attributed"], 41 / 4) and near(recs["b0"]["usd_attributed"], 10))
+    check("seven stored: nothing is unmeasured", data.get("unmeasured") == [])
+
+    r, data, recs = stats("differ")
+    check("differ: the records with no per-session figure are out of every total",
+          near(data.get("usd_total"), 5) and recs["x1"]["usd_attributed"] is None
+          and recs["x2"]["usd_attributed"] is None)
+    check("differ: the unmeasured list names the records and their amounts",
+          sorted((x["run"], x["usd"]) for x in data.get("unmeasured", [])) == [("x1", 50), ("x2", 20)])
+    out = text("differ").stdout
+    check("differ: the text has an unmeasured line with the names and the amounts",
+          "unmeasured" in out and "x1 $50.00" in out and "x2 $20.00" in out)
+    check("differ: no line says a total is double-counted", "times" not in out)
+
+    r, data, recs = stats("by-session")
+    check("by session: a stored per-session figure counts the shared session once",
+          near(data.get("usd_total"), 15) and near(recs["y1"]["usd_attributed"], 6)
+          and near(recs["y2"]["usd_attributed"], 9))
+
+    r, data, recs = stats("mix")
+    check("mix: a record gets its own cost and its share of the shared session",
+          near(recs["m1"]["usd_attributed"], 6) and near(recs["m2"]["usd_attributed"], 4)
+          and near(data.get("usd_total"), 10))
+
+    r, data, recs = stats("partial")
+    check("partial: a complete stored figure is not dropped for a partial live one", recs["q1"]["usd"] == 9)
+    check("partial: the records whose shared root has no figure are unmeasured",
+          sorted(x["run"] for x in data.get("unmeasured", [])) == ["q1", "q2"] and near(data.get("usd_total"), 5))
+
+    r, data, recs = stats("repo", "--repo", "f=/x/fco", "--repo", "g2=/x/fco")
+    check("repo: an explicit --repo wins over the run's own transcripts", near(recs["f"]["usd"], 7))
+    check("repo: the checkout figure has no role split", recs["f"]["cost_by_role"] is None)
+    check("repo: a --repo record that shares a session is unmeasured, and the session counts once",
+          recs["g2"]["usd_attributed"] is None and near(recs["g1"]["usd_attributed"], 8)
+          and near(data.get("usd_total"), 15))
+
+    r, data, recs = stats("reprice")
+    check("reprice: without the flag the stored figure and its roles stand",
+          near(recs["p1"]["usd"], 3) and data["missing"]["role_split"] == 0)
+    r, data, recs = stats("reprice", "--reprice")
+    check("reprice: with no session transcript the checkout prices the run", near(recs["p1"]["usd"], 4))
+    check("reprice: that checkout figure counts as lacking a role split",
+          recs["p1"]["cost_by_role"] is None and data["missing"]["role_split"] == 1)
+
+    machine_price("## Codex price\n\n2\n")
+    r, data, recs = stats("misc")
+    roles = data.get("cost_by_role", {})
+    check("roles: the role split sums the runs that have one",
+          roles.get("runs") == 3 and near(roles.get("usd"), 10) and near(roles["by_role"].get("project_lead"), 7))
+    check("missing: one goal run lacks a path, one run a role split, one PR its results",
+          data.get("missing") == {"path": 1, "role_split": 1, "results": 1})
+    check("paths: one change, one investigation, one goal run with none",
+          data.get("paths") == {"change": 1, "investigation": 1, "none": 1})
+    res = data.get("results", {})
+    check("results: summed per run and in total",
+          res.get("prs") == 2 and res.get("review_comments") == 5 and res.get("commits_after_ready") == 5
+          and recs["k1"]["results"]["review_comments"] == 4)
+    check("results: the runs per method", res.get("methods") == {"push": 1, "committer_date": 1})
+    cx = data.get("codex", {})
+    check("codex: the tokens and the dollars at the machine price",
+          cx.get("tokens") == 1000000 and near(cx.get("usd"), 2.0) and cx.get("unpriced_runs") == 0)
+    check("codex: the Claude total does not hold the Codex cost", near(data.get("usd_total"), 12))
+    out = text("misc").stdout
+    check("text: the project lead's seat share prints", "project lead" in out and "70.0%" in out)
+    check("text: the Results table says a committer-date count is an estimate",
+          "Results" in out and "estimate" in out)
+    check("text: the fields old records lack print", "Fields old records lack" in out)
+    check("text: the Codex rows print the dollars", "Codex" in out and "2.00" in out.split("\nCodex")[1])
+    machine_price(None)
+    r, data, recs = stats("misc")
+    check("codex: with no price the cost is unmeasured and the tokens stay",
+          data["codex"].get("usd") is None and data["codex"].get("tokens") == 1000000
+          and data["codex"].get("unpriced_runs") == 1)
+    check("text: with no price the Codex rows say unmeasured",
+          "unmeasured" in text("misc").stdout.split("\nCodex")[1])
 
 
 def main():
@@ -245,10 +486,12 @@ def main():
         check("no promotion count is reported", "promotions" not in old and "promos" not in out
               and "promotions" not in out)
         check("the text report has a light row", any(line.startswith("light") for line in out.splitlines()))
+        cost_checks()
     except Exception as e:  # a crash counts as one failed check
         check("crashed: %r" % (e,), False)
     finally:
         shutil.rmtree(T, ignore_errors=True)
+        shutil.rmtree(T2, ignore_errors=True)
     print("%d of %d checks passed" % (passed, total))
     return 0 if passed == total else 1
 

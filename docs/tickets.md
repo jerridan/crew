@@ -415,9 +415,9 @@ run meets them:
    criterion cannot be written until something is diagnosed is a symptom.
    That rule already writes that criterion, so this is a branch in an
    existing step, not a new one.
-2. **The diagnosis loop.** `Explore` subagents and `crew:researcher` gather
-   evidence to files; the project lead reads the paths, never the reading.
-   This is `crew:researcher`'s first caller — nothing dispatches it today.
+2. **The diagnosis loop.** `Explore` subagents gather
+   evidence; the project lead writes each file and reads the paths, never the
+   reading.
    More than one surviving hypothesis convenes a three-advocate council
    (§6.1, T22 case 2) over one named evidence set.
 3. **`diagnosis.md`.** Five headings, in `record-format.md`'s order. A
@@ -456,7 +456,7 @@ landed on `jerridan/crew-fixture-string-kit`: a seeded bug reached draft PR
 #10 with a test that fails without the fix, and a question about
 `encodeQuery` ended `work-complete` with a recorded diagnosis and no PR.
 
-## T13 — Researcher agent
+## T13 — Research agent (removed, design §15.172)
 
 Status: done
 Depends on: nothing
@@ -466,18 +466,18 @@ A scout answers one question in one shot (design §3). A hard question —
 "figure out why X happens", "map how subsystem Y really works" — needs
 several lines of inquiry followed across hops, then synthesis, and today
 that synthesis lands in the project lead's own context. Build
-`agents/researcher.md`: an unnamed agent that takes one open question,
+`agents/<research agent>.md`: an unnamed agent that takes one open question,
 fans out its own read-only lookup subagents in parallel (subagents nest
 three deep — design §15.20), follows leads, and returns one brief with
 citations, a confidence level, and what it could not determine. It edits
 nothing. Banded like any package: sonnet default, opus when the question
 is deep. Add its row to design §3; scouts stay for single lookups.
 
-`agents/researcher.md` and the design §3 row landed on 2026-08-31, built by
+The agent file and the design §3 row landed on 2026-08-31, built by
 the first `/crew:project-lead` simple-path run. The dispatch exercise ran
 the same day; design §15.27 records what it returned.
 
-Done when: a hand-dispatched researcher answers a genuinely multi-hop
+Done when: a hand-dispatched research agent answers a genuinely multi-hop
 question about a real repo with citations and a stated unknown, and the
 dispatching session read only the brief.
 
@@ -495,7 +495,7 @@ mechanism: the charter carries an explicit list, named by the principal
 at hand-off, of repo-local skills or agents this run may dispatch. Crew
 ships none, auto-discovers none, and never invokes one not listed. Every
 use is recorded in the run's record. The design section says who may use
-an instrument (the project lead, a researcher, an IC?) and how its
+an instrument (the project lead, an IC?) and how its
 output is treated (a claim to verify, like an IC report — design §7).
 Nothing environment-specific enters this repo, not even as an example.
 
@@ -510,7 +510,7 @@ Status: done
 Depends on: nothing
 Stage: any
 
-`crew:researcher`'s first dispatch audited this plugin against `CLAUDE.md`'s
+The first dispatch of the research agent audited this plugin against `CLAUDE.md`'s
 "a rule lives in exactly one file" and found six rules stated in more than
 one place, three of them already drifted (design §15.27). Fix the three that
 drifted, and decide an owner for each rule that has none:
@@ -2835,8 +2835,8 @@ named, so every agent gets a pane under a display mode.
 Scope. Flip the naming rule in design §3, and every "unnamed" in `SKILL.md`,
 `simple-path.md`, `full-path.md`, `investigation-path.md`, the agent
 descriptions, `CLAUDE.md`, and `README.md`. State that with the teams flag
-off, a name changes nothing. A teammate cannot spawn a teammate, so the
-researcher's own lookups run one at a time. Each dispatch's report is read
+off, a name changes nothing. A teammate cannot spawn a teammate, so an
+agent's own lookups run one at a time. Each dispatch's report is read
 from its idle notification, and the record file stays the durable copy where
 one exists.
 
@@ -2846,8 +2846,7 @@ that are easy to get wrong".
 Check that no instruction file leaves an agent the project lead dispatches
 unnamed, that the naming rule is stated once, and that a probe with the flag
 on shows the spec critic's one-line verdict and a council batch read
-correctly from idle notifications. An agent's own subagents — a researcher's
-lookups, an IC's — stay unnamed; `SKILL.md`'s "Every dispatch is named" says
+correctly from idle notifications. An agent's own subagents — an IC's — stay unnamed; `SKILL.md`'s "Every dispatch is named" says
 why.
 
 Done when: no instruction file leaves an agent the project lead dispatches
@@ -2985,7 +2984,7 @@ Stage: 7
 
 With `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, every named dispatch is a
 teammate. A teammate goes idle after it reports. It does not exit. So a run
-keeps every scout, critic, advocate, researcher, spec writer and IC it
+keeps every scout, critic, advocate, spec writer and IC it
 dispatched until the session ends, and the delivered window keeps the session
 open until the ship word. Each idle teammate holds memory, and under
 `--teammate-mode tmux` it also holds a pane and a process. The principal asked
@@ -2994,7 +2993,7 @@ for crew to shut down an agent when no rule can call it again.
 Scope. The project lead shuts down a teammate at the first point where no
 rule can send it another message:
 
-- A scout, a researcher, the spec writer, a critic, a review and an advocate:
+- A scout, the spec writer, a critic, a review and an advocate:
   after the project lead reads its result. A next round is a new dispatch
   with a new name.
 - A simple-path or light-path IC, and an IC for a change request or a patch

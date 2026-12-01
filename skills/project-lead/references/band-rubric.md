@@ -32,7 +32,7 @@ the normal case.
 
 Today `crew:scout` is the only agent built from `Read`, `Glob` and `Grep`
 alone, so it is the only agent Haiku runs. Every IC, instruction IC, critic,
-researcher, and advocate carries `Bash`, `Write`, or `Edit`, and takes
+and advocate carries `Bash`, `Write`, or `Edit`, and takes
 `sonnet` as its floor.
 
 ## Observable inputs
@@ -147,21 +147,6 @@ always given.
 
 A subagent item with `Bash`, `Write` or `Edit` never gets `haiku`. The
 principal can name a model for an item, and the principal's word wins.
-
-## Researcher model rules (design §3)
-
-A research question has no file set and no acceptance criterion, so the
-observable inputs above cannot score it. Band a `crew:researcher` dispatch
-on the question instead:
-
-- **sonnet** by default, for every question.
-- **opus** when the question belongs to a `deep`-band package, or when its
-  answer will move an interface, a data shape, or a decomposition.
-- Never haiku. A weak synthesis over several hops reads as an answer and is
-  not one.
-
-`agents/researcher.md` carries `model: sonnet` as that default; the `opus`
-case is a spawn-time override.
 
 ## Council model rules (design §6.1)
 

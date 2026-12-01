@@ -88,15 +88,15 @@ is `$CREW_RECORD_ROOT` or, by default, `~/.claude/crew/`.
 
 ## Build state
 
-Stages 0 through 7 are built: seven agents — the six workers and the
+Stages 0 through 7 are built: six agents — the five workers and the
 read-only `crew:scout` — seventeen references, both hooks and all four of
 `/crew:project-lead`'s paths. The **simple path** runs one package on
 one branch under one named agent; the **full path** runs several packages
 in worktrees under named IC teammates, with a merge per package and
 `--resume` recovery. Both paths ran end to end before T66.
 The **investigation path** takes a symptom to a diagnosis, then to a fix or to
-a report ending; both endings have run, and it is `crew:researcher`'s only
-caller, which no run has dispatched yet. The **light path** is the simple path
+a report ending; both endings have run, and its evidence comes from `Explore`
+lookups alone (§15.172). The **light path** is the simple path
 with no spec and no spec critic. Four light-path items have run to a draft PR,
 and none promoted in place (§15.88, §15.91). A project lead stays in its
 session after the hand-over: the run goes `delivered`, and `complete` only on

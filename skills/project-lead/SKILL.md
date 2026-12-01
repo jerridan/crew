@@ -237,7 +237,7 @@ you then do with it, and the `step` name each run kind writes.
 ## Every dispatch is named
 
 **This rule covers what you, the project lead, dispatch.** An agent's own
-lookup subagents — a researcher's `Explore` hops, an IC's `Explore` check —
+lookup subagents — an IC's `Explore` check —
 stay unnamed: a teammate cannot spawn a teammate, so a name gives one of
 them nothing, and its result returns to its parent as an ordinary tool
 result in both dispatch modes.
@@ -279,7 +279,7 @@ between the modes. Where a reference says idle notification, read the
 hand-back in subagent mode.
 
 **A compaction resets your own count, not the record's.** A scout, a spec
-writer, a lookup, a researcher or an advocate keeps its counter only in your
+writer, a lookup or an advocate keeps its counter only in your
 own context, and a compaction of your session loses it, so a name chosen
 after one can repeat a name chosen before it. Read `record-format.md`'s
 `run.compactions` before your first dispatch after a compaction — `k` is its
@@ -298,13 +298,11 @@ already read from the record, which a compaction does not touch.
 | Spec critic | `spec-critic-r<n>` |
 | Split critic | `split-critic-<deliverable id>-r<n>` |
 | Advocate | `advocate-c<council n>-<position>` |
-| Researcher | `researcher-<n>` |
 | Lookup | `lookup-<n>` |
 | IC | `ic-<package id>-r<n>` |
 
 Every `<n>` counts from 1 in this session, and is what keeps two dispatches
-of the same role from sharing a name: the question for a scout or a
-researcher, the round for a critic, a review or the spec writer, and the
+of the same role from sharing a name: the question for a scout, the round for a critic, a review or the spec writer, and the
 dispatch for an IC — a fresh IC per fix round is still one package, so its
 round counts from that package's first dispatch, giving `r1`, `r2`, and on.
 A lookup's `<n>` counts every lookup dispatch in this session, `Explore` or

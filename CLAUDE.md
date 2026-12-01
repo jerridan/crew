@@ -26,11 +26,11 @@ and `test-launcher.sh` tests them with stub commands.
 `test-crew-usage.py` beside it tests it with a stub `claude`.
 `skills/project-lead/scripts/test-crew-stats.py` tests `crew-stats.py`
 against seeded records, and `test-spend.py` tests `spend.py` against seeded
-transcripts. `skills/project-lead/scripts/test-crew-record.py`
+transcripts and a stub `gh`. `skills/project-lead/scripts/test-crew-record.py`
 tests the `run append`, `run delete` and `run remove` commands of
-`crew-record.py`, and the `--if` condition of `run set` and `run append`,
-against a seeded record. `skills/project-lead/scripts/crew-step.py` is code
-too, and `test-crew-step.py` beside it tests it with a seeded repo, a bare
+`crew-record.py`, the `--if` condition of `run set` and `run append`, and the
+`--path` of `init`, against a seeded record.
+`skills/project-lead/scripts/crew-step.py` is code too, and `test-crew-step.py` beside it tests it with a seeded repo, a bare
 remote and stub `gh`, `spend.py`, `crew-orch.py`, `launcher.py` and
 `crew-usage.py` commands. `hooks/test-session-end.sh` tests
 `hooks/session-end.py` against seeded records.
@@ -66,7 +66,7 @@ directory, runs `tests/orch-board.test.tsx` against the TypeScript mod
 | `skills/project-lead/scripts/review-run.py`, `plan-review.py`, `test-review-run.py`, `test-plan-review.py` | one round of the headless review in one call, with its record writes; the plan review in a `run` call and a `decide` call; their seeded tests | the project lead, from Bash, as `review-runner.md` and `plan-review.md` say; a person runs the tests |
 | `skills/orchestrator/scripts/crew-usage.py`, `skills/orchestrator/references/usage.md` | the plan usage figures of the account in `<record-root>/usage.json`: the status line wrapper, the fresh reading, `show`, `check`, `watch` and `wait`; the reference that owns the figures, the levels and the slow-down | `crew-orch.py wait` and `launch`, and the orchestrator, from Bash; a project lead with a `Usage limit:` charter line; the launcher's `--settings` value |
 | `skills/orchestrator/scripts/test-crew-usage.py` | the seeded test of `crew-usage.py`, with a stub `claude` | a person |
-| `skills/project-lead/scripts/crew-record.py`, `spend.py`, `crew-stats.py`, `test-crew-stats.py` | `crew-record.py` writes one `state.json` field, appends to or deletes from one list or object of `run`, writes a `decisions.md` entry or a round stamp, and, with an `--if` condition, writes a `run set` or `run append` only when a field matches; `test-crew-record.py` is the seeded test of `run append`, `run delete` and `run remove`, of the `--if` condition of `run set` and `run append`, and of the two-band check of `package add`; `spend.py` prices a run from its transcripts; `crew-stats.py` reports cost, bands, fix rounds, councils, reviews, the review catch rate, the finding labels the reviewers proposed per review kind, the skipped steps, the steps the principal replaced, the plan reviews run and skipped with their finding labels, a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`, and `test-spend.py` the seeded test of the waiter sessions that `spend.py` prices | the project lead, from Bash; a person runs `crew-stats.py` and `test-crew-record.py` |
+| `skills/project-lead/scripts/crew-record.py`, `spend.py`, `crew-stats.py`, `test-crew-stats.py` | `crew-record.py` writes one `state.json` field, appends to or deletes from one list or object of `run`, writes a `decisions.md` entry or a round stamp, and, with an `--if` condition, writes a `run set` or `run append` only when a field matches; `test-crew-record.py` is the seeded test of `run append`, `run delete` and `run remove`, of the `--if` condition of `run set` and `run append`, of the two-band check of `package add`, and of the `--path` of `init`; `spend.py` prices a run from its transcripts, by model and by role, prices its Codex tokens apart, and with `--results` reads the two result counts of each PR; `crew-stats.py` reports cost, the cost by role, the shared sessions counted once, the Codex cost, the paths, the result counts, bands, fix rounds, councils, reviews, the review catch rate, the finding labels the reviewers proposed per review kind, the skipped steps, the steps the principal replaced, the plan reviews run and skipped with their finding labels, a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`, and `test-spend.py` the seeded test of the sessions and roles that `spend.py` prices, its Codex line and its results | the project lead, from Bash; a person runs `crew-stats.py` and `test-crew-record.py` |
 | `skills/project-lead/scripts/crew-step.py`, `skills/project-lead/scripts/test-crew-step.py`, `skills/project-lead/references/crew-step.md` | the fixed command sequences of a project lead, one call each: `launch-check`, `branch`, `verify`, `hand-over`, `cleanup`, `park` and `unpark`; the seeded test; the reference that owns the command line, the step lines and the exit codes | the project lead, from Bash; a person runs the test |
 | `skills/orchestrator/SKILL.md` | the `/crew:orchestrator` entry point: the intake, the split, the launch, the goal message, the inbox, the merge, the wait and the close of each item of many project-lead sessions | its skill trigger |
 | `skills/orchestrator/references/resume-and-close.md` | the resume of an orchestrator after a compaction or a restart, the close of an item and the close of a run | the orchestrator session |
@@ -196,6 +196,13 @@ implementer feeds one shared file, a fresh reading covers idle time, and
 orchestrator run has used them yet.
 A fresh reading lowers the stored figure of a window that got a partial reset
 (§15.162). Only the seeded test ran that rule.
+
+The cost by role is built: `spend.py` prices each transcript as the project
+lead, an IC, another subagent, a reviewer, a window session or a waiter, and
+prices the window sessions too. `crew-stats.py` counts a session that several
+records name one time in each total. A run records its path, its Codex cost
+and two result counts per PR (§15.171). Only the seeded tests have run them,
+and no crew run has used them.
 
 The plan review is built: every simple-path and full-path run stops its ICs
 after their plans, and Codex reviews all the plans together before any code.

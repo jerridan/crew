@@ -9,7 +9,7 @@ The record root is `--record-root`, or `$CREW_RECORD_ROOT`, or `~/.claude/crew/`
 Prints cost per package by band, fix rounds by band, promotions from
 `band_history`, councils and their spend, escalations, compactions, review
 counts, the finding labels the reviewers proposed per review kind, the review
-catch rate, the steps a band or the light path let a run skip, a `kind` column
+catch rate, the steps that older records skipped by rule, a `kind` column
 (`review` for a run of `/crew:review`, `goal` otherwise), the untouched-draft
 rate, the review steps the principal replaced with a runner of their own, and
 the goal checks: how many ran, how many found a goal miss, how many
@@ -308,17 +308,17 @@ def price_run(record: Path, state: dict, checkout: str | None, forced: bool, ski
     return sum(t["usd"] for t in totals.values())
 
 
-# The light path skips the spec critic: it writes no `spec.md`, so the critic
-# has nothing to read (`band-rubric.md`, §15.88). No band skips a step any
-# more. `plan-gate` and `deliverable-review` are retired with the two steps
-# themselves (§15.94d) and stay here so a record written before T58 or T59
-# still parses.
+# No run skips a step by rule now (§15.174). Older records still hold skips:
+# `plan-gate` and `deliverable-review` from before T58 or T59 (§15.94d), and
+# `spec-critic` and `plan-review` from before §15.174. Every name stays here so
+# those records still parse, and every name is retired, so the table prints a
+# row only for a step that some record skipped.
 SKIPPABLE_STEPS = ["plan-gate", "deliverable-review", "spec-critic", "plan-review"]
-RETIRED_STEPS = {"plan-gate", "deliverable-review"}
+RETIRED_STEPS = set(SKIPPABLE_STEPS)
 
 
 def read_steps_skipped(name: str, run: dict, skips: list) -> dict:
-    """Count the steps a band or the light path let this run skip, by step name.
+    """Count the steps that this older run skipped by rule, by step name.
 
     `steps_skipped` is the only field that says a missing review file was
     missing by rule (`band-rubric.md`, §15.77). Without it the catch rate above
@@ -347,8 +347,8 @@ def count_of(value) -> int:
 def read_plan_review(name: str, run: dict, skips: list) -> dict | None:
     """The run's plan review figures, or `None` when it counts nowhere.
 
-    A record with no `plan_review` (a light-path run, or a record from before
-    the step) counts nowhere. An unreadable value gives a skip line and counts
+    A record with no `plan_review` (an older record that skipped the step, or
+    one from before the step) counts nowhere. An unreadable value gives a skip line and counts
     nowhere. An `outcome` of `null` is a run still in the planning step, and
     counts in no outcome (`record-format.md`).
     """
@@ -1046,7 +1046,7 @@ def report(records: list[dict], skips: list[str]) -> None:
     print(table(["measure", "count"], rows))
 
     # A skipped review leaves no file, so it never reaches the catch rate
-    # above. This table is what says the absence was by rule (§15.77, §15.88).
+    # above. This table is what says the absence was by rule (§15.77, §15.174).
     print("\nSteps skipped by rule\n")
     rows = [[step, sum(r["steps_skipped"][step] for r in records)] for step in SKIPPABLE_STEPS]
     rows = [row for row in rows if row[1] or row[0] not in RETIRED_STEPS]

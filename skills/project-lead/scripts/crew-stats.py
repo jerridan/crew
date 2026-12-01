@@ -38,11 +38,13 @@ does not always sit one level down: a run launched with its own
 shape is what keeps one code path: a second shape is what T45's six defects
 and this script's twin readers came from.
 
-It also reads every council entry's `Prior:`, `Positions:`, `Answer:` and
-`Models:` lines and reports the one-advocate ("adversary") entries: how many
-kept the project lead's prior whole, how many changed it in part, and how
-many the advocate overturned. Design §6.1 puts the adversary on probation
-until ten such entries exist; T34 in `docs/tickets.md` owns the count.
+It also reads every council entry and reports the adversary entries: how many
+kept the project lead's prior whole, and how many changed it. Two entry shapes
+are read. The three-line entry holds `Prior:`, `Answer:` and `Losing:`, and an
+answer that is not the prior reworded counts as changed. The old entry also
+holds `Positions:` and `Models:`, and splits a change into in part and
+overturned. An old entry with `Models:` of more than one advocate counts as a
+council and as no adversary entry.
 
 The catch rate is one number per review kind: the share of that kind's reviews
 that returned an action verdict. A review file's `Verdict:` line gives the
@@ -731,6 +733,20 @@ def same_claim(a: str, b: str) -> bool:
     return len(words_a & words_b) / len(words_a | words_b) >= SAME_CLAIM
 
 
+def classify_three_line(entry: str) -> str | None:
+    """`whole` or `changed` for a three-line entry, `None` when it will not parse.
+
+    That entry holds `Prior:`, `Answer:` and `Losing:` and no lettered
+    positions, so the answer is compared with the prior as words.
+    """
+    prior = field_text(entry, "Prior")
+    answer = field_text(entry, "Answer")
+    if not prior or not answer or prior.strip().lower() == "none":
+        return None
+    prior_answer = normalize(PRIOR_CONFIDENCE.sub("", prior))
+    return "whole" if same_claim(normalize(answer), prior_answer) else "changed"
+
+
 def classify_adversary(entry: str) -> str | None:
     """One of `whole`, `part`, `overturned`, or `None` when the shape will not parse.
 
@@ -784,20 +800,27 @@ def read_decisions(record: Path, skips: list) -> tuple[int, int, int, dict]:
         # and a council still awaiting adjudication has no `Spend:` line at
         # all (`record-format.md`). Both leave the token total short, so both
         # get a skip line.
+        models = field_text(entry, "Models")
+        old_shape = models is not None or field_text(entry, "Positions") is not None
         found = re.search(r"^Spend:[^\d\n]*([\d,]+)\s*tokens", entry, flags=re.M)
         if found:
             tokens += int(found.group(1).replace(",", ""))
-        else:
+        elif old_shape:
             skips.append(f"{record.name}: no council spend — the entry \"{title}\" states no token count")
-        models = field_text(entry, "Models")
-        if not models or not ONE_ADVOCATE.match(models):
-            continue
+        if old_shape:
+            if not models or not ONE_ADVOCATE.match(models):
+                continue
+            outcome = classify_adversary(entry)
+        else:
+            answer = field_text(entry, "Answer")
+            if field_text(entry, "Prior") is None or answer is None or answer.strip().lower() == "pending":
+                continue
+            outcome = classify_three_line(entry)
         adversary["entries"] += 1
-        outcome = classify_adversary(entry)
         if outcome is None:
             adversary["unparsed"] += 1
             skips.append(f"{record.name}: adversary entry \"{title}\" does not parse — "
-                         "its Prior, Positions or Answer line is missing or unlettered")
+                         "its Prior or Answer line is missing, or its positions are unlettered")
         else:
             adversary[outcome] += 1
     return len(entries), councils, tokens, adversary
@@ -829,7 +852,7 @@ def read_drafts(run: dict) -> dict:
 
 
 def blank_adversary() -> dict:
-    return {"entries": 0, "whole": 0, "part": 0, "overturned": 0, "unparsed": 0}
+    return {"entries": 0, "whole": 0, "part": 0, "overturned": 0, "changed": 0, "unparsed": 0}
 
 
 def read_record(record: Path, state: dict, checkout: str | None, forced: bool, skips: list,
@@ -960,9 +983,9 @@ def report(records: list[dict], skips: list[str]) -> None:
                      t["promotions"], money(t["usd"] if t["priced"] else None), mean])
     print(table(["band", "pkgs", "priced", "fixes/pkg", "promos", "usd", "usd/pkg"], rows))
 
-    # A one-advocate ("adversary") entry: did the answer keep the project
-    # lead's `Prior:` whole, change it in part, or did the advocate overturn
-    # it. Design §6.1 puts the adversary on probation for ten of these.
+    # An adversary entry: did the answer keep the project lead's `Prior:`
+    # whole, or change it. An old entry splits a change into in part and
+    # overturned. A three-line entry counts it as changed.
     print("\nAdversary councils (one advocate against the project lead's Prior)\n")
     adversary = blank_adversary()
     for r in records:
@@ -972,6 +995,7 @@ def report(records: list[dict], skips: list[str]) -> None:
         ["kept whole", adversary["whole"]],
         ["changed in part", adversary["part"]],
         ["overturned", adversary["overturned"]],
+        ["changed (three-line entry)", adversary["changed"]],
         ["unparsed", adversary["unparsed"]],
         ["total", adversary["entries"]],
     ]

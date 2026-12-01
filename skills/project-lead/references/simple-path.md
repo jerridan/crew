@@ -285,7 +285,10 @@ paragraph and list item. Never hard wrap what you send to GitHub
 `Closes <owner>/<repo>#<n>` on a line of its own in the body. GitHub then
 closes the issue when the PR merges into the default branch.
 
-Run `crew-step.py hand-over` with `--body` and `--title`, or with `--local`
+Invoke the skill `crew:delivered-window` with the `Skill` tool, so its files
+resolve, and read its "The hand-over". Write `handover.md` first, and make
+every other record write of the hand-over before the call. Then run `crew-step.py
+hand-over` with `--body` and `--title`, or with `--local`
 for a branch that no PR carries (`crew-step.md` owns the command line and the
 steps). The PR opens ready for review. With the line `PR: draft` in
 `charter.md`, it opens as a draft, and the principal marks it ready. The call
@@ -323,13 +326,12 @@ closing report, and list in it every decision taken on a recommendation
 (`autonomy-contract.md`'s "The preference sweep"). The report also carries the
 plan review line, and the reviewer's refactor recommendations under the
 heading `Refactor recommendations`: `plan-review.md`'s "The hand-over" gives
-both. When the call wrote a `FAIL orch` line, write the `decisions.md` note
-from it. Send the report to the principal the way the goal arrived
+both. When the call wrote a `FAIL orch` line, name it in the report: write nothing
+to the record after the call. Send the report to the principal the way the goal arrived
 (`autonomy-contract.md`). A pane is not a report when nobody is watching it.
 
-**The report ends the work. No review follows it.** Invoke the skill
-`crew:delivered-window` with the `Skill` tool, so its files resolve, then read
-its "The hand-over".
+**The report ends the work. No review follows it.** End your turn as
+`crew:delivered-window`'s "The hand-over" says.
 
 ## The delivered window
 

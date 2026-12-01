@@ -157,9 +157,9 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Nineteen exist. The orchestrator
+**Each file holds optional `##` sections.** Eighteen exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
-model`. `scripts/spend.py` reads `Codex price`. You act on the other thirteen:
+model`. `scripts/spend.py` reads `Codex price`. You act on the other twelve:
 
 | Section | What you do with it |
 |---|---|

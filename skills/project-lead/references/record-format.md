@@ -1312,7 +1312,7 @@ Every name this file defines, with what consumes it.
 - `run_state` values `active`, `blocked`, `delivered`, `interrupted`, `complete` — consumer: this file's `run_state` transitions table; both crew hooks; stage 5, stage 6
 - `run.session_ids` — consumer: stage 5 (resume, matches this run's project lead sessions)
 - `run.repo` — consumer: stage 5 (every worktree command of the run)
-- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (the one-round rule)
+- `run.review_rounds` — consumer: `crew-record.py`'s `arm_review` (it names the next round, `review_rounds` plus 1, on a review run)
 - `run.review_pending` — consumer: stage 5 (resume in `delivered`, which owes a review on `head` when it is set)
 - `run.review_session_ids` — consumer: `scripts/spend.py` (pricing); never the hooks
 - `run.principal` — consumer: `autonomy-contract.md` (The principal); stage 5 (resume, which reads it instead of a message it no longer has)
@@ -1353,7 +1353,7 @@ Every name this file defines, with what consumes it.
 - `reviews/<deliverable-id>-split-critic-r<n>.md` — consumer: stage 3 (`split-critic` output, one file per re-plan of this deliverable); stage 6 (re-plan, design §10)
 - `reviews/skeptical-r<n>.md` — writer: the skeptical review's own headless session, or the project lead when the fallback supplies it. Consumer: a review run's adjudication; `scripts/crew-stats.py` (the review kind, its catch rate and the goal-check counts of older records)
 - `reviews/skeptical-r<n>-instructions.md` — writer: `scripts/review-run.py`, before it launches that review, or with `--replacement` before the project lead runs a replacement. Consumer: `--append-system-prompt-file` on the review's own command; a human asking what the reviewer was told
-- `reviews/skeptical-r<n>-resume.md` — writer: `scripts/review-run.py`, before it resumes the reviewer of round `<n-1>` Consumer: the resumed runner, on stdin
+- `reviews/skeptical-r<n>-resume.md` — writer: `scripts/review-run.py`, before it resumes the reviewer of round `<n-1>`. Consumer: the resumed runner, on stdin
 - `reviews/skeptical-r<n>-result.json` — writer: the shell redirect on the review's own command. Consumer: the four checks of `scripts/review-run.py`, live and on a resume
 - `reviews/skeptical-r<n>-run.sh` — writer: `scripts/review-run.py`, before it runs the default command. Consumer: the same script, which runs it with `bash`
 - `reviews/skeptical-r<n>-result.stderr` — writer: the same shell line's `2>` redirect, on the default runner's own command, or the run script's `tee` on a replacement's (`substitution.md`). Consumer: a human or the project lead reading why a check failed; the project lead, which reads a replacement's session id from it

@@ -181,7 +181,13 @@ crew-step.py hand-over <record-dir> <deliverable-id> --body <file> --title <t>
 crew-step.py hand-over <record-dir> <deliverable-id> --local
 ```
 
-Run it once, after you wrote the body file. `--body` and `--title` open a
+Run it once, after you wrote the body file and `handover.md` (`record-format.md`
+owns the file). Make every other record write of the hand-over before this
+call, and write nothing to the record after it: its last step starts the
+watcher. The PR URL is not in `handover.md`: a window session reads it from
+`state.json`. Without `handover.md`, the call prints `FAIL handover: ...`,
+pushes nothing, opens no PR and starts no watcher. `--local` needs no file.
+`--body` and `--title` open a
 PR that is ready for review. The charter line `PR: draft` opens it as a draft
 instead. `--local` ends the run with no push and no PR. The script never
 writes, edits or reads the body for its content.
@@ -195,8 +201,8 @@ It runs these steps in order and stops at the first `FAIL`, except `orch`,
 | `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch>`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |
 | `deliver` | `crew-record.py deliver <id> draft-pr-opened --pr-url <url>`, or `work-complete` with `--local`. The state name `draft-pr-opened` stays for a PR that opened ready (`record-format.md`). The call arms no review. |
 | `orch` | Runs when `run.orchestrator` is set and a PR opened: `crew-orch.py --orch <name> item <item> pr <url>`, then `stage <item> pr`. A failed call prints `FAIL orch: <its error>` and the sequence goes on. |
-| `watch` | Runs when a PR opened: `window-watch.py start <record-dir>`. The watcher polls and queues every event, and starts a window session for each burst. A live watcher makes the line `ok watch: already running`. A failure prints `FAIL watch: <its error>` and the sequence goes on. Skipped with `--local`, and with no PR. |
-| `spend`, `listeners`, `worktree-remove`, `restore` | The `cleanup` steps below. |
+| `watch` | The last step, after the `cleanup` steps. It runs when a PR opened: `window-watch.py start <record-dir>`. The watcher polls and queues every event, and starts a window session for each burst. A live watcher makes the line `ok watch: already running`. A failure prints `FAIL watch: <its error>` and the sequence goes on. Skipped with `--local`, and with no PR. |
+| `spend`, `listeners`, `worktree-remove`, `restore` | The `cleanup` steps below. They run before `watch`. |
 
 **A failed push or PR.** The script reads `escalations` for the entry with
 trigger text `launch check 3 (trigger 6): no remote`. It prints `FAIL push:

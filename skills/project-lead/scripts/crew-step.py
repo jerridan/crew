@@ -782,6 +782,12 @@ def cmd_hand_over(argv):
     out = Out()
     url = dl.get("pr_url")
 
+    # A window session reads handover.md from its first prompt, so the project
+    # lead writes it before this call. Without it, nothing is pushed or opened.
+    if not local and not os.path.isfile(os.path.join(rec, "handover.md")):
+        out.fail("handover", "handover.md is missing in %s: write it, then run hand-over again" % rec)
+        return out.finish()
+
     if dl.get("state") in ("draft-pr-opened", "work-complete"):
         out.ok("push", "already done")
         out.ok("pr", "already done")
@@ -841,6 +847,10 @@ def cmd_hand_over(argv):
     else:
         out.ok("orch", "skipped, no PR")
 
+    cleanup(out, rec, did)
+
+    # The watcher starts last. Every record write of the hand-over is done by
+    # now, so a window session that a first event starts finds a finished record.
     if local:
         out.ok("watch", "skipped, --local")
     elif not url:
@@ -853,8 +863,6 @@ def cmd_hand_over(argv):
             out.ok("watch", "already running")
         else:
             out.ok("watch", "started")
-
-    cleanup(out, rec, did)
     return out.finish()
 
 

@@ -505,17 +505,17 @@ check("R6 territory branches keep crew's names whatever --branch says",
 d, repo, _ = make_repo("b7")
 base = g(repo, "rev-parse", "HEAD")
 g(repo, "switch", "-q", "-c", DEL_BRANCH)
-promoted = commit(repo, "src/light.py", "light\n", "light path work")
+dhead = commit(repo, "src/work.py", "work\n", "deliverable work")
 rec = make_record(d, repo, checkout=repo, packages=PKGS, deliverables=[
     {"id": "deliverable-1", "branch": DEL_BRANCH, "base": base, "state": "pending",
      "pr_url": None, "checkout_branch": "main", "checkout_restored": None}])
 rc, out, _ = step("branch", rec, "deliverable-1", *TERR)
-check("PR2 promotion: exit 0 and the deliverable branch is already done",
+check("PR2 rerun with territories: exit 0 and the deliverable branch is already done",
       rc == 0 and has(out, "ok switch: already done"))
-check("PR2 promotion: territories start at the promoted head",
-      g(os.path.join(rec, "worktrees", "alpha"), "rev-parse", "HEAD") == promoted)
+check("PR2 rerun with territories: territories start at the deliverable head",
+      g(os.path.join(rec, "worktrees", "alpha"), "rev-parse", "HEAD") == dhead)
 dl = deliverable(rec)
-check("PR2 promotion keeps base and one entry, and the checkout stays on its branch",
+check("PR2 rerun with territories keeps base and one entry, and the checkout stays on its branch",
       dl is not None and dl.get("base") == base and len(state(rec)["deliverables"]) == 1
       and g(repo, "branch", "--show-current") == DEL_BRANCH)
 

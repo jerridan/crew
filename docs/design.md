@@ -10664,6 +10664,59 @@ Deliberately different:
     - **To do.** Copy the figures of the A/B from the record on the second
       machine into this finding.
 
+171. **Cost by role, a session priced once, and the path, the Codex cost and
+    the results in the record — 2026-12-01, jerridan/crew#216.**
+    The records could not say where the cost went. An audit of 148 records
+    needed scripts of its own over the transcripts.
+    - **Cost by role.** `spend.py` gives each transcript one role: project
+      lead, IC, other subagent, reviewer, window session or waiter. A
+      subagent's role comes from the `.meta.json` beside its transcript, and
+      a split-pane teammate's from its `agentName`. A lookup that an
+      in-process IC starts names no parent, so it counts as another subagent.
+      The waiter is a role of its own, so the saving of a park stays visible.
+      The first read over this machine's records put the project lead's seat
+      at 74.9% of the cost of the 35 runs with a role split.
+    - **The window sessions were not priced.** `spend.py` read no id from
+      `run.window`, so no window session was in the cost of its run. Now
+      `spend.py` prices each one, and a run with a window costs more than its
+      stored figure said.
+    - **One session, one price.** Several records can name one session. Each
+      record took the whole session, so the totals counted it several times.
+      Now `crew-stats.py` prices a shared session one time and gives each
+      record that names it an equal share. When the transcript is gone, the
+      stored `by_session` figure stands in. Old records have none. When the
+      records that share a session name the same sessions, their stored
+      figures price the same sessions, so the largest counts one time.
+      Otherwise they go out of every total, and an `unmeasured` line names
+      them with their figures. A total never counts a session two times.
+      A root session is priced live only when its own transcript exists, and
+      a complete stored figure is never dropped for a partial live one.
+    - **The path.** `crew-record.py init --path` writes `run.path`, `change`
+      or `investigation`. Old records have none, and the report counts them.
+    - **Codex.** `spend.py` prices the plan review's Codex tokens and the
+      tokens of a replacement that names Codex at the `Codex price` section of
+      the machine file. The price is one number per million tokens, because
+      the record holds one total from `tokens used`. The repo file does not
+      set it: the price belongs to the account, and `crew-stats.py` prices
+      old records of many repos with no checkout to read. With no price, the
+      report gives the tokens and says the cost is not measured.
+    - **Results.** At the close, `spend.py --results` reads two counts per PR
+      from GitHub: the review comments by a person, and the commits pushed
+      after the PR went ready. A live read of PRs 196 and 199 of this repo
+      showed what each API gives. The timeline gives `head_ref_force_pushed`
+      events, with a time but no plain push. The repo activity API
+      (`repos/<o>/<r>/activity?ref=<branch>`) gives each `push` and
+      `force_push` with its time and its `before` and `after` shas. So the
+      head at ready time is the last `after` at or before the ready time, and
+      the PR commits in the compare from that head to the PR head are the
+      commits pushed after ready. On PR 196 that gave 9, the same as the
+      committer dates. On PR 199 a force push after ready rewrote every
+      commit, so all 18 count. When the activity API gives no push, the
+      committer dates count, and `commits_after_ready_method` says so. A
+      count from committer dates is an estimate.
+    - **To do.** Price a run whose role split and results the close wrote,
+      and read the share of each role over runs of both paths.
+
 172. **`crew:researcher` is removed — 2026-12-01, jerridan/crew#209.**
     No run ever dispatched `crew:researcher`. The investigation path was its
     only caller, and each of the three investigation runs on record used

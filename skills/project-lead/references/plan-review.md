@@ -5,6 +5,8 @@ outside the run reads every implementation plan of the run together, with the
 charter, the spec and the split, before any code exists. You label and route
 each finding, then give the start word.
 
+Default plan reviewer: codex gpt-6.1-terra medium
+
 The reviewer is the Codex CLI. Its instructions are `plan-reviewer.md`.
 `scripts/plan-review.py` injects that file whole into the runner's stdin. You
 do not follow it.

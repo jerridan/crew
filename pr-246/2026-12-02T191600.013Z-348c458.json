@@ -1,0 +1,2087 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 246,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Report a stale usage figure as unknown and state its age",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/246"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "4f0d96400cce37100076f8b82cd84dc5e9c80fd4",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-246/2026-12-02T165007.331Z-4f0d964.json",
+      "open": [
+        "25eed59f80a310d3",
+        "6535ac91b8e13dfa",
+        "ae997a1a19230145",
+        "b8f95d29133c6b33"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "b6d997206502d73fa46ffbbb1cbf26b7a59a0161",
+    "head": "348c4584fa9efd88e98a6e8640c2d7a80dc6e16e",
+    "started_at": "2026-12-02T19:16:00.013Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Report a stale usage figure as unknown and state its age\n\n## Summary\n\n`crew-usage.py show` printed an old figure as if it was current, and printed 0% for a window that had reset. Now `show` and `check` state the age of each figure, and a window that reset with no reading after it is \"unknown\", not a level.\n\nCloses #241\n\n**Ticket:** [#241](https://github.com/jerridan/crew/issues/241)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Cause\n\nObservation 1 (15% shown, status line 35%, about 21:00Z on 2026-12-01): the stored figure came from one wrapper session at 20:24Z. The session that ran `show` was not started by `launcher.py`, so it had no wrapper. `show` never takes a fresh reading and printed no age. Only `check`, `watch` and `wait` take one, and nobody ran them: `refresh_attempt_at` in `usage.json` was 17:12Z.\n\nObservation 2 (0% with a past reset time, 03:00Z to 06:00Z on 2026-12-02): `show` replaced the figure of a window whose `resets_at` had passed with 0, and `level_of` returned `normal` for it. Nothing wrote a new five-hour figure: at 16:25Z the file still held 15% from 20:24Z the day before, and the `sessions` entries of the three live implementers held the seven-day figure only. One fresh reading at 16:32Z (the only `claude` start I ran) gave 13% with the next reset at 21:00Z, so a fresh reading would have fixed the figure. No command ran it.\n\nThe reason that idle sessions send no five-hour figure after a reset is not found. No probe read the raw status line input.\n\n### Authority\n\n`skills/orchestrator/references/usage.md` owns the figures, the levels and the slow-down. `docs/design.md` §15 finding 183.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-usage.py`: `level_of` returns `unknown` for a window that reset. `check` prints `unknown last_five_hour=... window_reset=...` with exit 30, and `age=` on every line. `show` prints `used_pct` null, `known` false, `last_pct`, `sampled_at` and `age` for a window that reset, and `show --fresh` takes a fresh reading first. New fields `five_hour_at` and `seven_day_at` hold the time of the last reading of each window. A start that gives no figures no longer sets `plan_limits: false` when the file holds a five-hour window that has reset. `watch --until stopped` prints one line when the level goes unknown and goes on.\n- `skills/orchestrator/scripts/test-crew-usage.py`: tests for the cases above (new R9 group), and the old R3, R5, R6 and R7 checks changed to the new output.\n- `skills/orchestrator/scripts/crew-orch.py`: `poll_usage` holds the mode at `slowed` for an `unknown` level, and the wake line says `level=unknown`.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: the stub answers `unknown` with exit 30, and a new step R5 (c2) tests the hold and the return to normal.\n- `skills/orchestrator/references/usage.md`: the new fields, the `unknown` level, the `show` output, how a session with no wrapper gets a figure, and the slow-down rule at `unknown`.\n- `skills/project-lead/references/autonomy-contract.md`: one sentence that points to `usage.md` for exit 30.\n- `docs/design.md`: finding 183.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.156.\n\n### Choice and changed exit codes\n\nUnknown means `slowed`. A wrong `normal` is the failure that goes past the limit, and a stop with no figure halts a run that has room. A launched implementer sends a figure at its first response, so one slot ends the unknown level.\n\n`check` exit 30 is new. A stored window that has reset used to give `normal` (exit 0) and now gives `unknown` (exit 30). The other `check` exits did not change. `show` exits did not change, but `show --json` has `used_pct` null for a window that reset, where it had 0. The board treats null as no meter. Plain `show` lines now end with `sampled ..., age ...`.\n\n### How this was verified\n\n`test-crew-usage.py`: 120 of 120 checks passed. `test-crew-orch.sh`: all checks passed. `test-launcher.sh` was not run: the launcher is not touched.\n\n### Known gaps\n\nNo crew run has used the change. The cause of the missing five-hour figure in idle sessions is not found.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZfPYkySMtrmMjxitEt\n\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/usage.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-usage.py",
+        "hunks": 10
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-usage.py",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes logic for usage-level computation, a new exit code, the orchestrator's slow-down behavior, refresh semantics and the show/check output formats that the board and other tools consume.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-usage.py: level_of, do_refresh, apply_sample (*_at), cmd_show/window_json, cmd_check, cmd_watch",
+        "skills/orchestrator/scripts/crew-orch.py: poll_usage mapping unknown -> slowed (mode vs level, wake lines)",
+        "skills/orchestrator/scripts/crew-usage.py: cmd_show use of NO_FIGURE_HELP defined after the function, and five_reset/full variables after the refactor",
+        "skills/orchestrator/scripts/crew-usage.py: watch reset/unknown line logic and until-stopped path",
+        "skills/orchestrator/references/usage.md: board consumers of show --json now seeing null used_pct"
+      ],
+      "file_notes": [
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new design entry 183 for issue 241"
+        },
+        {
+          "file": "skills/orchestrator/references/usage.md",
+          "note": "documents unknown level, exit 30, show JSON fields, refresh table change"
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "poll_usage maps unknown to slowed mode while the wake line keeps the word unknown"
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-usage.py",
+          "note": "core logic: unknown level, exit 30, per-window *_at times, age output, show --fresh, refresh keeps reset windows"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "stub exit 30 and a new R5 test for unknown"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-usage.py",
+          "note": "updated expectations and new R9 tests"
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "project lead treats exit 30 like slowed"
+        }
+      ],
+      "summary": "Fixes stale usage figures after a window reset. A reset window with no later reading is now `unknown`, not 0% or normal. The change adds exit 30, per-window sample times and ages, `show --fresh`, and refresh no longer sets `plan_limits: false` when a stored window exists. The orchestrator treats unknown as slowed (mode slowed, slots.max 1), and the project lead continues as at slowed. Tests and docs are updated."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes logic for usage-level computation, a new exit code, the orchestrator's slow-down behavior, refresh semantics and the show/check output formats that the board and other tools consume.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/test-crew-usage.py",
+            "start_line": 841,
+            "end_line": 844,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new R9 tests sit under the R8 wait section header, before t_r8_wait, rather than under their own R9 header after it.",
+            "evidence": "def t_r9_stale():",
+            "suggested_fix": "Move t_r9_stale and t_r9_watch_reset after t_r8_wait, under a new `# ---- R9 stale` header.",
+            "explanation": "Elsewhere in the file, each test group sits under its own `# ---- Rn` header, so placing R9 under the R8 header breaks that layout.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5950,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10272,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010372,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 539,
+              "cacheReadInputTokens": 20074,
+              "cacheCreationInputTokens": 20419,
+              "webSearchRequests": 0,
+              "costUSD": 0.17816280000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 98,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.17920000000000003
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-usage.py",
+            "start_line": 671,
+            "end_line": 681,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "For an `unknown` level, `check` prints the age and sample time of `updated_at`, not of the five-hour figure it shows as `last_five_hour=`. A fresh reading that brings only a seven-day figure moves `updated_at`, so the line can show a stale five-hour figure with an age near 0s.",
+            "evidence": "parts.append(sampled_text(d))\n    ts = newest_ts(d)\n    if ts is not None:\n        parts.append(\"age=%s\" % age_text(now() - ts))",
+            "suggested_fix": "When lv is unknown, take the sample time and age from d.get(\"five_hour_at\") (or from updated_at if that field is missing).",
+            "explanation": "apply_sample with fresh=True sets moved=True and moves updated_at even when the five-hour window is not replaced. The age then describes a different reading than the last_five_hour figure on the same line.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-usage.py",
+            "start_line": 435,
+            "end_line": 441,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "`ensure_fresh`, and with it `check`, `watch` and `show --fresh`, takes no fresh reading for a five-hour window that has reset if `updated_at` is under AGE old. The level stays `unknown`, which means slowed, for up to 5 minutes even though one reading would end it.",
+            "evidence": "d = load()\n    if is_stale(d, now()) and claim_refresh():",
+            "suggested_fix": "Treat a stored five-hour window whose resets_at <= now as stale in is_stale/claim_refresh.",
+            "explanation": "is_stale looks only at the newest timestamp, so a reading taken just before the reset blocks the refresh that the new unknown state needs.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 38537,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10266,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010366000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 3848,
+              "cacheReadInputTokens": 123933,
+              "cacheCreationInputTokens": 37236,
+              "webSearchRequests": 0,
+              "costUSD": 0.3996746,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 2541,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.40071120000000005
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/references/usage.md",
+            "start_line": 205,
+            "end_line": 207,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The watch section still says a reset after a normal window costs no turn, but a reset with no new reading now goes to `unknown`, which counts as slowed and prints a wake line.",
+            "evidence": "After a window that stayed `normal`, a reset costs no turn.",
+            "suggested_fix": "Say that a reset costs no turn only when the new level is `normal`, and that a reset into `unknown` wakes the orchestrator with `level=unknown`.",
+            "explanation": "After this change, a reset with no reading after it gives level `unknown`, and `wait` and `watch` now print a line for it. The text wrongly says a reset after a `normal` window stays silent.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8828,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10274,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010374000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 823,
+              "cacheReadInputTokens": 61762,
+              "cacheCreationInputTokens": 22201,
+              "webSearchRequests": 0,
+              "costUSD": 0.20645239999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 121,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2074898
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-usage.py",
+            "start_line": 613,
+            "end_line": 614,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "`show --fresh` goes through `ensure_fresh`, which only starts claude when the file is older than 5 minutes and no attempt began in the last 5 minutes, so it does not always take a fresh reading.",
+            "evidence": "d = ensure_fresh() if a.fresh else load()",
+            "suggested_fix": "For --fresh, call run_refresh() directly, or bypass the age and attempt guards, then load the file.",
+            "explanation": "The docs say `show --fresh` takes a fresh reading first. If a reading is under 5 minutes old, or an attempt just failed, the command takes none. It can then print `unknown` for a window that reset moments after the last reading.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 20855,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 28653,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0028753000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 2473,
+              "cacheReadInputTokens": 216006,
+              "cacheCreationInputTokens": 48238,
+              "webSearchRequests": 0,
+              "costUSD": 0.23930659999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 950,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2421819
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3044,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10260,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.001036,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 211,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 17197,
+              "webSearchRequests": 0,
+              "costUSD": 0.1424158,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 21,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.14345180000000002
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/test-crew-usage.py",
+            "start_line": 874,
+            "end_line": 875,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The seven-day window reset case is tested only through show --json. The level and exit code that `check` gives for it are not tested.",
+            "evidence": "check(\"R9 a seven-day window that reset is unknown too, and the five-hour figure stays a level\",",
+            "suggested_fix": "Add a `check` assertion for a reset seven-day window with a known five-hour figure. Assert the unknown level and exit 30, or the intended level.",
+            "explanation": "The diff changes level_of for both windows, but only the five-hour window is tested for `check` exit 30 and for the watch lines. A break in the seven-day unknown level on `check` would go unseen.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/scripts/test-crew-usage.py",
+            "start_line": 854,
+            "end_line": 856,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "One check holds several substring assertions on the plain show text, so a failure does not say which one broke.",
+            "evidence": "\"five_hour: unknown\" in out and \"age 22h\" in out and \"0% used\" not in out",
+            "explanation": "It mixes the unknown label, the age, the absence of 0% and the help text in one check. It also matches substrings of free-form output.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8607,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10270,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.001037,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 892,
+              "cacheReadInputTokens": 24104,
+              "cacheCreationInputTokens": 18471,
+              "webSearchRequests": 0,
+              "costUSD": 0.0852224,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 196,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0862594
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-usage.py",
+          "start_line": 841,
+          "end_line": 844,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new R9 tests sit under the R8 wait section header, before t_r8_wait, rather than under their own R9 header after it.",
+          "evidence": "def t_r9_stale():",
+          "suggested_fix": "Move t_r9_stale and t_r9_watch_reset after t_r8_wait, under a new `# ---- R9 stale` header.",
+          "explanation": "Elsewhere in the file, each test group sits under its own `# ---- Rn` header, so placing R9 under the R8 header breaks that layout.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# ---------------------------------------------------------------- R8 wait",
+            "def t_r9_stale():"
+          ],
+          "rationale": "The R8 wait header sits directly above t_r9_stale and t_r9_watch_reset, and t_r8_wait comes after them. The layout claim is true, but it only affects how the file reads.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# ---------------------------------------------------------------- R8 wait",
+            "def t_r9_stale():"
+          ],
+          "rationale": "The R8 wait header sits directly above t_r9_stale and t_r9_watch_reset, and t_r8_wait comes after them. The layout claim is true, but it only affects how the file reads.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/references/usage.md",
+          "start_line": 205,
+          "end_line": 207,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The watch section still says a reset after a normal window costs no turn, but a reset with no new reading now goes to `unknown`, which counts as slowed and prints a wake line.",
+          "evidence": "After a window that stayed `normal`, a reset costs no turn.",
+          "suggested_fix": "Say that a reset costs no turn only when the new level is `normal`, and that a reset into `unknown` wakes the orchestrator with `level=unknown`.",
+          "explanation": "After this change, a reset with no reading after it gives level `unknown`, and `wait` and `watch` now print a line for it. The text wrongly says a reset after a `normal` window stays silent.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "After a window that stayed `normal`, a reset costs no turn.",
+            "mode = \"slowed\" if level == \"unknown\" else level",
+            "if mode != \"normal\" and (prev == \"normal\" or mode == \"stopped\"):"
+          ],
+          "rationale": "In poll_usage, an `unknown` level maps to `slowed`, and from `normal` that gives a wake line. So a reset with no new reading after a normal window does wake the orchestrator, and the watch paragraph no longer says so. A fresh reading usually gives a new level first, so this is rare.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "After a window that stayed `normal`, a reset costs no turn.",
+            "mode = \"slowed\" if level == \"unknown\" else level",
+            "if mode != \"normal\" and (prev == \"normal\" or mode == \"stopped\"):\n        return [f\"wake usage -: level={level} was={prev} {tail}\".rstrip()]",
+            "- At `unknown`: treat it as `slowed`. `wait` sets the mode to `slowed` and\n  `slots.max` to 1, and its wake line says `level=unknown`."
+          ],
+          "rationale": "After this change, `poll_usage` maps `unknown` to `slowed`. A move from `normal` to `unknown` after a reset therefore returns a `wake usage -: level=unknown` line, so the watch section is now wrong when it says a reset after a `normal` window costs no turn. The PR's code change made this sentence stale. The slow-down rule section of the same file does describe the `unknown` wake, and it happens only when the fresh reading fails or the last attempt was less than 5 minutes ago, so this is a doc inconsistency on an unusual path.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "After a window that stayed `normal`, a reset costs no turn.",
+            "mode = \"slowed\" if level == \"unknown\" else level",
+            "if mode != \"normal\" and (prev == \"normal\" or mode == \"stopped\"):\n        return [f\"wake usage -: level={level} was={prev} {tail}\".rstrip()]",
+            "- At `unknown`: treat it as `slowed`. `wait` sets the mode to `slowed` and\n  `slots.max` to 1, and its wake line says `level=unknown`."
+          ],
+          "rationale": "After this change, `poll_usage` maps `unknown` to `slowed`. A move from `normal` to `unknown` after a reset therefore returns a `wake usage -: level=unknown` line, so the watch section is now wrong when it says a reset after a `normal` window costs no turn. The PR's code change made this sentence stale. The slow-down rule section of the same file does describe the `unknown` wake, and it happens only when the fresh reading fails or the last attempt was less than 5 minutes ago, so this is a doc inconsistency on an unusual path.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-usage.py",
+          "start_line": 874,
+          "end_line": 875,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The seven-day window reset case is tested only through show --json. The level and exit code that `check` gives for it are not tested.",
+          "evidence": "check(\"R9 a seven-day window that reset is unknown too, and the five-hour figure stays a level\",",
+          "suggested_fix": "Add a `check` assertion for a reset seven-day window with a known five-hour figure. Assert the unknown level and exit 30, or the intended level.",
+          "explanation": "The diff changes level_of for both windows, but only the five-hour window is tested for `check` exit 30 and for the watch lines. A break in the seven-day unknown level on `check` would go unseen.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check(\"R9 a seven-day window that reset is unknown too, and the five-hour figure stays a level\",\n          j[\"seven_day\"][\"used_pct\"] is None and j[\"five_hour\"][\"used_pct\"] == 15)"
+          ],
+          "rationale": "The seven-day reset test only inspects `show --json`. No `check` exit or level assertion covers a reset seven-day window. This is a real but minor coverage gap.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "five = d.get(\"five_hour\") if d else None",
+            "if five[\"resets_at\"] <= at:",
+            "check(\"R9 a seven-day window that reset is unknown too, and the five-hour figure stays a level\","
+          ],
+          "rationale": "The finding rests on `level_of` changing for both windows, but `level_of` reads only `five_hour`. A seven-day reset never makes the `check` level unknown and never gives exit 30. It is true that no `check` assertion covers this case, but no seven-day code path runs on `check` for such a test to guard. The suggested fix asks the test to expect unknown and exit 30, and the code does not do that.",
+          "score": 15,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "five = d.get(\"five_hour\") if d else None",
+            "if five[\"resets_at\"] <= at:",
+            "check(\"R9 a seven-day window that reset is unknown too, and the five-hour figure stays a level\","
+          ],
+          "rationale": "The finding rests on `level_of` changing for both windows, but `level_of` reads only `five_hour`. A seven-day reset never makes the `check` level unknown and never gives exit 30. It is true that no `check` assertion covers this case, but no seven-day code path runs on `check` for such a test to guard. The suggested fix asks the test to expect unknown and exit 30, and the code does not do that.",
+          "score": 15,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-usage.py",
+          "start_line": 854,
+          "end_line": 856,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "One check holds several substring assertions on the plain show text, so a failure does not say which one broke.",
+          "evidence": "\"five_hour: unknown\" in out and \"age 22h\" in out and \"0% used\" not in out",
+          "explanation": "It mixes the unknown label, the age, the absence of 0% and the help text in one check. It also matches substrings of free-form output.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"five_hour: unknown\" in out and \"age 22h\" in out and \"0% used\" not in out"
+          ],
+          "rationale": "The check does combine five substring assertions with no message about which failed. This is a minor test-style point, and the repo's check() style does this everywhere.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"five_hour: unknown\" in out and \"age 22h\" in out and \"0% used\" not in out",
+            "and \"no level\" in out and \"settings\" in out)",
+            "len(lines) == 1 and \"reset\" in lines[0].lower() and \"level=normal\" in lines[0])"
+          ],
+          "rationale": "The new R9 check does join five substring tests into one boolean, so a failure does not say which one broke. But the whole test file is written this way, and the check still catches regressions, so this is a style point about diagnostics that is not worth posting.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"five_hour: unknown\" in out and \"age 22h\" in out and \"0% used\" not in out",
+            "and \"no level\" in out and \"settings\" in out)",
+            "len(lines) == 1 and \"reset\" in lines[0].lower() and \"level=normal\" in lines[0])"
+          ],
+          "rationale": "The new R9 check does join five substring tests into one boolean, so a failure does not say which one broke. But the whole test file is written this way, and the check still catches regressions, so this is a style point about diagnostics that is not worth posting.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-usage.py",
+          "start_line": 613,
+          "end_line": 614,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "`show --fresh` goes through `ensure_fresh`, which only starts claude when the file is older than 5 minutes and no attempt began in the last 5 minutes, so it does not always take a fresh reading.",
+          "evidence": "d = ensure_fresh() if a.fresh else load()",
+          "suggested_fix": "For --fresh, call run_refresh() directly, or bypass the age and attempt guards, then load the file.",
+          "explanation": "The docs say `show --fresh` takes a fresh reading first. If a reading is under 5 minutes old, or an attempt just failed, the command takes none. It can then print `unknown` for a window that reset moments after the last reading.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "d = ensure_fresh() if a.fresh else load()",
+            "if is_stale(d, now()) and claim_refresh():",
+            "--fresh takes a"
+          ],
+          "rationale": "`show --fresh` uses `ensure_fresh`, which skips the refresh when the reading is under the age limit or an attempt just ran. The code docstring says \"when the file is stale\", so this is partly intended. Only the usage.md wording is looser. The edge case is a narrow window.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "d = ensure_fresh() if a.fresh else load()",
+            "if is_stale(d, now()) and claim_refresh():",
+            "if t is not None and at - t < AGE:",
+            "fresh reading first when the file is stale"
+          ],
+          "rationale": "It is true that `show --fresh` goes through `ensure_fresh`, so it reads only when the file is stale and no attempt began in the last 5 minutes. But this is the intended behaviour: the script's own usage text says `--fresh` takes a reading \"when the file is stale\". The edge case (a window that resets within 5 minutes of a reading) is minor, and the user sees it at once.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "d = ensure_fresh() if a.fresh else load()",
+            "if is_stale(d, now()) and claim_refresh():",
+            "if t is not None and at - t < AGE:",
+            "fresh reading first when the file is stale"
+          ],
+          "rationale": "It is true that `show --fresh` goes through `ensure_fresh`, so it reads only when the file is stale and no attempt began in the last 5 minutes. But this is the intended behaviour: the script's own usage text says `--fresh` takes a reading \"when the file is stale\". The edge case (a window that resets within 5 minutes of a reading) is minor, and the user sees it at once.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-usage.py",
+          "start_line": 671,
+          "end_line": 681,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "For an `unknown` level, `check` prints the age and sample time of `updated_at`, not of the five-hour figure it shows as `last_five_hour=`. A fresh reading that brings only a seven-day figure moves `updated_at`, so the line can show a stale five-hour figure with an age near 0s.",
+          "evidence": "parts.append(sampled_text(d))\n    ts = newest_ts(d)\n    if ts is not None:\n        parts.append(\"age=%s\" % age_text(now() - ts))",
+          "suggested_fix": "When lv is unknown, take the sample time and age from d.get(\"five_hour_at\") (or from updated_at if that field is missing).",
+          "explanation": "apply_sample with fresh=True sets moved=True and moves updated_at even when the five-hour window is not replaced. The age then describes a different reading than the last_five_hour figure on the same line.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "moved = fresh",
+            "d[key + \"_at\"] = ts  # when this window's figure last came from a reading",
+            "    ts = newest_ts(d)\n    if ts is not None:\n        parts.append(\"age=%s\" % age_text(now() - ts))"
+          ],
+          "rationale": "A fresh sample sets moved=True, so updated_at moves even when only a seven-day figure arrives. The unknown line then shows age from updated_at beside a stale last_five_hour. The PR already stores five_hour_at, which would give the right time.",
+          "score": 82,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "moved = fresh",
+            "            d[key + \"_at\"] = ts  # when this window's figure last came from a reading",
+            "    if moved or \"updated_at\" not in d:\n        d[\"updated_at\"] = ts",
+            "            new = apply_sample(out, x, \"refresh\", ts, fresh=True)",
+            "            parts.append(\"last_five_hour=%s%%\" % five[\"used_pct\"])",
+            "    ts = newest_ts(d)\n    if ts is not None:\n        parts.append(\"age=%s\" % age_text(now() - ts))"
+          ],
+          "rationale": "The claim holds. A fresh refresh reading that carries only a seven-day figure still moves `updated_at`, because `moved = fresh`, while `five_hour_at` stays old. The new `check` line for an `unknown` level then shows `last_five_hour=` next to `sampled=` and `age=` values taken from `updated_at`, so a stale five-hour figure can show an age near 0s. The PR description says idle sessions sent only seven-day figures, so this path is realistic. The `window_reset=` field and the `unknown` level still warn the reader, so this is a suggestion, not a blocker.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "moved = fresh",
+            "            d[key + \"_at\"] = ts  # when this window's figure last came from a reading",
+            "    if moved or \"updated_at\" not in d:\n        d[\"updated_at\"] = ts",
+            "            new = apply_sample(out, x, \"refresh\", ts, fresh=True)",
+            "            parts.append(\"last_five_hour=%s%%\" % five[\"used_pct\"])",
+            "    ts = newest_ts(d)\n    if ts is not None:\n        parts.append(\"age=%s\" % age_text(now() - ts))"
+          ],
+          "rationale": "The claim holds. A fresh refresh reading that carries only a seven-day figure still moves `updated_at`, because `moved = fresh`, while `five_hour_at` stays old. The new `check` line for an `unknown` level then shows `last_five_hour=` next to `sampled=` and `age=` values taken from `updated_at`, so a stale five-hour figure can show an age near 0s. The PR description says idle sessions sent only seven-day figures, so this path is realistic. The `window_reset=` field and the `unknown` level still warn the reader, so this is a suggestion, not a blocker.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-usage.py",
+          "start_line": 435,
+          "end_line": 441,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "`ensure_fresh`, and with it `check`, `watch` and `show --fresh`, takes no fresh reading for a five-hour window that has reset if `updated_at` is under AGE old. The level stays `unknown`, which means slowed, for up to 5 minutes even though one reading would end it.",
+          "evidence": "d = load()\n    if is_stale(d, now()) and claim_refresh():",
+          "suggested_fix": "Treat a stored five-hour window whose resets_at <= now as stale in is_stale/claim_refresh.",
+          "explanation": "is_stale looks only at the newest timestamp, so a reading taken just before the reset blocks the refresh that the new unknown state needs.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "def is_stale(d, at):\n    ts = newest_ts(d)\n    return ts is None or at - ts > AGE",
+            "if is_stale(d, now()) and claim_refresh():"
+          ],
+          "rationale": "is_stale looks only at the newest timestamp, so a reading taken under 5 minutes before the reset blocks a refresh. The new unknown level then stays slowed for up to AGE. The window is narrow and the effect is a short, safe slowdown.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if is_stale(d, now()) and claim_refresh():",
+            "def is_stale(d, at):\n    ts = newest_ts(d)\n    return ts is None or at - ts > AGE",
+            "if five[\"resets_at\"] <= at:\n        # The window of the stored figure has reset and no reading came after\n        # it. The figure says nothing about the new window.\n        return \"unknown\"",
+            "AGE = 300  # seconds: a newest sample older than this gets a fresh reading"
+          ],
+          "rationale": "The claim holds. `is_stale` checks only `updated_at` against AGE (300s), and `level_of` now returns `unknown` once `resets_at <= at`. A reading taken just before the reset therefore blocks the refresh in `ensure_fresh`/`claim_refresh` for up to 5 minutes, and the crew stays slowed during that time. The `unknown` level is new in this change, so the gap is new too. It costs a short slow-down that ends by itself, so it is not a correctness break.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if is_stale(d, now()) and claim_refresh():",
+            "def is_stale(d, at):\n    ts = newest_ts(d)\n    return ts is None or at - ts > AGE",
+            "if five[\"resets_at\"] <= at:\n        # The window of the stored figure has reset and no reading came after\n        # it. The figure says nothing about the new window.\n        return \"unknown\"",
+            "AGE = 300  # seconds: a newest sample older than this gets a fresh reading"
+          ],
+          "rationale": "The claim holds. `is_stale` checks only `updated_at` against AGE (300s), and `level_of` now returns `unknown` once `resets_at <= at`. A reading taken just before the reset therefore blocks the refresh in `ensure_fresh`/`claim_refresh` for up to 5 minutes, and the crew stays slowed during that time. The `unknown` level is new in this change, so the gap is new too. It costs a short slow-down that ends by itself, so it is not a correctness break.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6157258528,
+      "review_url": "https://github.com/jerridan/crew/pull/246#pullrequestreview-6157258528",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 143708060354
+      },
+      "cleanup_comment_id": null,
+      "resolved": [
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-ulX3",
+          "fingerprint": "25eed59f80a310d3"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-ulYJ",
+          "fingerprint": "b8f95d29133c6b33"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-ulYP",
+          "fingerprint": "ae997a1a19230145"
+        }
+      ],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/orchestrator/scripts/crew-usage.py",
+        "start_line": 671,
+        "end_line": 681,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "For an `unknown` level, `check` prints the age and sample time of `updated_at`, not of the five-hour figure it shows as `last_five_hour=`. A fresh reading that brings only a seven-day figure moves `updated_at`, so the line can show a stale five-hour figure with an age near 0s.",
+        "evidence": "parts.append(sampled_text(d))\n    ts = newest_ts(d)\n    if ts is not None:\n        parts.append(\"age=%s\" % age_text(now() - ts))",
+        "suggested_fix": "When lv is unknown, take the sample time and age from d.get(\"five_hour_at\") (or from updated_at if that field is missing).",
+        "explanation": "apply_sample with fresh=True sets moved=True and moves updated_at even when the five-hour window is not replaced. The age then describes a different reading than the last_five_hour figure on the same line.",
+        "needs_context": false,
+        "fingerprint": "5952280a99b2b087",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "moved = fresh",
+            "            d[key + \"_at\"] = ts  # when this window's figure last came from a reading",
+            "    if moved or \"updated_at\" not in d:\n        d[\"updated_at\"] = ts",
+            "            new = apply_sample(out, x, \"refresh\", ts, fresh=True)",
+            "            parts.append(\"last_five_hour=%s%%\" % five[\"used_pct\"])",
+            "    ts = newest_ts(d)\n    if ts is not None:\n        parts.append(\"age=%s\" % age_text(now() - ts))"
+          ],
+          "rationale": "The claim holds. A fresh refresh reading that carries only a seven-day figure still moves `updated_at`, because `moved = fresh`, while `five_hour_at` stays old. The new `check` line for an `unknown` level then shows `last_five_hour=` next to `sampled=` and `age=` values taken from `updated_at`, so a stale five-hour figure can show an age near 0s. The PR description says idle sessions sent only seven-day figures, so this path is realistic. The `window_reset=` field and the `unknown` level still warn the reader, so this is a suggestion, not a blocker.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "if lv == \"unknown\": # Not `five_hour=`: that word names a current figure, and this is not one. parts.append(\"last_five_hour=%s%%\" % five[\"used_pct\"]) parts.append(\"window_reset=%s\" % time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(five[\"resets_at\"]))) else: parts.append(\"five_hour=%s%%\" % five[\"used_pct\"]) parts.append(sampled_text(d)) ts = newest_ts(d) if ts is not None: parts.append(\"age=%s\" % age_text(now() - ts))",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/references/usage.md",
+        "start_line": 205,
+        "end_line": 207,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The watch section still says a reset after a normal window costs no turn, but a reset with no new reading now goes to `unknown`, which counts as slowed and prints a wake line.",
+        "evidence": "After a window that stayed `normal`, a reset costs no turn.",
+        "suggested_fix": "Say that a reset costs no turn only when the new level is `normal`, and that a reset into `unknown` wakes the orchestrator with `level=unknown`.",
+        "explanation": "After this change, a reset with no reading after it gives level `unknown`, and `wait` and `watch` now print a line for it. The text wrongly says a reset after a `normal` window stays silent.",
+        "needs_context": true,
+        "fingerprint": "09b6c21bc728adff",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "After a window that stayed `normal`, a reset costs no turn.",
+            "mode = \"slowed\" if level == \"unknown\" else level",
+            "if mode != \"normal\" and (prev == \"normal\" or mode == \"stopped\"):\n        return [f\"wake usage -: level={level} was={prev} {tail}\".rstrip()]",
+            "- At `unknown`: treat it as `slowed`. `wait` sets the mode to `slowed` and\n  `slots.max` to 1, and its wake line says `level=unknown`."
+          ],
+          "rationale": "After this change, `poll_usage` maps `unknown` to `slowed`. A move from `normal` to `unknown` after a reset therefore returns a `wake usage -: level=unknown` line, so the watch section is now wrong when it says a reset after a `normal` window costs no turn. The PR's code change made this sentence stale. The slow-down rule section of the same file does describe the `unknown` wake, and it happens only when the fresh reading fails or the last attempt was less than 5 minutes ago, so this is a doc inconsistency on an unusual path.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "and `pace.slots.max` itself, and it wakes the orchestrator only for a rise to `slowed` or `stopped`, or for a reset after a level that was not `normal`. After a window that stayed `normal`, a reset costs no turn. Each wake line",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-usage.py",
+        "start_line": 435,
+        "end_line": 441,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "`ensure_fresh`, and with it `check`, `watch` and `show --fresh`, takes no fresh reading for a five-hour window that has reset if `updated_at` is under AGE old. The level stays `unknown`, which means slowed, for up to 5 minutes even though one reading would end it.",
+        "evidence": "d = load()\n    if is_stale(d, now()) and claim_refresh():",
+        "suggested_fix": "Treat a stored five-hour window whose resets_at <= now as stale in is_stale/claim_refresh.",
+        "explanation": "is_stale looks only at the newest timestamp, so a reading taken just before the reset blocks the refresh that the new unknown state needs.",
+        "needs_context": false,
+        "fingerprint": "10f8042f818fa426",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if is_stale(d, now()) and claim_refresh():",
+            "def is_stale(d, at):\n    ts = newest_ts(d)\n    return ts is None or at - ts > AGE",
+            "if five[\"resets_at\"] <= at:\n        # The window of the stored figure has reset and no reading came after\n        # it. The figure says nothing about the new window.\n        return \"unknown\"",
+            "AGE = 300  # seconds: a newest sample older than this gets a fresh reading"
+          ],
+          "rationale": "The claim holds. `is_stale` checks only `updated_at` against AGE (300s), and `level_of` now returns `unknown` once `resets_at <= at`. A reading taken just before the reset therefore blocks the refresh in `ensure_fresh`/`claim_refresh` for up to 5 minutes, and the crew stays slowed during that time. The `unknown` level is new in this change, so the gap is new too. It costs a short slow-down that ends by itself, so it is not a correctness break.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "def ensure_fresh(): \"\"\"Load the file; take one fresh reading first when it is stale and no one tried lately.\"\"\" d = load() if is_stale(d, now()) and claim_refresh(): run_refresh() d = load() return d",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/test-crew-usage.py",
+        "start_line": 841,
+        "end_line": 844,
+        "category": "convention",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The new R9 tests sit under the R8 wait section header, before t_r8_wait, rather than under their own R9 header after it.",
+        "evidence": "def t_r9_stale():",
+        "suggested_fix": "Move t_r9_stale and t_r9_watch_reset after t_r8_wait, under a new `# ---- R9 stale` header.",
+        "explanation": "Elsewhere in the file, each test group sits under its own `# ---- Rn` header, so placing R9 under the R8 header breaks that layout.",
+        "needs_context": false,
+        "fingerprint": "c81b70a7f21bbbbd",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# ---------------------------------------------------------------- R8 wait",
+            "def t_r9_stale():"
+          ],
+          "rationale": "The R8 wait header sits directly above t_r9_stale and t_r9_watch_reset, and t_r8_wait comes after them. The layout claim is true, but it only affects how the file reads.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "# ---------------------------------------------------------------- R8 wait def t_r9_stale():",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/orchestrator/scripts/test-crew-usage.py",
+        "start_line": 842,
+        "end_line": 900,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The new seven_day_at field and the `d[key] is new` change in apply_sample have no direct test. The R9 test only checks that seven_day age is None for a seeded file.",
+        "evidence": "check(\"R9 the age of a window moves only when a reading replaces its figure (the seed has no seven-day time)\",",
+        "suggested_fix": "Record a sample with both windows, then assert five_hour_at and seven_day_at equal the sample time. Record a sample with only the seven-day figure, then assert five_hour_at stays unchanged.",
+        "explanation": "If merge_window stops returning the same `new` object, or the seven_day_at write breaks, no check fails. A sample that carries a seven-day figure is never checked for a set seven_day_at.",
+        "needs_context": true,
+        "fingerprint": "6535ac91b8e13dfa",
+        "severity": "suggestion",
+        "score": 80,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check(\"R9 the age of a window moves only when a reading replaces its figure (the seed has no seven-day time)\",\n          j[\"five_hour\"][\"age\"] == 0 and j[\"seven_day\"][\"age\"] is None)",
+            "if d[key] is new:\n            d[key + \"_at\"] = ts  # when this window's figure last came from a reading",
+            "sampled = d.get(key + \"_at\")\n    if sampled is None and key == \"five_hour\":\n        sampled = d.get(\"updated_at\")"
+          ],
+          "rationale": "No test checks that seven_day_at gets set. The only seven-day age check expects None. The five_hour age==0 check would also pass if five_hour_at were never written, because window_json falls back to updated_at, which the record call also sets to NOW. So a broken `_at` write would go unnoticed, although an always-true identity check would be caught.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "span_text": "def t_r9_stale(): \"\"\"A stored figure with a reset time in the past and no reading after it (issue 241).\"\"\" # The 2026-12-02 case: the window reset 6 hours ago, the last reading is 22 hours old. seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200, seven=45) j = json.loads(run([\"show\", \"--json\"], STUB_MODE=\"fail\").stdout) f = j[\"five_hour\"] check(\"R9 show --json gives a window with a past reset no used_pct, with its last figure and age\", f[\"used_pct\"] is None and f[\"known\"] is False and f[\"last_pct\"] == 15 and f[\"age\"] == 79200 and f[\"sampled_at\"] == NOW - 79200) out = run([\"show\"], STUB_MODE=\"fail\").stdout.decode() check(\"R9 plain show says unknown, with the age, and never prints 0% for the window\", \"five_hour: unknown\" in out and \"age 22h\" in out and \"0% used\" not in out and \"no level\" in out and \"settings\" in out) r = run([\"check\"], STUB_MODE=\"fail\") line = r.stdout.decode().strip() check(\"R9 check says unknown with exit 30 and no five_hour= word\", line.startswith(\"unknown \") and r.returncode == 30 and \" five_hour=\" not in line and \"last_five_hour=15%\" in line and \"age=22h\" in line) seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200) r = run([\"check\"], STUB_MODE=\"nofigures\") check(\"R9 a fresh reading with no figures after a reset keeps the stored window and the level stays unknown\", r.stdout.decode().startswith(\"unknown \") and r.returncode == 30 and load().get(\"plan_limits\") is True) # The seven-day figure goes unknown on its own reset. seed(five=15, five_resets=NOW + 600, updated=NOW - 100, seven=45) d = load() d[\"seven_day\"][\"resets_at\"] = NOW - 5 with open(USAGE, \"w\") as fh: json.dump(d, fh) j = json.loads(run([\"show\", \"--json\"]).stdout) check(\"R9 a seven-day window that reset is unknown too, and the five-hour figure stays a level\", j[\"seven_day\"][\"used_pct\"] is None and j[\"five_hour\"][\"used_pct\"] == 15) # A new reading makes the figure current again. seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200) run([\"record\"], sample(8, five_resets=NOW + 3600, sid=\"live\")) r = run([\"check\"], STUB_MODE=\"fail\") check(\"R9 a reading in the new window makes the level known again\", r.stdout.decode().startswith(\"normal five_hour=8%\") and r.returncode == 0) j = json.loads(run([\"show\", \"--json\"]).stdout) check(\"R9 the age of a window moves only when a reading replaces its figure (the seed has no seven-day time)\", j[\"five_hour\"][\"age\"] == 0 and j[\"seven_day\"][\"age\"] is None) # show --fresh takes a fresh reading of a stale file; plain show does not. seed(five=15, five_resets=NOW + 600, updated=NOW - 1000) run([\"show\"], STUB_MODE=\"figures\", STUB_PCT=30, STUB_RESETS=NOW + 600) n_plain = calls() run([\"show\", \"--fresh\"], STUB_MODE=\"figures\", STUB_PCT=30, STUB_RESETS=NOW + 600) check(\"R9 plain show starts no claude and show --fresh takes one reading\", n_plain == 0 and calls() == 1 and load()[\"five_hour\"][\"used_pct\"] == 30) # watch --until stopped says so once when the level goes unknown. seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200) p = subprocess.Popen([PY, SCRIPT, \"watch\", \"--until\", \"stopped\", \"--interval\", \"0.2\"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env(STUB_MODE=\"fail\")) time.sleep(1.2) alive_after = p.poll() is None lines = stop(p) check(\"R9 watch --until stopped prints one line for an unknown level and does not exit\", len(lines) == 1 and \"level=unknown\" in lines[0] and alive_after)",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7464,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18313,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018428000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1058,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 19088,
+            "webSearchRequests": 0,
+            "costUSD": 0.086936,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0887788
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3044,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10260,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001036,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 211,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 17197,
+            "webSearchRequests": 0,
+            "costUSD": 0.1424158,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 21,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14345180000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5950,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10272,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010372,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 539,
+            "cacheReadInputTokens": 20074,
+            "cacheCreationInputTokens": 20419,
+            "webSearchRequests": 0,
+            "costUSD": 0.17816280000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 98,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.17920000000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8828,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10274,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010374000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 823,
+            "cacheReadInputTokens": 61762,
+            "cacheCreationInputTokens": 22201,
+            "webSearchRequests": 0,
+            "costUSD": 0.20645239999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 121,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2074898
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2668,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 291,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 21455,
+            "webSearchRequests": 0,
+            "costUSD": 0.088734,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.088734
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8607,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10270,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001037,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 892,
+            "cacheReadInputTokens": 24104,
+            "cacheCreationInputTokens": 18471,
+            "webSearchRequests": 0,
+            "costUSD": 0.0852224,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 196,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0862594
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3183,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17144,
+            "outputTokens": 280,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018544,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 256,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 280,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16653,
+            "webSearchRequests": 0,
+            "costUSD": 0.0698527,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07170710000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4121,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16753,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016898000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 432,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16262,
+            "webSearchRequests": 0,
+            "costUSD": 0.0698087,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0714985
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8655,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14834,
+            "outputTokens": 264,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016154000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 244,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1097,
+            "cacheReadInputTokens": 42532,
+            "cacheCreationInputTokens": 16620,
+            "webSearchRequests": 0,
+            "costUSD": 0.0817152,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 427,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0833306
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 20855,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28653,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028753000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 2473,
+            "cacheReadInputTokens": 216006,
+            "cacheCreationInputTokens": 48238,
+            "webSearchRequests": 0,
+            "costUSD": 0.23930659999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 950,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2421819
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8821,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17168,
+            "outputTokens": 345,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018893,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 317,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 447,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16673,
+            "webSearchRequests": 0,
+            "costUSD": 0.1432054,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 75,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14509470000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9186,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16747,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016882000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 943,
+            "cacheReadInputTokens": 20619,
+            "cacheCreationInputTokens": 22957,
+            "webSearchRequests": 0,
+            "costUSD": 0.2066558,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 277,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.208344
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7738,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 857,
+            "cacheReadInputTokens": 41456,
+            "cacheCreationInputTokens": 17140,
+            "webSearchRequests": 0,
+            "costUSD": 0.0812876,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 142,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 14326,
+            "outputTokens": 252,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015586,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 231,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08284620000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14488,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14836,
+            "outputTokens": 199,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015831,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 179,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1554,
+            "cacheReadInputTokens": 42563,
+            "cacheCreationInputTokens": 16630,
+            "webSearchRequests": 0,
+            "costUSD": 0.1726566,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 716,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1742397
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 38537,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10266,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010366000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 3848,
+            "cacheReadInputTokens": 123933,
+            "cacheCreationInputTokens": 37236,
+            "webSearchRequests": 0,
+            "costUSD": 0.3996746,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2541,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.40071120000000005
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12279,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1308,
+            "cacheReadInputTokens": 63957,
+            "cacheCreationInputTokens": 18990,
+            "webSearchRequests": 0,
+            "costUSD": 0.1909034,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 341,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 14318,
+            "outputTokens": 495,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016793000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 473,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1925827
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6524,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 733,
+            "cacheReadInputTokens": 21998,
+            "cacheCreationInputTokens": 14146,
+            "webSearchRequests": 0,
+            "costUSD": 0.06612180000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 217,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 13755,
+            "outputTokens": 338,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015444999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 314,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0676663
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8139,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14006,
+            "outputTokens": 285,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015431000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 261,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 831,
+            "cacheReadInputTokens": 40516,
+            "cacheCreationInputTokens": 16157,
+            "webSearchRequests": 0,
+            "costUSD": 0.0770016,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 179,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0785447
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12040,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1264,
+            "cacheReadInputTokens": 42007,
+            "cacheCreationInputTokens": 17227,
+            "webSearchRequests": 0,
+            "costUSD": 0.1715214,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 433,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 13737,
+            "outputTokens": 345,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015462,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 318,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1730676
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14348,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1336,
+            "cacheReadInputTokens": 60525,
+            "cacheCreationInputTokens": 16057,
+            "webSearchRequests": 0,
+            "costUSD": 0.167313,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 350,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 13990,
+            "outputTokens": 384,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001591,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 360,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.168904
+      }
+    ],
+    "total_cost_usd": 2.9546330000000003,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 56,
+      "gather": 330,
+      "scope": 19,
+      "triage": 8453,
+      "find_verify": 64054,
+      "merge": 10
+    },
+    "errors": []
+  }
+}

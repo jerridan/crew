@@ -670,7 +670,7 @@ def t_r6_line():
     seed(five=96, updated=NOW - 10)
     r = run(["check"], STUB_MODE="fail")
     line = r.stdout.decode().strip()
-    check("R6 the check line starts with the level, then the figure, sample time and source",
+    check("R6 the check line starts with the level, then the figure, sample time, age and source",
           line == "stopped five_hour=96%% sampled=%s age=10s source=seed" % iso_t(NOW - 10)
           and r.returncode == 20)
     seed(five=None, plan=False, checked=NOW - 5)
@@ -795,7 +795,8 @@ def t_r7():
     check("R7 a later window in the file prints one reset line with the level",
           len(lines) == 1 and "reset" in lines[0].lower() and "level=normal" in lines[0])
 
-    # a reset after a window that stayed normal costs no line
+    # a reset after a window that stayed normal, with no reading after it, is
+    # a slow-down start: one line with the level unknown
     with open(NOWFILE, "w") as f:
         f.write(str(NOW))
     seed(five=20, first=flat)
@@ -805,7 +806,8 @@ def t_r7():
         f.write(str(R + 30))
     time.sleep(1.2)
     lines = stop(p)
-    check("R7 a reset after a normal window prints no line", lines == [])
+    check("R7 a reset after a normal window with no new reading prints one unknown line",
+          len(lines) == 1 and "level=unknown" in lines[0])
 
     # --until stopped: waits with no output, exits 20 at stopped
     seed(five=85, first=(NOW - 3610, 85))
@@ -899,6 +901,39 @@ def t_r9_stale():
           len(lines) == 1 and "level=unknown" in lines[0] and alive_after)
 
 
+def t_r9_watch_reset():
+    # Normal to unknown at a reset: the reader sees the slow-down start.
+    with open(NOWFILE, "w") as f:
+        f.write(str(NOW))
+    seed(five=20, first=(NOW - 3610, 20))
+    p = start_watch(CREW_USAGE_NOW="@" + NOWFILE, STUB_MODE="fail")
+    time.sleep(1.0)
+    with open(NOWFILE, "w") as f:
+        f.write(str(R + 30))
+    time.sleep(1.5)
+    lines = stop(p)
+    check("R9 plain watch prints one line when the level goes from normal to unknown at a reset",
+          len(lines) == 1 and "level=unknown" in lines[0])
+    # Normal to normal at a reset (a new window in the file): no line.
+    seed(five=20, first=(NOW - 3610, 20))
+    p = start_watch()
+    time.sleep(1.0)
+    seed(five=4, five_resets=R + 18000, first=(NOW - 5, 4))
+    time.sleep(1.5)
+    lines = stop(p)
+    check("R9 plain watch prints no line when the level stays normal across a reset", lines == [])
+    # The seven-day time: a sample sets it, an equal repeat does not move it.
+    clean()
+    run(["record"], sample(10, seven=40), CREW_USAGE_NOW=NOW)
+    first = load().get("seven_day_at")
+    run(["record"], sample(11, seven=40, sid="s2"), CREW_USAGE_NOW=NOW + 100)
+    d = load()
+    check("R9 a sample with a seven-day figure sets seven_day_at, and an equal figure does not move it",
+          first == NOW and d.get("seven_day_at") == NOW and d["five_hour_at"] == NOW + 100)
+    run(["record"], sample(12, seven=41, sid="s3"), CREW_USAGE_NOW=NOW + 200)
+    check("R9 a higher seven-day figure moves seven_day_at", load().get("seven_day_at") == NOW + 200)
+
+
 def t_r8_wait():
     with open(NOWFILE, "w") as f:
         f.write(str(NOW))
@@ -942,7 +977,7 @@ def main():
     base = after = None
     try:
         for fn in (t_r1_merge, t_r1_no_ratelimits, t_r1_flag_cleared, t_r1_fields,
-                   t_r1_idle_repeat, t_r1_concurrent, t_r2, t_r3, t_r4, t_r5, t_r6_line, t_r6, t_r7, t_r8_wait, t_r9_stale):
+                   t_r1_idle_repeat, t_r1_concurrent, t_r2, t_r3, t_r4, t_r5, t_r6_line, t_r6, t_r7, t_r8_wait, t_r9_stale, t_r9_watch_reset):
             try:
                 res = fn()
                 if fn is t_r2:

@@ -1,0 +1,1837 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 247,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "One review before code: the plan review, approach first, with no caps",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/247"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "6473a5d5605efb699b0ef63a311e6793bf74b636",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-247/2026-12-02T205043.637Z-6473a5d.json",
+      "open": [
+        "3facbe78b74f179f",
+        "4e01831c046b8415",
+        "a632defec297acb8",
+        "c677d12ff95b9c02",
+        "cdfd5365dddae584",
+        "fb50287f655ca670"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "c8f80b34b8ae453425da507874d5421dde1d3e59",
+    "head": "92b331adf4600321f37ac853f9cb60d0290c1aae",
+    "started_at": "2026-12-02T21:00:34.373Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "One review before code: the plan review, approach first, with no caps\n\n## Summary\n\nA crew run now has one review before an implementer writes code: the plan review. The spec critic and the split critic are gone. The plan reviewer checks the approach first (the right approach, a refactor first, the root cause of a bug), then the design, the charter's requirements and the split, with no limit on its findings. Its model is a setting, with Codex `gpt-6.1-terra` as the default. When the reviewer cannot run, the run stops, tells you why and waits for your word, and nothing else reviews in its place. Every plan gets one whole review before its code starts, and the record keeps each block and each answer you gave.\n\nCloses #212\n\n**Ticket:** [#212 — One review before code](https://github.com/jerridan/crew/issues/212)\n**Type:** New feature\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.185 (new), §15.149, §15.160, §15.181, §15.182; §3 roles, §5 \"The check of the split\", §9.2 step 3, §14.\n- `skills/project-lead/references/plan-review.md` owns the plan review: the reviewer setting and its default line, the block and the three answers, the adjudication, the owed plans and round 2, the record points and the resume.\n- `skills/project-lead/references/plan-reviewer.md` owns the reviewer's questions, the stop rule, the tags and `blocking` for a plan.\n- `skills/project-lead/references/record-format.md` owns `run.plan_review`.\n- `skills/project-lead/SKILL.md` owns \"Adjudicate every review\" and the `Plan reviewer` and `Reviewers` sections.\n\n### What changed, by file\n\n- `agents/spec-critic.md`, `agents/split-critic.md`: deleted.\n- `skills/project-lead/scripts/plan-review.py`: reads the reviewer from the charter line `Plan reviewer:`, then `## Plan reviewer` in the repo file, then the machine file, then the `Default plan reviewer:` line of `plan-review.md`. It holds no model name. It runs `codex exec` or `claude -p` (`--tools Read,Grep,Glob`, no MCP server, no settings file, no slash command, `dontAsk`; session id into `run.review_session_ids`). New cause `setting`. `history` of every block and answer. \"Try again\" needs `--principal-word`, and `--reviewer` with it runs another reviewer for this run. `planning` and `off` refuse a record past `planning`. `started` refuses no decision, a waiting block, or owed plans. `decide` takes a tag per finding, writes `findings_by_tag`, `accepted_by_tag`, per-round counts and `owed` (stopped plans with their ids cleaned and checked against the plans of the round, missing plans, `--owe`). Round 2 reviews only the owed plans, once. `Source:` names the runner. `tokens` keeps the Codex tokens of every attempt and of round 1. `diagnosis.md` goes into the instructions.\n- `skills/project-lead/scripts/test-plan-review.py`: 103 checks, the old ones updated and new ones for everything above.\n- `skills/project-lead/scripts/crew-stats.py`: \"Plan review findings by tag\" table, with the reviews from before the tags on one row with their findings; `plan_reviews.findings_by_tag`, `accepted_by_tag`, `untagged` in `--json`; spec and split critic are retired review kinds.\n- `skills/project-lead/scripts/test-crew-stats.py`: a tagged record, an old record with several untagged findings, the sum check, an old critic report.\n- `skills/project-lead/scripts/spend.py`: docstring only.\n- `skills/project-lead/references/plan-reviewer.md`: approach questions first, stop rule with `Review stopped: <id>`, round 2 rule, coverage questions from the spec critic, vertical-slice and file-set questions, new tags `approach`, `root-cause`, `coverage`, `split`, wider `blocking`, no count limits, runner-neutral wording.\n- `skills/project-lead/references/plan-review.md`: rewritten for the setting, the three answers, the owed plans and round 2, the new actions for approach, root-cause and refactor findings, and the resume.\n- `skills/project-lead/SKILL.md`: \"Have the spec reviewed\" removed; \"Adjudicate every review\" holds the shared rules; `Plan reviewer` section; `Reviewers` is for a review run only; critic name rows removed.\n- `skills/project-lead/references/full-path.md`, `simple-path.md`: split critic removed.\n- `skills/project-lead/references/substitution.md`: the skeptical review of a review run only, with a new worked example.\n- `skills/project-lead/references/review-output.md`: written for the two headless reviews; the dispatched-agent return path replaced by \"Where the report goes\".\n- `skills/project-lead/references/record-format.md`: every critic mention marked as history; `run.plan_review` new keys; plan review files per round.\n- `skills/project-lead/references/band-rubric.md`, `resume.md`, `review-runner.md`, `ic-contract.md` (approach at the top of a plan, `Revise` and `Write` messages), `autonomy-contract.md` (trigger 9 only), `orchestrator-report.md` (the three answers).\n- `skills/delivered-window/SKILL.md`, `references/patch-mode.md`: \"no critic\" now reads \"no plan review\".\n- `README.md`, `CLAUDE.md`, `docs/design.md`: as above. `.claude-plugin/plugin.json`, `marketplace.json`: 0.1.157.\n\n### Constraints that applied\n\n- Version bumped in both manifests, equal (0.1.157; main was already at 0.1.156).\n- A rule lives in one file: the reviewer setting in `plan-review.md`, the questions in `plan-reviewer.md`, the record in `record-format.md`. `SKILL.md` names `Plan reviewer` and points there.\n- Old records stay readable: `crew-stats.py` and `spend.py` read records with no `reviewer`, `round`, tags or `history`; old critic reports and `spec-critic` skips and substitutions still parse.\n- #205 is not built: one review over all plans with `split.md`, no per-slice review, no stack. #207's parts of `autonomy-contract.md` are untouched except the reviewer words of trigger 9.\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are untouched.\n- Prose follows ASD-STE100 and `writing-standard.md`.\n\n### How this was verified\n\n- Seeded tests: `test-plan-review.py` 109 of 109, `test-crew-stats.py` 92 of 92, `test-spend.py` 47 of 47, `test-review-run.py` 121 of 121, `test-crew-record.py` 137 of 137, `test-crew-step.py` 273 of 273.\n- `crew-stats.py` over the real records on one machine exits 0. The tag table reads 22 reviews from before the tags, 109 findings, 105 accepted.\n- Live probe, default reviewer (`codex gpt-6.1-terra medium`), three seeded records against a copy of `crew-fixture-string-kit`: a helper on `String.prototype` (wrong approach), a third copy of a word-split loop (refactor first), a patch of the output of `encodeQuery` while `diagnosis.md` names `encodeURI` (hides the symptom). Run 1: blocking/approach, suggestion/refactor, blocking/root-cause. The `blocking` meaning then named a copy that a refactor removes. Run 2: all blocking, but the root-cause case was tagged `approach`. The tag rule then named the most exact tag. Run 3: all three blocking, tagged `approach`, `refactor`, `root-cause`, each with `Review stopped: p1`. `decide` wrote `owed: [p1]`, `started` refused, round 2 on the revised plan ran live and found nothing, then `started` passed. That probe found that round 2 dropped the round 1 tokens; a seeded check and a fix followed.\n- Critic probe: `grep -rn \"crew:spec-critic\\|crew:split-critic\" agents skills hooks` gives nothing. `grep -rni \"spec.critic\\|split.critic\" agents skills hooks`, outside `skills/project-lead/scripts/`, gives only lines that mark old records as history (`record-format.md`, `substitution.md`, `resume.md`). In `scripts/`, only the readers of old records and their fixtures hold the names (`crew-stats.py`, `test-crew-stats.py`, `test-spend.py`, `test-review-run.py` line 510).\n\n### Known gaps\n\n- No crew run has used any of this. The Claude runner ran a whole review only against a stub, and its logged-out error lines are not verified live. One `haiku` probe showed the tool limits: only `Glob`, `Grep` and `Read`.\n- The probe is one sample per case, not a rate. Watch the count of findings per review now that no cap exists.\n- A file-set collision that the reviewer misses is found at the merge.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZgTAKWj9rFRjXKuGpV\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 6
+      },
+      {
+        "path": "README.md",
+        "hunks": 13
+      },
+      {
+        "path": "agents/spec-critic.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/split-critic.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 11
+      },
+      {
+        "path": "skills/project-lead/references/plan-reviewer.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 18
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/review-output.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/review-runner.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/substitution.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/plan-review.py",
+        "hunks": 22
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/test-plan-review.py",
+        "hunks": 15
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "full",
+    "tier_reason": "Triage failed, so the review is full.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2888,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 38883,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0038998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 178,
+              "cacheReadInputTokens": 10293,
+              "cacheCreationInputTokens": 38392,
+              "webSearchRequests": 0,
+              "costUSD": 0.3127626,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 59,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3166624
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 609,
+            "end_line": 616,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "A skip by the principal of a round 2 block sets status `decided` but leaves `reason`, `blocked_at` and `evidence` of the block in place.",
+            "evidence": "        o.update(status=\"decided\", owed=[])",
+            "suggested_fix": "When status is `blocked`, also set reason=None, blocked_at=None, evidence=None (the history entry already keeps them).",
+            "explanation": "record-format.md says an answer of the principal clears `reason`, `blocked_at` and `evidence`, but this path keeps them on a record that is no longer blocked, so the record looks like a skip with a reason.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 686,
+            "end_line": 691,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "After the principal skips a blocked round 2, `decide` can still run for round 2: no round 2 report exists, and it can add the round 2 `missing` plans back to `owed`.",
+            "evidence": "    if o[\"status\"] == \"decided\" and rv.has_entry(title):\n        raise Stop(2, [\"Round %d is already decided.\" % rv.round])",
+            "suggested_fix": "Refuse `decide` when the report `rv.f('.md')` does not exist, or when history shows a skip in this round.",
+            "explanation": "The only guard is the round 2 decisions.md title. A round 2 skip writes OWED_TITLE, not that title, so a later `decide` passes the guard. It writes `rounds[\"2\"]` and an entry that cites a missing report, and it can set `owed` again for plans that the principal already let start.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 518,
+            "end_line": 520,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "A try again of a round 2 block does not check that the `--plan` ids are owed, so a retry can review plans that are not owed and that round 1 already reviewed whole.",
+            "evidence": "    if status == \"blocked\":\n        answer_block(rv, o)\n        launch(rv, o, checkout)",
+            "suggested_fix": "When round_of(o) == 2 on the blocked branch, apply the same `extra` check against o['owed'].",
+            "explanation": "The owed-only check runs only on the `decided` branch. A blocked round 2 retry skips that check, which breaks the rule that round 2 reads only the owed plans.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 66129,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 38897,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0039007000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 6778,
+              "cacheReadInputTokens": 337145,
+              "cacheCreationInputTokens": 65177,
+              "webSearchRequests": 0,
+              "costUSD": 0.724453,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 5151,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.7283537
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6342,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 38867,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0038972,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 473,
+              "cacheReadInputTokens": 107716,
+              "cacheCreationInputTokens": 41054,
+              "webSearchRequests": 0,
+              "costUSD": 0.35945920000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 158,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3633564
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 604,
+            "end_line": 604,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "skip appends to o[\"history\"] directly, which raises KeyError on a blocked record written before this change that has no history key.",
+            "evidence": "        o[\"history\"].append(event)",
+            "suggested_fix": "o[\"history\"] = list(o.get(\"history\") or []) + [event]",
+            "explanation": "The record format says older records hold no history, yet the block path uses o.get(\"history\") or [] while skip indexes it directly.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 17551,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 68602,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0068707,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1019,
+              "cacheReadInputTokens": 89305,
+              "cacheCreationInputTokens": 68960,
+              "webSearchRequests": 0,
+              "costUSD": 0.29496849999999997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 608,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3018392
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9758,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 38871,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0038961000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 693,
+              "cacheReadInputTokens": 59354,
+              "cacheCreationInputTokens": 38804,
+              "webSearchRequests": 0,
+              "costUSD": 0.3361788,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 119,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3400749
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 1,
+            "end_line": 1,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The skip of owed plans after a round 2 block (status blocked, round 2) has no visible test.",
+            "evidence": "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+            "explanation": "The tests cover skip after round 2 decide, but not a round 2 block, which has its own code path with its own history and its own outcome.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 6830,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 38887,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0039007,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 264,
+              "cacheReadInputTokens": 11262,
+              "cacheCreationInputTokens": 38400,
+              "webSearchRequests": 0,
+              "costUSD": 0.1573702,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1612709
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 1,
+          "end_line": 1,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The skip of owed plans after a round 2 block (status blocked, round 2) has no visible test.",
+          "evidence": "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+          "explanation": "The tests cover skip after round 2 decide, but not a round 2 block, which has its own code path with its own history and its own outcome.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):"
+          ],
+          "rationale": "The only round 2 skip test (line 762) covers the decided-with-owed branch. No test blocks round 2 and then skips, so the blocked and round 2 branch is untested.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+            "if round_of(o) == 1:\n        o[\"outcome\"] = None",
+            "rc = go(c, \"skip\", \"--principal-word\", \"Start p3 with no review.\")",
+            "check(\"the principal's skip of an owed plan clears it and keeps the words\","
+          ],
+          "rationale": "The only round 2 skip test in test-plan-review.py runs after a round 2 `decide` (status decided, p3 still owed). No test blocks a round 2 run and then calls `skip`. That path keeps `outcome: ran` in `block` and takes its own branch in `cmd_skip`.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+            "if round_of(o) == 1:\n        o[\"outcome\"] = None",
+            "rc = go(c, \"skip\", \"--principal-word\", \"Start p3 with no review.\")",
+            "check(\"the principal's skip of an owed plan clears it and keeps the words\","
+          ],
+          "rationale": "The only round 2 skip test in test-plan-review.py runs after a round 2 `decide` (status decided, p3 still owed). No test blocks a round 2 run and then calls `skip`. That path keeps `outcome: ran` in `block` and takes its own branch in `cmd_skip`.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 604,
+          "end_line": 604,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "skip appends to o[\"history\"] directly, which raises KeyError on a blocked record written before this change that has no history key.",
+          "evidence": "        o[\"history\"].append(event)",
+          "suggested_fix": "o[\"history\"] = list(o.get(\"history\") or []) + [event]",
+          "explanation": "The record format says older records hold no history, yet the block path uses o.get(\"history\") or [] while skip indexes it directly.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "for key in (\"history\", \"owed\", \"missing\"):\n            o[key] = list(o.get(key) or [])",
+            "o[\"history\"].append(event)"
+          ],
+          "rationale": "Review.obj() sets o[\\\"history\\\"] = list(o.get(\\\"history\\\") or []) for every record it reads. cmd_skip gets its record from rv.obj(), so an old record with no history key gets an empty list and the append works.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "        for key in (\"history\", \"owed\", \"missing\"):\n            o[key] = list(o.get(key) or [])",
+            "    o = rv.obj()",
+            "        o[\"history\"].append(event)"
+          ],
+          "rationale": "The finding does not hold. `cmd_skip` gets its record from `rv.obj()`, and `Review.obj()` sets `o[\"history\"]` to `list(o.get(key) or [])` for every record, so an older record with no history key gets an empty list. The `append` cannot raise KeyError.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "        for key in (\"history\", \"owed\", \"missing\"):\n            o[key] = list(o.get(key) or [])",
+            "    o = rv.obj()",
+            "        o[\"history\"].append(event)"
+          ],
+          "rationale": "The finding does not hold. `cmd_skip` gets its record from `rv.obj()`, and `Review.obj()` sets `o[\"history\"]` to `list(o.get(key) or [])` for every record, so an older record with no history key gets an empty list. The `append` cannot raise KeyError.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 609,
+          "end_line": 616,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "A skip by the principal of a round 2 block sets status `decided` but leaves `reason`, `blocked_at` and `evidence` of the block in place.",
+          "evidence": "        o.update(status=\"decided\", owed=[])",
+          "suggested_fix": "When status is `blocked`, also set reason=None, blocked_at=None, evidence=None (the history entry already keeps them).",
+          "explanation": "record-format.md says an answer of the principal clears `reason`, `blocked_at` and `evidence`, but this path keeps them on a record that is no longer blocked, so the record looks like a skip with a reason.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "o.update(status=\"decided\", owed=[])"
+          ],
+          "rationale": "The round 2 skip path does leave reason, blocked_at and evidence in place. The doc says a principal's answer clears them, but it also calls `reason` the cause \"of a block or a skip\", and the round 1 skip keeps it on purpose. The history keeps the data, and the effect is cosmetic.",
+          "score": 72,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "        o.update(status=\"decided\", owed=[])",
+            "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+            "    o.update(reason=None, blocked_at=None, evidence=None, decided_by=None, try_launches=0)",
+            "An answer of the principal clears `reason`, `blocked_at` and `evidence`, and `history`",
+            "        \"blocked\": value.get(\"status\") == \"blocked\" and outcome in (None, \"ran\"),"
+          ],
+          "rationale": "When the principal skips a round 2 block, `cmd_skip` sets `status: decided` and `owed: []` but leaves the block's `reason`, `blocked_at` and `evidence` in place. `answer_block` clears these fields, and record-format.md says any answer of the principal clears them. No reader gets a wrong result: crew-stats uses `reason` only for skips and checks `blocked` against the status. So this is a cheap fix for a record that does not match its documented format.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "        o.update(status=\"decided\", owed=[])",
+            "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+            "    o.update(reason=None, blocked_at=None, evidence=None, decided_by=None, try_launches=0)",
+            "An answer of the principal clears `reason`, `blocked_at` and `evidence`, and `history`",
+            "        \"blocked\": value.get(\"status\") == \"blocked\" and outcome in (None, \"ran\"),"
+          ],
+          "rationale": "When the principal skips a round 2 block, `cmd_skip` sets `status: decided` and `owed: []` but leaves the block's `reason`, `blocked_at` and `evidence` in place. `answer_block` clears these fields, and record-format.md says any answer of the principal clears them. No reader gets a wrong result: crew-stats uses `reason` only for skips and checks `blocked` against the status. So this is a cheap fix for a record that does not match its documented format.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 686,
+          "end_line": 691,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "After the principal skips a blocked round 2, `decide` can still run for round 2: no round 2 report exists, and it can add the round 2 `missing` plans back to `owed`.",
+          "evidence": "    if o[\"status\"] == \"decided\" and rv.has_entry(title):\n        raise Stop(2, [\"Round %d is already decided.\" % rv.round])",
+          "suggested_fix": "Refuse `decide` when the report `rv.f('.md')` does not exist, or when history shows a skip in this round.",
+          "explanation": "The only guard is the round 2 decisions.md title. A round 2 skip writes OWED_TITLE, not that title, so a later `decide` passes the guard. It writes `rounds[\"2\"]` and an entry that cites a missing report, and it can set `owed` again for plans that the principal already let start.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if o[\"status\"] == \"decided\" and rv.has_entry(title):",
+            "o.update(status=\"decided\", owed=[])",
+            "owed = set(o.get(\"missing\") or []) | owed_ids(rv, o)"
+          ],
+          "rationale": "After a round 2 skip, the status is \\\"decided\\\" and only OWED_TITLE is written. The `decide` guard checks only the round 2 title, so `decide` can still run, write round 2 data with no report, and re-add `missing` plans to `owed`. It needs an unexpected `decide` call after the skip.",
+          "score": 82,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if o[\"status\"] == \"decided\" and rv.has_entry(title):\n        raise Stop(2, [\"Round %d is already decided.\" % rv.round])",
+            "o.update(status=\"decided\", owed=[])",
+            "rv.decision(OWED_TITLE, \"the principal starts %s with no review\" % (\", \".join(ids) or \"no plan\"), word)",
+            "owed = set(o.get(\"missing\") or []) | owed_ids(rv, o)",
+            "\"reviews/plan-review-r%d.md\" % rv.round, list(findings) + list(refactors))"
+          ],
+          "rationale": "After a blocked round 2 is skipped, the record says status=decided and round=2, and decisions.md has only the OWED_TITLE entry. The TITLES[2] guard therefore passes, and `decide` writes rounds[\"2\"], cites a report that does not exist, and sets owed again from `missing`. This only happens when the operator runs `decide` by mistake after a skip, so it is an unusual-path gap in the script's guard.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if o[\"status\"] == \"decided\" and rv.has_entry(title):\n        raise Stop(2, [\"Round %d is already decided.\" % rv.round])",
+            "o.update(status=\"decided\", owed=[])",
+            "rv.decision(OWED_TITLE, \"the principal starts %s with no review\" % (\", \".join(ids) or \"no plan\"), word)",
+            "owed = set(o.get(\"missing\") or []) | owed_ids(rv, o)",
+            "\"reviews/plan-review-r%d.md\" % rv.round, list(findings) + list(refactors))"
+          ],
+          "rationale": "After a blocked round 2 is skipped, the record says status=decided and round=2, and decisions.md has only the OWED_TITLE entry. The TITLES[2] guard therefore passes, and `decide` writes rounds[\"2\"], cites a report that does not exist, and sets owed again from `missing`. This only happens when the operator runs `decide` by mistake after a skip, so it is an unusual-path gap in the script's guard.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 518,
+          "end_line": 520,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "A try again of a round 2 block does not check that the `--plan` ids are owed, so a retry can review plans that are not owed and that round 1 already reviewed whole.",
+          "evidence": "    if status == \"blocked\":\n        answer_block(rv, o)\n        launch(rv, o, checkout)",
+          "suggested_fix": "When round_of(o) == 2 on the blocked branch, apply the same `extra` check against o['owed'].",
+          "explanation": "The owed-only check runs only on the `decided` branch. A blocked round 2 retry skips that check, which breaks the rule that round 2 reads only the owed plans.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if status == \"blocked\":\n        answer_block(rv, o)\n        launch(rv, o, checkout)",
+            "        extra = [x for x in ids if x not in o[\"owed\"]]"
+          ],
+          "rationale": "The owed-only check sits only in the `decided` branch. The blocked branch calls `answer_block` and `launch` without it, and `build_instructions` includes every `--plan` given. A wrong `--plan` set on a round 2 retry would therefore be reviewed. The error needs the caller to pass the wrong arguments, and the block message tells it to reuse the same ones.",
+          "score": 70,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if status == \"blocked\":\n        answer_block(rv, o)\n        launch(rv, o, checkout)",
+            "        extra = [x for x in ids if x not in o[\"owed\"]]\n        if extra:\n            raise Stop(2, [\"Round 2 reads only the owed plans (%s), and %s is not one.\" % (",
+            "    if rv.round == 2:\n        missing += [x for x in o.get(\"owed\") or [] if x not in given]"
+          ],
+          "rationale": "The owed-only check on `--plan` ids runs only on the `decided` branch. A retry after a round 2 block goes through `answer_block` and `launch`, and `build_instructions` reads every `--plan` that it gets, so plans that are not owed can be reviewed in round 2. It needs the project lead to pass different arguments than the block message asks for (\"the same arguments\"), so this is an unusual path.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if status == \"blocked\":\n        answer_block(rv, o)\n        launch(rv, o, checkout)",
+            "        extra = [x for x in ids if x not in o[\"owed\"]]\n        if extra:\n            raise Stop(2, [\"Round 2 reads only the owed plans (%s), and %s is not one.\" % (",
+            "    if rv.round == 2:\n        missing += [x for x in o.get(\"owed\") or [] if x not in given]"
+          ],
+          "rationale": "The owed-only check on `--plan` ids runs only on the `decided` branch. A retry after a round 2 block goes through `answer_block` and `launch`, and `build_instructions` reads every `--plan` that it gets, so plans that are not owed can be reviewed in round 2. It needs the project lead to pass different arguments than the block message asks for (\"the same arguments\"), so this is an unusual path.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6158956321,
+      "review_url": "https://github.com/jerridan/crew/pull/247#pullrequestreview-6158956321",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 143781657531
+      },
+      "cleanup_comment_id": null,
+      "resolved": [
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-1L0d",
+          "fingerprint": "cdfd5365dddae584"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-1L0k",
+          "fingerprint": "4e01831c046b8415"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-1L0u",
+          "fingerprint": "fb50287f655ca670"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-1L03",
+          "fingerprint": "3facbe78b74f179f"
+        }
+      ],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 1,
+        "end_line": 1,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The skip of owed plans after a round 2 block (status blocked, round 2) has no visible test.",
+        "evidence": "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+        "explanation": "The tests cover skip after round 2 decide, but not a round 2 block, which has its own code path with its own history and its own outcome.",
+        "needs_context": true,
+        "fingerprint": "f6cc4bb9bfb93852",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+            "if round_of(o) == 1:\n        o[\"outcome\"] = None",
+            "rc = go(c, \"skip\", \"--principal-word\", \"Start p3 with no review.\")",
+            "check(\"the principal's skip of an owed plan clears it and keeps the words\","
+          ],
+          "rationale": "The only round 2 skip test in test-plan-review.py runs after a round 2 `decide` (status decided, p3 still owed). No test blocks a round 2 run and then calls `skip`. That path keeps `outcome: ran` in `block` and takes its own branch in `cmd_skip`.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "#!/usr/bin/env python3",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 518,
+        "end_line": 520,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "A try again of a round 2 block does not check that the `--plan` ids are owed, so a retry can review plans that are not owed and that round 1 already reviewed whole.",
+        "evidence": "    if status == \"blocked\":\n        answer_block(rv, o)\n        launch(rv, o, checkout)",
+        "suggested_fix": "When round_of(o) == 2 on the blocked branch, apply the same `extra` check against o['owed'].",
+        "explanation": "The owed-only check runs only on the `decided` branch. A blocked round 2 retry skips that check, which breaks the rule that round 2 reads only the owed plans.",
+        "needs_context": false,
+        "fingerprint": "d50648b022bbbcd7",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if status == \"blocked\":\n        answer_block(rv, o)\n        launch(rv, o, checkout)",
+            "        extra = [x for x in ids if x not in o[\"owed\"]]\n        if extra:\n            raise Stop(2, [\"Round 2 reads only the owed plans (%s), and %s is not one.\" % (",
+            "    if rv.round == 2:\n        missing += [x for x in o.get(\"owed\") or [] if x not in given]"
+          ],
+          "rationale": "The owed-only check on `--plan` ids runs only on the `decided` branch. A retry after a round 2 block goes through `answer_block` and `launch`, and `build_instructions` reads every `--plan` that it gets, so plans that are not owed can be reviewed in round 2. It needs the project lead to pass different arguments than the block message asks for (\"the same arguments\"), so this is an unusual path.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "if status == \"blocked\": answer_block(rv, o) launch(rv, o, checkout)",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 686,
+        "end_line": 691,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "After the principal skips a blocked round 2, `decide` can still run for round 2: no round 2 report exists, and it can add the round 2 `missing` plans back to `owed`.",
+        "evidence": "    if o[\"status\"] == \"decided\" and rv.has_entry(title):\n        raise Stop(2, [\"Round %d is already decided.\" % rv.round])",
+        "suggested_fix": "Refuse `decide` when the report `rv.f('.md')` does not exist, or when history shows a skip in this round.",
+        "explanation": "The only guard is the round 2 decisions.md title. A round 2 skip writes OWED_TITLE, not that title, so a later `decide` passes the guard. It writes `rounds[\"2\"]` and an entry that cites a missing report, and it can set `owed` again for plans that the principal already let start.",
+        "needs_context": false,
+        "fingerprint": "555a5a1283403fdc",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if o[\"status\"] == \"decided\" and rv.has_entry(title):\n        raise Stop(2, [\"Round %d is already decided.\" % rv.round])",
+            "o.update(status=\"decided\", owed=[])",
+            "rv.decision(OWED_TITLE, \"the principal starts %s with no review\" % (\", \".join(ids) or \"no plan\"), word)",
+            "owed = set(o.get(\"missing\") or []) | owed_ids(rv, o)",
+            "\"reviews/plan-review-r%d.md\" % rv.round, list(findings) + list(refactors))"
+          ],
+          "rationale": "After a blocked round 2 is skipped, the record says status=decided and round=2, and decisions.md has only the OWED_TITLE entry. The TITLES[2] guard therefore passes, and `decide` writes rounds[\"2\"], cites a report that does not exist, and sets owed again from `missing`. This only happens when the operator runs `decide` by mistake after a skip, so it is an unusual-path gap in the script's guard.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "if o is None or o.get(\"status\") not in (\"reviewing\", \"decided\"): raise Stop(2, [\"run.plan_review.status is %s, and decide needs reviewing.\" % (o or {}).get(\"status\")]) stopped_and_owe = owed_ids(rv, o) title = TITLES[rv.round] if o[\"status\"] == \"decided\" and rv.has_entry(title): raise Stop(2, [\"Round %d is already decided.\" % rv.round])",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 609,
+        "end_line": 616,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "A skip by the principal of a round 2 block sets status `decided` but leaves `reason`, `blocked_at` and `evidence` of the block in place.",
+        "evidence": "        o.update(status=\"decided\", owed=[])",
+        "suggested_fix": "When status is `blocked`, also set reason=None, blocked_at=None, evidence=None (the history entry already keeps them).",
+        "explanation": "record-format.md says an answer of the principal clears `reason`, `blocked_at` and `evidence`, but this path keeps them on a record that is no longer blocked, so the record looks like a skip with a reason.",
+        "needs_context": false,
+        "fingerprint": "d4a1b2cba68b500f",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "        o.update(status=\"decided\", owed=[])",
+            "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")):",
+            "    o.update(reason=None, blocked_at=None, evidence=None, decided_by=None, try_launches=0)",
+            "An answer of the principal clears `reason`, `blocked_at` and `evidence`, and `history`",
+            "        \"blocked\": value.get(\"status\") == \"blocked\" and outcome in (None, \"ran\"),"
+          ],
+          "rationale": "When the principal skips a round 2 block, `cmd_skip` sets `status: decided` and `owed: []` but leaves the block's `reason`, `blocked_at` and `evidence` in place. `answer_block` clears these fields, and record-format.md says any answer of the principal clears them. No reader gets a wrong result: crew-stats uses `reason` only for skips and checks `blocked` against the status. So this is a cheap fix for a record that does not match its documented format.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "if (status == \"blocked\" and rv.round == 2) or (status == \"decided\" and rv.round == 2 and o.get(\"owed\")): ids = list(o.get(\"owed\") or []) event[\"plans\"] = ids o[\"history\"].append(event) o.update(status=\"decided\", owed=[]) rv.write(o) rv.decision(OWED_TITLE, \"the principal starts %s with no review\" % (\", \".join(ids) or \"no plan\"), word) raise Stop(0, [\"ok: no plan is owed a review now. Give the start word to the ICs that wait.\"])",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 12769,
+        "stop_reason": "tool_use",
+        "subtype": "error_max_budget_usd",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 108280,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0541925,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1892,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 107793,
+            "webSearchRequests": 0,
+            "costUSD": 0.4502222,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.5044147
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2888,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 38883,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0038998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 178,
+            "cacheReadInputTokens": 10293,
+            "cacheCreationInputTokens": 38392,
+            "webSearchRequests": 0,
+            "costUSD": 0.3127626,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 59,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3166624
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6342,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 38867,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0038972,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 473,
+            "cacheReadInputTokens": 107716,
+            "cacheCreationInputTokens": 41054,
+            "webSearchRequests": 0,
+            "costUSD": 0.35945920000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 158,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3633564
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9758,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 38871,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0038961000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 693,
+            "cacheReadInputTokens": 59354,
+            "cacheCreationInputTokens": 38804,
+            "webSearchRequests": 0,
+            "costUSD": 0.3361788,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 119,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3400749
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6830,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 38887,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0039007,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 264,
+            "cacheReadInputTokens": 11262,
+            "cacheCreationInputTokens": 38400,
+            "webSearchRequests": 0,
+            "costUSD": 0.1573702,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1612709
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 17551,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 68602,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0068707,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1019,
+            "cacheReadInputTokens": 89305,
+            "cacheCreationInputTokens": 68960,
+            "webSearchRequests": 0,
+            "costUSD": 0.29496849999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 608,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3018392
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10467,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 985,
+            "cacheReadInputTokens": 95694,
+            "cacheCreationInputTokens": 28849,
+            "webSearchRequests": 0,
+            "costUSD": 0.1348314,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 57,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 24719,
+            "outputTokens": 236,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025899000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 211,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.13742130000000002
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9271,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28598,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028708,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 776,
+            "cacheReadInputTokens": 69821,
+            "cacheCreationInputTokens": 29278,
+            "webSearchRequests": 0,
+            "costUSD": 0.13186609999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 165,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.13473690000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11971,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24727,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024837,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1199,
+            "cacheReadInputTokens": 131608,
+            "cacheCreationInputTokens": 30884,
+            "webSearchRequests": 0,
+            "costUSD": 0.29741359999999994,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 278,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2998973
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7231,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28584,
+            "outputTokens": 224,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029704,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 202,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 752,
+            "cacheReadInputTokens": 36823,
+            "cacheCreationInputTokens": 29492,
+            "webSearchRequests": 0,
+            "costUSD": 0.2583566,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 150,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.261327
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 66129,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 38897,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0039007000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 6778,
+            "cacheReadInputTokens": 337145,
+            "cacheCreationInputTokens": 65177,
+            "webSearchRequests": 0,
+            "costUSD": 0.724453,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 5151,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.7283537
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5466,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28107,
+            "outputTokens": 254,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029377,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 230,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 591,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 27616,
+            "webSearchRequests": 0,
+            "costUSD": 0.11681470000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 204,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11975240000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8941,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27274,
+            "outputTokens": 230,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028424,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 207,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1060,
+            "cacheReadInputTokens": 67155,
+            "cacheCreationInputTokens": 28389,
+            "webSearchRequests": 0,
+            "costUSD": 0.1308835,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 162,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1337259
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 12143,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28795,
+            "outputTokens": 255,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.003007,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 233,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1140,
+            "cacheReadInputTokens": 136600,
+            "cacheCreationInputTokens": 32717,
+            "webSearchRequests": 0,
+            "costUSD": 0.155948,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 192,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15895499999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8495,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28105,
+            "outputTokens": 395,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0030080000000000007,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 370,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 908,
+            "cacheReadInputTokens": 36344,
+            "cacheCreationInputTokens": 28231,
+            "webSearchRequests": 0,
+            "costUSD": 0.2512928,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 296,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2543008
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16026,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27258,
+            "outputTokens": 180,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028158000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 156,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1639,
+            "cacheReadInputTokens": 68230,
+            "cacheCreationInputTokens": 29702,
+            "webSearchRequests": 0,
+            "costUSD": 0.284066,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 797,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.28688179999999996
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 25503,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 24,
+            "outputTokens": 2670,
+            "cacheReadInputTokens": 387645,
+            "cacheCreationInputTokens": 35236,
+            "webSearchRequests": 0,
+            "costUSD": 0.41291300000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 495,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 28781,
+            "outputTokens": 371,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0030636,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 350,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.41597660000000003
+      }
+    ],
+    "total_cost_usd": 4.9189472,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 54,
+      "gather": 1528,
+      "scope": 18,
+      "triage": 13589,
+      "find_verify": 106626,
+      "merge": 9
+    },
+    "errors": [
+      {
+        "stage": "triage",
+        "message": "limit: The result subtype is error_max_budget_usd: Reached maximum budget ($0.5)"
+      }
+    ]
+  }
+}

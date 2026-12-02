@@ -491,8 +491,7 @@ project lead look for such a question while asking was still cheap, and after
 the split the answer costs a fix round.
 
 The sweep records itself on every run, so an audit can tell "none found"
-from "never looked". `autonomy-contract.md` owns the rule and
-`record-format.md` the entry.
+from "never looked". `autonomy-contract.md` owns the rule and the entry.
 
 Each choice carries the rule the project lead would record. A rule the
 principal approves is written back into the target repo's instruction files,
@@ -529,8 +528,8 @@ dispatches one that the charter does not name.
 
 **The principal names the list at hand-off.** The charter carries an explicit
 list of repo-local skills or agents this run may dispatch, called its
-instruments. `record-format.md` owns the charter's `Instruments:` field and
-what it means for a run to have none.
+instruments. `record-format.md` owns the charter's `Instruments:` field, and
+`SKILL.md`'s "Every dispatch is named" what it means for a run to have none.
 
 **Only the project lead may dispatch a listed instrument**,
 and only during scouting or research, before any package is split out. An IC
@@ -852,8 +851,8 @@ its hypothesis, the path returns to Phase 1 with what the failures taught.
 
 The project lead writes `diagnosis.md` into the record: the reproduction, the
 evidence with its paths, the root cause, and every hypothesis it ruled out
-with the evidence that ruled it out. `record-format.md` owns the name and the
-fields.
+with the evidence that ruled it out. `investigation-path.md` owns the name
+and the fields.
 
 The ruled-out list is the part that pays. A later run on the same symptom
 reads it as precedent (§6.2) and does not re-run the tests this one paid
@@ -912,7 +911,8 @@ work in flight. Two rules:
   what it has and stop. Work in progress is retained.
 - **Distinguish the states.** A package is `pending`, `in-flight`, `integrated`,
   or `abandoned`. A deliverable follows the same states, except its terminal
-  values are `draft-pr-opened` and `work-complete`, not `integrated` —
+  values are `pr-opened`, `work-complete` and, on a review run,
+  `under-review`, not `integrated` —
   `record-format.md` owns what separates the two, and no deliverable state
   ever means the deliverable reached `main`. A re-plan cares about the first
   three: integrated work cannot be revised in place — it needs new corrective
@@ -11305,4 +11305,66 @@ Deliberately different:
       record's gated round). No crew run has used the default, a decided
       preference or `## Choices to check`. The owner runs one goal on the
       fixture repo after the merge, with a preference question and a PR
-      comment, and adds its result here.
+      comment, and adds its result here. On 2026-12-02 one run on the
+      fixture repo crew-fixture-string-kit (its PR 43, plugin at 9f29441)
+      listed five choices under "Choices to check" in the PR body, and with
+      no Gate line its window session pushed a patch round and replied to a
+      person's PR comment with no ask.
+
+187. **The project lead reads `record-commands.md`, not `record-format.md` —
+    2026-12-02, jerridan/crew#202.** `SKILL.md` told the project lead to read
+    `record-format.md` whole before it created the record. The file was
+    1,363 lines, about 124 KB or 31k tokens, and it stayed in context for the
+    whole run. The scripts write most of the record, so the project lead
+    needed little of it.
+    Decision: prose stays in the project lead's read only when it needs
+    judgment. A script enforces the rest and names the valid values when it
+    refuses a write.
+    - **The read.** `record-commands.md` (115 lines, about 7 KB) holds where
+      the record is, how to call `crew-record.py` and what exit 2 and exit 3
+      mean, each command the project lead calls, the fields it writes by
+      hand, the `decision` forms with the by-hand fallback, and a list of the
+      sections of `record-format.md` that it reads on demand: the window, the
+      park, a review run's rows, the `reviews/` files, an older record and
+      the worked examples. The docstring of `crew-record.py` owns the exact
+      rules. `skills/review/SKILL.md` reads it too.
+    - **The judgment rules moved** to the step that uses each one, about 5
+      KB in total: the `split.md` format and its rules to `simple-path.md`'s
+      "Write the split", which `full-path.md` borrows; the `diagnosis.md`
+      headings, the adversary exception and the `evidence/` counter to
+      `investigation-path.md`; the sweep entry to `autonomy-contract.md`'s
+      "The preference sweep"; the reconciliation and the `work-complete` rule
+      to `resume.md`, with the move out of `interrupted`; the `Instruments:`
+      rule to `SKILL.md`'s "Every dispatch is named"; the nine `handover.md`
+      headings to `crew:delivered-window`'s "The hand-over". "What a
+      delivered-window round still owes" stays in `record-format.md`, as a
+      window case read by name. `record-format.md` stays whole as the spec
+      for the scripts and for a person, with one pointer for each moved
+      rule.
+    - **`crew-record.py` refuses a bad write** with exit 2, no write and one
+      line that names the valid values or the command to use. It checks the
+      field names of `run`, of a deliverable, of a package and of an
+      escalation; the values of `run_state`, `kind`, `path`,
+      `dispatch_modes`, the deliverable and package states and the band; and
+      the transitions of the run, a deliverable and a package. A write that
+      keeps the same state passes, so a rerun is safe. `run set escalations`
+      and a write of a round stamp name the command to use. `package add`
+      fills its defaults, and an unknown id names the ids the record holds.
+      `--reconcile` skips the transition check, never the value check, for
+      the reconciliation after a kill. The plan review found that `run delete
+      run_state` would let a `complete` run go back to the `active` default,
+      so a delete, append or remove of `run_state` is refused too.
+    - **Two changes of the tables.** A deliverable can go `pending →
+      under-review`, because `/crew:review` adds its deliverable with no
+      state and writes no `in-flight`. A new write of `draft-pr-opened` is
+      refused, and an old record's value still reads as `pr-opened`
+      (§15.178 had kept the write open for an older caller). Seeded tests
+      that wrote an unknown field or an old state now use a known field or
+      write `state.json` directly.
+    - **Size.** `crew:delivered-window`'s `SKILL.md` body is 500 lines, at
+      its target, after the nine headings came in and repeated lines went.
+      `CLAUDE.md` is 416 lines, over its target before this change too.
+    - **Unexercised.** Only the seeded tests ran the change:
+      `test-crew-record.py` (568 checks) and the seven other tests that run
+      `crew-record.py`. No crew run has read `record-commands.md` or hit a
+      refusal.

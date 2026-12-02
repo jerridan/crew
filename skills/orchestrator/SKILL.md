@@ -438,11 +438,18 @@ act on a section.
 
 ## The board
 
-Open the board pane with `/orch-board <name>` once `init` has made the
-record. With no name, it uses `$CREW_ORCH`. The pane stays current by
+The board pane opens by itself. The plugin's board mod opens it when a Bash
+call of `crew-orch.py init` or `crew-orch.py resume` ends well, for the name
+of that call's `--orch` flag. It costs no model turn, and you do nothing at
+the start or at a resume.
+
+When the principal asks for the board, in any words, call the tool
+`open_orch_board` with the record name. A second call leaves one pane, on the
+newest name. When the principal asks to close it, call `close_orch_board`.
+`/orch-board <name>` is the same for a person. The pane stays current by
 itself, and `orchestrator-record.md`'s "The board" owns what it shows. In a
-session that cannot show a pane, print `crew-orch.py board` in the transcript
-at each change of state.
+session that cannot show a pane, the call returns one line that says so. Then
+print `crew-orch.py board` in the transcript at each change of state.
 
 The board holds routine state: a merge, a queued merge, a rebase word, a
 change of the mode. The principal reads it there. Tell the principal only an

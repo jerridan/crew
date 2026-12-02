@@ -353,7 +353,9 @@ and starts the others again in their worktrees, where they stopped.
 
 ### See an orchestrator's board
 
-In an orchestrator's session, open its board in a pane:
+The board opens in a pane when an orchestrator starts or resumes a run. You
+do nothing. To open it again, or to close it, ask the orchestrator in your own
+words. You can also type this in the orchestrator's session:
 
 ```
 /orch-board <orchestrator name>

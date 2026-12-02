@@ -11017,3 +11017,27 @@ Deliberately different:
     unverified against the real CLI: the test uses a stub. `crew-stats.py`
     counts any reason string, so old records that hold `not logged in` stay
     readable. `review-run.py` runs no login check. No crew run has used it.
+
+184. **The board pane opens by itself — 2026-12-02, `hooks/orch-board.tsx`,
+    jerridan/crew#244.** A person had to type `/orch-board` at the start of
+    each orchestrator run, and an orchestrator could not open the pane when
+    asked: a model cannot run the slash command of a mod. Now the mod does
+    three things. It registers the tools `open_orch_board` (input `name`,
+    optional, default `$CREW_ORCH`) and `close_orch_board`. It answers them in
+    a `tool.call` hook, so the call needs no permission prompt. And it hooks
+    `tool.call` of Bash: after the engine ran the call, when the command is
+    `crew-orch.py [--orch <name>] init` or `resume` (not `resume --read-only`)
+    and the call did not fail, the mod opens the pane for that name. The
+    platform has no event that knows the record name before `init` (a skill
+    event fires before any name exists), and the `init` call carries the name
+    in its `--orch` flag, so this hook is the way that costs no model turn. SKILL.md "The board"
+    owns the rule, and `resume-and-close.md` points at it. The open code is
+    one function that `/orch-board`, the tool and the hook share. A second
+    open calls `$.ui.open` again with the same pane id and sets the newest
+    name. A session with no pane gets the reason of `$.ui.open` as one line,
+    and the Bash call never fails because of the pane. The README says that
+    the board opens by itself. Version 0.1.154. **Unexercised.** Only the
+    seeded tests in `tests/orch-board.test.tsx` ran it, with stub engine
+    hooks. No live session showed that a second `$.ui.open` of the same id
+    leaves one pane, that the model picks the tool when asked in other words,
+    or that the Bash hook sees the real result of an `init` call.

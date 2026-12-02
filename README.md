@@ -1,9 +1,9 @@
 # crew
 
-A Claude Code plugin that takes your goals to PRs ready for review. It does
-not stop for approval until the PR is open. Then it watches the PR and CI,
-and fixes what lands. When another person comments on the PR, it waits for
-your go-ahead before it pushes or replies.
+A Claude Code plugin that takes your goals to PRs ready for review. It makes
+each choice that you can change later, and lists those choices in the PR for
+you to check. It asks you only when it cannot go on. Then it watches the PR
+and CI, fixes what lands, and pushes and replies on the PR.
 
 You hand a goal to a project lead. It reads its repo, writes the spec, splits
 the work, picks a model for each piece, dispatches implementers, checks each
@@ -16,16 +16,14 @@ record, handles what landed, and closes. You can ask about the change before
 the merge, or ask for a change to the PR after. The work ships when its
 deploy succeeds, or soon after the merge when the repo has no deploy. It assesses each comment and failed
 check that lands, and fixes what it accepts on the branch at once. It tells
-you what it fixed or declined and why. When another person commented, it
-waits for your go-ahead before it pushes or replies on the PR. A comment from
-a bot, a failed check and a comment from your own GitHub account take no
-go-ahead.
+you what it fixed or declined and why. It pushes and replies on the PR with
+no go-ahead from you, unless you turn on the go-ahead gate.
 
 Three entry points:
 
 | Command | Use it for |
 |---|---|
-| `/crew:project-lead` | One goal, run in the session you are in. It writes a spec for every change and brings you every question it cannot answer. |
+| `/crew:project-lead` | One goal, run in the session you are in. It writes a spec for every change, makes each choice it can, and lists those choices in the PR body. |
 | `/crew:review` | One colleague's PR. It reviews the PR as a skeptical staff reviewer, posts the review on GitHub, and stays with the PR to the merge. |
 | `/crew:orchestrator` | Many goals at once. It splits the work, starts one project lead per item in its own terminal tab, answers their questions, and merges their PRs in order. |
 
@@ -145,11 +143,9 @@ The watcher opens a window session for your words. You do not paste review
 findings: a window session finds each review, comment and failed CI check on
 the PR itself. It verifies
 each one, and fixes what it accepts on the branch. Then it tells you what it
-fixed or declined, and why. When another person commented, it waits for your
-go-ahead, then pushes and replies to each one on the PR. A comment from a
-bot, a failed check and a comment from your own GitHub account are pushed and
-answered with no go-ahead. You can still send findings from anywhere else,
-and they wait for your go-ahead too.
+fixed or declined, and why. It pushes, and replies to each one on the PR,
+with no go-ahead from you. You can still send findings from anywhere
+else, and they get the same treatment.
 After a merge, crew watches GitHub for the deploy of the merge commit. When
 that deploy succeeds, the run closes with no word from you. With no deploy
 configured and no GitHub deployment, a repo with no deploy or release workflow
@@ -163,19 +159,28 @@ lead's tab at any time after the hand-over: the watcher goes on. After a
 restart of the machine, `/crew:project-lead --resume <goal-slug>` starts the
 watcher again.
 
-To let the run push and reply on the PR with no go-ahead, say so in the goal,
-or put this line in your charter file:
+To make the run wait for your go-ahead before it pushes or replies on the
+PR, say so in the goal, or put this line in your charter file:
 
 ```
-Gate: off
+Gate: on
 ```
 
-Then nothing waits for your go-ahead, from the PR or from you.
+Or add a `Go-ahead` section with the value `on` to your standing
+instructions, for every run in a repo. With the gate on, a window session
+waits for your go-ahead when another person commented or when you sent the
+finding. A comment from a bot, a failed check and a comment from your own
+GitHub account take no go-ahead. A charter line `Gate: off` keeps the gate
+off, as with no line.
 
-A question comes to you in the same session. The triggers are fixed: no
-testable acceptance criterion, a preference the repo cannot settle, an action outside the deliverable branch, a fix loop that
-ran out, and the go-ahead before a push or a reply on the PR. Before the
-hand-over, answer in the session and the run continues. After it, a window
+A question comes to you in the same session only in these cases: no testable
+acceptance criterion can be written, an action would go outside the
+deliverable branch, a launch check fails, the goal needs more than one PR,
+the go-ahead gate is on and a round needs your go-ahead, or the plan review
+cannot run. Crew decides every other question itself. A question about what
+you want gets crew's recommendation, and the PR body lists it under
+`Choices to check`, with the reason. Change any of them before the merge.
+Before the hand-over, answer in the session and the run continues. After it, a window
 session asks in its tab, prints the `say` command, and closes. Answer with
 that command, and the watcher opens the next window session.
 
@@ -221,8 +226,9 @@ A review run runs no setup command, no test and no gate, and it reads none of
 the PR's checks. It raises no finding about lint, format, types or a failing
 test, because CI reports those to the author. The same holds for a fork.
 
-Replies and pushes in a review run follow the same rule as in a goal run.
-Crew waits when another person commented. A comment from a bot and a comment
+In a review run, the go-ahead gate is on by default, because crew posts on
+another person's PR. For replies and pushes, crew waits when another person
+commented. A comment from a bot and a comment
 from your own GitHub account take no go-ahead. A failed check opens nothing in
 a review run, and a PR that leaves the merge queue is a notice. To turn every
 wait off, say `post without asking` with the command.
@@ -418,7 +424,7 @@ under a `##` heading with one of these names:
 | `PR readiness` | `ready` or `draft` |
 | `Done` | `merged` or `rolled out`. In a review run, `rolled out` makes crew wait for the deploy of the merge, or for your word under `Deploy: manual`, not for the merge alone |
 | `Branch names` | your rule for a branch name |
-| `Go-ahead` | `on` or `off`: whether crew waits for you before it pushes and replies on the PR |
+| `Go-ahead` | `on` or `off`: whether crew waits for you before it pushes and replies on the PR. A goal run's default is `off`, and a review run's is `on` |
 | `Plan review` | `on` or `off`: whether a reviewer reads the implementers' plans before any code is written. The default is `on` |
 | `Plan reviewer` | the plan reviewer: `codex` or `claude`, a model and an optional effort, such as `codex gpt-6.1-terra medium`, the default |
 | `Merge` | your own merge steps for an orchestrator, in plain words, such as "post the PR link in the review channel and wait for an approval, then use the merge queue" |
@@ -501,26 +507,15 @@ Plan review: off
 ```
 
 The project lead checks every package itself. It runs the acceptance test and
-the suite, and a failure sends the package back, up to two times. Review
-comes after the work is handed over: a separate session checks once that
-the diff does what your goal asked, with every constraint you stated, in a
-checkout of its own. It runs no tests, and it leaves bugs to your repo's own
-review. A goal miss it finds goes on the same PR as a patch round. So does what
-your reviewers and CI post on the PR, and anything you send yourself. Each
-finding gets a reply that says what changed or why the run disagreed. The
-project lead patches the branch at once. It waits for your go-ahead before it
-pushes or replies when another person commented, or when you sent the finding
-yourself.
+the suite, and a failure sends the package back, up to two times. Then it
+hands over the PR, and crew runs no review of its own on it. Your repo's own
+review reads the PR. What your reviewers and CI post on the PR, and anything
+you send yourself, goes on the same PR as a patch round. A window session
+patches the branch at once, and each finding gets a reply that says what
+changed or why the run disagreed. It pushes and replies with no go-ahead from
+you, unless the go-ahead gate is on.
 
-Crew's own review runs up to three times. A review that approves with only
-suggestions is the last one: after the suggestions land, no further review
-runs. To get one more review past that limit, say:
-
-```
-run one more review
-```
-
-A question with no precedent that is hard to reverse goes to a council. The project lead states its own answer, one advocate argues against it, and the project lead rebuts the case or changes its answer. It decides, and lists the choice in the PR body. A question about what you want is never debated. It comes to you.
+A question with no precedent that is hard to reverse goes to a council. The project lead states its own answer, one advocate argues against it, and the project lead rebuts the case or changes its answer. It decides, and lists the choice in the PR body. A question about what you want is never debated: the project lead decides it on its recommendation, and lists it in the PR body too.
 
 The PR is the end of the work. Crew merges only when you tell it to. The
 watcher and its window sessions stay until the work shipped.
@@ -606,7 +601,7 @@ commits pushed after the PR went ready. A session that several runs share counts
 | Role | What it does |
 |---|---|
 | Project lead | Runs one goal in your session: scouts, writes the spec, splits it, dispatches workers, integrates, opens the PR and hands over to the watcher. |
-| Window session | Starts from the run's record when the watcher sees an event that needs a model: a review, a comment, a failed check, the merge, the deploy or your words. It fixes what lands, waits for your go-ahead before it answers another person's comment or a finding you sent, answers your questions, writes the record and closes. |
+| Window session | Starts from the run's record when the watcher sees an event that needs a model: a review, a comment, a failed check, the merge, the deploy or your words. It fixes what lands, pushes and replies on the PR, answers your questions, writes the record and closes. With the go-ahead gate on, it waits for your go-ahead before it answers another person's comment or a finding you sent. |
 | Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs you, and merges in order. |
 | IC | Implements one package of code, in its own worktree, test-first. |
 | Instruction IC | Implements one package of prose, such as a `CLAUDE.md`, a rule file, a `SKILL.md` or an agent definition, where a checklist decides done. |

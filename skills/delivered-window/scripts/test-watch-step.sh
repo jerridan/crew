@@ -272,6 +272,17 @@ LINES='isDraft=false'
 ack
 chk 'old held: an ack with no new line still prints and drops it' "$(printf '%s\n' "$out" | grep -c 'review 101 alice')|$(jq -c '.run.watch|has("held")' "$REC/state.json")" '1|false'
 
+# ---- ack: an old record with an empty held list
+newrec '{"run_state":"delivered","watch":'"$(jq -c '.held=[]' <<< "$W0")"'}'
+LINES='comment 102 bob 2026-01-03T00:00:00Z second'
+ack
+chk 'empty held: nothing about held items is printed' "$(printf '%s\n' "$out" | grep -c '^held:')" 0
+chk 'empty held: a batch with a new line drops the key' "$(jq -c '.run.watch|has("held")' "$REC/state.json")" false
+newrec '{"run_state":"delivered","watch":'"$(jq -c '.held=[]' <<< "$W0")"'}'
+LINES='isDraft=false'; before=$(sum)
+ack
+chk 'empty held, no new line: no write, "ack: no change"' "$(sum)|$out" "$before|ack: no change"
+
 # ---- deploy: the timeout must be a positive integer
 for bad in 0 -5 abc 1.5; do
   newrec '{"run_state":"delivered"}'; before=$(sum)

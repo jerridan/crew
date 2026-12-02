@@ -51,7 +51,9 @@ PARK_REASONS = ("usage", "pause", "question")
 PARK_DELAY = 20
 NO_MATCH = 3
 WINDOW_WATCH = os.path.normpath(os.path.join(HERE, "..", "..", "delivered-window", "scripts", "window-watch.py"))
-NO_REMOTE = "launch check 3 (trigger 6): no remote"
+# The fixed trigger text of a failed launch check 3. An older record holds the
+# second text, from before the escalation triggers were numbered again.
+NO_REMOTE = ("launch check 3: no remote", "launch check 3 (trigger 6): no remote")
 TAIL = 40
 
 
@@ -732,7 +734,7 @@ def red_check(out, repo, sha, criterion, clean, file_set, evidence):
 # --- hand-over and cleanup --------------------------------------------------
 
 def escalation_line(out, run_state):
-    found = [e for e in run_state.get("escalations") or [] if e.get("trigger") == NO_REMOTE]
+    found = [e for e in run_state.get("escalations") or [] if e.get("trigger") in NO_REMOTE]
     if not found:
         out.line("escalation: none")
     elif found[-1].get("answer") is None:

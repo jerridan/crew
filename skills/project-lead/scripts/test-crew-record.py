@@ -174,13 +174,18 @@ try:
     # A goal run owes no review: no arming, and `deliver` writes no review_pending.
     rec("deliverable", "add", '{"id": "d1", "state": "in-progress"}')
     refused("arm-review on a goal run", "arm-review", "--head", "abc")
-    refused("deliver --review-head on a goal run", "deliver", "d1", "draft-pr-opened", "--review-head", "abc")
-    refused("deliver --no-review on a goal run", "deliver", "d1", "draft-pr-opened", "--no-review", "accepted-round")
+    refused("deliver --review-head on a goal run", "deliver", "d1", "pr-opened", "--review-head", "abc")
+    refused("deliver --no-review on a goal run", "deliver", "d1", "pr-opened", "--no-review", "accepted-round")
     refused("integrate --review-head on a goal run", "integrate", "ps", "--review-head", "abc")
     check("deliver with no review flag writes no review_pending",
-          rec("deliver", "d1", "draft-pr-opened", "--pr-url", "u").returncode == 0
+          rec("deliver", "d1", "pr-opened", "--pr-url", "u").returncode == 0
           and "review_pending" not in state()["run"] and "unreviewed_heads" not in state()["run"]
-          and state()["run"]["run_state"] == "delivered")
+          and state()["run"]["run_state"] == "delivered"
+          and state()["deliverables"][0]["state"] == "pr-opened")
+    # An older caller still passes the old value, and `deliver` writes it as given.
+    check("deliver still accepts draft-pr-opened from an older caller",
+          rec("deliver", "d1", "draft-pr-opened", "--pr-url", "u").returncode == 0
+          and state()["deliverables"][0]["state"] == "draft-pr-opened")
     # A review run arms every head.
     rec("run", "set", "kind", '"review"')
     check("arm-review on a review run writes review_pending, round one",

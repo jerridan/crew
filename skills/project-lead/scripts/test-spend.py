@@ -262,7 +262,7 @@ def pr(n):
 
 
 def deliverable(i, url):
-    return {"id": "d%d" % i, "state": "draft-pr-opened", "pr_url": url}
+    return {"id": "d%d" % i, "state": "pr-opened", "pr_url": url}
 
 
 try:

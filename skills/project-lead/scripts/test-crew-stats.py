@@ -219,6 +219,21 @@ def text(root, *flags):
     return run(list(flags), os.path.join(ROOTS, root))
 
 
+def state_name_checks():
+    """A new record holds `pr-opened` and an old one `draft-pr-opened`: both end an interrupted run."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("crew_stats", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for name in ("pr-opened", "draft-pr-opened"):
+        state = {"run": {"run_state": "interrupted", "delivered_at": "2026-01-01T00:00:00Z"},
+                 "deliverables": [{"id": "d1", "state": name}]}
+        check("an interrupted run with a %s deliverable has ended" % name, mod.run_end(state) is not None)
+    open_state = {"run": {"run_state": "interrupted", "delivered_at": "2026-01-01T00:00:00Z"},
+                  "deliverables": [{"id": "d1", "state": "in-flight"}]}
+    check("an interrupted run with an in-flight deliverable has not ended", mod.run_end(open_state) is None)
+
+
 def near(a, b):
     return a is not None and b is not None and abs(a - b) < 0.01
 
@@ -548,6 +563,7 @@ def main():
         check("the text report has a light row", any(line.startswith("light") for line in out.splitlines()))
         cost_checks()
         dedup_checks()
+        state_name_checks()
     except Exception as e:  # a crash counts as one failed check
         check("crashed: %r" % (e,), False)
     finally:

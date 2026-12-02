@@ -1,0 +1,2385 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 247,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "One review before code: the plan review, approach first, with no caps",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/247"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "c8f80b34b8ae453425da507874d5421dde1d3e59",
+    "head": "6473a5d5605efb699b0ef63a311e6793bf74b636",
+    "started_at": "2026-12-02T20:50:43.637Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "One review before code: the plan review, approach first, with no caps\n\n## Summary\n\nA crew run now has one review before an implementer writes code: the plan review. The spec critic and the split critic are gone. The plan reviewer checks the approach first (the right approach, a refactor first, the root cause of a bug), then the design, the charter's requirements and the split, with no limit on its findings. Its model is a setting, with Codex `gpt-6.1-terra` as the default. When the reviewer cannot run, the run stops, tells you why and waits for your word, and nothing else reviews in its place. Every plan gets one whole review before its code starts, and the record keeps each block and each answer you gave.\n\nCloses #212\n\n**Ticket:** [#212 — One review before code](https://github.com/jerridan/crew/issues/212)\n**Type:** New feature\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.185 (new), §15.149, §15.160, §15.181, §15.182; §3 roles, §5 \"The check of the split\", §9.2 step 3, §14.\n- `skills/project-lead/references/plan-review.md` owns the plan review: the reviewer setting and its default line, the block and the three answers, the adjudication, the owed plans and round 2, the record points and the resume.\n- `skills/project-lead/references/plan-reviewer.md` owns the reviewer's questions, the stop rule, the tags and `blocking` for a plan.\n- `skills/project-lead/references/record-format.md` owns `run.plan_review`.\n- `skills/project-lead/SKILL.md` owns \"Adjudicate every review\" and the `Plan reviewer` and `Reviewers` sections.\n\n### What changed, by file\n\n- `agents/spec-critic.md`, `agents/split-critic.md`: deleted.\n- `skills/project-lead/scripts/plan-review.py`: reads the reviewer from the charter line `Plan reviewer:`, then `## Plan reviewer` in the repo file, then the machine file, then the `Default plan reviewer:` line of `plan-review.md`. It holds no model name. It runs `codex exec` or `claude -p` (Read, Grep, Glob only; session id into `run.review_session_ids`). New cause `setting`. `history` of every block and answer. \"Try again\" needs `--principal-word`, and `--reviewer` with it runs another reviewer for this run. `planning` and `off` refuse a record past `planning`. `started` refuses no decision, a waiting block, or owed plans. `decide` takes a tag per finding, writes `findings_by_tag`, `accepted_by_tag`, per-round counts and `owed` (stopped plans, missing plans, `--owe`). Round 2 reviews only the owed plans, once. `Source:` names the runner. `tokens` keeps the Codex tokens of every attempt and of round 1. `diagnosis.md` goes into the instructions.\n- `skills/project-lead/scripts/test-plan-review.py`: 103 checks, the old ones updated and new ones for everything above.\n- `skills/project-lead/scripts/crew-stats.py`: \"Plan review findings by tag\" table, with the reviews from before the tags on one row with their findings; `plan_reviews.findings_by_tag`, `accepted_by_tag`, `untagged` in `--json`; spec and split critic are retired review kinds.\n- `skills/project-lead/scripts/test-crew-stats.py`: a tagged record, an old record with several untagged findings, the sum check, an old critic report.\n- `skills/project-lead/scripts/spend.py`: docstring only.\n- `skills/project-lead/references/plan-reviewer.md`: approach questions first, stop rule with `Review stopped: <id>`, round 2 rule, coverage questions from the spec critic, vertical-slice and file-set questions, new tags `approach`, `root-cause`, `coverage`, `split`, wider `blocking`, no count limits, runner-neutral wording.\n- `skills/project-lead/references/plan-review.md`: rewritten for the setting, the three answers, the owed plans and round 2, the new actions for approach, root-cause and refactor findings, and the resume.\n- `skills/project-lead/SKILL.md`: \"Have the spec reviewed\" removed; \"Adjudicate every review\" holds the shared rules; `Plan reviewer` section; `Reviewers` is for a review run only; critic name rows removed.\n- `skills/project-lead/references/full-path.md`, `simple-path.md`: split critic removed.\n- `skills/project-lead/references/substitution.md`: the skeptical review of a review run only, with a new worked example.\n- `skills/project-lead/references/review-output.md`: written for the two headless reviews; the dispatched-agent return path replaced by \"Where the report goes\".\n- `skills/project-lead/references/record-format.md`: every critic mention marked as history; `run.plan_review` new keys; plan review files per round.\n- `skills/project-lead/references/band-rubric.md`, `resume.md`, `review-runner.md`, `ic-contract.md` (approach at the top of a plan, `Revise` and `Write` messages), `autonomy-contract.md` (trigger 9 only), `orchestrator-report.md` (the three answers).\n- `skills/delivered-window/SKILL.md`, `references/patch-mode.md`: \"no critic\" now reads \"no plan review\".\n- `README.md`, `CLAUDE.md`, `docs/design.md`: as above. `.claude-plugin/plugin.json`, `marketplace.json`: 0.1.157.\n\n### Constraints that applied\n\n- Version bumped in both manifests, equal (0.1.157; main was already at 0.1.156).\n- A rule lives in one file: the reviewer setting in `plan-review.md`, the questions in `plan-reviewer.md`, the record in `record-format.md`. `SKILL.md` names `Plan reviewer` and points there.\n- Old records stay readable: `crew-stats.py` and `spend.py` read records with no `reviewer`, `round`, tags or `history`; old critic reports and `spec-critic` skips and substitutions still parse.\n- #205 is not built: one review over all plans with `split.md`, no per-slice review, no stack. #207's parts of `autonomy-contract.md` are untouched except the reviewer words of trigger 9.\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are untouched.\n- Prose follows ASD-STE100 and `writing-standard.md`.\n\n### How this was verified\n\n- Seeded tests: `test-plan-review.py` 103 of 103, `test-crew-stats.py` 92 of 92, `test-spend.py` 47 of 47, `test-review-run.py` 121 of 121, `test-crew-record.py` 137 of 137, `test-crew-step.py` 273 of 273.\n- `crew-stats.py` over the real records on one machine exits 0. The tag table reads 22 reviews from before the tags, 109 findings, 105 accepted.\n- Live probe, default reviewer (`codex gpt-6.1-terra medium`), three seeded records against a copy of `crew-fixture-string-kit`: a helper on `String.prototype` (wrong approach), a third copy of a word-split loop (refactor first), a patch of the output of `encodeQuery` while `diagnosis.md` names `encodeURI` (hides the symptom). Run 1: blocking/approach, suggestion/refactor, blocking/root-cause. The `blocking` meaning then named a copy that a refactor removes. Run 2: all blocking, but the root-cause case was tagged `approach`. The tag rule then named the most exact tag. Run 3: all three blocking, tagged `approach`, `refactor`, `root-cause`, each with `Review stopped: p1`. `decide` wrote `owed: [p1]`, `started` refused, round 2 on the revised plan ran live and found nothing, then `started` passed. That probe found that round 2 dropped the round 1 tokens; a seeded check and a fix followed.\n- Critic probe: `grep -rn \"crew:spec-critic\\|crew:split-critic\" agents skills hooks` gives nothing. `grep -rni \"spec.critic\\|split.critic\" agents skills hooks`, outside `skills/project-lead/scripts/`, gives only lines that mark old records as history (`record-format.md`, `substitution.md`, `resume.md`). In `scripts/`, only the readers of old records and their fixtures hold the names (`crew-stats.py`, `test-crew-stats.py`, `test-spend.py`, `test-review-run.py` line 510).\n\n### Known gaps\n\n- No crew run has used any of this. The Claude runner ran only against a stub: its read-only `--allowedTools` use and its logged-out error lines are not verified live.\n- The probe is one sample per case, not a rate. Watch the count of findings per review now that no cap exists.\n- A file-set collision that the reviewer misses is found at the merge.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZgTAKWj9rFRjXKuGpV\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 6
+      },
+      {
+        "path": "README.md",
+        "hunks": 13
+      },
+      {
+        "path": "agents/spec-critic.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/split-critic.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 11
+      },
+      {
+        "path": "skills/project-lead/references/plan-reviewer.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 18
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/review-output.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/review-runner.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/substitution.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/project-lead/scripts/plan-review.py",
+        "hunks": 22
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-plan-review.py",
+        "hunks": 15
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The change rewrites plan-review.py logic (reviewer resolution, rounds, owed plans, block/answer handling, a new Claude runner) and deletes two agents. It also changes the record schema, the stats code and many instruction files that agents act on.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "security",
+        "test",
+        "docs",
+        "convention",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/plan-review.py: cmd_run state machine (blocked/planning/decided/reviewing), round 2 tokens_prior handling, answer_block, cmd_skip, cmd_decide owed computation, cmd_simple refusals",
+        "skills/project-lead/scripts/plan-review.py: runner_command, which builds shell from the reviewer setting (shlex quoting, WORD regex, claude --allowedTools/--disallowedTools flags, session-id)",
+        "skills/project-lead/scripts/plan-review.py: resolve_reviewer and section_value parsing of the charter, repo and machine sources",
+        "skills/project-lead/scripts/plan-review.py: block() and cause_of for the claude runner, whose errors go to stdout",
+        "skills/project-lead/scripts/crew-stats.py: tag totals, the untagged row and the retired critic kinds",
+        "skills/project-lead/references/plan-review.md and plan-reviewer.md: the contracts the script and the project lead follow, checked for consistency with the script",
+        "skills/project-lead/SKILL.md: removal of the spec review and the adjudication sections, and dangling references to removed sections",
+        "skills/project-lead/references/record-format.md: the plan_review schema against the script's initial()",
+        "skills/project-lead/references/full-path.md, simple-path.md, substitution.md, resume.md: removed critic steps and leftover references"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "note": "Major logic change: reviewer setting, claude runner, round 2, owed plans, history, tags, stricter state checks."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-plan-review.py",
+          "note": "Large new test coverage for the new behaviour. Check that the stubs match real CLI flags."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "New tag aggregation and retired critic kinds. Old-record compatibility."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "Tests for tag aggregation."
+        },
+        {
+          "file": "skills/project-lead/scripts/spend.py",
+          "note": "Docstring only."
+        },
+        {
+          "file": "agents/spec-critic.md",
+          "note": "Deleted agent. Check that nothing still dispatches it."
+        },
+        {
+          "file": "agents/split-critic.md",
+          "note": "Deleted agent. Check that nothing still dispatches it."
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Removes the spec review step and the critic naming. Moves the adjudication rules. Adds the Plan reviewer section."
+        },
+        {
+          "file": "skills/project-lead/references/plan-reviewer.md",
+          "note": "Reviewer prompt rewritten: approach-first questions, stop rule, no caps, new tags."
+        },
+        {
+          "file": "skills/project-lead/references/plan-review.md",
+          "note": "Process spec rewritten for the reviewer setting, rounds, owed plans and the three answers. It holds the Default plan reviewer line that the script parses."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "The plan_review schema is extended. Critic files are now history."
+        },
+        {
+          "file": "skills/project-lead/references/review-output.md",
+          "note": "Dispatched-agent return path removed."
+        },
+        {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "note": "New Revise/Write messages and the plan approach opener."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Split critic section removed."
+        },
+        {
+          "file": "skills/project-lead/references/substitution.md",
+          "note": "Spec critic substitution removed."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New section 15.185 and updated tables."
+        },
+        {
+          "file": "README.md",
+          "note": "User docs for the plan reviewer setting."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Build state and reference index updates."
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "Trigger 9 now has three answers."
+        },
+        {
+          "file": "skills/project-lead/references/band-rubric.md",
+          "note": "Critic text removed."
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "The three answers are named."
+        },
+        {
+          "file": "skills/project-lead/references/resume.md",
+          "note": "Spec critic resume text removed."
+        },
+        {
+          "file": "skills/project-lead/references/review-runner.md",
+          "note": "Wording only."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Critic mentions removed."
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "Wording only: critic replaced by plan review."
+        },
+        {
+          "file": "skills/delivered-window/references/patch-mode.md",
+          "note": "Wording only: critic replaced by plan review."
+        }
+      ],
+      "summary": "The change cuts the spec critic and split critic agents, so the plan review is the one review before code. The plan review now runs from a configurable reviewer setting (codex or claude, with a default line in plan-review.md). It asks approach questions first and stops on a blocking approach finding. Plans that were stopped on or were missing get a single second round. plan-review.py gains a history, per-tag counts and stricter state checks, and crew-stats.py, the tests, the docs and the version are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The change rewrites plan-review.py logic (reviewer resolution, rounds, owed plans, block/answer handling, a new Claude runner) and deletes two agents. It also changes the record schema, the stats code and many instruction files that agents act on.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/SKILL.md",
+            "start_line": 158,
+            "end_line": 175,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The text says the project lead acts on 'the other twelve' sections and puts `Plan reviewer` with the script-read ones, but it also adds a `Plan reviewer` row to the table of the twelve, which now has thirteen rows.",
+            "evidence": "reads `Plan reviewer`. You act on the other twelve:",
+            "suggested_fix": "Either drop `Plan reviewer` from the script-read sentence and say thirteen, or remove its table row.",
+            "explanation": "The section count no longer matches the table under it, and `Plan reviewer` is listed both as read by the script and as acted on by the project lead.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10048,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 108490,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.054290000000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 882,
+              "cacheReadInputTokens": 118292,
+              "cacheCreationInputTokens": 118871,
+              "webSearchRequests": 0,
+              "costUSD": 0.9922824,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 253,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.0465724
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 655,
+            "end_line": 659,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The package ids that `decide` takes from `Review stopped:` lines are not checked against the plans that were reviewed. A reviewer that writes `Review stopped: p1.` or `` `p1` `` makes an owed id that no plan matches, and round 2 then refuses the real id.",
+            "evidence": "        for m in STOPPED.finditer(read_text(rv.f(\".md\")) or \"\"):\n            owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x}",
+            "suggested_fix": "Strip backticks and trailing punctuation from each id, and keep only ids that were given as a `--plan` in round 1. Report the dropped tokens.",
+            "explanation": "The ids come from free model output with no strip of punctuation or backticks and no check against `--plan` or `packages[]`. The `extra` check in round 2 then refuses `--plan p1`, `started` refuses, and `decide` cannot run again, so the run is stuck until the principal skips.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-stats.py",
+            "start_line": 523,
+            "end_line": 523,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "A round 2 block keeps `outcome: ran`, so crew-stats does not count it as blocked and counts it as a review that ran.",
+            "evidence": "        \"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+            "suggested_fix": "Count a review as blocked when its status is `blocked` and its outcome is not `skipped`.",
+            "explanation": "`block()` in plan-review.py now clears `outcome` only in round 1, so a run that waits for the principal in round 2 is missing from the blocked count.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 279,
+            "end_line": 279,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "Matching any `/login` substring labels unrelated failures `not logged in`, for example an error line that holds a URL path ending in /login.",
+            "evidence": "    if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:",
+            "explanation": "The substring match is loose and can give the principal the wrong cause, but the evidence lines still carry the real error.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 103918,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 108508,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.054308999999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 16,
+              "outputTokens": 10852,
+              "cacheReadInputTokens": 955385,
+              "cacheCreationInputTokens": 146794,
+              "webSearchRequests": 0,
+              "costUSD": 1.582533,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 8048,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.636842
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-stats.py",
+            "start_line": 192,
+            "end_line": 193,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The comment says the plan review writes one report, `plan-review-r1.md`, but a run can now write a round 2 report too.",
+            "evidence": "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion",
+            "suggested_fix": "Say that the plan review writes one report per round, `plan-review-r<n>.md`.",
+            "explanation": "The plan review now writes `plan-review-r<n>.md` per round, and a round 2 report holds an owed plan's review.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-stats.py",
+            "start_line": 222,
+            "end_line": 225,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The comment cites `agents/spec-critic.md` and `split-critic.md` as the source of the verdict strings, but this change deletes both files.",
+            "evidence": "# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,",
+            "suggested_fix": "Call them the removed `agents/spec-critic.md` and `split-critic.md`, as the comment already does for `goal-check.md`.",
+            "explanation": "The comment points readers to agent files that no longer exist, and it says the critics run when they are now retired.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 18102,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 108490,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.054290000000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1692,
+              "cacheReadInputTokens": 359345,
+              "cacheCreationInputTokens": 123017,
+              "webSearchRequests": 0,
+              "costUSD": 1.0898770000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 759,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.144167
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 18677,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 138225,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0691575,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 2024,
+              "cacheReadInputTokens": 148333,
+              "cacheCreationInputTokens": 150030,
+              "webSearchRequests": 0,
+              "costUSD": 0.6352013,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1763,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.7043588
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 343,
+            "end_line": 351,
+            "category": "security",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The Claude plan reviewer is not limited to Read, Grep and Glob: MCP tools and permission allow-rules from the user's or the project's settings still apply.",
+            "evidence": "return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \"\n                \"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\"",
+            "suggested_fix": "Add --strict-mcp-config and --tools Read,Grep,Glob (and optionally --setting-sources) so the session has exactly those tools.",
+            "explanation": "--allowedTools only approves the listed tools in advance. Any tool that is not on the deny list and that a settings allow-rule approves, an MCP tool for example, stays open to a reviewer that reads untrusted plan text.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 13222,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 108492,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.054291000000000006,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 1217,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 118488,
+              "webSearchRequests": 0,
+              "costUSD": 0.972252,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 350,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.026543
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/test-plan-review.py",
+            "start_line": 560,
+            "end_line": 566,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The no-count check is a regex over prose wording, so it restates the document and can pass or fail on rephrasing rather than on reviewer behaviour.",
+            "evidence": "check(\"the reviewer's instructions hold no count of findings or of refactor recommendations\",",
+            "explanation": "A word-list grep over a reference file tests wording, not an observable behaviour of the script.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [
+          {
+            "finding": {
+              "file": "skills/project-lead/scripts/test-plan-review.py",
+              "start_line": 560,
+              "end_line": 640,
+              "category": "test",
+              "severity_estimate": "suggestion",
+              "confidence": "medium",
+              "claim": "New branches in plan-review.py have no test: `--owe`, a block during round 2 followed by skip, the resume of a `decided` record, and a round-2 launch refused for `--reviewer` outside a block.",
+              "evidence": "owed = set(o.get(\"missing\") or []) | set(rv.args.owe or [])",
+              "suggested_fix": "Add checks: decide --owe p2 gives owed [p2]; a round 2 block then `skip` clears owed; `run` on a decided record with no owed plans is refused.",
+              "explanation": "`decide --owe` and the round-2 blocked/skip path are new behaviour that the plan-review.md contract describes, yet no seeded check exercises them.",
+              "needs_context": false
+            },
+            "reason": "bad-quote"
+          }
+        ],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 11188,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 108486,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0542855,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 904,
+              "cacheReadInputTokens": 122320,
+              "cacheCreationInputTokens": 116709,
+              "webSearchRequests": 0,
+              "costUSD": 0.488116,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 189,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.5424015000000001
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/SKILL.md",
+          "start_line": 158,
+          "end_line": 175,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The text says the project lead acts on 'the other twelve' sections and puts `Plan reviewer` with the script-read ones, but it also adds a `Plan reviewer` row to the table of the twelve, which now has thirteen rows.",
+          "evidence": "reads `Plan reviewer`. You act on the other twelve:",
+          "suggested_fix": "Either drop `Plan reviewer` from the script-read sentence and say thirteen, or remove its table row.",
+          "explanation": "The section count no longer matches the table under it, and `Plan reviewer` is listed both as read by the script and as acted on by the project lead.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer\nmodel`. `scripts/spend.py` reads `Codex price`, and `scripts/plan-review.py`\nreads `Plan reviewer`. You act on the other twelve:",
+            "| `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens."
+          ],
+          "rationale": "The count is correct: nineteen sections minus seven read elsewhere leaves twelve. The table already listed every section, including ones the orchestrator and spend.py read, such as `Checkouts` and `Codex price`. The `Plan reviewer` row follows that same pattern, so the claimed contradiction is not real.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer\nmodel`. `scripts/spend.py` reads `Codex price`, and `scripts/plan-review.py`\nreads `Plan reviewer`. You act on the other twelve:",
+            "| `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens."
+          ],
+          "rationale": "The count is correct: nineteen sections minus seven read elsewhere leaves twelve. The table already listed every section, including ones the orchestrator and spend.py read, such as `Checkouts` and `Codex price`. The `Plan reviewer` row follows that same pattern, so the claimed contradiction is not real.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 343,
+          "end_line": 351,
+          "category": "security",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The Claude plan reviewer is not limited to Read, Grep and Glob: MCP tools and permission allow-rules from the user's or the project's settings still apply.",
+          "evidence": "return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \"\n                \"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\"",
+          "suggested_fix": "Add --strict-mcp-config and --tools Read,Grep,Glob (and optionally --setting-sources) so the session has exactly those tools.",
+          "explanation": "--allowedTools only approves the listed tools in advance. Any tool that is not on the deny list and that a settings allow-rule approves, an MCP tool for example, stays open to a reviewer that reads untrusted plan text.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \"\n                \"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\""
+          ],
+          "rationale": "The command uses --allowedTools, which only pre-approves tools, plus a short deny list. It does not use --tools or --strict-mcp-config. MCP tools and WebFetch can stay available if settings allow them. The reviewer reads untrusted plan text, so this is a real hardening gap, but it only matters when settings allow such tools.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \"",
+            "\"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\""
+          ],
+          "rationale": "The claim holds. The new Claude runner command uses only `--allowedTools`, which pre-approves Read, Grep and Glob, and a short deny list. It does not use `--tools` or `--strict-mcp-config`, so MCP tools and the allow-rules in the user's or the project's settings still apply. This matters as defence in depth: the Codex path has a read-only sandbox, and the Claude path has no equivalent, while the description says this path was not verified live.",
+          "score": 75,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \"",
+            "\"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\""
+          ],
+          "rationale": "The claim holds. The new Claude runner command uses only `--allowedTools`, which pre-approves Read, Grep and Glob, and a short deny list. It does not use `--tools` or `--strict-mcp-config`, so MCP tools and the allow-rules in the user's or the project's settings still apply. This matters as defence in depth: the Codex path has a read-only sandbox, and the Claude path has no equivalent, while the description says this path was not verified live.",
+          "score": 75,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "security",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "start_line": 192,
+          "end_line": 193,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The comment says the plan review writes one report, `plan-review-r1.md`, but a run can now write a round 2 report too.",
+          "evidence": "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion",
+          "suggested_fix": "Say that the plan review writes one report per round, `plan-review-r<n>.md`.",
+          "explanation": "The plan review now writes `plan-review-r<n>.md` per round, and a round 2 report holds an owed plan's review.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion",
+            "(\"plan review\", re.compile(r\"^plan-review-r\\d+\\.md$\")),"
+          ],
+          "rationale": "The PR description says plan reviews now write `plan-review-r<n>.md` per round, with round 2 for owed plans. The comment still says there is one r1 report, so it is now stale. The regex already matches any round, so the effect is small.",
+          "score": 75,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion",
+            "return self.reviews / (\"plan-review-r%d\" % self.round)",
+            "`--owe`. From `decided` with plans owed, `run` is round 2: it reads only the"
+          ],
+          "rationale": "The finding is correct: the comment still says the plan review writes one report, `plan-review-r1.md`, but this change adds round 2, and plan-review.py names each report `plan-review-r%d` by round. The comment's lines are not in the diff, but this change made them out of date. The regex `^plan-review-r\\d+\\.md$` already matches a round 2 report, so the counts stay correct and only the comment is wrong.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion",
+            "return self.reviews / (\"plan-review-r%d\" % self.round)",
+            "`--owe`. From `decided` with plans owed, `run` is round 2: it reads only the"
+          ],
+          "rationale": "The finding is correct: the comment still says the plan review writes one report, `plan-review-r1.md`, but this change adds round 2, and plan-review.py names each report `plan-review-r%d` by round. The comment's lines are not in the diff, but this change made them out of date. The regex `^plan-review-r\\d+\\.md$` already matches a round 2 report, so the counts stay correct and only the comment is wrong.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "start_line": 222,
+          "end_line": 225,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The comment cites `agents/spec-critic.md` and `split-critic.md` as the source of the verdict strings, but this change deletes both files.",
+          "evidence": "# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,",
+          "suggested_fix": "Call them the removed `agents/spec-critic.md` and `split-critic.md`, as the comment already does for `goal-check.md`.",
+          "explanation": "The comment points readers to agent files that no longer exist, and it says the critics run when they are now retired.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,"
+          ],
+          "rationale": "The comment cites agents/spec-critic.md and split-critic.md as live sources. This change deletes both files, and a glob finds no critic agent files. The comment is now stale, though it only affects comments.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,"
+          ],
+          "rationale": "The comment cites agents/spec-critic.md and split-critic.md as live sources. This change deletes both files, and a glob finds no critic agent files. The comment is now stale, though it only affects comments.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-plan-review.py",
+          "start_line": 560,
+          "end_line": 566,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The no-count check is a regex over prose wording, so it restates the document and can pass or fail on rephrasing rather than on reviewer behaviour.",
+          "evidence": "check(\"the reviewer's instructions hold no count of findings or of refactor recommendations\",",
+          "explanation": "A word-list grep over a reference file tests wording, not an observable behaviour of the script.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check(\"the reviewer's instructions hold no count of findings or of refactor recommendations\",",
+            "not re.search(COUNT_WORDS, reviewer, re.I))"
+          ],
+          "rationale": "The check is a word-list regex over the reviewer's instruction text, so it tests wording. That is a deliberate guard for the \"no caps\" requirement of #212. The reviewer's prose is the only place the rule can be checked, so the finding is not worth the author's time.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "reviewer = open(os.path.join(PLUGIN, \"skills/project-lead/references/plan-reviewer.md\")).read()",
+            "COUNT_WORDS = r\"\\bat most\\b|\\ba few\\b|\\bzero to\\b|\\bup to\\b|\\bno more than\\b|\\bthe largest cost\\b\" \\",
+            "      not re.search(COUNT_WORDS, reviewer, re.I))"
+          ],
+          "rationale": "The finding is accurate: the check runs a word-list regex over the prose of plan-reviewer.md, not over anything the script does. But the requirement it guards (\"no caps\" in the reviewer's instructions) is itself a property of that prose, so a lint-style regression guard is a reasonable design choice and not worth the author's time.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "reviewer = open(os.path.join(PLUGIN, \"skills/project-lead/references/plan-reviewer.md\")).read()",
+            "COUNT_WORDS = r\"\\bat most\\b|\\ba few\\b|\\bzero to\\b|\\bup to\\b|\\bno more than\\b|\\bthe largest cost\\b\" \\",
+            "      not re.search(COUNT_WORDS, reviewer, re.I))"
+          ],
+          "rationale": "The finding is accurate: the check runs a word-list regex over the prose of plan-reviewer.md, not over anything the script does. But the requirement it guards (\"no caps\" in the reviewer's instructions) is itself a property of that prose, so a lint-style regression guard is a reasonable design choice and not worth the author's time.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 655,
+          "end_line": 659,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The package ids that `decide` takes from `Review stopped:` lines are not checked against the plans that were reviewed. A reviewer that writes `Review stopped: p1.` or `` `p1` `` makes an owed id that no plan matches, and round 2 then refuses the real id.",
+          "evidence": "        for m in STOPPED.finditer(read_text(rv.f(\".md\")) or \"\"):\n            owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x}",
+          "suggested_fix": "Strip backticks and trailing punctuation from each id, and keep only ids that were given as a `--plan` in round 1. Report the dropped tokens.",
+          "explanation": "The ids come from free model output with no strip of punctuation or backticks and no check against `--plan` or `packages[]`. The `extra` check in round 2 then refuses `--plan p1`, `started` refuses, and `decide` cannot run again, so the run is stuck until the principal skips.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x}",
+            "extra = [x for x in ids if x not in o[\"owed\"]]"
+          ],
+          "rationale": "Ids from the model-written `Review stopped:` line go into `owed` with no stripping of punctuation or backticks and no check against the plans. A token like `p1.` then makes round 2 refuse `--plan p1`. It only happens if the model adds punctuation.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "STOPPED = re.compile(r\"^\\s*Review stopped:\\s*(.+?)\\s*$\", re.M)",
+            "owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x}",
+            "extra = [x for x in ids if x not in o[\"owed\"]]",
+            "if o[\"status\"] == \"decided\" and rv.has_entry(title):",
+            "Review stopped: <package id>"
+          ],
+          "rationale": "The ids taken from `Review stopped:` lines are split on commas and spaces, then stored in `owed` as they are. Nothing strips punctuation or backticks, and nothing checks them against the `--plan` ids. So `p1.` or `` `p1` `` lands in `owed`. Round 2 then rejects `--plan p1` as extra, `started` refuses while anything is owed, `decide` refuses a second run, and `skip` needs round 2, so the run stays stuck until someone uses an odd workaround or edits the record. The reviewer prompt shows the format in a code block, so this happens only when the model strays from that format, which is an unusual path.",
+          "score": 86,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "STOPPED = re.compile(r\"^\\s*Review stopped:\\s*(.+?)\\s*$\", re.M)",
+            "owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x}",
+            "extra = [x for x in ids if x not in o[\"owed\"]]",
+            "if o[\"status\"] == \"decided\" and rv.has_entry(title):",
+            "Review stopped: <package id>"
+          ],
+          "rationale": "The ids taken from `Review stopped:` lines are split on commas and spaces, then stored in `owed` as they are. Nothing strips punctuation or backticks, and nothing checks them against the `--plan` ids. So `p1.` or `` `p1` `` lands in `owed`. Round 2 then rejects `--plan p1` as extra, `started` refuses while anything is owed, `decide` refuses a second run, and `skip` needs round 2, so the run stays stuck until someone uses an odd workaround or edits the record. The reviewer prompt shows the format in a code block, so this happens only when the model strays from that format, which is an unusual path.",
+          "score": 86,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "start_line": 523,
+          "end_line": 523,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "A round 2 block keeps `outcome: ran`, so crew-stats does not count it as blocked and counts it as a review that ran.",
+          "evidence": "        \"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+          "suggested_fix": "Count a review as blocked when its status is `blocked` and its outcome is not `skipped`.",
+          "explanation": "`block()` in plan-review.py now clears `outcome` only in round 1, so a run that waits for the principal in round 2 is missing from the blocked count.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+            "if round_of(o) == 1:\n        o[\"outcome\"] = None",
+            "o.update(total, outcome=\"ran\", status=\"decided\", rounds=rounds, owed=sorted(owed))"
+          ],
+          "rationale": "Round 2 is new in this PR. block() clears outcome only in round 1, and decide sets outcome to \"ran\", so a round 2 block keeps outcome \"ran\". crew-stats then does not count it as blocked, and counts it as a review that ran.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+            "    if round_of(o) == 1:\n        o[\"outcome\"] = None",
+            "o.update(total, outcome=\"ran\", status=\"decided\", rounds=rounds, owed=sorted(owed))",
+            "0. **`status` is `blocked`, and the principal has not answered.** In round 1\n   that is `outcome: null`."
+          ],
+          "rationale": "This change makes block() clear `outcome` only in round 1. A round 2 block therefore keeps the `outcome: ran` that decide wrote, and crew-stats' `outcome is None` test leaves it out of the blocked count and counts it under `ran`. The impact is a wrong stats figure for a state that does not last, with no effect on how a run behaves.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+            "    if round_of(o) == 1:\n        o[\"outcome\"] = None",
+            "o.update(total, outcome=\"ran\", status=\"decided\", rounds=rounds, owed=sorted(owed))",
+            "0. **`status` is `blocked`, and the principal has not answered.** In round 1\n   that is `outcome: null`."
+          ],
+          "rationale": "This change makes block() clear `outcome` only in round 1. A round 2 block therefore keeps the `outcome: ran` that decide wrote, and crew-stats' `outcome is None` test leaves it out of the blocked count and counts it under `ran`. The impact is a wrong stats figure for a state that does not last, with no effect on how a run behaves.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 279,
+          "end_line": 279,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "Matching any `/login` substring labels unrelated failures `not logged in`, for example an error line that holds a URL path ending in /login.",
+          "evidence": "    if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:",
+          "explanation": "The substring match is loose and can give the principal the wrong cause, but the evidence lines still carry the real error.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:"
+          ],
+          "rationale": "The substring match on `/login` is loose and could mislabel an unrelated failure as `not logged in`. The raw error stays in the evidence, so the harm is small.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:",
+            "        return \"not logged in\"",
+            "    own = [x for x in lines if x.strip() and x.strip() not in prompt][-20:]"
+          ],
+          "rationale": "The claim holds. The PR added a bare `\"/login\" in text` check, so any non-quota failure whose last 20 output lines hold \"/login\", such as a URL path, gets the cause `not logged in`. The outcome is still a block, and the real error text still goes into the evidence. So only the label is wrong, the case is rare, and the fix is cheap (match a narrower phrase such as \"run /login\").",
+          "score": 85,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:",
+            "        return \"not logged in\"",
+            "    own = [x for x in lines if x.strip() and x.strip() not in prompt][-20:]"
+          ],
+          "rationale": "The claim holds. The PR added a bare `\"/login\" in text` check, so any non-quota failure whose last 20 output lines hold \"/login\", such as a URL path, gets the cause `not logged in`. The outcome is still a block, and the real error text still goes into the evidence. So only the label is wrong, the case is rare, and the fix is cheap (match a narrower phrase such as \"run /login\").",
+          "score": 85,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/scripts/crew-stats.py",
+        "start_line": 523,
+        "end_line": 523,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "A round 2 block keeps `outcome: ran`, so crew-stats does not count it as blocked and counts it as a review that ran.",
+        "evidence": "        \"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+        "suggested_fix": "Count a review as blocked when its status is `blocked` and its outcome is not `skipped`.",
+        "explanation": "`block()` in plan-review.py now clears `outcome` only in round 1, so a run that waits for the principal in round 2 is missing from the blocked count.",
+        "needs_context": false,
+        "fingerprint": "cdfd5365dddae584",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+            "    if round_of(o) == 1:\n        o[\"outcome\"] = None",
+            "o.update(total, outcome=\"ran\", status=\"decided\", rounds=rounds, owed=sorted(owed))",
+            "0. **`status` is `blocked`, and the principal has not answered.** In round 1\n   that is `outcome: null`."
+          ],
+          "rationale": "This change makes block() clear `outcome` only in round 1. A round 2 block therefore keeps the `outcome: ran` that decide wrote, and crew-stats' `outcome is None` test leaves it out of the blocked count and counts it under `ran`. The impact is a wrong stats figure for a state that does not last, with no effect on how a run behaves.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "\"blocked\": value.get(\"status\") == \"blocked\" and outcome is None,",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 655,
+        "end_line": 659,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The package ids that `decide` takes from `Review stopped:` lines are not checked against the plans that were reviewed. A reviewer that writes `Review stopped: p1.` or `` `p1` `` makes an owed id that no plan matches, and round 2 then refuses the real id.",
+        "evidence": "        for m in STOPPED.finditer(read_text(rv.f(\".md\")) or \"\"):\n            owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x}",
+        "suggested_fix": "Strip backticks and trailing punctuation from each id, and keep only ids that were given as a `--plan` in round 1. Report the dropped tokens.",
+        "explanation": "The ids come from free model output with no strip of punctuation or backticks and no check against `--plan` or `packages[]`. The `extra` check in round 2 then refuses `--plan p1`, `started` refuses, and `decide` cannot run again, so the run is stuck until the principal skips.",
+        "needs_context": false,
+        "fingerprint": "4e01831c046b8415",
+        "severity": "suggestion",
+        "score": 86,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "STOPPED = re.compile(r\"^\\s*Review stopped:\\s*(.+?)\\s*$\", re.M)",
+            "owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x}",
+            "extra = [x for x in ids if x not in o[\"owed\"]]",
+            "if o[\"status\"] == \"decided\" and rv.has_entry(title):",
+            "Review stopped: <package id>"
+          ],
+          "rationale": "The ids taken from `Review stopped:` lines are split on commas and spaces, then stored in `owed` as they are. Nothing strips punctuation or backticks, and nothing checks them against the `--plan` ids. So `p1.` or `` `p1` `` lands in `owed`. Round 2 then rejects `--plan p1` as extra, `started` refuses while anything is owed, `decide` refuses a second run, and `skip` needs round 2, so the run stays stuck until someone uses an odd workaround or edits the record. The reviewer prompt shows the format in a code block, so this happens only when the model strays from that format, which is an unusual path.",
+          "score": 86,
+          "severity": "suggestion"
+        },
+        "span_text": "owed = set(o.get(\"missing\") or []) | set(rv.args.owe or []) if rv.round == 1: for m in STOPPED.finditer(read_text(rv.f(\".md\")) or \"\"): owed |= {x for x in re.split(r\"[,\\s]+\", m.group(1)) if x} o.update(total, outcome=\"ran\", status=\"decided\", rounds=rounds, owed=sorted(owed))",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 343,
+        "end_line": 351,
+        "category": "security",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The Claude plan reviewer is not limited to Read, Grep and Glob: MCP tools and permission allow-rules from the user's or the project's settings still apply.",
+        "evidence": "return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \"\n                \"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\"",
+        "suggested_fix": "Add --strict-mcp-config and --tools Read,Grep,Glob (and optionally --setting-sources) so the session has exactly those tools.",
+        "explanation": "--allowedTools only approves the listed tools in advance. Any tool that is not on the deny list and that a settings allow-rule approves, an MCP tool for example, stays open to a reviewer that reads untrusted plan text.",
+        "needs_context": true,
+        "fingerprint": "fb50287f655ca670",
+        "severity": "suggestion",
+        "score": 75,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \"",
+            "\"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\""
+          ],
+          "rationale": "The claim holds. The new Claude runner command uses only `--allowedTools`, which pre-approves Read, Grep and Glob, and a short deny list. It does not use `--tools` or `--strict-mcp-config`, so MCP tools and the allow-rules in the user's or the project's settings still apply. This matters as defence in depth: the Codex path has a read-only sandbox, and the Claude path has no equivalent, while the description says this path was not verified live.",
+          "score": 75,
+          "severity": "suggestion"
+        },
+        "span_text": "def runner_command(reviewer, checkout, sid): q = shlex.quote tail = '< \"$r-instructions.md\" > \"$r-result.txt\" 2> \"$r-result.stderr\" &' if reviewer[\"runner\"] == \"claude\": return (\"claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob \" \"--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s\" % (q(reviewer[\"model\"]), q(reviewer[\"effort\"]), q(sid), tail)) return (\"codex exec --sandbox read-only -m %s -c model_reasoning_effort=%s -C %s - %s\" % (q(reviewer[\"model\"]), q(reviewer[\"effort\"]), q(str(checkout)), tail))",
+        "sources": [
+          {
+            "reviewer": "security",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-stats.py",
+        "start_line": 192,
+        "end_line": 193,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The comment says the plan review writes one report, `plan-review-r1.md`, but a run can now write a round 2 report too.",
+        "evidence": "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion",
+        "suggested_fix": "Say that the plan review writes one report per round, `plan-review-r<n>.md`.",
+        "explanation": "The plan review now writes `plan-review-r<n>.md` per round, and a round 2 report holds an owed plan's review.",
+        "needs_context": false,
+        "fingerprint": "a632defec297acb8",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion",
+            "return self.reviews / (\"plan-review-r%d\" % self.round)",
+            "`--owe`. From `decided` with plans owed, `run` is round 2: it reads only the"
+          ],
+          "rationale": "The finding is correct: the comment still says the plan review writes one report, `plan-review-r1.md`, but this change adds round 2, and plan-review.py names each report `plan-review-r%d` by round. The comment's lines are not in the diff, but this change made them out of date. The regex `^plan-review-r\\d+\\.md$` already matches a round 2 report, so the counts stay correct and only the comment is wrong.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "# `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion # file (`-instructions.md`, `-run.sh`, `-result.*`) can match it.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-stats.py",
+        "start_line": 222,
+        "end_line": 225,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The comment cites `agents/spec-critic.md` and `split-critic.md` as the source of the verdict strings, but this change deletes both files.",
+        "evidence": "# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,",
+        "suggested_fix": "Call them the removed `agents/spec-critic.md` and `split-critic.md`, as the comment already does for `goal-check.md`.",
+        "explanation": "The comment points readers to agent files that no longer exist, and it says the critics run when they are now retired.",
+        "needs_context": false,
+        "fingerprint": "c677d12ff95b9c02",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,"
+          ],
+          "rationale": "The comment cites agents/spec-critic.md and split-critic.md as live sources. This change deletes both files, and a glob finds no critic agent files. The comment is now stale, though it only affects comments.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "# accepts the artifact and the second sends it back for a fix (the spec # and split critics run one round, so a second verdict starts no new round; # older records may hold rounds 2 and 3, which are counted too) # (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 279,
+        "end_line": 279,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "Matching any `/login` substring labels unrelated failures `not logged in`, for example an error line that holds a URL path ending in /login.",
+        "evidence": "    if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:",
+        "explanation": "The substring match is loose and can give the principal the wrong cause, but the evidence lines still carry the real error.",
+        "needs_context": false,
+        "fingerprint": "3facbe78b74f179f",
+        "severity": "nit",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:",
+            "        return \"not logged in\"",
+            "    own = [x for x in lines if x.strip() and x.strip() not in prompt][-20:]"
+          ],
+          "rationale": "The claim holds. The PR added a bare `\"/login\" in text` check, so any non-quota failure whose last 20 output lines hold \"/login\", such as a URL path, gets the cause `not logged in`. The outcome is still a block, and the real error text still goes into the evidence. So only the label is wrong, the case is rare, and the fix is cheap (match a narrower phrase such as \"run /login\").",
+          "score": 85,
+          "severity": "nit"
+        },
+        "span_text": "if \"not logged in\" in text or \"/login\" in text or \"invalid api key\" in text:",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6158821468,
+      "review_url": "https://github.com/jerridan/crew/pull/247#pullrequestreview-6158821468",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "cdfd5365dddae584",
+          "comment_id": 4775895948
+        },
+        {
+          "fingerprint": "4e01831c046b8415",
+          "comment_id": 4775895957
+        },
+        {
+          "fingerprint": "fb50287f655ca670",
+          "comment_id": 4775895968
+        },
+        {
+          "fingerprint": "3facbe78b74f179f",
+          "comment_id": 4775895985
+        }
+      ],
+      "in_body": [
+        "a632defec297acb8",
+        "c677d12ff95b9c02"
+      ],
+      "check_run": {
+        "id": 143775512756
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 15224,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 104575,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.052345,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 2071,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 105350,
+            "webSearchRequests": 0,
+            "costUSD": 0.442114,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.494459
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10048,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 108490,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.054290000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 882,
+            "cacheReadInputTokens": 118292,
+            "cacheCreationInputTokens": 118871,
+            "webSearchRequests": 0,
+            "costUSD": 0.9922824,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 253,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.0465724
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 13222,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 108492,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.054291000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1217,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 118488,
+            "webSearchRequests": 0,
+            "costUSD": 0.972252,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 350,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.026543
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 18102,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 108490,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.054290000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1692,
+            "cacheReadInputTokens": 359345,
+            "cacheCreationInputTokens": 123017,
+            "webSearchRequests": 0,
+            "costUSD": 1.0898770000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 759,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.144167
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 18677,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 138225,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0691575,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 2024,
+            "cacheReadInputTokens": 148333,
+            "cacheCreationInputTokens": 150030,
+            "webSearchRequests": 0,
+            "costUSD": 0.6352013,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1763,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.7043588
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6105,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28467,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028602000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 846,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 32343,
+            "webSearchRequests": 0,
+            "costUSD": 0.137836,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 412,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1406962
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11188,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 108486,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0542855,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 904,
+            "cacheReadInputTokens": 122320,
+            "cacheCreationInputTokens": 116709,
+            "webSearchRequests": 0,
+            "costUSD": 0.488116,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 189,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.5424015000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5533,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 35344,
+            "outputTokens": 193,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0036309,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 169,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 595,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 34853,
+            "webSearchRequests": 0,
+            "costUSD": 0.1458027,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 206,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1494336
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4331,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16524,
+            "outputTokens": 288,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017964,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 265,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 527,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16033,
+            "webSearchRequests": 0,
+            "costUSD": 0.0698427,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 182,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0716391
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5055,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16342,
+            "outputTokens": 242,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017552,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 218,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 507,
+            "cacheReadInputTokens": 24585,
+            "cacheCreationInputTokens": 16118,
+            "webSearchRequests": 0,
+            "costUSD": 0.0720085,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 151,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0737637
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5139,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32730,
+            "outputTokens": 334,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0034400000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 310,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 446,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 32239,
+            "webSearchRequests": 0,
+            "costUSD": 0.1338567,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 104,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1372967
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9501,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 35340,
+            "outputTokens": 263,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.003665500000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 241,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 971,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 39212,
+            "webSearchRequests": 0,
+            "costUSD": 0.333124,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 543,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.33678949999999996
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7189,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32730,
+            "outputTokens": 217,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033815000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 196,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 725,
+            "cacheReadInputTokens": 40969,
+            "cacheCreationInputTokens": 32484,
+            "webSearchRequests": 0,
+            "costUSD": 0.2825818,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 143,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2859633
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11524,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16516,
+            "outputTokens": 308,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018056,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 286,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1196,
+            "cacheReadInputTokens": 66104,
+            "cacheCreationInputTokens": 23337,
+            "webSearchRequests": 0,
+            "costUSD": 0.2238688,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 327,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2256744
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 103918,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 108508,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.054308999999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 16,
+            "outputTokens": 10852,
+            "cacheReadInputTokens": 955385,
+            "cacheCreationInputTokens": 146794,
+            "webSearchRequests": 0,
+            "costUSD": 1.582533,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 8048,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.636842
+      },
+      {
+        "role": "verifier",
+        "verification": 7,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4093,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 34700,
+            "outputTokens": 321,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0036305000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 299,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 433,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 34209,
+            "webSearchRequests": 0,
+            "costUSD": 0.1416067,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1452372
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6697,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 34325,
+            "outputTokens": 280,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0035725,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 258,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 782,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 33834,
+            "webSearchRequests": 0,
+            "costUSD": 0.14359670000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 253,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14716920000000003
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6980,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 886,
+            "cacheReadInputTokens": 43720,
+            "cacheCreationInputTokens": 16801,
+            "webSearchRequests": 0,
+            "costUSD": 0.08044799999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 236,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 15522,
+            "outputTokens": 300,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017022,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 275,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08215019999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 7,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6970,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 34694,
+            "outputTokens": 397,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0036679000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 375,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 673,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 34199,
+            "webSearchRequests": 0,
+            "costUSD": 0.2879334,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 267,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2916013
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14516,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 34319,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0034439,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1495,
+            "cacheReadInputTokens": 81736,
+            "cacheCreationInputTokens": 35461,
+            "webSearchRequests": 0,
+            "costUSD": 0.3299592,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 697,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3334031
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 24027,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 16,
+            "outputTokens": 2483,
+            "cacheReadInputTokens": 156348,
+            "cacheCreationInputTokens": 20096,
+            "webSearchRequests": 0,
+            "costUSD": 0.2417616,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 669,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 15518,
+            "outputTokens": 296,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 272,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.24346139999999997
+      }
+    ],
+    "total_cost_usd": 9.259622599999998,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 57,
+      "gather": 1536,
+      "triage": 16281,
+      "find_verify": 138099,
+      "merge": 11
+    },
+    "errors": []
+  }
+}

@@ -297,8 +297,9 @@ and that no plan depends on something that nothing provides.
 
 ## 6. The autonomy contract
 
-The project lead answers its own questions. It asks you only when it genuinely
-cannot proceed correctly.
+The project lead answers its own questions. It makes each decision that is
+easy to reverse and tells you later, in the PR body. It asks you only on the
+escalation triggers below (§15.186).
 
 ### Routing
 
@@ -310,13 +311,14 @@ wrongly routed. Routing without a recorded reason is a defect.
 |---|---|---|
 | **Precedent** | "How does this work here?" / anything an instruction covers | Section 6.2 |
 | **Council** | Judgment with a determinable answer **the repo does not already hold**, and **every** such question touching a data model, public interface, service boundary, or cross-cutting pattern | Section 6.1 |
-| **Preference** | What the human wants, where evidence cannot decide: opt-in or not, match old behavior or fix it, is this worth doing | Resolve from `CLAUDE.md`, `.claude/rules/`, or an explicit prior decision. Otherwise **escalate**. Never debate. |
+| **Preference** | What the human wants, where evidence cannot decide: opt-in or not, match old behavior or fix it, is this worth doing | Resolve from `CLAUDE.md`, `.claude/rules/`, or an explicit prior decision. Otherwise **decide on the project lead's recommendation** and list the choice in the PR body (§15.186). Never debate. |
 
 The preference route exists because a council will always name a winner, grounded
 in precedent — and precedent is the wrong guide when the point is to change
 something deliberately. Debating a preference question converts "I do not know
 what you want" into "we established you want X", buried in a record instead of
-surfaced as a question. That is worse than asking.
+surfaced as a question. So the project lead decides it openly, and the PR
+body's `## Choices to check` shows the choice to the principal (§15.186).
 
 A question may be answered inline only when the project lead can cite why every
 alternative is implausible. An inline answer with no citation is suspect; when in
@@ -340,7 +342,8 @@ Adapted from the `resolve-ticket` plugin, and cut down by §15.64.
 **Nothing the repo settles reaches a council**, and no preference question
 does. A question an instruction, a prior decision or repo precedent answers
 routes to precedent with the citation (§6.2); a question about what the
-principal wants routes to §6.3's sweep or to an escalation.
+principal wants routes to §6.3's sweep, which decides it on the project
+lead's recommendation.
 
 **The default council is one adversary.**
 
@@ -424,27 +427,17 @@ and that is real evidence — record it and proceed. If the split does not track
 age, the project lead has no basis to choose, and this becomes a
 **preference** question.
 
-Escalate it, and make the escalation productive:
-
-```
-Two patterns exist for <job> and no instruction covers it:
-
-A. <pattern> — <N> usages, e.g. <path:line>
-B. <pattern> — <M> usages, e.g. <path:line>
-Age: <does the split track age, or not>
-My recommendation: <which, and why>
-
-Which should crew use? Want me to record the answer in <CLAUDE.md or the right
-.claude/rules/ file> so this never comes back?
-```
+The project lead decides it on its recommendation (§15.186). The PR body
+lists the choice under `## Choices to check`, with each pattern, its usage
+count, an example `path:line`, whether the split tracks age, the choice and
+its reason, and the rule the project lead would record.
 
 The project lead **proposes** the instruction text and never writes it without
 your explicit approval — instructions are configuration, and changing them is
 your decision, not a side effect of a run.
 
-This is the one escalation that pays for itself. Every approved answer becomes
-an instruction the project lead writes back at integration (§6.3, §15.63), so
-the question rate falls over time instead of staying flat.
+Every approved rule becomes an instruction in the target repo (§6.3,
+§15.63), so the same choice does not come back.
 
 **ICs never escalate to the human — they escalate to the project lead.** An IC
 that hits pattern ambiguity inside a package messages the project lead. The
@@ -480,7 +473,10 @@ does not depend on the answer first, then asks once.
 
 Between the spec and the split, the project lead reads the charter and the spec
 again, lists every open question in them that turns on what the principal wants,
-and escalates the list as one batch. One interruption, before any IC runs.
+and decides each one on its recommendation (§15.186). It asks none of them.
+The PR body lists each choice under `## Choices to check`, and the closing
+report lists them too. Everything on the deliverable branch can change until
+the merge.
 
 A preference question is one the repo cannot answer: no instruction, no prior
 decision this run, and no precedent settles it. A split precedent that does not
@@ -494,48 +490,35 @@ answer key marked as the principal's by calling it precedent. Nothing made the
 project lead look for such a question while asking was still cheap, and after
 the split the answer costs a fix round.
 
-A run whose sweep finds no preference question escalates nothing. It records
-the sweep either way, so an audit can tell "none found" from "never looked".
-`autonomy-contract.md` owns the rule and `record-format.md` the entry.
+The sweep records itself on every run, so an audit can tell "none found"
+from "never looked". `autonomy-contract.md` owns the rule and
+`record-format.md` the entry.
 
-Every answer the principal approves for recording is written back into the
-target repo's instruction files at integration, as one rule, by the project
-lead itself (§15.63). That is what makes each preference question a
-once-per-repo cost.
+Each choice carries the rule the project lead would record. A rule the
+principal approves is written back into the target repo's instruction files,
+as one rule (§15.63). A choice that the principal did not approve writes no
+rule.
 
 ### Escalation triggers
 
-**This list is a floor, not a ceiling.** These are the cases where the project
-lead *must* stop. It is never forbidden from asking about anything else.
-
-A project lead that reads "narrow triggers" as "never ask" is the failure this
-paragraph exists to prevent. No human in the loop is the goal, not the rule. A
-question costs one interruption; a project built in the wrong direction costs
-a day, and the assumption trail only shows you that after the fact. So when
-the cost of being wrong is high and confidence is low, ask — and record that
-the ask was a judgment call rather than a trigger.
-
-Each answer you give can then be written into `CLAUDE.md` or `.claude/rules/`
-(section 6.2), which retires that question for every future run. The right
-number of escalations early is higher than the right number later.
+The project lead stops and asks only on these (§15.186). It decides every
+other question itself, records it, and lists each preference choice and each
+close council in the PR body. `autonomy-contract.md` owns the list.
 
 Triggers are batched into one interruption where possible.
 
 1. No falsifiable acceptance criterion can be written for the goal. The
    project lead aborts before doing any work.
-2. A **preference** question that no instruction resolves — including a split
-   precedent that does not track age (section 6.2).
-3. Removed by §15.173. The project lead decides a council it cannot settle.
-4. Any action outside an isolated workspace: the main branch, production, or
+2. Any action outside the deliverable branch: the main branch, production, or
    credentials.
-5. Removed by §15.175. After the second fix round, the project lead fixes the
-   package or hands over with the failure named.
-9. The plan review cannot run (§15.182). The project lead tells the principal
+3. A launch check fails.
+4. The goal needs more than one deliverable.
+5. A round of the delivered window takes the go-ahead gate. The gate is off
+   on a goal run unless the charter or the standing instructions turn it on.
+6. The plan review cannot run (§15.182). The project lead tells the principal
    and waits.
 
-Everything else the project lead settles itself and records — unless it judges
-that getting it wrong would take the work off the rails, in which case it asks
-anyway.
+Everything else the project lead settles itself and records.
 
 ### 6.4 Instruments
 
@@ -882,9 +865,9 @@ the package reviewer nor the deliverable reviewer can run over it. The project
 lead's own artifact would otherwise be its own evidence. So before it writes
 `Outcome: no change`, it dispatches one `crew:council-advocate` over the same
 evidence set to argue that the root cause is wrong. A conclusion the project
-lead cannot defend in writing against that case is an escalation, not a
-finished run. This is T22's default adversary, applied to the artifact instead
-of to a question, and it is one sonnet call.
+lead cannot defend in writing against that case does not stand, and the run
+ends with no root cause (§15.186). This is T22's default adversary, applied to the artifact instead of to a question, and it is
+one sonnet call.
 
 #### Where the path rejoins, and where it stops
 
@@ -11230,3 +11213,89 @@ Deliberately different:
       a whole review only against a stub `claude`, and its error lines for a
       logged-out account are not verified live. The `not logged in` match
       takes `please run /login`, not any `/login`.
+
+186. **Decide what is easy to reverse and report it: the gate is off by
+    default on a goal run, and six triggers stay — 2026-12-02,
+    jerridan/crew#207 and jerridan/crew#248.** Most asks cost a wait and
+    changed nothing. On one machine, 58 of 148 runs escalated, 117 times in
+    total. About 32 of the labelled asks were preference questions, and 16
+    were the go-ahead gate. On a second machine, 31 of 34 go-ahead asks got
+    "go" with no change, waits ran up to 17 hours, and one wait was 77% of a
+    run. Of 16 sampled escalations there, at least 7 ended with the project
+    lead's own recommendation.
+    Decision: an agent makes each decision that is easy to reverse and tells
+    the principal later. It asks only when a decision is hard to reverse or
+    is outside its branch.
+    - **The go-ahead gate is off by default on a goal run.** A charter line
+      `Gate: on`, or a `Go-ahead` section with the value `on`, turns it on.
+      `Gate: off` and `Go-ahead: off` stay valid and equal the default. With
+      the gate off, no round asks, the loop breaker included, as under
+      `Gate: off` before this entry. There is one kind of off.
+    - **A review run keeps its gate on by default.** Its posts go on a
+      colleague's PR and, on the assist path, its pushes go to the
+      colleague's branch: both are outside the run's own branch. #213 owns
+      `/crew:review`. `crew:delivered-window`, the project lead's
+      `Go-ahead` row, `/crew:review`'s argument list and the README each
+      say so where they state the default.
+    - **A round already open keeps its stored gate.** A `run.rounds` entry
+      with `go_ahead_at: null` waits for its go-ahead, whatever the charter
+      says now, and `ledger.md`'s recovery reads the stored field.
+      `crew-record.py round replied` already refused such a round.
+    - **A preference question gets the project lead's recommendation, with
+      no ask.** The sweep decides each one and writes one `decisions.md`
+      entry per question, then one complete sweep entry. It sends no batch.
+      The three conditions for a decision on a recommendation are gone,
+      because everything on the deliverable branch can change until the
+      merge. A split precedent that does not track age is decided the same
+      way. The PR body lists each choice under `## Choices to check`, with
+      the options, the choice, the reason and the rule the project lead
+      would record. The closing report lists the same items, and so does a
+      council the project lead decided when the case was close. A decided
+      choice writes no rule into the target repo. The principal's approval
+      of a listed rule after the hand-over is a change request. An `unsure`
+      finding is decided the same way and listed, because the trigger list
+      no longer holds a question for it.
+    - **"This list is a floor, not a ceiling" is gone**, with the judgment
+      ask after it. The investigation path used it twice: a third return to
+      Phase 1, and a root cause that the project lead cannot defend against
+      the adversary's case. Neither is trigger 1, because a reproduction can
+      exist. Both now end at `investigation-path.md`'s "Ending two" with no
+      ask: `## Root cause` starts with `Not known.`, `## Ruled out` lists
+      each hypothesis tested, and `## Outcome` is `no change` with the reason
+      `no root cause found`.
+    - **The triggers.** Six stay, not the three the issue named. Old 1 (no
+      criterion), 4 (outside the branch) and 6 (a failed launch check) are
+      the issue's three. Old 9 (the plan review cannot run) stays because the
+      owner decided on 2026-12-02, after #207 was written, that a plan review
+      that cannot run stops the run (§15.182, §15.185). Old 7 (more than one
+      deliverable) stays for #205, as the issue says. Old 8 is the gate
+      itself, and it fires only when the gate is on. Old 2 (preference) is
+      removed. The placeholders 3 and 5 are deleted, so this entry replaces
+      the numbered placeholders that §15.173 and §15.175 describe: their
+      present tense is history. The new numbers are 1 (old 1), 2 (old 4), 3
+      (old 6), 4 (old 7), 5 (old 8) and 6 (old 9). Every live reference
+      changed. §15 and `docs/tickets.md` keep the old numbers as dated
+      history.
+    - **The no-remote text.** The fixed trigger text of a failed launch check
+      3 is now `launch check 3: no remote`, with no trigger number, so a
+      later renumbering cannot make it false. `crew-step.py hand-over` also
+      reads the old text, `launch check 3 (trigger 6): no remote`, from an
+      older record. A failed launch check comes before the preference rule,
+      so the sweep never decides one.
+    - **Old records.** `crew-stats.py` counts an escalation by its answer,
+      never by its trigger, so an old record counts as before. A new seeded
+      case in `test-crew-stats.py` shows it with the old trigger texts.
+      `record-format.md` keeps the three-write sweep entry as the shape of
+      an older record, and an older record's unanswered sweep still waits
+      for its answers.
+    - **The README** (#248) no longer describes the goal check after the
+      hand-over, its three rounds or the `run one more review` words, which
+      no file read: §15.176 cut the goal check.
+    - **Unexercised.** Only the seeded tests ran this change:
+      `test-crew-step.py` (both no-remote texts), `test-crew-stats.py` (the
+      escalations of an old record) and `test-crew-record.py` (an ungated
+      reply, a gated reply refused, a reply after the go-ahead, and an old
+      record's gated round). No crew run has used the default, a decided
+      preference or `## Choices to check`. The owner runs one goal on the
+      fixture repo after the merge, with a preference question and a PR
+      comment, and adds its result here.

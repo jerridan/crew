@@ -1,0 +1,923 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 237,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Rename the deliverable state draft-pr-opened to pr-opened",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/237"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "0286c6edea62e97332e01aca4972438938c02587",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-237/2026-12-02T032842.266Z-0286c6e.json",
+      "open": [
+        "608109539ec64814",
+        "79edd0587cb1500a"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "96abd23fa799a601e0c48f9508302895a25ade61",
+    "head": "6cb6e6843b4e1e1cce2bcefa5b6276d64b31b98b",
+    "started_at": "2026-12-02T03:46:48.967Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Rename the deliverable state draft-pr-opened to pr-opened\n\n## Summary\n\nA deliverable whose PR opened now has the state `pr-opened`. The old name, `draft-pr-opened`, was wrong for most runs, because the hand-over opens the PR ready. Old records that hold the old name still work: every script reads it as the same state.\n\nCloses #234\n\n**Ticket:** [#234 Rename the deliverable state draft-pr-opened to pr-opened](https://github.com/jerridan/crew/issues/234)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.99, §15.176 and the new §15.178. `skills/project-lead/references/record-format.md` owns the state values.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: `hand-over` writes `pr-opened` and skips the deliver steps for `pr-opened`, `draft-pr-opened` or `work-complete`.\n- `skills/project-lead/scripts/crew-stats.py`: both names count as a terminal deliverable state.\n- `skills/project-lead/scripts/crew-record.py`: the docstring names `pr-opened`. `deliver` checks no state value, so it still writes `draft-pr-opened` for an older caller.\n- `test-crew-step.py`, `test-crew-record.py`, `test-crew-stats.py`, `test-spend.py`, `test-window-watch.sh`: new records use `pr-opened`. New checks cover an old record with `draft-pr-opened` in `crew-step.py`, `crew-record.py` and `crew-stats.py`.\n- `record-format.md`, `crew-step.md`, `simple-path.md`, `skills/delivered-window/SKILL.md`: name `pr-opened`. `record-format.md` says that an old record holds `draft-pr-opened`.\n- `docs/design.md`: finding 178 (finding 177 belongs to another PR).\n- Both manifests: version 0.1.147 to 0.1.149. `docs/tickets.md` is the same as on main.\n\n### Constraints that applied\n\nManifest versions equal. Prose follows ASD-STE100. `window-watch.py`, `crew-orch.py` and the hooks read no deliverable state, so they need no change.\n\n### How this was verified\n\n`test-crew-step.py` 273 of 273, `test-crew-record.py` 137 of 137, `test-crew-stats.py` 84 of 84, `test-spend.py` 47 of 47, and `test-window-watch.sh` ran with no failing check on the last run (its timing checks fail at times under load, on main too). A grep for `draft-pr-opened` finds only `docs/design.md`, the old-value line of `record-format.md`, and code and tests that read the old name.\n\n### Known gaps\n\nNone.\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/test-spend.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The change renames a persisted deliverable state value in logic (crew-step.py hand-over, crew-stats.py terminal states), so backward compatibility with old records and the idempotent rerun path need checking.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-step.py: cmd_hand_over already-done check and the deliver args",
+        "skills/project-lead/scripts/crew-stats.py: TERMINAL_DELIVERABLE",
+        "Other readers of 'draft-pr-opened' not updated in this diff (window-watch.py, crew-orch.py, spend.py, hooks, other skills)",
+        "skills/project-lead/scripts/test-crew-stats.py: state_name_checks (loads the script via importlib, calls run_end)",
+        "skills/project-lead/scripts/test-crew-step.py: the new old-record rerun test"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "The deliver state written is now pr-opened. The rerun check accepts both the old and new names."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "TERMINAL_DELIVERABLE adds pr-opened and keeps the old name."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "Docstring only. The command still checks no state value."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "Expectations updated to pr-opened. Adds a test that an old record reruns as already done."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "New test that both names count as ended."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "Updated to pr-opened. Adds a test that the old value is still accepted."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-spend.py",
+          "note": "Fixture value change."
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "Fixture value change."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New finding 178 recording the decision."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Docs rename to pr-opened, with a note about the old name."
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "Docs update."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Docs update."
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "Docs update."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump."
+        }
+      ],
+      "summary": "The change renames the deliverable terminal state from draft-pr-opened to pr-opened. crew-step.py hand-over now writes the new name. It treats the old name as already delivered, and crew-stats.py counts both names as terminal. The docs, tests and plugin version are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The change renames a persisted deliverable state value in logic (crew-step.py hand-over, crew-stats.py terminal states), so backward compatibility with old records and the idempotent rerun path need checking.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4500,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 3941,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00040510000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 357,
+              "cacheReadInputTokens": 10290,
+              "cacheCreationInputTokens": 3450,
+              "webSearchRequests": 0,
+              "costUSD": 0.036806,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 82,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0372111
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10997,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 3937,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004047000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 964,
+              "cacheReadInputTokens": 41129,
+              "cacheCreationInputTokens": 8979,
+              "webSearchRequests": 0,
+              "costUSD": 0.0993618,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 274,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0997665
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8578,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 3939,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004049,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 653,
+              "cacheReadInputTokens": 37802,
+              "cacheCreationInputTokens": 4041,
+              "webSearchRequests": 0,
+              "costUSD": 0.0529724,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 81,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0533773
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 9310,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 23506,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0023621,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 668,
+              "cacheReadInputTokens": 112950,
+              "cacheCreationInputTokens": 24975,
+              "webSearchRequests": 0,
+              "costUSD": 0.11789100000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 165,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.12025310000000002
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3458,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 3931,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00040409999999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 254,
+              "cacheReadInputTokens": 10484,
+              "cacheCreationInputTokens": 3440,
+              "webSearchRequests": 0,
+              "costUSD": 0.0347048,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 17,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0351089
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 5892,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 3925,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004035,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 330,
+              "cacheReadInputTokens": 25956,
+              "cacheCreationInputTokens": 3882,
+              "webSearchRequests": 0,
+              "costUSD": 0.0214316,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 114,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0218351
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6144428856,
+      "review_url": "https://github.com/jerridan/crew/pull/237#pullrequestreview-6144428856",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 143201088335
+      },
+      "cleanup_comment_id": null,
+      "resolved": [
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-adiQ",
+          "fingerprint": "608109539ec64814"
+        },
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-adiR",
+          "fingerprint": "79edd0587cb1500a"
+        }
+      ],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7330,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14467,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014587000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1169,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 13980,
+            "webSearchRequests": 0,
+            "costUSD": 0.0677402,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06919890000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3458,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3931,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00040409999999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 254,
+            "cacheReadInputTokens": 10484,
+            "cacheCreationInputTokens": 3440,
+            "webSearchRequests": 0,
+            "costUSD": 0.0347048,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 17,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0351089
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4500,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3941,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00040510000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 357,
+            "cacheReadInputTokens": 10290,
+            "cacheCreationInputTokens": 3450,
+            "webSearchRequests": 0,
+            "costUSD": 0.036806,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 82,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0372111
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8578,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3939,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004049,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 653,
+            "cacheReadInputTokens": 37802,
+            "cacheCreationInputTokens": 4041,
+            "webSearchRequests": 0,
+            "costUSD": 0.0529724,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 81,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0533773
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9310,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 23506,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023621,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 668,
+            "cacheReadInputTokens": 112950,
+            "cacheCreationInputTokens": 24975,
+            "webSearchRequests": 0,
+            "costUSD": 0.11789100000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 165,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12025310000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5892,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3925,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004035,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 330,
+            "cacheReadInputTokens": 25956,
+            "cacheCreationInputTokens": 3882,
+            "webSearchRequests": 0,
+            "costUSD": 0.0214316,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 114,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0218351
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 10997,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3937,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004047000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 964,
+            "cacheReadInputTokens": 41129,
+            "cacheCreationInputTokens": 8979,
+            "webSearchRequests": 0,
+            "costUSD": 0.0993618,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 274,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0997665
+      }
+    ],
+    "total_cost_usd": 0.4367509,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 47,
+      "gather": 475,
+      "scope": 20,
+      "triage": 8339,
+      "find_verify": 12711,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

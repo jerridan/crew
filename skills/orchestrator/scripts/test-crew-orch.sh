@@ -1969,16 +1969,19 @@ pass
 STEP="R5 (F5) a reader never sees an empty or partial record while the script and rec_edit write it"
 expect_exit 0 python3 "$ORCH_PY" --orch rdr init
 RD5="$CREW_RECORD_ROOT/orchestrators/rdr"
-rm -f "$TMP/rdr.stop" "$TMP/rdr.bad"
-python3 - "$RD5/orchestrator.json" "$TMP/rdr.stop" "$TMP/rdr.bad" <<'PYR' &
+rm -f "$TMP/rdr.stop" "$TMP/rdr.bad" "$TMP/rdr.good"
+python3 - "$RD5/orchestrator.json" "$TMP/rdr.stop" "$TMP/rdr.bad" "$TMP/rdr.good" <<'PYR' &
 import json, os, sys
-p, stop, bad = sys.argv[1:4]
+p, stop, bad, good = sys.argv[1:5]
+count = 0
 while not os.path.exists(stop):
     try:
         json.loads(open(p, encoding="utf-8").read())
+        count += 1
     except ValueError as err:
         open(bad, "w").write(str(err))
         break
+open(good, "w").write(str(count))
 PYR
 READER=$!
 for n in $(seq 1 40); do
@@ -1986,8 +1989,9 @@ for n in $(seq 1 40); do
   rec_edit "$RD5" 's["wait_owner"] = {"token": "t'"$n"'", "pid": 1}'
 done
 touch "$TMP/rdr.stop"
-wait "$READER"
+wait "$READER" || fail "the reader exited with an error"
 [ ! -e "$TMP/rdr.bad" ] || fail "a reader saw a bad record: $(cat "$TMP/rdr.bad")"
+[ "$(cat "$TMP/rdr.good" 2>/dev/null || echo 0)" -gt 0 ] || fail "the reader made no successful read"
 pass
 
 # ---------------------------------------------------------------- wake filter (p4)

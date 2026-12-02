@@ -31,8 +31,7 @@ agent is absolute: its cwd is not yours.
 | `band-rubric.md` | the band: the model it buys | at the split |
 | `review-output.md` | the shape every review agent reports in | inject it whole into every review dispatch; you do not follow it |
 | `skills/review/references/severity-rubric.md` | the labels a reviewer proposes, and you give each finding again | inject it whole beside `review-output.md`; read it before you label |
-| `substitution.md` | the spec critic, when the principal named another reviewer for it | before you dispatch that step |
-| `plan-review.md` | the review of every IC's plan before code: the planning stop, the run with `scripts/plan-review.py`, the block when the review cannot run, the adjudication, the start word and its resume | before the first dispatch of a simple-path or full-path run |
+| `plan-review.md` | the one review before code, of every IC's plan: the reviewer and its setting, the planning stop, the run with `scripts/plan-review.py`, the block when the review cannot run, the adjudication, the owed plans, the start word and its resume | before the first dispatch of a simple-path or full-path run |
 | `writing-standard.md` | any instruction file you draft | before you draft one |
 | `ic-contract.md` | the IC's rules | you do not follow it |
 | `investigation-path.md` | the loop from a symptom to a diagnosis | when the goal names a symptom |
@@ -85,8 +84,10 @@ resolves, as `#<n>`, `issue <n>` or an issue URL, gets one line
 `Issue: <owner>/<repo>#<n>` per issue. Take `<owner>/<repo>` from the URL,
 or else from `gh repo view --json nameWithOwner` in `run.repo`. A goal that
 carries a `Usage limit: <pct>` line gets that line in `charter.md` unchanged
-(`autonomy-contract.md`, "The usage limit line"). Add each line to a charter
-from disk the same way.
+(`autonomy-contract.md`, "The usage limit line"). A principal who names the
+plan reviewer in the goal or at launch gets the line `Plan reviewer: <runner>
+<model> [<effort>]` (`plan-review.md`'s "The reviewer"). Add each line to a
+charter from disk the same way.
 
 **Pick the path before you judge the criterion** (design §9.5), because the
 two paths need different things of it. The test is what the goal names. A
@@ -119,13 +120,10 @@ name").
 
 **Write `run.repo` in the same turn**: `git rev-parse --show-toplevel`, the
 clone this session was launched in. It is the path every worktree command of
-the run works from, and the first thing that reads it can run before any
-branch exists — a replacement for the spec review (`substitution.md`,
-`record-format.md`).
+the run works from (`record-format.md`).
 
 **Read the standing instructions in the same turn**, as "Standing
-instructions" below says. That read writes down every replacement the
-principal named, before any step runs.
+instructions" below says.
 
 **The path you picked is the first entry in `decisions.md`**, once the record
 exists. Write it with one call, as `record-format.md`'s "`decisions.md`"
@@ -157,13 +155,14 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Eighteen exist. The orchestrator
+**Each file holds optional `##` sections.** Nineteen exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
-model`. `scripts/spend.py` reads `Codex price`. You act on the other twelve:
+model`. `scripts/spend.py` reads `Codex price`, and `scripts/plan-review.py`
+reads `Plan reviewer`. You act on the other twelve:
 
 | Section | What you do with it |
 |---|---|
-| `Reviewers` | the plain words that name a replacement for the spec review, read as below |
+| `Reviewers` | a review run only: the plain words that name a replacement for its skeptical review, read as below |
 | `Gates` | the exact verification commands. Check the scout's answer on the suite and the gates against it. A review run reads `Gates` not at all: it runs no local check. A `Gates` section whose only line is `ci` reads as no `Gates` section, so an old file does not run `ci` as a command; the scout's suite and gates stand for your verification |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run reads that bot's review as claims (`/crew:review`'s "Adjudicate"). With no section, nothing reads a bot's review |
 | `Hook workarounds` | read it before every push and every merge |
@@ -173,6 +172,7 @@ model`. `scripts/spend.py` reads `Codex price`. You act on the other twelve:
 | `Branch names` | the rule for a branch name. It replaces crew's default, `crew/<goal-slug>/<deliverable-id>`, at `simple-path.md`'s "Create the branch" |
 | `Go-ahead` | `on` or `off`. `off` adds `Gate: off` to `charter.md` |
 | `Plan review` | `on` or `off`. `off` adds `Plan review: off` to `charter.md`. `references/plan-review.md`'s "When the plan review runs" acts on it |
+| `Plan reviewer` | one line, `<runner> <model> [<effort>]`: the reviewer of the plan review. `scripts/plan-review.py` reads it, and `references/plan-review.md`'s "The reviewer" owns it |
 | `Checkouts` | one line per repo, the principal's checkout of that repo. The orchestrator launcher reads it from the machine file. `skills/orchestrator/references/launcher.md` owns the line format |
 | `Deploy` | what shows that a merge is live, read as below. `crew:delivered-window`'s "The word that the work shipped" acts on it |
 | `Window model` | a model name for the window sessions. The most specific source wins, and the default is `opus`. `window-watch.py start` reads it, and its `--model` flag overrides it (`record-format.md`'s `run.window` rows) |
@@ -221,17 +221,18 @@ section of the same name.
 text**, whole, the repo file first. It goes after the contract and before
 the brief. Each dispatch site points here.
 
-**`Reviewers` names a replacement for the spec review.** It holds the same
-plain words the principal types at launch. The most specific source that
-names a reviewer wins. That source can name the step's own reviewer — "use the
-default spec review" — and then it cancels a replacement from a source below
-it. A goal run has no other review step to replace.
+**`Reviewers` names a replacement for a review run's skeptical review.** It
+holds the same plain words the principal types at launch. The most specific
+source that names a reviewer wins. That source can name the step's own
+reviewer — "use the default review" — and then it cancels a replacement from
+a source below it. `/crew:review` writes the replacement that wins to
+`run.substitutions_requested` as `{step, replacement, source}`. A resumed
+session reads that field and nothing else, because the words that named the
+replacement are not in its context, and a file can change after the run
+starts. `references/substitution.md` owns what a replacement does.
 
-Write each replacement that wins to `run.substitutions_requested` as `{step,
-replacement, source}`. A resumed session reads that field and nothing else,
-because the words that named the replacement are not in its context, and a
-file can change after the run starts. `references/substitution.md` owns what
-you then do with it.
+**A goal run reads `Reviewers` not at all.** It has one review before code,
+the plan review, and its reviewer comes from `Plan reviewer` alone.
 
 ## Every dispatch is named
 
@@ -244,7 +245,7 @@ result in both dispatch modes.
 Every agent you dispatch, on every path, gets a `name`, unique among the
 agents of the current session. A resumed run is a new session — the
 previous session's agents ended with it, so a counter that restarts from 1
-here collides with nothing. The critics' and ICs' round numbers keep
+here collides with nothing. The ICs' round numbers keep
 advancing across a resume because they are read from the record, which
 survives; a scout, a spec writer or a lookup keeps no such counter, and
 needs none.
@@ -285,7 +286,7 @@ after one can repeat a name chosen before it. Read `record-format.md`'s
 length — and restart that role's counter at 1, with the suffix `-c<k>`
 appended to the name (`k = 0` takes no suffix). A session about to name its
 next lookup `lookup-2` names it `lookup-1-c1` instead if a compaction lands
-first. The critics' and ICs' round numbers need no such fix: they are
+first. The ICs' round numbers need no such fix: they are
 already read from the record, which a compaction does not touch.
 
 **The name shape**, `<role>-<id>`:
@@ -294,26 +295,24 @@ already read from the record, which a compaction does not touch.
 |---|---|
 | Scout | `scout-<n>` |
 | Spec writer | `spec-writer-r<n>` |
-| Spec critic | `spec-critic-r<n>` |
-| Split critic | `split-critic-<deliverable id>-r<n>` |
 | Advocate | `advocate-c<council n>` |
 | Lookup | `lookup-<n>` |
 | IC | `ic-<package id>-r<n>` |
 
 Every `<n>` counts from 1 in this session, and is what keeps two dispatches
-of the same role from sharing a name: the question for a scout, the round for a critic, a review or the spec writer, and the
+of the same role from sharing a name: the question for a scout, the round for the spec writer, and the
 dispatch for an IC — a fresh IC per fix round is still one package, so its
 round counts from that package's first dispatch, giving `r1`, `r2`, and on.
 A lookup's `<n>` counts every lookup dispatch in this session, `Explore` or
 otherwise. An advocate's id carries its council number, so a
-second council in the same run never collides with the first. The critics' and the ICs' round
+second council in the same run never collides with the first. The ICs' round
 numbers are the one exception: reading them from the record, not counting
 in-session, is what lets them keep advancing across the resume described
 above.
 
 **Read the answer from the result, and the evidence from the file.** The
 table above says where the result arrives. Where an agent also writes a
-record file — a critic, an IC, a review — that file stays the durable copy
+record file — an IC, a review — that file stays the durable copy
 in both modes.
 
 **Permission prompts surface here in teammate mode.** A teammate's prompt
@@ -358,71 +357,36 @@ and the non-goals.
 
 State requirements, never implementations. A constraint points at a file; it
 never enumerates the file's contents, because a closed list is one missed item
-from a critic round (design §15.50).
+from a wrong plan (design §15.50).
+
+**No review reads the spec alone.** The plan review checks the charter
+coverage and the acceptance criteria against the plans (`plan-review.md`).
 
 **Your output is the run's most expensive.** So outline the spec yourself, have
 a `general-purpose` subagent at `sonnet`, named `spec-writer-r<n>` for the
 draft's round, write the prose, and revise what it returns. The spec is
 yours.
 
-## Have the spec reviewed
-
-**Reserve the round before you dispatch.** A critic whose write is denied
-returns its report only in its final message, so no file with its number
-ever lands — reading `reviews/` for the highest round after the fact can
-then repeat a number a live dispatch already holds. Write
-`reviews/spec-critic-r<n>-instructions.md` first, `<n>` one more than the
-highest `<n>` across both filename shapes `record-format.md`'s `reviews/`
-listing names for this role: the report and the reservation file itself.
-That write is what reserves the round.
-
-Then dispatch `crew:spec-critic`, named `spec-critic-r<n>` for the same
-round, with `spec.md`, `charter.md`, the repo path, `review-output.md` and
-`severity-rubric.md` whole, the standing instructions as "Standing
-instructions" above says, and the absolute path it writes its findings to:
-`reviews/spec-critic-r<n>.md`. Every review dispatch in this run reserves
-and names its round the same way, and returns the short result
-`review-output.md` defines, read as "Every dispatch is named" above says;
-open the file only when its `Findings:` line counts a finding.
-
-**The spec critic runs one round per run.** After its report, adjudicate and
-label each finding as below. Your labels decide, not the critic's verdict.
-Apply every finding you accept to `spec.md` yourself, `blocking` ones
-included. Then write one `decisions.md` entry titled `Spec critic r<n>:
-adjudication`, with the label of each finding and the reason for each one you
-decline, and go on to the sweep. No spec writer round and no second critic round follows.
-Do not ask the principal whether to go on.
-
-**A report counts, a reserved number does not.** A critic that leaves no
-report file and no report in its final message produced no round. Dispatch it
-again at the next reserved number. A run adjudicates exactly one spec critic
-report, and never a second. On a resume, a report on disk is that one round:
-adjudicate it when `decisions.md` holds no `Spec critic r<n>: adjudication`
-entry for its `<n>`, and dispatch no critic.
-
-**This review runs on every spec.**
-
-**A replacement named for this step runs in its place.**
-`references/substitution.md` owns that case. Read it before you dispatch.
+## Adjudicate every review
 
 **Every review in this run is adjudicated the same way**, at every stage:
 restate each finding in your own words, verify it against the repo, and push
 back in writing where it is wrong here. **A finding is a claim, not a verdict.**
 
 **Then label each finding again yourself**, by `severity-rubric.md`, with the
-artifact or the code open. This holds for every round of every source: a
-critic, CI, a bot, a PR comment or review, the
+artifact or the code open. This holds for every round of every source: the
+plan review, CI, a bot, a PR comment or review, the
 principal's reading of the diff, a `/code-review` run, or any other reviewer.
-A finding with no proposed label gets yours alone. A critic's own definition
+A finding with no proposed label gets yours alone. A reviewer's own definition
 of `blocking` holds for its artifact. A question or a notice is not a finding
 and gets no label. You can also give `don't post` or `not real`. Your label
 is final, and it alone decides whether the finding takes action:
 
 | Your label | The action |
 |---|---|
-| `blocking` | a fix: your own edit of `spec.md` on a spec critic's finding, your own edit of `split.md` on a split critic's, or a patch-round package on any finding after the hand-over |
-| `suggestion`, `nit` | a critic's: apply it inline to `spec.md` or `split.md`, or decline it. No writer round runs for it. Any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at "Integrate" ("Choose the shape"), so no inline edit is possible there |
-| `don't post`, `not real` | the ledger only: `decisions.md` for a critic, the reply file after the hand-over |
+| `blocking` | a fix: on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says which. After the hand-over, a patch-round package |
+| `suggestion`, `nit` | on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says what the IC does. Any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at "Integrate" ("Choose the shape"), so no inline edit is possible there |
+| `don't post`, `not real` | the ledger only: `decisions.md` for the plan review, the reply file after the hand-over |
 | `unsure` | one question to the principal, by `autonomy-contract.md`'s escalation rules |
 
 The label decides whether a finding takes action, as a package. It never

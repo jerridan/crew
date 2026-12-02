@@ -23,7 +23,6 @@ two deliverables is escalation trigger 7, not a bigger split.
 | Where it works | this checkout | its own worktree and branch |
 | Its report | a file in the record, plus its final message | a file in the record, plus its final message |
 | Integration | nothing merges | one squashed commit per package |
-| The split critic | skipped | runs before any IC is dispatched |
 
 `SKILL.md`'s "Every dispatch is named" owns naming, the teams flag, and
 where a result is read, on both paths (design §3, §15.20b).
@@ -95,39 +94,9 @@ Two rules shape the full path's split, on top of the format rules
   territory only where the next package needs something this one cannot give
   it: a different band, or an interface another package consumes.
 
-## Have the split reviewed
-
-Reserve the round first, as `SKILL.md`'s "Have the spec reviewed" says:
-write `reviews/split-critic-<deliverable-id>-r<n>-instructions.md`, `<n>`
-one more than the highest `<n>` across both filename shapes
-`record-format.md`'s `reviews/` listing names for this role: the report and
-the reservation file itself. The reservation file's name matches the
-dispatch name below, so two deliverables' rounds never collide.
-
-Then dispatch `crew:split-critic`, named `split-critic-<deliverable-id>-r<n>`
-for the same round — `record-format.md`'s `reviews/` section scopes `<n>` to
-one deliverable, so the deliverable id in the name is what keeps two
-deliverables' first rounds from sharing `split-critic-r1` — with `split.md`,
-`spec.md`, the repo path, `review-output.md` and `severity-rubric.md` whole,
-the standing instructions as `SKILL.md`'s "Standing instructions" says, and
-the absolute path it writes its findings to:
-`reviews/<deliverable-id>-split-critic-r<n>.md`.
-
-**The split critic runs one round per split.** After its report, adjudicate
-and label each finding as `SKILL.md`'s "Every review in this run is
-adjudicated the same way" says. Your labels decide, not the critic's verdict.
-Apply every finding you accept to `split.md` yourself, `blocking` ones
-included. Then write one `decisions.md` entry titled `Split critic
-<deliverable-id> r<n>: adjudication`, with the label of each finding and the
-reason for each one you decline, and the split goes to dispatch. No second
-critic round follows. Do not ask the principal whether to go on. A re-plan
-(design §10) is a new split, and it gets its own one round at the next `<n>`.
-
-**A report counts, a reserved number does not.** A critic that leaves no
-report file and no report in its final message produced no round. Dispatch it
-at the next reserved number. On a resume, a report on disk for the current
-split is that one round: adjudicate it when `decisions.md` holds no entry for
-its `<n>`, and dispatch no critic.
+No review reads the split alone. The plan review asks whether each package is
+a vertical slice, whether the order is right, and whether two file sets that
+run at the same time overlap (`plan-review.md`).
 
 ## Create the branch and the worktrees
 
@@ -169,7 +138,7 @@ it its next package by message, not by a fresh dispatch, so the name does
 not change until the IC itself is respawned.
 
 Pass the band's model at spawn time, as `band-rubric.md` says. Pass it for an
-IC and never for a critic or a reviewer.
+IC and never for a reviewer.
 
 An IC inherits no conversation history in either mode, so the spawn prompt
 carries all of: `ic-contract.md`'s full text, **the absolute worktree path**,
@@ -194,8 +163,8 @@ otherwise. With `Plan stop: on`, each IC writes one `plans/<id>.md` for each
 package of its territory, and stops with the final message `Plans written:
 <absolute paths>` (`ic-contract.md`'s "Write your plan first"). Every
 territory plans in parallel. Wait until every territory has stopped, or until
-"The planning stop" gave up on it. Then run `plan-review.md` from "The
-inputs" to "The start word". When the review cannot run, the run waits for
+"The planning stop" gave up on it. Then run `plan-review.md` from "Run the
+review" to "The start word". When the review cannot run, the run waits for
 the principal (`plan-review.md`'s "When the review cannot run"). With no
 `Plan stop: on` line, wait for no stop.
 

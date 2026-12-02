@@ -15,8 +15,7 @@ and no new branch, and creates no record directory.
 
 **A record that holds a package and no `spec.md` is an older run that wrote
 no spec** (design §15.174), whether the package was dispatched or not. Finish
-it as it started: write no spec and no `split.md`, and run no spec critic and
-no plan review. An undispatched package enters `simple-path.md` at "Dispatch
+it as it started: write no spec and no `split.md`, and run no plan review. An undispatched package enters `simple-path.md` at "Dispatch
 the IC". The PR body puts `charter.md` where `simple-path.md`'s "End the run"
 puts `spec.md`.
 
@@ -59,9 +58,9 @@ one twice. The list in `ledger.md` says which comes first, so take it from the
 top and do what the first matching entry says. A review run takes
 `/crew:review`'s resume.
 
-**A resume before the sweep re-enters the spec review by `SKILL.md`'s "Have
-the spec reviewed".** That section owns which spec critic report counts, and
-when the critic is dispatched again.
+**A resume before the sweep re-enters at the sweep**, when `spec.md` exists.
+A spec critic report in an older record is history: adjudicate nothing from
+it, and dispatch no critic (design §15.185).
 
 **A resume picks the path too.** Read the reopened `charter.md` by the path
 test in `SKILL.md`'s "Take the goal". A record holding `diagnosis.md` took the

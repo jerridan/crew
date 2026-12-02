@@ -28,7 +28,7 @@ the project lead's session, and a run nobody watches stalls on the first one.
 the normal case.
 
 Today `crew:scout` is the only agent built from `Read`, `Glob` and `Grep`
-alone, so it is the only agent Haiku runs. Every IC, instruction IC, critic,
+alone, so it is the only agent Haiku runs. Every IC, instruction IC
 and advocate carries `Bash`, `Write`, or `Edit`, and takes
 `sonnet` as its floor.
 
@@ -70,30 +70,17 @@ Any "yes" is a signal toward `deep`.
 
 ## What a band skips
 
-**No band skips a review step.** The spec critic is the only review step a
-band could reach, and it runs on every spec.
+**No band skips a review step.** The plan review runs on every package's plan,
+at either band (`plan-review.md`'s "When the plan review runs").
 
-| Step | `standard` | `deep` |
-|---|---|---|
-| spec critic | runs | runs |
+## Reviewers take their own model
 
-**The spec critic never skips a spec.** The run writes `spec.md` before the
-split, so no package has a band yet when the critic reads it (`SKILL.md`'s
-order). It also earns its cost: it sent a spec back on 9 of 27 reviews across
-the records (design §15.77).
-No band and no path takes this step away: every change goal gets a spec
-(`SKILL.md`'s "Write the spec").
-
-## Critics and reviewers take their own model
-
-A band is for a **package**. `crew:spec-critic` and `crew:split-critic` are
-not packages, and neither of them gets a band. The skeptical review of a
-review run is not a package either.
-
-**Pass no spawn-time `model` when you dispatch one.** Each definition already
-carries the model its job needs, and a spawn-time value silently overrides it
-(design §12). Dispatching a critic at the package's band is the easy mistake:
-it reads like consistency and it quietly downgrades the check (design §15.35).
+A band is for a **package**. The plan review and the skeptical review of a
+review run are not packages, and neither of them gets a band. The plan
+review's model comes from the `Plan reviewer` setting (`plan-review.md`'s "The
+reviewer"), never from a band. Reviewing a plan at the package's band is the
+easy mistake: it reads like consistency and it quietly downgrades the check
+(design §15.35).
 
 ## The orchestrator's dispatches
 

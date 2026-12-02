@@ -8,7 +8,7 @@ rules it borrows: "Create the branch", "Verify before you believe",
 "Integrate" and "End the run".
 
 One named agent does the work, on one branch, in the checkout
-`run.checkout` names. No split critic runs and nothing merges. That checkout
+`run.checkout` names. Nothing merges. That checkout
 is the target repo itself, unless another run already held it — "Create the
 branch" owns that case, and it is the only one on this path that makes a
 worktree.
@@ -22,7 +22,6 @@ fix-round breaker in "Fix rounds" below (design §9.1, §9.3, §10).
 
 Write `split.md` in `record-format.md`'s format, one deliverable and one
 package, banded by `band-rubric.md`, mirrored into `state.json`'s `packages[]`.
-No split critic runs — one package has no sibling to overlap.
 
 The one package consumes and produces nothing, and its acceptance criterion is
 the charter's. Its file set is the files the change touches, less any shared

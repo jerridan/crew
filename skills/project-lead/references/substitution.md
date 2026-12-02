@@ -1,11 +1,12 @@
 # A step the principal replaced
 
 The principal can name another reviewer for a review step, in plain
-language: "use Codex for the spec review". Two steps take a replacement, and
-no other step does — the spec critic, and the skeptical review of a review
-run (`run.kind: review`) (design §15.94d). A goal run has no review of its
-finished diff, so it has one step to replace: the spec critic. `SKILL.md`'s
-"Standing instructions" resolved each one from five sources and recorded it in
+language: "use Codex for the review". One step takes a replacement, and no
+other step does: the skeptical review of a review run (`run.kind: review`)
+(design §15.94d). A goal run has one review, the plan review, and its reviewer
+comes from the `Plan reviewer` setting (`plan-review.md`), not from this file
+(design §15.185). `/crew:review` resolved the replacement from the sources of
+`SKILL.md`'s "Standing instructions" and recorded it in
 `run.substitutions_requested`. This file runs the replacement. A review run
 reads `/crew:review` for what its skeptical review adds.
 
@@ -15,35 +16,27 @@ Give the replacement what the step's own reviewer would have had:
 
 | The step | What the replacement gets |
 |---|---|
-| spec critic | the whole body of `agents/spec-critic.md` below its frontmatter, `review-output.md` and `skills/review/references/severity-rubric.md` whole, the standing instructions as `SKILL.md`'s "Standing instructions" says, and the absolute paths of `spec.md` and `charter.md` |
 | skeptical review | the instructions file that `review-run.py --replacement` builds, which already carries `review-output.md` and the standing instructions, plus the branch at `run.review_pending.head` and the base ref. `/crew:review` says how the project lead runs the script |
-
-**The spec critic's whole body, never the seven checks alone.** The scope
-limit, the over-specification checks, the rule against `re-spec needed` for
-one missed item and the two verdict strings all sit around those checks, and
-a replacement given the checks by themselves loses every one of them.
 
 **Add one sentence, and only this one**: it names the absolute report path
 that "Read or write the report file" below gives, and tells the replacement
-to write the complete report there and to return it as its output too. For
-the skeptical review, it is the sentence in
-`reviewer-blocks/replacement-sentence.md`, and the block is otherwise
-unchanged. The script writes the whole file to
-`<record-dir>/reviews/<prefix>-r<n>-instructions.md`. For the spec critic,
-write the whole of what you assembled there.
+to write the complete report there and to return it as its output too. It is
+the sentence in `reviewer-blocks/replacement-sentence.md`, and the block is
+otherwise unchanged. The script writes the whole file to
+`<record-dir>/reviews/<prefix>-r<n>-instructions.md`.
 
 **`<prefix>` is the step's file prefix, and the step name is not always it:**
 
 | The step | `<prefix>` |
 |---|---|
-| `spec-critic` | `spec-critic` |
 | `skeptical-review` | `skeptical` |
 
 Every file this file names uses `<prefix>`, so a substituted step writes the
 same names the rest of the run already looks for (`record-format.md`). Write
 the step name to `run.substitutions_requested` and to each
 `run.steps_substituted` entry. An older goal record may hold the step
-`goal-check`, from a review that no longer runs: read it as no request.
+`goal-check` or `spec-critic`, from a review that no longer runs: read it as
+no request.
 
 ## Running it
 
@@ -63,8 +56,7 @@ times at one-minute intervals, then escalate, as `autonomy-contract.md`'s
 "Retry an environment fault" says.
 
 Write this script to `<record-dir>/reviews/<prefix>-r<n>-run.sh`, with
-`<dir>` set to `run.repo` for a spec review and to the review worktree
-`review-run.py --replacement` prints for a skeptical review:
+`<dir>` set to the review worktree that `review-run.py --replacement` prints:
 
 ```
 cd <dir> || exit 1
@@ -222,19 +214,16 @@ Nothing else about the round changes.
 
 ## Read or write the report file
 
-The report path is `<record-dir>/reviews/<prefix>-r<n>.md`. `<n>` is one more
-than the highest on disk for a spec review, and the reserved round
-(`run.review_pending.round`) for a skeptical review.
+The report path is `<record-dir>/reviews/<prefix>-r<n>.md`. `<n>` is the
+reserved round (`run.review_pending.round`).
 
 First, read the file the runner wrote at that path. When it is missing, or
 does not end with the step's verdict pair, transcribe the output in
 `<prefix>-r<n>-result.txt` to that path instead. Open the report with
 `Reviewed: <sha>` when the runner did not. Put `Source: <runner> file` or
-`Source: <runner> output` on the next line, for the source you used. A spec
-review reads no sha, so it carries the source line alone. End
+`Source: <runner> output` on the next line, for the source you used. End
 the report with the three closing lines `review-output.md` gives, with the
-step's own verdict — `ready to split` or `re-spec needed` for the spec
-critic, `accepted` or `patch round needed` for the skeptical review.
+step's own verdict, `accepted` or `patch round needed`.
 Adjudicate the findings as you adjudicate any review's. Nothing else in the
 run changes.
 
@@ -246,21 +235,21 @@ runner reported, the `display` that ran, and the `report_source` you used,
 
 ## One worked example
 
-The principal types "use Codex for the spec review" at launch, and "Take the
-goal" writes that to `run.substitutions_requested`. At `SKILL.md`'s "Have
-the spec reviewed" you assemble the instructions, then run Codex in place of
-`crew:spec-critic`. Write `reviews/spec-critic-r1-run.sh` with `<dir>` set to
-`run.repo`. The words ask for no pane, so run it headless:
+The principal types "use Codex for the review" with `/crew:review`, and the
+run writes that to `run.substitutions_requested`. Round 1 runs `review-run.py
+--replacement`, which builds `reviews/skeptical-r1-instructions.md` and prints
+the review worktree. Write `reviews/skeptical-r1-run.sh` with `<dir>` set to
+that worktree. The words ask for no pane, so run it headless:
 
 ```
-sh <record-dir>/reviews/spec-critic-r1-run.sh > /dev/null
+sh <record-dir>/reviews/skeptical-r1-run.sh > /dev/null
 ```
 
-Codex wrote no file, so transcribe its output to `reviews/spec-critic-r1.md`,
+Codex wrote no file, so transcribe its output to `reviews/skeptical-r1.md`,
 and append the entry:
 
 ```
-{"step": "spec-critic", "round": 1, "replacement": "use Codex for the spec review",
+{"step": "skeptical-review", "round": 1, "replacement": "use Codex for the review",
  "at": "2026-09-16T10:04:00Z", "usage": {"tokens": 41233}, "display": "headless",
  "report_source": "output"}
 ```

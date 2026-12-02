@@ -2012,7 +2012,10 @@ def poll_usage(rec: Record, token: str, state: dict) -> list:
     words = out.split()
     level = words[0] if words else None
     prev = pace["mode"]
-    if level not in PACE_MODES or level == prev:
+    # An unknown level (a window that reset with no reading after it) holds the
+    # mode at `slowed`: usage.md owns that choice. The wake line keeps the word.
+    mode = "slowed" if level == "unknown" else level
+    if mode not in PACE_MODES or mode == prev:
         return []
     tail = " ".join(words[1:])
 
@@ -2020,19 +2023,19 @@ def poll_usage(rec: Record, token: str, state: dict) -> list:
         check_owner(st, token)
         p = st["pace"]
         slots = p["slots"]
-        if level != "normal" and prev == "normal":
+        if mode != "normal" and prev == "normal":
             slots["normal_max"] = slots["max"]
-        if level == "slowed":
+        if mode == "slowed":
             slots["max"] = 1
-        if level == "normal":
+        if mode == "normal":
             slots["max"] = slots.pop("normal_max", 3 if slots["max"] == 1 else slots["max"])
-        p["mode"] = level
-        add_event(st, None, f"mode {level} (was {prev})")
+        p["mode"] = mode
+        add_event(st, None, f"mode {mode} (was {prev})")
 
     rec.mutate(change)
-    if level != "normal" and (prev == "normal" or level == "stopped"):
+    if mode != "normal" and (prev == "normal" or mode == "stopped"):
         return [f"wake usage -: level={level} was={prev} {tail}".rstrip()]
-    if level == "normal":
+    if mode == "normal":
         return [f"wake usage -: reset level=normal was={prev} {tail}".rstrip()]
     return []
 

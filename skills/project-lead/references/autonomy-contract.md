@@ -346,7 +346,8 @@ check --limit <pct>` before each dispatch and before each push. While ICs
 work, keep `crew-usage.py watch --limit <pct> --until stopped` running as a
 background Bash command. It costs no turn until it exits 20, and a turn spent
 waiting on an IC runs no `check`. At `slowed` (exit 10) go on: the
-orchestrator decides how many implementers work.
+orchestrator decides how many implementers work. At `unknown` (exit 30) go on
+as at `slowed`: `usage.md` says why.
 
 At exit 20 (`stopped`), and on a pause message from the principal for the
 usage window, do this:

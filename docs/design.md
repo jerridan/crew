@@ -547,6 +547,8 @@ Triggers are batched into one interruption where possible.
    credentials.
 5. Removed by §15.175. After the second fix round, the project lead fixes the
    package or hands over with the failure named.
+9. The plan review cannot run (§15.182). The project lead tells the principal
+   and waits.
 
 Everything else the project lead settles itself and records — unless it judges
 that getting it wrong would take the work off the rails, in which case it asks
@@ -743,8 +745,9 @@ has a diagnosis to build from.
 3. The plan review (§15.149). Each IC writes the plan of every package of
    its territory into the record and stops. One Codex reviewer reads all the
    plans of the run together, and the project lead routes its findings and
-   sends each IC the start word by message. A run continues with no review
-   when Codex cannot run. Autonomous either way.
+   sends each IC the start word by message. When Codex cannot run, the run
+   stops, the project lead tells the principal the cause and waits, and only
+   the principal's word to go on skips the review (§15.182).
 4. The IC implements test-first, **commits after every green step**, self-reviews,
    and writes its report into the record.
 5. The project lead verifies the worktree itself — no review agent runs over
@@ -11017,6 +11020,42 @@ Deliberately different:
     unverified against the real CLI: the test uses a stub. `crew-stats.py`
     counts any reason string, so old records that hold `not logged in` stay
     readable. `review-run.py` runs no login check. No crew run has used it.
+
+182. **A plan review that cannot run blocks the run — 2026-12-02,
+    `plan-review.py`, jerridan/crew#242.** Before this entry, every failure of
+    the plan review was a skip: `absent`, `not logged in`, `timeout`, `quota`
+    or `failed`. The run went on with no review, wrote a `decisions.md` entry,
+    and the principal learned of it from one line in the closing report, after
+    the code was written. On 2026-12-01 a run skipped its review because
+    `codex login status` did not return, and nothing stopped. The principal
+    picks the reviewer's model on purpose, and a fallback hides that Codex does
+    not work. Now `run` writes `status: blocked` with the cause in `reason`,
+    the last lines of the error in `evidence`, and `blocked_at`, and exits 22
+    with the words for the principal. It writes no `decisions.md` entry and
+    sends no start word, and the ICs stay stopped after their plans. The
+    project lead tells the principal (escalation trigger 9) and waits. Under an
+    orchestrator, the same words go to it as a question for the principal. The
+    script now picks the cause itself from the last 20 lines of the stderr
+    (`usage limit` or `rate limit` is `quota`, `not logged in` is `not logged
+    in`, anything else is `failed`), so the exit code 21 and its `QUOTA CHECK:`
+    stop are gone. A wrong label does no harm, because the principal reads the
+    lines. "Try again" is a new `run` from the blocked record: it retires the
+    files of the attempt, clears the blocked fields and launches. `skip` is
+    the only way to a skip. It needs `--principal-word` with the principal's
+    own words, and a blocked record. It writes `outcome: skipped` and
+    `decided_by: principal`, keeps the cause in `reason`, and writes the entry
+    with the words as its citation. The `--reason` and `--evidence` options
+    are gone. `started` fails on a blocked record. `Plan review: off` is not a
+    block: it starts the ICs with no wait. A resume that finds `blocked` goes
+    back to the wait, with the cause, and starts no IC (`plan-review.md`'s
+    "Resume in the planning step", case 0). A blocked plan review fits
+    `park.md`: no IC works while it waits, so the row "An escalation, sent"
+    parks the run, and the waiter wakes on the answer. `crew-stats.py` keeps
+    the skips of old records as they were, and counts a blocked review
+    (`blocked`) and a skip by the principal (`principal_skips_by_reason`)
+    apart from them. An old record with `outcome: skipped` and no
+    `decided_by` stays readable. Only the seeded tests ran this change, and no
+    crew run has used it. The plan review part of #212 stays for its own stage.
 
 184. **The board pane opens by itself — 2026-12-02, `hooks/orch-board.tsx`,
     jerridan/crew#244.** A person had to type `/orch-board` at the start of

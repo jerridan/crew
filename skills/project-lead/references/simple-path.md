@@ -89,8 +89,9 @@ first dispatch carries it, unless that section names the case otherwise:
 With `Plan stop: on`, the IC writes `plans/<id>.md` and stops with the final
 message `Plans written: <absolute paths>` (`ic-contract.md`'s "Write your plan
 first"). Then run `plan-review.md` from "The planning stop" to "The start
-word". With no `Plan stop: on` line, the IC writes its plan and goes on, and
-you wait for no stop.
+word". When the review cannot run, the run waits for the principal
+(`plan-review.md`'s "When the review cannot run"). With no `Plan stop: on`
+line, the IC writes its plan and goes on, and you wait for no stop.
 
 **Expect the contents instead of the file.** A dispatch shape that denies the
 IC every record write (§15.26b, §15.31b) puts the plan or report in its

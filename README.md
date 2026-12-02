@@ -393,7 +393,7 @@ The mouse wheel also scrolls the pane in terminals that pass it on.
 | iTerm2, tmux or Herdr, for `/crew:orchestrator` | iTerm2 3.7.5 or newer with its Python API turned on, and `uv` installed, for tab groups. Or start the session inside tmux. Or start it in Herdr with `herdr-app` and `hc` installed | every `/crew:orchestrator` run |
 | `CREW_LAUNCHER_START_WAIT`, to change the wait for a new tab | The seconds that `/crew:orchestrator` waits for `claude` to start in a new iTerm2 tab, such as `90` or `2.5`. The default is 60. tmux and Herdr ignore it | optional, every `/crew:orchestrator` run in iTerm2 |
 | tmux, for a pane per dispatched agent | `--teammate-mode tmux` from inside tmux; without a split-pane display mode (tmux or iTerm2) every dispatched agent runs in the sidebar | optional, every path |
-| The Codex CLI, signed in | `codex exec` runs. Without it, a run skips the plan review and says so | optional, the simple and full paths |
+| The Codex CLI, signed in | `codex exec` runs. Without it, the plan review cannot run: the run stops, tells you why and waits for your word | optional, the simple and full paths |
 | Standing instructions | `.claude/crew.md` in the repo, or `~/.claude/crew/config.md` for every repo on this machine | optional, every run |
 
 Crew never widens your permissions itself. Without the teams variable, every
@@ -596,7 +596,7 @@ python3 skills/project-lead/scripts/crew-stats.py
 ```
 
 It prints cost per band, fix rounds, councils, reviews, the
-plan reviews run and skipped, the review catch rate and the finding labels the reviewers proposed for each
+plan reviews run, blocked and skipped by you, the review catch rate and the finding labels the reviewers proposed for each
 review kind, over every record. It also prints the cost of each role, the project lead first, the Codex cost,
 the path each run took, and two counts per PR after the hand-over: the review comments by a person and the
 commits pushed after the PR went ready. A session that several runs share counts one time in each total.

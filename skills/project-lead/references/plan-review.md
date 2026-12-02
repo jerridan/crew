@@ -9,8 +9,10 @@ The reviewer is the Codex CLI. Its instructions are `plan-reviewer.md`.
 `scripts/plan-review.py` injects that file whole into the runner's stdin. You
 do not follow it.
 
-**The step never blocks a run.** Every failure is a skip with a reason, and a
-skip asks the principal nothing.
+**A plan review that cannot run blocks the run.** The Codex CLI is the
+principal's choice, and no other reviewer takes its place. The run stops, tells
+the principal and waits ("When the review cannot run"). Only the principal's
+own word can end the review with no review.
 
 ## When the plan review runs
 
@@ -82,7 +84,7 @@ carries the output. On the normal path this call and the `decide` call below
 are the only calls from the inputs to the recorded result. The script does,
 in this order:
 
-1. **The skip check** ("When the review is skipped").
+1. **The check** that `codex` exists ("When the review cannot run").
 2. **The instructions file**,
    `<record-dir>/reviews/plan-review-r1-instructions.md`, built from files and
    never retyped. It holds, in this order:
@@ -113,12 +115,12 @@ in this order:
    the limit the script kills the runner and its child processes, and writes
    124 to `-result.exit`. Every exit path writes `-result.exit`: a failed `cd`
    writes 1 and the line `crew: cd to the checkout failed` to `-result.stderr`.
-   The script reads that pair as a `failed` skip, with no judgment stop. The loop needs no `timeout` tool. The shape is `substitution.md`'s
+   The script reads that pair as a `failed` block. The loop needs no `timeout` tool. The shape is `substitution.md`'s
    run script, and the reasons for its exit file and its stdin hold here too.
 5. **The read of the result.** It reads `-result.exit`, then on 0 it checks
    that `-result.txt` ends with a `Verdict:` line that holds `plans sound` or
    `plan revision needed`, then a `Blocking count:` line.
-6. **The token count**, after every run that launched, a skip included: the
+6. **The token count**, after every run that launched, a block included: the
    integer on the line after the last line of `-result.stderr` that is exactly
    `tokens used`. The runner echoes the whole prompt to `-result.stderr`, and
    the prompt holds that phrase too, so the script reads only the last exact
@@ -134,13 +136,12 @@ The output tells you what to do next:
 | Output line | Exit | You |
 |---|---|---|
 | `PLAN REVIEW RAN:` | 0 | Read `reviews/plan-review-r1.md`, then "Adjudicate the findings" |
-| `SKIPPED:` | 20 | The script wrote the skip record and the skip `decisions.md` entry. Add the hand-over line ("The hand-over"), then give the start word with no findings ("The start word") |
-| `QUOTA CHECK:` | 21 | The runner exited non-zero, and the script printed the last 20 lines of `-result.stderr`. Decide as "When the review is skipped" says, then run `skip` |
+| `BLOCKED:` | 22 | The script wrote the blocked state ("When the review cannot run"). Tell the principal and wait. Send no start word |
 | `RECORD ERROR:` | 14 | A `crew-record.py` call failed. Fix the cause, then run the command again |
 
 A command with a missing or wrong argument exits 2 and says why.
 
-## When the review is skipped
+## When the review cannot run
 
 The script runs one check before it writes anything: `command -v codex`.
 **The script runs no login check and never reads a credential file.**
@@ -148,30 +149,52 @@ The script runs one check before it writes anything: `command -v codex`.
 works, and a hang is not a logged-out account. The review call reports a
 logged-out account itself, through a non-zero exit and a line on its stderr.
 
-| Reason | When | Who decides |
-|---|---|---|
-| `absent` | `command -v codex` prints nothing | the script |
-| `timeout` | `-result.exit` holds 124 | the script |
-| `quota` | `-result.exit` is non-zero, and the last lines of `-result.stderr` name a usage limit or a rate limit | you |
-| `not logged in` | `-result.exit` is non-zero, and the last lines of `-result.stderr` say the account is not logged in | you |
-| `failed` | any other non-zero exit, a `-result.txt` with no verdict pair, or a second attempt that died ("Resume in the planning step") | the script, except a non-zero exit |
+**A review that cannot run is never a skip.** The script writes the blocked
+state and names one cause:
 
-**For a non-zero exit that is not 124, you decide.** No file holds a list of
-strings, so you read the 20 lines that the script printed. Then run:
+| Cause | When |
+|---|---|
+| `absent` | `command -v codex` prints nothing |
+| `timeout` | `-result.exit` holds 124, or a live run script left no exit file |
+| `quota` | `-result.exit` is non-zero, and the last 20 lines of `-result.stderr` name a usage limit or a rate limit |
+| `not logged in` | `-result.exit` is non-zero, and those lines say the account is not logged in |
+| `failed` | any other non-zero exit, a `-result.txt` with no verdict pair, a failed `cd`, or a second attempt that died ("Resume in the planning step") |
+
+The script picks the cause. The words below carry the stderr lines, so the
+principal reads the real error whatever label the script chose.
+
+**The script writes the blocked state and exits 22.** It never writes a
+`decisions.md` entry and never gives a start word. Then you do three things:
+
+1. **Tell the principal**, the way `autonomy-contract.md`'s trigger 9 says. Say
+   that the plan review could not run, the cause, and the evidence lines that
+   the script printed. Say the two ways on: "try again", or a word to go on
+   with no plan review.
+2. **Stop the run.** The ICs stay stopped after their plans, and none gets a
+   start word. Dispatch nothing.
+3. **Wait** for the principal.
+
+**"Try again" runs the review again.** Run the same `run` command. The script
+retires the files of the blocked attempt, clears the blocked fields and
+launches the review. It can block again.
+
+**Only the principal's own word skips the review.** When the principal says to
+go on with no plan review, run:
 
 ```
-python3 <skill-dir>/scripts/plan-review.py <record-dir> skip --reason quota|"not logged in" --evidence "<the stderr line>"
+python3 <skill-dir>/scripts/plan-review.py <record-dir> skip --principal-word "<the principal's words, copied>"
 ```
 
-With `--reason failed`, the evidence is the exit status or the line that shows
-the failure. The command writes the skip record and the skip `decisions.md`
-entry.
+The command fails with no `--principal-word`, and on a record that is not
+blocked. It writes `outcome: skipped` and `decided_by: principal`, keeps the
+cause in `reason`, and writes one `decisions.md` entry that quotes the
+principal. Then you add the hand-over line ("The hand-over"), and give the start
+word with no findings ("The start word"). **You never decide a skip yourself,
+for any cause.**
 
-**A skip does four things, in this order.** It writes the record ("The
-record"). It writes one `decisions.md` entry that names the reason ("Adjudicate
-the findings"). The script does both. Then you add the hand-over line ("The
-hand-over"), and give the start word with no findings ("The start word"). **A
-skip asks the principal no question.**
+A `Plan review: off` charter line is the principal's choice made before the
+run. It is not a block: "When the plan review runs" owns it, and no wait
+follows.
 
 ## Adjudicate the findings
 
@@ -218,9 +241,8 @@ review: which findings does the run act on?`, the answer `<k> of <n> findings
 sent to the ICs`, the citation `reviews/plan-review-r1.md` and the confidence
 `high`.
 
-On a skip, the entry has the same title and the answer `skipped: <reason>`.
-The citation is the evidence: the empty `command -v`, the exit status, or the
-stderr line.
+After a skip by the principal, the entry has the same title and the answer
+`skipped by the principal: <cause>`. The citation is the principal's words.
 
 ## The start word
 
@@ -259,12 +281,15 @@ plan_review`. It writes at these points:
    planning`: `status: planning`, `outcome: null`, `reason: null`, `at: null`,
    `started_at: null`, `attempts: 0`, every `labels` count 0, `accepted: 0`,
    `recommendations: 0`, `tokens: null`.
-2. **At a skip before the launch** (`absent`), `run` writes
-   `outcome: skipped` and the `reason`.
+2. **At a block before the launch** (`absent`), `run` writes `status:
+   blocked`, the `reason`, the `evidence` and `blocked_at`.
 3. **Just before the launch**, `run` writes `status: reviewing`, `at` the launch
    time, and `attempts` plus 1.
-4. **After the run exits**, `run` writes the `tokens` count. On a skip it
-   writes `outcome: skipped` and the `reason`. On a review, `decide` writes,
+4. **After the run exits**, `run` writes the `tokens` count. On a block it
+   writes `status: blocked`, the cause in `reason`, the `evidence` and
+   `blocked_at`. A run from the blocked state clears them and launches again.
+   On a skip by the principal, `skip` writes `outcome: skipped`, and
+   `decided_by: principal`. On a review, `decide` writes,
    once you labelled every finding and before the `decisions.md` entry:
    `outcome: ran`, the `labels` counts by your own label, `accepted` and
    `recommendations`. A crash between this write and the entry leaves `status:
@@ -290,7 +315,7 @@ this step.
 
 ```
 Plan review: ran — <n> findings (<n> blocking, <n> suggestion, <n> nit, <n> unsure, <n> don't post, <n> not real), <n> sent to the ICs.
-Plan review: skipped — <reason>.
+Plan review: skipped by the principal — <cause>.
 Plan review: off.
 ```
 
@@ -304,6 +329,17 @@ A record with no `run.plan_review` takes the ordinary resume of its path.
 Otherwise read `run.plan_review` and `decisions.md`, and take the first case
 that matches:
 
+0. **`status` is `blocked`, and `outcome` is `null`.** The run waits for the
+   principal. Do not run the review and do not start an IC. Tell the principal
+   again, with the cause and the evidence from the record, as
+   `autonomy-contract.md`'s trigger 9 says, unless the wake message or the
+   escalation answer already holds the principal's word. Then wait, or act on
+   that word. After a park or a restart, no IC that the session ran is alive:
+   the start word respawns each one as case 2 says. "Try again" and a word to
+   go on follow "When the review cannot run". With `outcome: skipped` in the
+   record and no entry in `decisions.md`, run `skip` again with the principal's
+   words from the escalation answer. The command writes the entry only.
+
 1. **`status` is `started`.** The ordinary resume of the path:
    `full-path.md`'s "Resume after a kill", or `resume.md` on the simple path.
 2. **`decisions.md` holds the entry `Plan review: which findings does the run
@@ -315,7 +351,7 @@ that matches:
    started`.
 3. **`status` is `reviewing`.** Run the `run` command again. The script
    follows this rule. When `-result.exit` is present, it reads it and goes on:
-   you adjudicate, or the script skips. When it is absent, the script checks
+   you adjudicate, or the script blocks. When it is absent, the script checks
    first that no `plan-review-r1-run.sh` process still runs (`pgrep -f`). If one
    runs, it waits for the exit file. If none runs, the script died with the
    session. The script retires each file of the attempt that exists:
@@ -330,7 +366,7 @@ that matches:
 
    With `attempts` at 1, it builds the instructions file again, writes
    `plan-review-r1-run.sh` again, and runs the script once more. The run script
-   is not retired. With `attempts` at 2, it skips with reason `failed`. This
+   is not retired. With `attempts` at 2, it blocks with cause `failed`. This
    rerun is not a second review, because no review finished.
 4. **`status` is `planning`.** A split-pane IC can still run, so check first,
    as `full-path.md`'s "Resume after a kill" says. A territory with every plan

@@ -355,7 +355,7 @@ def cmd_skip(rv):
         raise Stop(2, ["skip needs --principal-word with the principal's own words. Only the principal can decide "
                        "to go on with no plan review."])
     o = need_status(rv, ("blocked",))
-    if o.get("outcome") is not None:
+    if o.get("outcome") is not None and o.get("decided_by") != "principal":
         raise Stop(2, ["run.plan_review.outcome is already %s." % o["outcome"]])
     o.update(outcome="skipped", decided_by="principal")
     rv.write(o)

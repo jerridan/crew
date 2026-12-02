@@ -32,7 +32,7 @@ agent is absolute: its cwd is not yours.
 | `review-output.md` | the shape every review agent reports in | inject it whole into every review dispatch; you do not follow it |
 | `skills/review/references/severity-rubric.md` | the labels a reviewer proposes, and you give each finding again | inject it whole beside `review-output.md`; read it before you label |
 | `substitution.md` | the spec critic, when the principal named another reviewer for it | before you dispatch that step |
-| `plan-review.md` | the review of every IC's plan before code: the planning stop, the run with `scripts/plan-review.py`, the skips, the adjudication, the start word and its resume | before the first dispatch of a simple-path or full-path run |
+| `plan-review.md` | the review of every IC's plan before code: the planning stop, the run with `scripts/plan-review.py`, the block when the review cannot run, the adjudication, the start word and its resume | before the first dispatch of a simple-path or full-path run |
 | `writing-standard.md` | any instruction file you draft | before you draft one |
 | `ic-contract.md` | the IC's rules | you do not follow it |
 | `investigation-path.md` | the loop from a symptom to a diagnosis | when the goal names a symptom |

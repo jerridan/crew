@@ -195,7 +195,9 @@ package of its territory, and stops with the final message `Plans written:
 <absolute paths>` (`ic-contract.md`'s "Write your plan first"). Every
 territory plans in parallel. Wait until every territory has stopped, or until
 "The planning stop" gave up on it. Then run `plan-review.md` from "The
-inputs" to "The start word". With no `Plan stop: on` line, wait for no stop.
+inputs" to "The start word". When the review cannot run, the run waits for
+the principal (`plan-review.md`'s "When the review cannot run"). With no
+`Plan stop: on` line, wait for no stop.
 
 Inject the contract as text. A teammate applies no `skills:` key and reads an
 agent body differently in each display mode (design §15.20d), so a link is not
@@ -227,7 +229,8 @@ this — a message does (design §13.1, §15.29).
 
 **While `run.plan_review.status` is `planning`, an idle is a planning
 stop.** `plan-review.md`'s "The planning stop" owns it, its one nudge
-included, in place of the table below.
+included, in place of the table below. While it is `blocked`, an idle means
+nothing: wait for the principal.
 
 | What the record holds | The idle means | What you do |
 |---|---|---|
@@ -478,8 +481,8 @@ IC over its worktree, check that no pane IC still runs there. What survives is e
 session's id to `run.session_ids` and to each worktree's `session_ids`; never
 overwrite them.
 
-**When `run.plan_review` exists and its `status` is `planning` or
-`reviewing`, the run died in the planning step.** Take `plan-review.md`'s
+**When `run.plan_review` exists and its `status` is `planning`,
+`reviewing` or `blocked`, the run died in the planning step, or waits in it.** Take `plan-review.md`'s
 "Resume in the planning step" first.
 
 For every **IC** worktree in `worktrees.json` — every entry keyed by an IC

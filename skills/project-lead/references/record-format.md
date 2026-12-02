@@ -584,7 +584,7 @@ what prices it.
 | `active` or `blocked` | `interrupted` | `SessionEnd` fires on a crash (design §13.1). A `delivered` run stays `delivered` when the project lead's tab or a window tab closes, because no session of a delivered run is long-lived. No exception holds: an older record's `run.window.hold` is ignored |
 | `interrupted` | `active`, `blocked` or `delivered` | `--resume`, by the rule that `resume.md` owns |
 | `active` | `delivered` | the project lead hands the work over: the PR opens, or the run ends in `work-complete` (`simple-path.md`'s "End the run"). `crew-record.py deliver` writes the deliverable's state and `run_state: delivered` in one write. A review run adds `--review-head <sha>`, which writes `run.review_pending` in that write, so its hand-over cannot land without the review it owes |
-| `delivered` | `complete` | the principal says the work shipped, the deploy poll queues `deployed` or `no-deploy`, or a merge lands under `Deploy: none`, and a window session writes `ship` (`crew:delivered-window`) |
+| `delivered`, or `blocked` or `interrupted` with `delivered_at` set | `complete` | the principal says the work shipped, the deploy poll queues `deployed` or `no-deploy`, or a merge lands under `Deploy: none`, and a window session writes `ship` (`crew:delivered-window`). An escalation or a crash in the window does not stop the word. A run with no `delivered_at` never goes to `complete` from `blocked` or `interrupted`. `ship`, `run state complete` and `run set run_state complete` use this one rule |
 
 An absent `run_state` reads as `active`. `complete` is terminal. The
 `SessionEnd` hook writes `interrupted` into `state.json` itself, not through

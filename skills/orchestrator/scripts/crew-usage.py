@@ -14,8 +14,12 @@ commands:
   settings [--cwd D]       print the value for `claude --settings` that runs the wrapper
   probe FILE               status line command of `refresh`: append stdin to FILE
   refresh                  start a bare claude, read the figures, record them, stop it
-  show [--json]            print the figures; exit 2 with no plan limits, 1 with no figures
-  check [--limit N]        print the level; exit 0 normal, 10 slowed, 20 stopped
+  show [--json] [--fresh]  print the figures with their age; exit 2 with no plan limits,
+                           1 with no figures. A window that reset with no reading
+                           after it prints as unknown, not as 0%. --fresh takes a
+                           fresh reading first when the file is stale
+  check [--limit N]        print the level; exit 0 normal, 10 slowed, 20 stopped,
+                           30 unknown (a window that reset with no reading after it)
   watch [--limit N] [--interval S] [--ticks N] [--until stopped]
                            print one line when the level changes and on a reset
                            (not after a window that stayed normal). With --until
@@ -49,7 +53,7 @@ FORECAST_MIN = 600  # seconds between first and newest sample that a forecast ne
 REFRESH_LIMIT = 30  # seconds
 DEFAULT_LIMIT = 95.0
 SESSION_AGE = 2 * 86400
-EXIT = {"normal": 0, "slowed": 10, "stopped": 20}
+EXIT = {"normal": 0, "slowed": 10, "stopped": 20, "unknown": 30}
 
 
 # ---------------------------------------------------------------- basics
@@ -181,6 +185,8 @@ def apply_sample(d, sample, source, ts, fresh=False):
         if key == "five_hour" and advanced(old, new):
             moved = True
         d[key] = merge_window(old, new, fresh)
+        if d[key] is new:
+            d[key + "_at"] = ts  # when this window's figure last came from a reading
         if key == "five_hour" and old and d[key]["used_pct"] < old["used_pct"]:
             lowered = True
     if five and d.get("five_hour"):
@@ -237,7 +243,9 @@ def level_of(d, limit, at):
     if not five or d.get("plan_limits") is False:
         return "normal"
     if five["resets_at"] <= at:
-        return "normal"
+        # The window of the stored figure has reset and no reading came after
+        # it. The figure says nothing about the new window.
+        return "unknown"
     pct = five["used_pct"]
     if pct >= limit:
         return "stopped"
@@ -363,9 +371,11 @@ def do_refresh():
         if got:
             return out
         five = out.get("five_hour")
-        if five and five["resets_at"] > ts:
+        if five:
             # The start ran the status line but gave no figures. A stored
-            # window that has not reset says the account has limits: keep it.
+            # window, reset or not, says the account has limits: keep it. After
+            # a reset the status line shows no five-hour figure until the
+            # account gets a response, so no figures here is no proof of no limits.
             result[0] = 1
             return None
         out = dict(out)
@@ -560,8 +570,48 @@ def iso(ts):
     return time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(ts))
 
 
+def age_text(secs):
+    """A short age: 45s, 36m, 20h or 3d."""
+    if secs is None:
+        return "unknown"
+    secs = max(0, int(secs))
+    if secs < 120:
+        return "%ds" % secs
+    if secs < 7200:
+        return "%dm" % (secs // 60)
+    if secs < 2 * 86400:
+        return "%dh" % (secs // 3600)
+    return "%dd" % (secs // 86400)
+
+
+def window_json(d, key, at, full=None):
+    """One window for `show`: no level for a window that reset, with its age."""
+    w = d.get(key)
+    if not w:
+        return None
+    sampled = d.get(key + "_at")
+    if sampled is None and key == "five_hour":
+        sampled = d.get("updated_at")
+    reset = w["resets_at"] <= at
+    out = {"used_pct": None if reset else w["used_pct"], "resets_at": w["resets_at"],
+           "reset": reset, "known": not reset, "last_pct": w["used_pct"],
+           "sampled_at": sampled, "age": None if sampled is None else max(0, at - sampled)}
+    if key == "five_hour":
+        out["full_at"] = full
+    return out
+
+
+def window_text(name, w, extra=""):
+    when = "sampled %s, age %s" % (iso(w["sampled_at"]) if w["sampled_at"] else "unknown",
+                                   age_text(w["age"]))
+    if not w["known"]:
+        return ("%s: unknown. The last reading was %s%% (%s). Its window reset at %s and no "
+                "reading came after it." % (name, w["last_pct"], when, iso(w["resets_at"])))
+    return "%s: %s%% used, resets %s%s, %s" % (name, w["used_pct"], iso(w["resets_at"]), extra, when)
+
+
 def cmd_show(a):
-    d = load()
+    d = ensure_fresh() if a.fresh else load()
     five, seven = d.get("five_hour"), d.get("seven_day")
     if d.get("plan_limits") is False:
         print("crew-usage: the account has no plan limits", file=sys.stderr)
@@ -576,28 +626,26 @@ def cmd_show(a):
         full = None
     if full is not None:
         full = int(full)
-    seven_reset = bool(seven) and seven["resets_at"] <= at
-    out = {"five_hour": {"used_pct": 0 if five_reset else five["used_pct"],
-                         "resets_at": five["resets_at"], "full_at": full,
-                         "reset": five_reset},
-           "seven_day": ({"used_pct": 0 if seven_reset else seven["used_pct"],
-                          "resets_at": seven["resets_at"], "reset": seven_reset}
-                         if seven else None),
+    out = {"five_hour": window_json(d, "five_hour", at, full),
+           "seven_day": window_json(d, "seven_day", at),
            "updated_at": d.get("updated_at"), "source": d.get("source")}
     if a.json:
         print(json.dumps(out))
         return 0
     f = out["five_hour"]
-    print("five_hour: %s%% used, resets %s%s, full %s" % (
-        f["used_pct"], iso(f["resets_at"]), " (reset)" if five_reset else "",
-        iso(full) if full else "not before the reset"))
-    if seven:
-        print("seven_day: %s%% used, resets %s%s" % (
-            out["seven_day"]["used_pct"], iso(seven["resets_at"]),
-            " (reset)" if seven_reset else ""))
+    print(window_text("five_hour", f, ", full %s" % (iso(full) if full else "not before the reset")))
+    if five_reset:
+        print("five_hour: no level. %s" % NO_FIGURE_HELP)
+    if out["seven_day"]:
+        print(window_text("seven_day", out["seven_day"]))
     else:
         print("seven_day: no figure")
     return 0
+
+
+NO_FIGURE_HELP = ("Only a session that runs the status line wrapper gives figures. "
+                  "Run `crew-usage.py refresh`, or start the session with `--settings` set to "
+                  "the output of `crew-usage.py settings`.")
 
 
 def sampled_text(d):
@@ -620,8 +668,17 @@ def cmd_check(a):
     parts = [lv]
     five = d.get("five_hour")
     if five and d.get("plan_limits") is not False:
-        parts.append("five_hour=%s%%" % five["used_pct"])
+        if lv == "unknown":
+            # Not `five_hour=`: that word names a current figure, and this is not one.
+            parts.append("last_five_hour=%s%%" % five["used_pct"])
+            parts.append("window_reset=%s" % time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                          time.gmtime(five["resets_at"])))
+        else:
+            parts.append("five_hour=%s%%" % five["used_pct"])
     parts.append(sampled_text(d))
+    ts = newest_ts(d)
+    if ts is not None:
+        parts.append("age=%s" % age_text(now() - ts))
     if d.get("source"):
         parts.append("source=%s" % d["source"])
     print(" ".join(parts))
@@ -654,18 +711,22 @@ def cmd_watch(a):
                 announced.add(prev_reset)
                 reset = True
             prev_reset = cur
-        pct = five["used_pct"] if five else "none"
+        pct = ("%s%%" % five["used_pct"]) if five else "none"
+        if lv == "unknown":
+            pct = "none (last reading %s)" % pct
         if until_stopped:
+            if lv == "unknown" and last_level != "unknown":
+                say("usage level=unknown limit=%s %s" % (limit, sampled_text(d)))
             if lv == "stopped":
-                say("usage level=stopped five_hour=%s%% limit=%s %s" % (pct, limit, sampled_text(d)))
+                say("usage level=stopped five_hour=%s limit=%s %s" % (pct, limit, sampled_text(d)))
                 return EXIT["stopped"]
         elif reset:
             # A reset after a window that stayed normal changes nothing for the
             # orchestrator: print no line, so it costs no model turn.
             if last_level != "normal":
-                say("usage reset: level=%s five_hour=%s%% %s" % (lv, pct, sampled_text(d)))
+                say("usage reset: level=%s five_hour=%s %s" % (lv, pct, sampled_text(d)))
         elif last_level is not None and lv != last_level:
-            say("usage level=%s five_hour=%s%% limit=%s %s" % (lv, pct, limit, sampled_text(d)))
+            say("usage level=%s five_hour=%s limit=%s %s" % (lv, pct, limit, sampled_text(d)))
         last_level = lv
         if a.ticks and tick >= a.ticks:
             return 0
@@ -706,6 +767,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_refresh)
     s = sub.add_parser("show")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--fresh", action="store_true")
     s.set_defaults(fn=cmd_show)
     s = sub.add_parser("check")
     s.add_argument("--limit")

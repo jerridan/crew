@@ -11066,6 +11066,43 @@ Deliberately different:
     cause match skips each stderr line that the instructions file holds, so an
     echoed plan that names a usage limit does not make a `quota` block.
 
+183. **`crew-usage.py` reported a stale figure after the reset time — 2026-12-02,
+    `crew-usage.py`, jerridan/crew#241.** Two reads of `show` were wrong. At
+    about 21:00Z on 2026-12-01 it printed `five_hour: 15% used` while the
+    status line of a live session showed 35%. The stored figure came from
+    one wrapper session at 20:24Z. The session that ran `show` was not a
+    launched implementer, so it had no wrapper and gave no sample, and `show`
+    took no fresh reading and printed no age. Only `check`, `watch` and
+    `wait` run a fresh reading, and nobody ran one: `refresh_attempt_at` was
+    from 17:12Z. From about 03:00Z to 06:00Z on 2026-12-02 it printed `0% used,
+    resets 01:20:00Z (reset)`. `show` replaced the figure of a window whose
+    reset time had passed with 0, and `level_of` returned `normal` for the
+    same window. The stored file still held the figure of 20:24Z on
+    2026-12-02 at 16:25Z. Live sessions kept sending samples that carried
+    only the seven-day figure (their entries in `sessions` held no five-hour
+    key), so after the reset nothing moved the five-hour figure. A fresh
+    reading would have helped: one run at 16:32Z gave 13% with the next reset
+    at 21:00Z. Nobody ran it, because `show` never does. One more risk: when a
+    start gave no figures, `do_refresh` recorded `plan_limits: false` for a file
+    whose window had reset, and `show` prints that as "no plan limits". No run
+    showed that. Now a window that has reset with no reading after it
+    is `unknown`. `show` prints `used_pct` `null`, `known: false`, the last
+    figure and its age, `check` prints `unknown` with exit 30 and no
+    `five_hour=` word, and every `check` line carries `age=`. A file with a
+    stored five-hour window, reset or not, never turns to `plan_limits: false`
+    from a reading with no figures. New fields `five_hour_at` and
+    `seven_day_at` hold the time a reading last replaced each figure. `show
+    --fresh` takes a fresh reading first. An unknown level means `slowed` for
+    the orchestrator (`wait` writes mode `slowed` and `slots.max` 1, and its
+    wake line says `level=unknown`) and for a project lead, never `stopped` and
+    never `normal`: a wrong `normal` goes past the limit, and a stop with no
+    figure halts a run that has room. Exit code 30 is new, and the cases that
+    gave exit 0 (`normal`) after a reset give 30. `watch --until stopped` prints
+    one line when the level goes unknown and goes on. The seeded tests cover the
+    cases. No crew run has used it. Not found: why the status line of live
+    sessions leaves out the five-hour figure after a reset. The wrapper and the
+    stored samples show it, and no probe read the raw status line input.
+
 184. **The board pane opens by itself — 2026-12-02, `hooks/orch-board.tsx`,
     jerridan/crew#244.** A person had to type `/orch-board` at the start of
     each orchestrator run, and an orchestrator could not open the pane when

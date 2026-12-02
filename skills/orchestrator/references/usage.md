@@ -18,6 +18,7 @@ its only writer. Writes are atomic and safe when many sessions write at once.
 |---|---|
 | `five_hour`, `seven_day` | `used_pct` and `resets_at` (epoch seconds) of each window |
 | `updated_at`, `source` | when the newest sample arrived, and which session or command wrote it |
+| `five_hour_at`, `seven_day_at` | when a reading last replaced the figure of that window: the age of the figure |
 | `plan_limits` | `false` when the account has no plan limits, else `true` |
 | `checked_at` | when `plan_limits` was set to `false` |
 | `refresh_attempt_at`, `refresh_failed` | when the last fresh reading started, and whether it failed |
@@ -56,6 +57,16 @@ fresh reading is the one writer that moves `updated_at` on an equal or a lower f
 The figures of a session change only when it gets an API response, or at its
 start. An idle session keeps its old figures.
 
+An idle session sends the seven-day figure and no five-hour figure after a
+reset. So a stored five-hour figure can stay as it was, and then it belongs to
+the window that ended.
+
+A session that no launcher started has no wrapper. It gets a figure in one of
+two ways: `crew-usage.py show --fresh` or `refresh` takes a fresh reading, or
+the session starts with `--settings` set to the output of `crew-usage.py
+settings`. When neither gives a figure for the current window, `show` and
+`check` say that no figure exists (below). They never print one.
+
 The fresh reading covers the sessions that contribute nothing. It starts a
 bare `claude` and reads the account's figures (below). It does not read a
 session.
@@ -64,7 +75,16 @@ session.
 
 The figure is as old as its newest sample. `check` and `watch` take a fresh
 reading when the newest sample is older than 5 minutes. So the figure lags by
-at most 5 minutes plus the burn in that time.
+at most 5 minutes plus the burn in that time. `show` takes no fresh reading
+unless you give `--fresh`, because the board calls it. It prints the age of
+each window.
+
+A figure that no reading supports is no level. That is a figure whose window
+has reset, because the figure says nothing about the new window. `show` and
+`check` never print it as a current level. `check` and `watch` take a fresh
+reading first, and that reading gives the figure of the new window. `unknown`
+stays only when the fresh reading failed or the last attempt is less than 5
+minutes old.
 
 Take the worst case: a session works and contributes no sample. The measured
 burn is 2 points a minute. In 5 minutes that is at most 10 points.
@@ -83,13 +103,15 @@ gets and ends the process. It gives up after 30 seconds.
 | Result | Exit code | File |
 |---|---|---|
 | The status line ran and gave figures | 0 | the figures are recorded |
-| The status line ran and gave none, and the file holds no five-hour window that has not reset | 0 | `plan_limits: false` |
-| The status line ran and gave none, and the file holds such a window | 1 | `refresh_failed: true`; the stored figures stay |
+| The status line ran and gave none, and the file holds no five-hour window | 0 | `plan_limits: false` |
+| The status line ran and gave none, and the file holds a five-hour window, reset or not | 1 | `refresh_failed: true`; the stored figures stay |
 | `claude` did not start, or ran no status line | 1 | the attempt is recorded; the figures stay |
 
 Only `refresh` records `plan_limits: false`. An account with no plan limits,
 for example an API-key account, has no five-hour figure. A timeout on a plan
-account never turns the meter off, because the stored window outranks it.
+account never turns the meter off, because the stored window outranks it. A
+window that has reset outranks it too: a start that gives no figures is no
+proof of no limits.
 
 `check`, `watch` and `watch --until stopped` start `claude` only when the
 newest figure is older than 5 minutes and the last attempt is 5 minutes old or
@@ -114,17 +136,27 @@ defaults to 95. `check` reads no other copy of the limit. Its line carries
 
 | Level | Exit code | When |
 |---|---|---|
-| `normal` | 0 | below `slowed`, or after the reset, or with no plan limits or no figures |
+| `normal` | 0 | below `slowed`, or with no plan limits or no figures |
 | `slowed` | 10 | the five-hour figure is at or above (limit − 15), or the forecast reaches the limit before the reset |
 | `stopped` | 20 | the five-hour figure is at or above the limit |
+| `unknown` | 30 | the stored five-hour window has reset and no reading came after it |
+
+The `unknown` line is `unknown last_five_hour=<pct>% window_reset=<UTC ISO>
+sampled=<UTC ISO> age=<age> source=<source>`. It has no `five_hour=` word,
+because that word names a current figure. Every `check` line carries `age=`.
 
 The forecast is linear, from `window_first` to the newest sample. It needs at
 least 10 minutes between the two. With less, the forecast is not used.
 
-`show --json` prints `{"five_hour": {"used_pct", "resets_at", "full_at"},
-"seven_day": {"used_pct", "resets_at"}}`, with `updated_at` and `source`
-beside it. `full_at` is the forecast epoch of 100 percent, or `null`. Plain
-`show` prints one line per window.
+`show --json` prints `{"five_hour": {...}, "seven_day": {...}}`, with
+`updated_at` and `source` beside it. Each window holds `used_pct`,
+`resets_at`, `reset`, `known`, `last_pct`, `sampled_at` and `age` (seconds,
+`null` when the file holds no time for it). The five-hour window holds `full_at`
+too: the forecast epoch of 100 percent, or `null`. `used_pct` is `null` and
+`known` is `false` for a window that has reset: `last_pct` holds the old
+figure. Plain `show` prints one line per window, with `sampled` and `age`.
+For a window that has reset it prints `unknown`, the last figure and its age,
+and, for the five-hour window, how to get a figure.
 
 | `show` exit code | Meaning |
 |---|---|
@@ -132,16 +164,17 @@ beside it. `full_at` is the forecast epoch of 100 percent, or `null`. Plain
 | 1 | no figures yet: no file, or no five-hour figure |
 | 2 | the account has no plan limits |
 
-After a window's `resets_at` has passed, `show` prints `used_pct` 0, `full_at`
-`null` and `reset: true` for that window, until a new sample arrives. Plain
-`show` adds `(reset)` to the line.
+After a window's `resets_at` has passed, `show` prints `used_pct` `null`,
+`full_at` `null` and `reset: true` for that window, until a new sample
+arrives. It never prints 0 for it: no reading says the new window is at 0.
 
-The board reads `show --json` (`orchestrator-record.md`'s board section) and
-treats any non-zero exit as no meter.
+The board reads `show --json` (`orchestrator-record.md`'s board section). It
+treats any non-zero exit, and a `null` `used_pct` of the five-hour window, as
+no meter.
 
 A reading that you send to another session, or write in a message, carries the
 sample time of the figure: the `sampled=` value of `check` and `watch`, or
-`updated_at` of `show --json`. Never write a time from memory. A figure with
+`sampled_at` of `show --json`. Never write a time from memory. A figure with
 no time reads as current, and it is not.
 
 ## The launch value
@@ -178,7 +211,8 @@ writes no mode itself.
 
 `crew-usage.py watch --limit <pct>` stays for a person and for a project
 lead. It prints one line when the level changes, and one on a reset. It
-prints nothing otherwise. Each line carries `sampled=<UTC ISO>`.
+prints nothing otherwise. A level `unknown` shows as `five_hour=none (last
+reading <pct>%)`. Each line carries `sampled=<UTC ISO>`.
 
 ```
 usage level=<level> five_hour=<pct>% limit=<n>
@@ -189,8 +223,9 @@ The first level that `watch` reads prints nothing, whatever it is.
 
 `watch --limit <pct> --until stopped` prints nothing while the level is below
 `stopped`. At `stopped`, even on its first read, it prints one `usage
-level=stopped ...` line and exits 20. A project lead runs it in the
-background (`autonomy-contract.md`).
+level=stopped ...` line and exits 20. When the level goes to `unknown`, it
+prints one `usage level=unknown ...` line and goes on. A project lead runs it
+in the background (`autonomy-contract.md`).
 
 ## The slow-down rule
 
@@ -209,6 +244,15 @@ the mode and `slots.max` at each change of level. You write neither.
 - At the reset: `wait` has set the mode to `normal` and restored `slots.max`
   to the number that it held before the slow-down, which `wait` kept in
   `pace.slots.normal_max`. An implementer that waits resumes by itself.
+- At `unknown`: treat it as `slowed`. `wait` sets the mode to `slowed` and
+  `slots.max` to 1, and its wake line says `level=unknown`. Do not treat it as
+  `stopped`: no figure shows that the limit is near, and a stop with no figure
+  would halt a run that has room. Do not treat it as `normal`: the account may
+  have burned usage that no session reported, and a wrong `normal` is the
+  failure that goes past the limit. The next reading in the new window sets
+  the level: a launched implementer sends one at its first response, so one
+  slot is enough to end `unknown`. The orchestrator itself never sets the
+  level.
 - With no plan limits: there is no meter and no slow-down. The level stays
   `normal`.
 
@@ -216,7 +260,8 @@ An implementer's own project lead acts alone only at `stopped`
 (`autonomy-contract.md`). It treats your pause message like `stopped`. It
 waits with `crew-usage.py wait`, which exits 0 once the stored five-hour window
 has reset, or a later window shows in the file. With no figures it exits 1 at
-once.
+once. At exit 30 (`unknown`) it goes on as at `slowed`: it defers optional work
+that starts a new process on the plan, and it never stops for an unknown level.
 
 `slots` counts implementer sessions only. A subagent item takes no slot. A
 slot is not a brake on burn. In one window, a single working implementer moved the five-hour figure from 61% to 82%

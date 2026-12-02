@@ -75,6 +75,14 @@ seed("ran-run", {"plan_review": {"status": "started", "outcome": "ran", "reason"
 seed("timeout-run", {"plan_review": {"status": "started", "outcome": "skipped", "reason": "timeout",
                                      "attempts": 1, "labels": {k: 0 for k in LABELS}, "accepted": 0,
                                      "recommendations": 0, "tokens": 500}})
+seed("blocked-run", {"plan_review": {"status": "blocked", "outcome": None, "reason": "quota", "attempts": 1,
+                                      "blocked_at": "2026-12-02T00:00:00Z", "evidence": "usage limit",
+                                      "labels": {k: 0 for k in LABELS}, "accepted": 0,
+                                      "recommendations": 0, "tokens": 200}})
+seed("principal-run", {"plan_review": {"status": "started", "outcome": "skipped", "reason": "not logged in",
+                                       "decided_by": "principal", "attempts": 1,
+                                       "labels": {k: 0 for k in LABELS}, "accepted": 0,
+                                       "recommendations": 0, "tokens": 300}})
 OLD_SKIPS = [{"step": step, "package": None, "deliverable": None, "reason": "older record: no spec",
               "at": "2026-10-01T00:00:00Z"} for step in ("spec-critic", "plan-review")]
 seed("old-skip-run", {"steps_skipped": OLD_SKIPS})
@@ -477,13 +485,16 @@ def main():
         pr = data.get("plan_reviews", {})
         recs = {x["run"]: x for x in data["records"]}
         check("plan_reviews has exactly the contract keys",
-              sorted(pr) == ["accepted", "labels", "outcomes", "recommendations", "skips_by_reason", "tokens"])
+              sorted(pr) == ["accepted", "blocked", "labels", "outcomes", "principal_skips_by_reason", "recommendations", "skips_by_reason", "tokens"])
         check("outcomes are ran 1, skipped 1, off 0", pr.get("outcomes") == {"ran": 1, "skipped": 1, "off": 0})
         check("skips by reason is timeout 1", pr.get("skips_by_reason") == {"timeout": 1})
+        check("a blocked review counts in blocked, in no outcome", pr.get("blocked") == 1)
+        check("a skip by the principal counts apart, by reason, and not in the skipped outcome",
+              pr.get("principal_skips_by_reason") == {"not logged in": 1})
         check("labels sum the seeded counts", pr.get("labels") == LABELS)
         check("accepted is 3", pr.get("accepted") == 3)
         check("recommendations is 2", pr.get("recommendations") == 2)
-        check("tokens sum is 1500", pr.get("tokens") == 1500)
+        check("tokens sum is 2000", pr.get("tokens") == 2000)
         check("the older skip record counts nowhere in plan_reviews", recs["old-skip-run"].get("plan_review") is None)
         check("the plan review count is 1 for the ran record", recs["ran-run"]["reviews"]["plan review"] == 1)
         check("companion and retired files are not counted as reviews",
@@ -536,6 +547,8 @@ def main():
               "Goal checks" in out and "blocking findings in those reports" in out)
         check("the text report exits 0", t.returncode == 0)
         check("the text report has a Plan reviews section", "Plan reviews" in out)
+        check("the text report names the blocked review and the skip by the principal",
+              "blocked, waiting for the principal" in out and "skipped by the principal, not logged in" in out)
         check("the text report lists spec-critic and plan-review under steps skipped",
               "spec-critic" in skip_section(out) and "plan-review" in skip_section(out))
         bare = tempfile.mkdtemp(prefix="crew-stats-test-bare-")

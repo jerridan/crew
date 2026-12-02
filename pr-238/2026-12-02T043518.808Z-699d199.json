@@ -1,0 +1,1068 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 238,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Fix R5 race: write the test's record edits like crew-orch.py",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/238"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "f6263062d270502836f5b6aa4efc062ff54fe319",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-238/2026-12-02T041857.875Z-f626306.json",
+      "open": [
+        "3f804683668153f7"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "40ef78ff19e5b66296f9776e8a08ea145f7dd6d1",
+    "head": "699d1991cb872a3d6dd38b01b9a3d3296f85614b",
+    "started_at": "2026-12-02T04:35:18.808Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Fix R5 race: write the test's record edits like crew-orch.py\n\n## Summary\n\nCheck R5 of the orchestrator test failed one run in seven with the error \"orchestrator.json is not valid JSON\". The cause was in the test, not in the script. The test changed the record with a write in place, which leaves the file empty for a moment, and a live poller read it in that moment. The test now changes the record the way the script does, and a new check reads the record in a loop while it is written.\n\n**Ticket:** [jerridan/crew#235](https://github.com/jerridan/crew/issues/235)\n**Type:** Bug fix\n\nCloses #235\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.179 (new). `skills/orchestrator/references/orchestrator-record.md` says `crew-orch.py` is the only writer of `orchestrator.json` and that each write takes the lock. No rule changed.\n\n### What changed, by file\n\n`skills/orchestrator/scripts/test-crew-orch.sh`: new helper `rec_edit`, which takes the record lock, writes a temporary file and renames it over `orchestrator.json`. Check R5 (F4) and check `pc1 (5)` use it in place of `json.dump(s, open(p, \"w\"))`. New check R5 (F5) runs a reader loop while the script (`inbox add`) and `rec_edit` write the record 40 times, and fails on any bad read.\n\n`docs/design.md`: new finding 179 in §15, dated 2026-12-01, after finding 176 (177 and 178 belong to other tickets).\n\nNo loaded file changed, so the version stays at 0.1.143.\n\n### Constraints that applied\n\nThe version bump rule: only `agents/`, `skills/`, `hooks/` and the manifests bump the version. `test-crew-orch.sh` is under `skills/` but is a test that no plugin user loads, so the version stays. Check this if you read the rule more strictly.\n\n### How this was verified\n\nCause: `Record.save` in `crew-orch.py` writes `.orchestrator.json.<pid>.tmp`, flushes, fsyncs and calls `os.replace`, under `flock`, so a read never sees an empty file. The test used `json.dump(s, open(p, \"w\"))`, which truncates first. A scratch run of 3000 in-place writes against one reader gave 517 reads with the error `Expecting value: line 1 column 1 (char 0)`, the same text as the failure. The same run with a rename gave 0 bad reads. I could not reproduce the failure in the real test: 150 runs of the F4 steps and 8 whole-test runs at the same time gave no failure, because the window is a few microseconds. The readers outside the script (`hooks/session-start.py`, `skills/project-lead/scripts/crew-step.py`, the board through `show`) read the file whole after an atomic write and treat a bad read as no record, so they stay as they are.\n\nResult: `test-crew-orch.sh` passed 50 of 50 runs (6 at a time, each with its own temporary record root), including the new check.\n\n### Known gaps\n\nThe cause rests on the code and on the scratch demonstration. No failing run of R5 was captured.\n\nThe new check F5 passes by design on the current code, as the script already writes atomically. It guards the helper and the script against a return to in-place writes. It cannot show the original failure, which is a race of microseconds.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZfPYkySMtrmMjxitEt\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 4
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The change adds a new test helper that uses locking, atomic rename and exec, plus a new concurrent reader check, and the race and flakiness logic needs checking.",
+      "confidence": "medium",
+      "categories": [
+        "test",
+        "bug",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/test-crew-orch.sh: rec_edit (lock file name, tmp path, exec of the statement)",
+        "skills/orchestrator/scripts/test-crew-orch.sh: R5 (F5) reader loop (races, the reader stopping on failure, and shell quoting of $n)",
+        "skills/orchestrator/scripts/test-crew-orch.sh: the rec_edit call in pc1 (5) that interpolates $OTHER",
+        "docs/design.md: entry 179 (whether its claims match crew-orch.py's Record.save and its lock file name)"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "New rec_edit helper replaces two in-place JSON writes. New R5 (F5) concurrent-reader check. Verify that the lock file name and the temporary-file approach match Record.save."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design entry 179 that describes the flaky R5 (F4) failure and the fix. It is numbered before 180, so check the ordering. Docs only."
+        }
+      ],
+      "summary": "This change fixes a flaky test, R5 (F4). The test wrote orchestrator.json in place, and a live poller sometimes read it while it was empty. A new rec_edit helper edits the record the way the script does: it takes the lock, writes a temporary file and renames it. F4 and pc1 (5) now use it. A new check, R5 (F5), reads the record in a loop while the script and rec_edit write it. A design note, entry 179, documents the cause and the decision."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The change adds a new test helper that uses locking, atomic rename and exec, plus a new concurrent reader check, and the race and flakiness logic needs checking.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1481,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4089,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00041890000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 10295,
+              "cacheCreationInputTokens": 3597,
+              "webSearchRequests": 0,
+              "costUSD": 0.031903,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0323219
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+            "start_line": 1987,
+            "end_line": 1990,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "When rec_edit fails inside the F5 loop, its own `fail` ends the test without touching the stop file, so the background reader keeps looping forever as an orphan process.",
+            "evidence": "  rec_edit \"$RD5\" 's[\"wait_owner\"] = {\"token\": \"t'\"$n\"'\", \"pid\": 1}'",
+            "suggested_fix": "Touch \"$TMP/rdr.stop\" in an EXIT trap, or wrap the rec_edit call so it touches the stop file and waits for the reader before it fails.",
+            "explanation": "The inbox-add path stops the reader before it fails, but the rec_edit failure path exits through `fail` and leaves the reader running with nothing to stop it.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 14764,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4089,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004219,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 1498,
+              "cacheReadInputTokens": 75000,
+              "cacheCreationInputTokens": 7802,
+              "webSearchRequests": 0,
+              "costUSD": 0.107416,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 367,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1078379
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6018,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4085,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00042050000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 464,
+              "cacheReadInputTokens": 16857,
+              "cacheCreationInputTokens": 11727,
+              "webSearchRequests": 0,
+              "costUSD": 0.1064834,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 48,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.10690390000000001
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 6446,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 6808,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0006923000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 570,
+              "cacheReadInputTokens": 39157,
+              "cacheCreationInputTokens": 16503,
+              "webSearchRequests": 0,
+              "costUSD": 0.0756397,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 150,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.076332
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2797,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4075,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004205,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 245,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 11013,
+              "webSearchRequests": 0,
+              "costUSD": 0.09362380000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 22,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09404430000000001
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+            "start_line": 1969,
+            "end_line": 1995,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "R5 (F5) cannot fail on current code: both writers are already atomic, and a regression in rec_edit's write path is not forced to be observed by the reader.",
+            "evidence": "[ \"$(cat \"$TMP/rdr.good\" 2>/dev/null || echo 0)\" -gt 0 ] || fail \"the reader made no successful read\"",
+            "suggested_fix": "Prove the reader detects truncation, for example run it once against a deliberate in-place writer and expect it to flag a bad read, or tie the check to Record.save directly.",
+            "explanation": "The race window is microseconds, so a reintroduced in-place write would only sometimes be caught. The check passes by design and its detection of the original failure is unproven.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7732,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4075,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.000417,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 909,
+              "cacheReadInputTokens": 34510,
+              "cacheCreationInputTokens": 13942,
+              "webSearchRequests": 0,
+              "costUSD": 0.068321,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.06873800000000001
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "start_line": 1969,
+          "end_line": 1995,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "R5 (F5) cannot fail on current code: both writers are already atomic, and a regression in rec_edit's write path is not forced to be observed by the reader.",
+          "evidence": "[ \"$(cat \"$TMP/rdr.good\" 2>/dev/null || echo 0)\" -gt 0 ] || fail \"the reader made no successful read\"",
+          "suggested_fix": "Prove the reader detects truncation, for example run it once against a deliberate in-place writer and expect it to flag a bad read, or tie the check to Record.save directly.",
+          "explanation": "The race window is microseconds, so a reintroduced in-place write would only sometimes be caught. The check passes by design and its detection of the original failure is unproven.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "[ \"$(cat \"$TMP/rdr.good\" 2>/dev/null || echo 0)\" -gt 0 ] || fail \"the reader made no successful read\""
+          ],
+          "rationale": "The check passes on atomic writers and can only catch a regression probabilistically. The PR description already states this in its Known gaps section, so a comment would tell the author nothing new.",
+          "score": 75,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "os.replace(tmp, p)",
+            "json.loads(open(p, encoding=\"utf-8\").read())",
+            "[ \"$(cat \"$TMP/rdr.good\" 2>/dev/null || echo 0)\" -gt 0 ] || fail \"the reader made no successful read\""
+          ],
+          "rationale": "The claim holds. rec_edit and Record.save both write atomically with os.replace, so F5 passes by design, and a return to in-place writes would only be caught by chance. The PR description already states this gap (\"passes by design on the current code... cannot show the original failure\"), so the finding only repeats what the author has written.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "os.replace(tmp, p)",
+            "json.loads(open(p, encoding=\"utf-8\").read())",
+            "[ \"$(cat \"$TMP/rdr.good\" 2>/dev/null || echo 0)\" -gt 0 ] || fail \"the reader made no successful read\""
+          ],
+          "rationale": "The claim holds. rec_edit and Record.save both write atomically with os.replace, so F5 passes by design, and a return to in-place writes would only be caught by chance. The PR description already states this gap (\"passes by design on the current code... cannot show the original failure\"), so the finding only repeats what the author has written.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "start_line": 1987,
+          "end_line": 1990,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "When rec_edit fails inside the F5 loop, its own `fail` ends the test without touching the stop file, so the background reader keeps looping forever as an orphan process.",
+          "evidence": "  rec_edit \"$RD5\" 's[\"wait_owner\"] = {\"token\": \"t'\"$n\"'\", \"pid\": 1}'",
+          "suggested_fix": "Touch \"$TMP/rdr.stop\" in an EXIT trap, or wrap the rec_edit call so it touches the stop file and waits for the reader before it fails.",
+          "explanation": "The inbox-add path stops the reader before it fails, but the rec_edit failure path exits through `fail` and leaves the reader running with nothing to stop it.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "trap 'rm -rf \"$TMP\"' EXIT",
+            "python3 - \"$1\" \"$2\" <<'PYE' || fail \"rec_edit failed: $2\"",
+            "except ValueError as err:"
+          ],
+          "rationale": "A rec_edit failure does call `fail` and skips the stop file. But the EXIT trap removes $TMP, which holds the record. The reader's next `open(p)` then raises an uncaught FileNotFoundError, since only ValueError is caught, so the reader exits. It does not loop forever, and the path is rare.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "trap 'rm -rf \"$TMP\"' EXIT",
+            "python3 - \"$1\" \"$2\" <<'PYE' || fail \"rec_edit failed: $2\"",
+            "except ValueError as err:"
+          ],
+          "rationale": "A rec_edit failure does call `fail` and skips the stop file. But the EXIT trap removes $TMP, which holds the record. The reader's next `open(p)` then raises an uncaught FileNotFoundError, since only ValueError is caught, so the reader exits. It does not loop forever, and the path is rare.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6144825635,
+      "review_url": "https://github.com/jerridan/crew/pull/238#pullrequestreview-6144825635",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 143220919922
+      },
+      "cleanup_comment_id": null,
+      "resolved": [
+        {
+          "thread_id": "PRRT_kwDOUGcgwM6-bRuV",
+          "fingerprint": "3f804683668153f7"
+        }
+      ],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9364,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4536,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004646,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1551,
+            "cacheReadInputTokens": 6572,
+            "cacheCreationInputTokens": 4938,
+            "webSearchRequests": 0,
+            "costUSD": 0.0359272,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0363918
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1481,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4089,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00041890000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 10295,
+            "cacheCreationInputTokens": 3597,
+            "webSearchRequests": 0,
+            "costUSD": 0.031903,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0323219
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2797,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4075,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004205,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 245,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 11013,
+            "webSearchRequests": 0,
+            "costUSD": 0.09362380000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 22,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09404430000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6018,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4085,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00042050000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 464,
+            "cacheReadInputTokens": 16857,
+            "cacheCreationInputTokens": 11727,
+            "webSearchRequests": 0,
+            "costUSD": 0.1064834,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 48,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.10690390000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6446,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6808,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006923000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 570,
+            "cacheReadInputTokens": 39157,
+            "cacheCreationInputTokens": 16503,
+            "webSearchRequests": 0,
+            "costUSD": 0.0756397,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 150,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.076332
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7732,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4075,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000417,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 909,
+            "cacheReadInputTokens": 34510,
+            "cacheCreationInputTokens": 13942,
+            "webSearchRequests": 0,
+            "costUSD": 0.068321,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06873800000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3577,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15961,
+            "outputTokens": 30,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016111,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 422,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 15469,
+            "webSearchRequests": 0,
+            "costUSD": 0.0665367,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06814780000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 14764,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4089,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004219,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1498,
+            "cacheReadInputTokens": 75000,
+            "cacheCreationInputTokens": 7802,
+            "webSearchRequests": 0,
+            "costUSD": 0.107416,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 367,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1078379
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6486,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15947,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016057,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 669,
+            "cacheReadInputTokens": 24185,
+            "cacheCreationInputTokens": 16270,
+            "webSearchRequests": 0,
+            "costUSD": 0.148393,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 120,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14999869999999998
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6993,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15374,
+            "outputTokens": 432,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017534000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 413,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 921,
+            "cacheReadInputTokens": 23616,
+            "cacheCreationInputTokens": 16026,
+            "webSearchRequests": 0,
+            "costUSD": 0.0756836,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 215,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.077437
+      }
+    ],
+    "total_cost_usd": 0.8181533000000001,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 53,
+      "gather": 129,
+      "scope": 13,
+      "triage": 10243,
+      "find_verify": 24129,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

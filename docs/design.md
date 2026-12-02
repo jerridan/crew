@@ -10947,6 +10947,33 @@ Deliberately different:
     holds `draft-pr-opened`.
     - **Unexercised.** Only the seeded tests have run the change.
 
+179. **R5 failed once in seven runs because the test wrote the record in
+    place — 2026-12-01, jerridan/crew#235.**
+    Check R5 (F4) of `test-crew-orch.sh` failed one run in seven with a
+    poller that printed `orchestrator.json is not valid JSON: Expecting
+    value: line 1 column 1 (char 0)`. `Record.save` in `crew-orch.py` writes
+    a temporary file, flushes it, and renames it over `orchestrator.json`
+    under the record lock, so no reader of the script's own writes sees an
+    empty file. The test did not write like that. It set a foreign
+    `wait_owner` with `json.dump(s, open(p, "w"))`. That call truncates the
+    file first and writes after, so a live poller can read it while it is
+    empty, and the poller has no lock to wait on. A scratch run of 3000
+    in-place writes against one reader gave 517 reads with exactly that
+    error. The same run with a rename gave none. Two scratch runs (150 runs
+    of the F4 steps, and 8 whole-test runs at the same time) did not
+    reproduce the failure: the window is the time between the truncation and
+    the first write, which is a few microseconds.
+    Decision: the cause is in the test, so no loaded file changes and the
+    version stays. `rec_edit` in the test changes a record the way the
+    script does: it takes the lock, writes a temporary file and renames it.
+    F4 and `pc1 (5)` use it. A new check, R5 (F5), reads the record in a
+    loop while the script and `rec_edit` write it, and fails on a bad read.
+    The readers outside the script (`session-start.py`, `crew-step.py`, the
+    board through `show`) read the file whole and treat a bad read as no
+    record, so they stay as they are.
+    - **Unexercised.** No run of the plugin has hit the failure, and only
+      the test has run `rec_edit`.
+
 180. **The deploy watch reads every page, by event, and waits for every
     deploy run — 2026-11-26, `pr-watch.sh`, jerridan/crew#146.**
     `wf_check()` read one page of 100 runs of the merge commit and judged the

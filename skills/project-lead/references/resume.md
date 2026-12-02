@@ -29,8 +29,8 @@ record, then re-enters as the rules below say. A usage level still at `stopped`
 **A record whose `run_state` is already `complete` is closed.** Resume
 nothing, and say so in the closing message.
 
-**A record whose `run.plan_review` exists with `status` `planning` or
-`reviewing` died in the planning step.** `plan-review.md`'s "Resume in the
+**A record whose `run.plan_review` exists with `status` `planning`,
+`reviewing` or `blocked` died in the planning step, or waits in it.** `plan-review.md`'s "Resume in the
 planning step" decides what you re-enter, before you recover any package. A
 record with no `run.plan_review` takes the rules below.
 

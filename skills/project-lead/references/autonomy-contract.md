@@ -227,13 +227,21 @@ one interruption; a run built in the wrong direction costs a day.
    is `go-ahead (round <round-id>[, <round-id>])`, one entry per wake that
    names each gated round. `crew:delivered-window`'s "The go-ahead
    gate" owns which rounds take it and what the ask holds.
+9. The plan review cannot run: the Codex CLI is absent, the account is logged
+   out, the quota is used, the call times out or the call fails
+   (`plan-review.md`'s "When the review cannot run"). The principal chose that
+   reviewer, and no other reviewer takes its place. The ask says that the plan
+   review could not run, the cause and the evidence lines that `plan-review.py`
+   printed, and it offers two answers: "try again", or a word to go on with no
+   plan review. The ICs stay stopped after their plans until the answer lands.
+   Only the principal's word skips the review, and you never decide a skip.
 
 Do everything that does not depend on the answer first, then ask once. Batch
 what you can into one interruption.
 
 ## How to escalate
 
-**Check three sources first, before every escalation except trigger 8.**
+**Check three sources first, before every escalation except triggers 8 and 9.**
 Look for the answer in the charter text, in the standing instructions
 (`SKILL.md`'s "Standing instructions"), and in the sibling records,
 whatever their `run_state`. `SKILL.md`'s "Take the goal" says which records

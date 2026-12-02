@@ -3,8 +3,8 @@
 
 usage: python3 skills/project-lead/scripts/test-plan-review.py
 
-It builds a temporary record root, puts a stub `codex` command
-first on PATH, runs `plan-review.py` against seeded records, and checks the
+It builds a temporary record root, puts a stub `codex` command and a stub
+`claude` command first on PATH, runs `plan-review.py` against seeded records, and checks the
 record, the files and the output. The last line is `N of M checks passed`.
 The exit code is 0 only when N equals M.
 """
@@ -84,6 +84,11 @@ sys.stderr.write("tokens used\n1,234\n")
 if mode == "noheader":
     sys.stdout.write("preface\nno header here\nFindings: 0\nVerdict: plans sound\nBlocking count: 0\n")
     sys.exit(0)
+if mode == "stopped":
+    sys.stdout.write("Plans reviewed: 2\n\n### F1. Wrong path\nSeverity: blocking\nPlan: p1\nTag: approach\n\n"
+                     "Review stopped: p1\n\nFindings: 1 blocking, 0 suggestion, 0 nit, 0 unsure\n"
+                     "Verdict: plan revision needed\nBlocking count: 1\n")
+    sys.exit(0)
 if mode == "noverdict":
     sys.stdout.write("preface\nPlans reviewed: 1\nSource: nothing\nno verdict here\n")
     sys.exit(0)
@@ -91,6 +96,25 @@ sys.stdout.write("preface line\nsecond preface\nPlans reviewed: 2\n\n### F1. A\n
                  "Findings: 1 blocking\nVerdict: plan revision needed\nBlocking count: 1\n")
 ''' % sys.executable
 write_exec(os.path.join(STUBS, "codex"), CODEX)
+CLAUDE = r'''#!%s
+import json, os, sys
+a = sys.argv[1:]
+state = os.environ["STUB_STATE"]
+mode = os.environ.get("CLAUDE_MODE", "ok")
+prompt = sys.stdin.read()
+n = int(open(state + ".claude").read()) if os.path.exists(state + ".claude") else 0
+open(state + ".claude", "w").write(str(n + 1))
+open(state + ".clog", "a").write(json.dumps({"args": a, "prompt_len": len(prompt), "cwd": os.getcwd()}) + "\n")
+if mode == "loggedout":
+    sys.stdout.write("Invalid API key · Please run /login\n")
+    sys.exit(1)
+sys.stdout.write("Plans reviewed: 1\n\n### F1. B\nSeverity: nit\n\nFindings: 0 blocking, 0 suggestion, 1 nit, 0 unsure\n"
+                 "Verdict: plans sound\nBlocking count: 0\n")
+''' % sys.executable
+write_exec(os.path.join(STUBS, "claude"), CLAUDE)
+ONLY_CLAUDE = os.path.join(T, "only-claude")
+os.makedirs(ONLY_CLAUDE)
+os.symlink(os.path.join(STUBS, "claude"), os.path.join(ONLY_CLAUDE, "claude"))
 EMPTY = os.path.join(T, "empty")
 os.makedirs(EMPTY)
 
@@ -105,10 +129,12 @@ def planning_obj():
     return {"status": "planning", "outcome": None, "reason": None, "at": None, "started_at": None, "attempts": 0,
             "try_launches": 0, "tokens_prior": 0, "blocked_at": None, "evidence": None, "decided_by": None,
             "labels": {"blocking": 0, "suggestion": 0, "nit": 0, "unsure": 0, "don't post": 0, "not real": 0},
-            "accepted": 0, "recommendations": 0, "tokens": None}
+            "accepted": 0, "recommendations": 0, "tokens": None, "round": 1, "reviewer": None, "history": [],
+            "owed": [], "missing": [], "rounds": {}, "findings_by_tag": {}, "accepted_by_tag": {}}
 
 
-def seed(status="planning", plans=("p1", "p2"), pr=None, space=False):
+def seed(status="planning", plans=("p1", "p2"), pr=None, space=False, charter="", repo="", machine=None,
+         diagnosis=None):
     COUNTER[0] += 1
     c = Ctx()
     c.dir = os.path.join(T, ("case %d sp ace" if space else "case%d") % COUNTER[0])
@@ -119,14 +145,20 @@ def seed(status="planning", plans=("p1", "p2"), pr=None, space=False):
     os.makedirs(os.path.join(c.rec, "plans"))
     os.makedirs(c.checkout)
     standing = os.path.join(c.dir, "crew.md")
-    open(standing, "w").write("## Gates\nSTANDING-TEXT\n")
+    open(standing, "w").write("## Gates\nSTANDING-TEXT\n" + repo)
+    mpath = None
+    if machine is not None:
+        mpath = os.path.join(c.dir, "config.md")
+        open(mpath, "w").write(machine)
     obj = pr or planning_obj()
     obj["status"] = status
     json.dump({"goal": "g", "run": {"checkout": c.checkout, "plan_review": obj,
-                                    "standing_instructions": {"repo": standing, "machine": None}},
+                                    "standing_instructions": {"repo": standing, "machine": mpath}},
                "packages": []}, open(os.path.join(c.rec, "state.json"), "w"))
     for name in ("charter", "spec", "split"):
-        open(os.path.join(c.rec, name + ".md"), "w").write("%s BODY\n" % name.upper())
+        open(os.path.join(c.rec, name + ".md"), "w").write("%s BODY\n%s" % (name.upper(), charter if name == "charter" else ""))
+    if diagnosis is not None:
+        open(os.path.join(c.rec, "diagnosis.md"), "w").write(diagnosis)
     for p in plans:
         open(os.path.join(c.rec, "plans", p + ".md"), "w").write("PLAN-%s BODY\n" % p)
     return c
@@ -157,15 +189,19 @@ def launches(c):
     return int(open(p).read()) if os.path.exists(p) else 0
 
 
-def go(c, *args, mode="ok", path=None, base=("--poll", "1")):
+def go(c, *args, mode="ok", path=None, base=("--poll", "1"), cmode="ok"):
     env = dict(os.environ, PATH=path or (STUBS + ":" + os.environ["PATH"]), PR_MODE=mode, STUB_STATE=c.stub,
-               STUB_REC=c.rec)
+               STUB_REC=c.rec, CLAUDE_MODE=cmode)
     p = subprocess.run([PY, SCRIPT, c.rec, *args, *base], capture_output=True, text=True, env=env)
     c.out = p.stdout + p.stderr
     return p.returncode
 
 
 PLANS = ["--plan", "p2:t2:1/1", "--plan", "p1:t1:1/2", "--plan", "p3:t1:2/2"]
+# The default reviewer is a line of plan-review.md, and the script holds no model name.
+DEFAULT_LINE = [x for x in open(os.path.join(PLUGIN, "skills/project-lead/references/plan-review.md")).read().split("\n")
+                if x.startswith("Default plan reviewer: ")]
+DEFAULT = (DEFAULT_LINE[0].split(": ", 1)[1].strip("` ").split() + ["", "", ""])[:3] if DEFAULT_LINE else ["", "", ""]
 TITLE = "Plan review: which findings does the run act on?"
 
 # ---- skips before the launch ------------------------------------------------
@@ -219,7 +255,7 @@ check("logged out: the review call exits 1, and the script blocks with the cause
       and pr_of(c)["status"] == "blocked" and pr_of(c)["reason"] == "not logged in"
       and "Not logged in" in pr_of(c)["evidence"] and pr_of(c)["outcome"] is None
       and TITLE not in decisions(c) and not os.path.exists(c.stub + ".login"))
-rc = go(c, "run", *PLANS)
+rc = go(c, "run", *PLANS, "--principal-word", "Try again.")
 check("try again: run from the blocked state runs the review, and the blocked fields clear",
       rc == 0 and "status: RAN" in c.out and launches(c) == 2 and pr_of(c)["status"] == "reviewing"
       and pr_of(c)["attempts"] == 2 and pr_of(c)["reason"] is None and pr_of(c)["blocked_at"] is None
@@ -262,8 +298,8 @@ check("ran: the report starts at the Plans reviewed line and has Source: codex o
       rep.startswith("Plans reviewed: 2\nSource: codex output\n") and "preface" not in rep
       and rep.rstrip().endswith("Blocking count: 1"))
 sh = rv(c, "plan-review-r1-run.sh") or ""
-check("ran: the run script has the codex command, the checkout and the 600-second wall clock",
-      "codex exec --sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=medium -C %s -" % c.checkout in sh
+check("ran: the run script has the codex command with the default model, the checkout and the 600-second wall clock",
+      "codex exec --sandbox read-only -m %s -c model_reasoning_effort=%s -C %s -" % (DEFAULT[1], DEFAULT[2], c.checkout) in sh
       and "-ge 600" in sh and 'echo 124 > "$r-result.exit"' in sh)
 check("ran: the exit file reads 0 and codex ran in the checkout", (rv(c, "plan-review-r1-result.exit") or "").strip() == "0"
       and json.loads(open(c.stub + ".log").readline())["cwd"].endswith("checkout"))
@@ -344,7 +380,7 @@ check("a second skip on a record that the principal skipped exits 0 and keeps th
 # a retry after a block with a cause other than not logged in, and the tokens of every attempt
 c = seed()
 go(c, "run", *PLANS, mode="quota")
-rc = go(c, "run", *PLANS)
+rc = go(c, "run", *PLANS, "--principal-word", "Try again.")
 check("try again after a quota block runs the review, retires the files by attempt, and adds the tokens",
       rc == 0 and "status: RAN" in c.out and pr_of(c)["reason"] is None and launches(c) == 2
       and rv(c, "plan-review-r1-result-attempt1.stderr") is not None
@@ -353,8 +389,8 @@ check("try again after a quota block runs the review, retires the files by attem
 # two retries keep the files of every attempt
 c = seed()
 go(c, "run", *PLANS, mode="failed")
-go(c, "run", *PLANS, mode="failed")
-go(c, "run", *PLANS, mode="quota")
+go(c, "run", *PLANS, "--principal-word", "again", mode="failed")
+go(c, "run", *PLANS, "--principal-word", "again", mode="quota")
 check("two retries: the files of attempt 1 and attempt 2 both stay, with their own text",
       rv(c, "plan-review-r1-result-attempt1.stderr") is not None and rv(c, "plan-review-r1-result-attempt2.stderr") is not None
       and "panic" in rv(c, "plan-review-r1-result-attempt1.stderr") and "panic" in rv(c, "plan-review-r1-result-attempt2.stderr")
@@ -363,7 +399,7 @@ check("two retries: the files of attempt 1 and attempt 2 both stay, with their o
 # a death during a retry still gets its one rerun
 c = seed()
 go(c, "run", *PLANS, mode="failed")
-go(c, "run", *PLANS, mode="failed")
+go(c, "run", *PLANS, "--principal-word", "again", mode="failed")
 st = json.load(open(os.path.join(c.rec, "state.json")))
 st["run"]["plan_review"].update(status="reviewing")
 json.dump(st, open(os.path.join(c.rec, "state.json"), "w"))
@@ -386,7 +422,7 @@ live_sh = os.path.join(c.rec, "reviews", "plan-review-r1-run.sh")
 open(live_sh, "w").write("sleep 30\n")
 proc = subprocess.Popen(["sh", live_sh])
 time.sleep(0.5)
-rc = go(c, "run", *PLANS)
+rc = go(c, "run", *PLANS, "--principal-word", "again")
 time.sleep(0.5)
 check("a retry stops a live run script of the blocked attempt, then runs once", proc.poll() is not None
       and rc == 0 and launches(c) == 2)
@@ -409,14 +445,17 @@ check("an echoed plan with the words usage limit and a failure of another kind b
 
 c = seed()
 go(c, "run", *PLANS)
-F = ["Finding: F1 blocking (reviewer: blocking) — sent to ic-one", "Finding: F2 don't post (reviewer: suggestion) — declined: style",
-     "Finding: F3 suggestion (reviewer: nit) — sent to ic-two"]
+F = ["Finding: F1 blocking (reviewer: blocking, tag: approach) — sent to ic-one",
+     "Finding: F2 don't post (reviewer: suggestion, tag: scope) — declined: style",
+     "Finding: F3 suggestion (reviewer: nit, tag: approach) — sent to ic-two"]
 rc = go(c, "decide", "--finding", F[0], "--finding", F[1], "--finding", F[2], "--refactor", "Refactor: Split the module")
 o = pr_of(c)
 check("decide: outcome ran, labels by the project lead's label, accepted, recommendations",
       rc == 0 and o["outcome"] == "ran" and o["labels"] == {"blocking": 1, "suggestion": 1, "nit": 0, "unsure": 0,
                                                             "don't post": 1, "not real": 0}
-      and o["accepted"] == 2 and o["recommendations"] == 1 and o["tokens"] == 1234 and o["status"] == "reviewing")
+      and o["accepted"] == 2 and o["recommendations"] == 1 and o["tokens"] == 1234 and o["status"] == "decided")
+check("decide: the counts by tag, of every finding and of the accepted ones",
+      o["findings_by_tag"] == {"approach": 2, "scope": 1} and o["accepted_by_tag"] == {"approach": 2})
 d = decisions(c)
 check("decide: the entry has the title, the answer, the citation and the lines in order",
       "## " + TITLE in d and "Answer: 2 of 3 findings sent to the ICs" in d
@@ -424,7 +463,7 @@ check("decide: the entry has the title, the answer, the citation and the lines i
       and d.find("Finding: F1") < d.find("Finding: F2") < d.find("Finding: F3") < d.find("Refactor: Split the module"))
 c = seed()
 go(c, "run", *PLANS)
-rc = go(c, "decide", "--finding", "Finding: F1 blocking (reviewer: blocking) — sent to x\nbad")
+rc = go(c, "decide", "--finding", "Finding: F1 blocking (reviewer: blocking, tag: design) — sent to x\nbad")
 check("decide writes the record before the entry (a failed entry leaves outcome ran)",
       rc != 0 and pr_of(c)["outcome"] == "ran" and "## " + TITLE not in decisions(c))
 rc = go(c, "decide", "--finding", "nonsense")
@@ -517,6 +556,194 @@ check("off: no wait, no blocked fields, and the decider stays empty",
 c = seed(status="started")
 rc = go(c, "run", *PLANS)
 check("run refuses a record whose status is started", rc == 2 and launches(c) == 0)
+
+# ---- the reviewer's instructions hold no count (#212) ----------------------
+
+COUNT_WORDS = r"\bat most\b|\ba few\b|\bzero to\b|\bup to\b|\bno more than\b|\bthe largest cost\b" \
+              r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:findings|entries|recommendations)\b"
+check("the reviewer's instructions hold no count of findings or of refactor recommendations",
+      not re.search(COUNT_WORDS, reviewer, re.I))
+
+# ---- the reviewer setting (#212) --------------------------------------------
+
+SRC = open(SCRIPT).read()
+check("the script holds no model name", not re.search(r"gpt-|opus|sonnet|haiku|terra|\bsol\b", SRC, re.I))
+check("plan-review.md holds the default reviewer line: a codex model and an effort",
+      DEFAULT[0] == "codex" and bool(DEFAULT[1]) and bool(DEFAULT[2]))
+
+
+def sh_of(c, n=1):
+    return rv(c, "plan-review-r%d-run.sh" % n) or ""
+
+
+def clog(c):
+    p = c.stub + ".clog"
+    return [json.loads(x) for x in open(p)] if os.path.exists(p) else []
+
+
+c = seed()
+go(c, "run", *PLANS)
+check("no setting: the default reviewer from plan-review.md, with the source default",
+      pr_of(c)["reviewer"] == {"runner": "codex", "model": DEFAULT[1], "effort": DEFAULT[2], "source": "default"}
+      and "-m %s " % DEFAULT[1] in sh_of(c))
+c = seed(machine="## Plan reviewer\ncodex machine-model low\n")
+go(c, "run", *PLANS)
+check("the machine file names the reviewer",
+      pr_of(c)["reviewer"]["source"] == "machine" and "-m machine-model -c model_reasoning_effort=low" in sh_of(c))
+c = seed(repo="## Plan reviewer\ncodex repo-model\n", machine="## Plan reviewer\ncodex machine-model low\n")
+go(c, "run", *PLANS)
+check("the repo file wins over the machine file, and a codex reviewer with no effort takes medium",
+      pr_of(c)["reviewer"] == {"runner": "codex", "model": "repo-model", "effort": "medium", "source": "repo"})
+c = seed(charter="Plan reviewer: claude charter-model\n", repo="## Plan reviewer\ncodex repo-model\n")
+rc = go(c, "run", *PLANS)
+args = (clog(c) or [{}])[0].get("args", [])
+check("the charter line wins: claude runs with its model, effort high, a session id and read-only tools, in the checkout",
+      rc == 0 and pr_of(c)["reviewer"] == {"runner": "claude", "model": "charter-model", "effort": "high",
+                                           "source": "charter"}
+      and launches(c) == 0 and args[:1] == ["-p"] and "--session-id" in args and "Read,Grep,Glob" in args
+      and "charter-model" in args and (clog(c) or [{}])[0].get("cwd", "").endswith("checkout"))
+sid = args[args.index("--session-id") + 1] if "--session-id" in args else None
+check("claude: the session id is in run.review_session_ids, and tokens stays null",
+      bool(sid) and state_of(c).get("review_session_ids") == [sid] and pr_of(c)["tokens"] is None)
+check("claude: the report's Source line names claude",
+      (rv(c, "plan-review-r1.md") or "").startswith("Plans reviewed: 1\nSource: claude output\n"))
+
+c = seed(charter="Plan reviewer: claude m1\n")
+rc = go(c, "run", *PLANS, path=EMPTY)
+check("a claude setting with no claude on PATH blocks with cause absent, and the words name claude",
+      rc == 22 and "BLOCKED: absent" in c.out and "claude" in pr_of(c)["evidence"] and "claude m1" in c.out)
+c = seed(charter="Plan reviewer: claude m1\n")
+rc = go(c, "run", *PLANS, cmode="loggedout")
+check("a claude reviewer that is logged out blocks with cause not logged in, and the error line reaches the principal",
+      rc == 22 and pr_of(c)["reason"] == "not logged in" and "/login" in c.out)
+for text in ("## Plan reviewer\nbard some-model\n", "## Plan reviewer\ncodex bad;model\n", "## Plan reviewer\ncodex\n"):
+    c = seed(repo=text)
+    rc = go(c, "run", *PLANS)
+    check("a setting the script cannot run blocks with cause setting, with no launch: %r" % text.split("\n")[1],
+          rc == 22 and pr_of(c)["reason"] == "setting" and launches(c) == 0 and pr_of(c)["status"] == "blocked")
+
+# ---- the block, the principal's answers and the history (#212) -------------
+
+c = seed()
+rc = go(c, "run", *PLANS, path=EMPTY)
+check("the block words: the cause, the reviewer, the error lines, the orchestrator and each of the three answers",
+      rc == 22 and "BLOCKED: absent" in c.out and "codex %s" % DEFAULT[1] in c.out and "command -v codex" in c.out
+      and "orchestrator" in c.out and "try again" in c.out.lower() and "--reviewer" in c.out and "skip" in c.out)
+for cmd in ("started", "planning", "off"):
+    rc = go(c, cmd)
+    check("a block that waits refuses %s, so nothing starts before the principal answers" % cmd,
+          rc == 2 and pr_of(c)["status"] == "blocked" and pr_of(c)["reason"] == "absent")
+rc = go(c, "run", *PLANS, path=EMPTY)
+check("try again with no principal word is refused, and nothing launches",
+      rc == 2 and "--principal-word" in c.out and pr_of(c)["status"] == "blocked" and len(pr_of(c)["history"]) == 1)
+rc = go(c, "run", *PLANS, "--principal-word", "Try again, please.", path=EMPTY)
+check("try again with the CLI still absent blocks again", rc == 22 and pr_of(c)["reason"] == "absent")
+rc = go(c, "run", *PLANS, "--principal-word", "Try again now.")
+h = pr_of(c)["history"]
+check("the history keeps each block and each answer, in order, with the principal's words",
+      rc == 0 and [e["event"] for e in h] == ["blocked", "try again", "blocked", "try again"]
+      and h[0]["reason"] == "absent" and h[0]["evidence"] and h[0]["at"] and h[0]["round"] == 1
+      and h[1]["words"] == "Try again, please." and h[3]["words"] == "Try again now." and launches(c) == 1)
+
+c = seed()
+go(c, "run", *PLANS, mode="quota")
+rc = go(c, "run", *PLANS, "--reviewer", "claude other-model")
+check("another reviewer with no principal word is refused", rc == 2 and pr_of(c)["status"] == "blocked")
+rc = go(c, "run", *PLANS, "--reviewer", "claude other-model", "--principal-word", "Use Claude for this run.")
+o = pr_of(c)
+check("another reviewer: claude runs, the record names the principal and the words, and the codex tokens stay",
+      rc == 0 and o["reviewer"]["runner"] == "claude" and o["reviewer"]["model"] == "other-model"
+      and o["reviewer"]["source"] == "principal" and o["reviewer"]["principal_word"] == "Use Claude for this run."
+      and o["tokens"] == 99 and o["history"][-1]["event"] == "another reviewer"
+      and o["history"][-1]["words"] == "Use Claude for this run." and "## Plan review: which reviewer runs?" in decisions(c)
+      and (rv(c, "plan-review-r1.md") or "").startswith("Plans reviewed: 1\nSource: claude output\n"))
+rc = go(c, "run", *PLANS, "--reviewer", "codex x", "--principal-word", "w")
+check("another reviewer on a record that is not blocked is refused", rc == 2)
+
+c = seed()
+go(c, "run", *PLANS, path=EMPTY)
+go(c, "run", *PLANS, "--reviewer", "claude m2", "--principal-word", "Use Claude.", cmode="loggedout")
+rc = go(c, "run", *PLANS, "--principal-word", "Try again.")
+check("a try again after the principal's reviewer keeps that reviewer",
+      rc == 0 and pr_of(c)["reviewer"]["source"] == "principal" and pr_of(c)["reviewer"]["model"] == "m2"
+      and len(clog(c)) == 2 and launches(c) == 0)
+
+c = seed()
+go(c, "run", *PLANS, path=EMPTY)
+rc = go(c, "skip", "--principal-word", "Go on with no review.")
+check("skip: the history holds the answer, and started is then allowed",
+      rc == 0 and pr_of(c)["history"][-1]["event"] == "skip"
+      and pr_of(c)["history"][-1]["words"] == "Go on with no review." and go(c, "started") == 0)
+
+c = seed()
+rc = go(c, "started")
+check("started refuses a record with no decision", rc == 2 and pr_of(c)["status"] == "planning")
+c = seed(status="reviewing", pr=dict(reviewing))
+rc = go(c, "off")
+check("off refuses a record that a review already reached", rc == 2 and pr_of(c)["status"] == "reviewing")
+
+# ---- the tags (#212) --------------------------------------------------------
+
+c = seed()
+go(c, "run", *PLANS)
+rc = go(c, "decide", "--finding", "Finding: F1 blocking (reviewer: blocking) — sent to x")
+check("decide refuses a finding line with no tag", rc == 2 and pr_of(c)["outcome"] is None)
+rc = go(c, "decide", "--finding", "Finding: F1 blocking (reviewer: blocking, tag: vibes) — sent to x")
+check("decide refuses a tag outside the list", rc == 2 and pr_of(c)["outcome"] is None)
+rc = go(c, "decide", "--finding", "Finding: F1 nit (reviewer: nit, tag: none) — declined: no")
+check("decide takes the tag none for a finding with no Tag line",
+      rc == 0 and pr_of(c)["findings_by_tag"] == {"none": 1} and pr_of(c)["accepted_by_tag"] == {})
+
+# ---- diagnosis.md (#212) ----------------------------------------------------
+
+c = seed(diagnosis="DIAGNOSIS BODY\n")
+go(c, "run", *PLANS)
+ins = rv(c, "plan-review-r1-instructions.md") or ""
+check("diagnosis.md is a data block after split.md", 'source="diagnosis.md"' in ins
+      and ins.find("SPLIT BODY") < ins.find("DIAGNOSIS BODY") < ins.find("PLAN-p2 BODY"))
+
+# ---- the stop rule, the owed plans and round 2 (#212) ----------------------
+
+R2_TITLE = "Plan review r2: which findings does the run act on?"
+c = seed()
+go(c, "run", *PLANS, mode="stopped")
+rc = go(c, "decide", "--finding", "Finding: F1 blocking (reviewer: blocking, tag: approach) — sent to ic-t1")
+check("decide: a stopped plan and a missing plan are owed a review, and the output says so",
+      rc == 0 and pr_of(c)["owed"] == ["p1", "p3"] and pr_of(c)["status"] == "decided" and "p1, p3" in c.out)
+rc = go(c, "started")
+check("started refuses while a plan is owed a review", rc == 2 and pr_of(c)["status"] == "decided")
+rc = go(c, "run", "--plan", "p2:t2:1/1")
+check("round 2 refuses a plan that is not owed", rc == 2 and pr_of(c)["round"] == 1)
+open(os.path.join(c.rec, "plans", "p3.md"), "w").write("PLAN-p3 BODY\n")
+open(os.path.join(c.rec, "plans", "p1.md"), "a").write("## Revised after the plan review\nNEW PATH\n")
+rc = go(c, "run", "--plan", "p1:t1:1/2", "--plan", "p3:t1:2/2")
+ins = rv(c, "plan-review-r2-instructions.md") or ""
+check("round 2 reads only the owed plans, with the split beside them, and the round line",
+      rc == 0 and pr_of(c)["round"] == 2 and "NEW PATH" in ins and "PLAN-p3 BODY" in ins and "PLAN-p2" not in ins
+      and "SPLIT BODY" in ins and "Round: 2" in ins and rv(c, "plan-review-r2.md") is not None
+      and rv(c, "plan-review-r1.md") is not None)
+rc = go(c, "decide", "--finding", "Finding: F1 suggestion (reviewer: suggestion, tag: design) — sent to ic-t1")
+o = pr_of(c)
+check("decide in round 2: nothing owed, the counts of both rounds summed, and the round 2 entry",
+      rc == 0 and o["owed"] == [] and o["status"] == "decided" and o["labels"]["blocking"] == 1
+      and o["labels"]["suggestion"] == 1 and o["accepted"] == 2
+      and o["findings_by_tag"] == {"approach": 1, "design": 1} and "## " + R2_TITLE in decisions(c))
+rc = go(c, "started")
+check("started after round 2", rc == 0 and pr_of(c)["status"] == "started")
+
+c = seed()
+go(c, "run", *PLANS, mode="stopped")
+go(c, "decide", "--finding", "Finding: F1 blocking (reviewer: blocking, tag: approach) — sent to ic-t1")
+go(c, "run", "--plan", "p1:t1:1/2", "--plan", "p3:t1:2/2")
+rc = go(c, "decide", "--finding", "Finding: F1 nit (reviewer: nit, tag: design) — sent to ic-t1")
+check("round 2 with a plan still missing: it stays owed", rc == 0 and pr_of(c)["owed"] == ["p3"])
+rc = go(c, "run", "--plan", "p3:t1:2/2")
+check("no round 3: run refuses, and the words say to ask the principal", rc == 2 and "principal" in c.out)
+check("started still refuses", go(c, "started") == 2)
+rc = go(c, "skip", "--principal-word", "Start p3 with no review.")
+check("the principal's skip of an owed plan clears it and keeps the words",
+      rc == 0 and pr_of(c)["owed"] == [] and pr_of(c)["history"][-1]["event"] == "skip"
+      and pr_of(c)["history"][-1]["words"] == "Start p3 with no review." and go(c, "started") == 0)
 
 shutil.rmtree(T, ignore_errors=True)
 print("%d of %d checks passed" % (passed, total))

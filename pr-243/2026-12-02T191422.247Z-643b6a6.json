@@ -1,0 +1,259 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 243,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Block the run when the plan review cannot run",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/243"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "643b6a6c6e24aa29d11f36d803383f4b10117eac",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-243/2026-12-02T172001.450Z-643b6a6.json",
+      "open": [
+        "f85420acd49a7917"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "c96c74b1dfb044c226e46fa76a312487c27a17dc",
+    "head": "643b6a6c6e24aa29d11f36d803383f4b10117eac",
+    "started_at": "2026-12-02T19:14:22.247Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Block the run when the plan review cannot run\n\n## Summary\n\nWhen the plan review cannot run, the run now stops and waits for the principal. Before, it skipped the review and went on, and the principal learned of it in the closing report after the code was written. Now the project lead says that the review could not run, the cause and the error lines. The principal answers \"try again\", or says to go on with no plan review. Only that word skips the review, and the record names the principal as the one who decided. A `Plan review: off` line still starts the implementers with no wait. Closes #242.\n\n**Ticket:** [#242](https://github.com/jerridan/crew/issues/242)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.182 (new), §9.2 step 3 and the escalation triggers. `plan-review.md` owns the block, the skip by the principal and the resume. `autonomy-contract.md` owns trigger 9. `record-format.md` owns the `plan_review` row. `orchestrator-report.md` owns the question to an orchestrator.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/plan-review.py`: `run` writes `status: blocked` with `reason`, `evidence` and `blocked_at`, prints the words for the principal and exits 22. It picks the cause from the stderr. The exit 21 stop is gone. `run` from a blocked record is the \"try again\". `skip` needs `--principal-word` and a blocked record, and writes `decided_by: principal`. `started` fails on a blocked record.\n- `skills/project-lead/scripts/test-plan-review.py`: covers each cause, the skip with and without the principal's word, the retry and `Plan review: off`.\n- `skills/project-lead/scripts/crew-stats.py`, `test-crew-stats.py`: count a blocked review and a skip by the principal apart from old skips.\n- `skills/project-lead/references/plan-review.md`, `record-format.md`, `autonomy-contract.md`, `orchestrator-report.md`, `resume.md`, `full-path.md`, `simple-path.md`, `skills/project-lead/SKILL.md`: state the block, trigger 9, the two answers and the resume.\n- `README.md`, `CLAUDE.md`: the Codex requirement row and the `crew-stats.py` wording.\n- `docs/design.md`: §9.2, the escalation triggers and finding 182.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.155.\n\n### Constraints that applied\n\nVersion bumped in both manifests. ASD-STE100 prose. A rule lives in one file: `plan-review.md` owns the block and the others point at it. No Build state paragraph added to `CLAUDE.md`. `park.md` needs no change: no implementer works while the review is blocked, so the row \"An escalation, sent\" fits.\n\n### How this was verified\n\n`test-plan-review.py` 59 of 59, `test-crew-stats.py` 87 of 87, `test-spend.py` 47 of 47, `test-crew-step.py` 273 of 273, `test-crew-record.py` 137 of 137.\n\n### Known gaps\n\nOnly the seeded tests ran this. The cause labels come from stderr patterns that no probe checked against the real Codex CLI, and the principal reads the lines whatever the label. The plan review part of #212 stays for its own stage.\n\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 2
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/plan-review.py",
+        "hunks": 13
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-plan-review.py",
+        "hunks": 8
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "skip",
+    "tier_reason": "No new hunks since 643b6a6.",
+    "selected_reviewers": [],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "skipped",
+    "coverage": {
+      "reviewers_ran": [],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": null,
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 352,
+        "end_line": 365,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The re-run of skip on a record that is already skipped by the principal (resume case 0, which writes the entry only) has no test. Retry-after-block with a cause other than 'not logged in', and the 600-character evidence truncation, are also untested.",
+        "evidence": "if o.get(\"outcome\") is not None and o.get(\"decided_by\") != \"principal\":",
+        "suggested_fix": "Add tests for a second skip on a principal-skipped record, and for a long stderr that gets truncated.",
+        "explanation": "The new idempotent-skip branch, the resume path in plan-review.md and the evidence truncation are new behaviour that no test covers.",
+        "needs_context": true,
+        "fingerprint": "f85420acd49a7917",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if o.get(\"outcome\") is not None and o.get(\"decided_by\") != \"principal\":",
+            "evidence = \" \".join(\" \".join(tail).split())[-600:] or \"the runner exited %s with no stderr\" % code",
+            "rc = go(c, \"run\", *PLANS, mode=\"loggedout\")",
+            "check(\"try again: run from the blocked state runs the review, and the blocked fields clear\","
+          ],
+          "rationale": "The finding is correct. In test-plan-review.py, `skip` is never run a second time on a record the principal already skipped. The \"try again\" retry is tested only after the logged-out block. No test feeds in stderr long enough to hit the 600-character truncation. These are small, low-risk test gaps in new code.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "def cmd_skip(rv): word = \" \".join((rv.args.principal_word or \"\").split()) if not word: raise Stop(2, [\"skip needs --principal-word with the principal's own words. Only the principal can decide \" \"to go on with no plan review.\"]) o = need_status(rv, (\"blocked\",)) if o.get(\"outcome\") is not None and o.get(\"decided_by\") != \"principal\": raise Stop(2, [\"run.plan_review.outcome is already %s.\" % o[\"outcome\"]]) o.update(outcome=\"skipped\", decided_by=\"principal\") rv.write(o) rv.decision(\"skipped by the principal: %s\" % o.get(\"reason\"), word) raise Stop(0, [\"ok: the record and the decisions.md entry are written. Add the hand-over line, then give the \" \"start word with no findings.\"])",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [],
+    "total_cost_usd": 0,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 40,
+      "gather": 871,
+      "scope": 13,
+      "find_verify": 2,
+      "merge": 0
+    },
+    "errors": []
+  }
+}

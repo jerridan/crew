@@ -10905,6 +10905,23 @@ Deliberately different:
     - **Unexercised.** Only the seeded tests have run the changes. No run has
       handed over a ready PR with the new `hand-over`.
 
+178. **The deliverable state is `pr-opened` — 2026-12-01,
+    jerridan/crew#234.**
+    After finding 176, `crew-step.py hand-over` opens the PR ready unless
+    `charter.md` holds `PR: draft`. The deliverable state still read
+    `draft-pr-opened`, so the name was wrong for most runs.
+
+    Decision: a new record gets `pr-opened`, whether the PR opened ready or
+    as a draft. `crew-step.py hand-over` writes it and treats an old
+    `draft-pr-opened` as the same state, so a rerun skips `push`, `pr` and
+    `deliver`. `crew-stats.py` counts both names as a terminal state.
+    `crew-record.py deliver` checks no state value, so it writes what an
+    older caller passes, and `draft-pr-opened` still works there.
+    `window-watch.py`, `crew-orch.py` and the hooks read no deliverable
+    state. `record-format.md` names `pr-opened` and says that an old record
+    holds `draft-pr-opened`.
+    - **Unexercised.** Only the seeded tests have run the change.
+
 180. **The deploy watch reads every page, by event, and waits for every
     deploy run — 2026-11-26, `pr-watch.sh`, jerridan/crew#146.**
     `wf_check()` read one page of 100 runs of the merge commit and judged the

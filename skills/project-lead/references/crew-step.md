@@ -199,7 +199,7 @@ It runs these steps in order and stops at the first `FAIL`, except `orch`,
 |---|---|
 | `push` | `git push -u <remote> <branch>` in `run.checkout`. The remote is `origin`, or else the only remote. Two remotes and no `origin` is `FAIL push: no origin`. Skipped with `--local`. |
 | `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch>`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |
-| `deliver` | `crew-record.py deliver <id> draft-pr-opened --pr-url <url>`, or `work-complete` with `--local`. The state name `draft-pr-opened` stays for a PR that opened ready (`record-format.md`). The call arms no review. |
+| `deliver` | `crew-record.py deliver <id> pr-opened --pr-url <url>`, or `work-complete` with `--local`. The state is `pr-opened` whether the PR opened ready or as a draft (`record-format.md`). The call arms no review. |
 | `orch` | Runs when `run.orchestrator` is set and a PR opened: `crew-orch.py --orch <name> item <item> pr <url>`, then `stage <item> pr`. A failed call prints `FAIL orch: <its error>` and the sequence goes on. |
 | `watch` | The last step, after the `cleanup` steps. It runs when a PR opened: `window-watch.py start <record-dir>`. The watcher polls and queues every event, and starts a window session for each burst. A live watcher makes the line `ok watch: already running`. A failure prints `FAIL watch: <its error>` and the sequence goes on. Skipped with `--local`, and with no PR. |
 | `spend`, `listeners`, `worktree-remove`, `restore` | The `cleanup` steps below. They run before `watch`. |
@@ -211,8 +211,9 @@ trigger text `launch check 3 (trigger 6): no remote`. It prints `FAIL push:
 the answer. A second call after a push that passed and a `gh` failure pushes
 again, which changes nothing, and goes on.
 
-**A rerun after `deliver`.** On a deliverable already `draft-pr-opened` or
-`work-complete`, the script skips `push`, `pr` and `deliver` with `ok <step>:
+**A rerun after `deliver`.** On a deliverable already `pr-opened` or
+`work-complete`, or on one that an old record holds in its old name
+(`record-format.md`), the script skips `push`, `pr` and `deliver` with `ok <step>:
 already done`. It does not rearm the review. It runs `orch` again, because
 both `crew-orch.py` calls are idempotent. It runs `watch` again too, which
 starts no second watcher, and then the cleanup steps.

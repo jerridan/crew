@@ -505,6 +505,17 @@ emit cmt "comment 952 me $TS the principal wrote this"
 waitfor 12 "[ \"\$(nwin cmt)\" -ge 1 ]"
 chk 'a comment by the principal login starts a session' "$(nwin cmt) $(nlines "$RECS/cmt/window/events-1.jsonl")" '1 1'
 
+# ---- an old record with held items: the watcher log names each one, once
+mkrec oldheld
+rec "$RECS/oldheld" run set watch '{"last_polled_at":"2026-01-01T00:00:00Z","seen_ids":[],"draft":false,"head":"h0","held":[{"kind":"review","id":701,"author":"alice","at":"2026-01-01T00:00:00Z","summary":"COMMENTED old"},{"kind":"comment","id":702,"author":"bob","at":"2026-01-01T00:00:00Z","summary":"older"}]}' > /dev/null
+ww start "$RECS/oldheld" --poll 1 --quiet 2 --cap 5
+emit oldheld "comment 703 carol $TS first"
+waitfor 12 "[ \"\$(nwin oldheld)\" -ge 1 ]"
+emit oldheld "comment 704 carol $TS second"
+sleep 3
+chk 'old held items: the log names each one one time' "$(grep -c 'held: dropped from the cursor: review 701 alice' "$RECS/oldheld/window/watcher.log") $(grep -c 'held: dropped from the cursor: comment 702 bob' "$RECS/oldheld/window/watcher.log")" '1 1'
+chk 'old held items: the held key is gone from the cursor' "$(sj oldheld watch.held)" null
+
 # ---- item 3: the watcher own writes do not reset the stale clock
 mkrec stale2
 CREW_WINDOW_STALE=4 ww start "$RECS/stale2" --poll 1 --quiet 2 --cap 5

@@ -1,0 +1,953 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 236,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Remove the held items of the PR watch",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/236"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "e20cfff0a3ea8ddb5bfb5fe03b05f3f785338147",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-236/2026-12-02T033905.710Z-e20cfff.json",
+      "open": [
+        "5e6bb255318e3a87",
+        "f4cfa114165d96e7"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "52782e01732c63ca373a784b5b3879ac7fdfbb01",
+    "head": "a5968119be399cec814c46c1dbf567578f5551fc",
+    "started_at": "2026-12-02T04:06:45.247Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Remove the held items of the PR watch\n\n## Summary\n\nThe PR watch no longer has held items. No script or instruction file ever put an item on hold, so the code that stored and released held items did nothing for a new run. This change removes that code and the resume rule that depended on it. An old record that still holds items does not fail: the next cursor write prints each item once and drops them.\n\nCloses #233\n\n**Ticket:** [#233](https://github.com/jerridan/crew/issues/233)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\ndocs/design.md §15.163 (window sessions), §15.176 (the watcher hold was removed), new §15.177. skills/delivered-window/references/ledger.md owns the resume list. skills/project-lead/references/record-format.md owns run.watch.\n\n### What changed, by file\n\n- skills/delivered-window/scripts/watch-step.py: `ack` loses `--hold`, the `release` command is gone, the first cursor writes no `held` key, and `ack` prints each item of an old `held` list once and removes the key.\n- skills/delivered-window/scripts/window-watch.py: writes the held lines of an `ack` call into window/watcher.log.\n- skills/delivered-window/scripts/test-watch-step.sh and test-window-watch.sh: checks that the two removed forms are refused, that an old record with held items or an empty held list is read right, and that the watcher log names each dropped item once.\n- skills/delivered-window/references/ledger.md: resume entry 1b and its row in the kill table are removed.\n- skills/project-lead/references/record-format.md: `held` leaves the `run.watch` field list, with one sentence about old records.\n- CLAUDE.md: the layout row of watch-step.py no longer names the release of held items.\n- docs/design.md: new finding 177.\n- .claude-plugin/plugin.json and .claude-plugin/marketplace.json: version 0.1.150.\n\n### Constraints that applied\n\nA change to skills bumps both manifests, and they are equal. docs/implementation-plan.md and docs/stage-2-run/ are not edited. The session slot of window-watch.py and the held step line of crew-step.py are other things and are unchanged. The README names none of this, so it is unchanged.\n\n### How this was verified\n\ngrep over the repo for `run.watch.held`, `ack --hold` and `watch-step.py release` finds only docs/design.md. test-watch-step.sh (95 of 95), test-pr-reply.sh (55 of 55) and test-window-watch.sh pass. test-window-watch.sh has one timing check, \"the cursor head followed the pushes\", that also fails on main under load.\n\n### Known gaps\n\nNo crew run has used the change. Only the seeded test has run it.\n\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/ledger.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-watch-step.sh",
+        "hunks": 5
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/watch-step.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/delivered-window/scripts/window-watch.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Removes a CLI flag and subcommand and changes the cursor-write logic in watch-step.py, including backward-compat handling of old records, so it is a logic and interface change.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/delivered-window/scripts/watch-step.py: cmd_ack (old_held pop, the `new != (watch if old_held else base)` comparison, the held print)",
+        "skills/delivered-window/scripts/window-watch.py: tick, the new loop that logs held: lines from ack stdout",
+        "skills/delivered-window/scripts/watch-step.py: ensure_cursor, no held key written",
+        "skills/delivered-window/references/ledger.md: removal of resume entry 1b and its kill-table row",
+        "skills/delivered-window/scripts/test-watch-step.sh: new old-held cases"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/delivered-window/scripts/watch-step.py",
+          "note": "Removes `--hold` and `release`. `ack` pops `held` from old records, prints each item, and its change-detection comparison was rewritten. Check the empty-list and non-list cases."
+        },
+        {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "note": "Logs ack stdout lines that start with `held: ` into the watcher log."
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-watch-step.sh",
+          "note": "Updates expectations for the missing `held` key and adds tests for old held records and the removed commands."
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "New seeded test: an old record with held items is logged once and the key is dropped."
+        },
+        {
+          "file": "skills/delivered-window/references/ledger.md",
+          "note": "Removes resume entry 1b and the Hold kill-table row."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Updates the `run.watch` description."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New finding 177 documenting the removal."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Table row text updated."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.150."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.150."
+        }
+      ],
+      "summary": "The change removes the held-items feature of the PR watch. `watch-step.py ack --hold` and the `release` subcommand are gone, and the first cursor no longer writes a `held` key. For old records, `ack` now prints each held item and drops the key, and `window-watch.py` logs those lines to `watcher.log`. Docs, the ledger resume entry, tests and the version are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Removes a CLI flag and subcommand and changes the cursor-write logic in watch-step.py, including backward-compat handling of old records, so it is a logic and interface change.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4165,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4082,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004172,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 382,
+              "cacheReadInputTokens": 10290,
+              "cacheCreationInputTokens": 3591,
+              "webSearchRequests": 0,
+              "costUSD": 0.038434,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 111,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0388512
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 11118,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4080,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00041700000000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 979,
+              "cacheReadInputTokens": 39352,
+              "cacheCreationInputTokens": 5656,
+              "webSearchRequests": 0,
+              "costUSD": 0.07272239999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 246,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0731394
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9488,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4094,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004184000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 732,
+              "cacheReadInputTokens": 38414,
+              "cacheCreationInputTokens": 4528,
+              "webSearchRequests": 0,
+              "costUSD": 0.0585708,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 133,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0589892
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8375,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 20142,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0020232,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 708,
+              "cacheReadInputTokens": 71551,
+              "cacheCreationInputTokens": 21296,
+              "webSearchRequests": 0,
+              "costUSD": 0.0994311,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 387,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1014543
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1606,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4084,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004174,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 80,
+              "cacheReadInputTokens": 10484,
+              "cacheCreationInputTokens": 3593,
+              "webSearchRequests": 0,
+              "costUSD": 0.0324488,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0328662
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 3055,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4088,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00041779999999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 279,
+              "cacheReadInputTokens": 11259,
+              "cacheCreationInputTokens": 3601,
+              "webSearchRequests": 0,
+              "costUSD": 0.0183239,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 91,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0187417
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6144585136,
+      "review_url": "https://github.com/jerridan/crew/pull/236#pullrequestreview-6144585136",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 143209182828
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/delivered-window/scripts/test-watch-step.sh",
+        "start_line": 264,
+        "end_line": 274,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The old-record tests only cover a non-empty `held` list. Nearly all old records hold `held: []`, and no test covers that case.",
+        "evidence": "OLDHELD='[{\"kind\":\"review\",\"id\":101,\"author\":\"alice\",\"at\":\"2026-01-02T00:00:00Z\",\"summary\":\"COMMENTED x\"}]'",
+        "suggested_fix": "Add a case where the record has `held: []` and the ack input has no new lines. Assert that the `held` key is gone and that no `held:` line is printed.",
+        "explanation": "With `held: []`, `ack` must drop the key, print nothing, and not report an empty-batch change. A regression in how `old_held` is handled would go unnoticed.",
+        "needs_context": false,
+        "fingerprint": "f4cfa114165d96e7",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "OLDHELD='[{\"kind\":\"review\",\"id\":101,\"author\":\"alice\",\"at\":\"2026-01-02T00:00:00Z\",\"summary\":\"COMMENTED x\"}]'",
+            "old_held = new.pop(\"held\", None)",
+            "for h in old_held if isinstance(old_held, list) else []:"
+          ],
+          "rationale": "Before this change the first cursor wrote `held: []`, so most old records hold an empty list. The new old-record tests only use a one-item OLDHELD list, so the empty-list path has no test. The code handles that path simply and correctly, so this is a minor coverage gap rather than a bug.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "ack chk 'old held: exit 0' \"$rc\" 0 chk 'old held: the item is printed once' \"$(printf '%s\\n' \"$out\" | grep -c 'review 101 alice')\" 1 chk 'old held: the held key is gone, the line is acked' \"$(jq -c '.run.watch|[has(\"held\"),.seen_ids]' \"$REC/state.json\")\" '[false,[102]]' ack chk 'old held: the second ack prints no held item' \"$(printf '%s\\n' \"$out\" | grep -c 'review 101')\" 0 newrec '{\"run_state\":\"delivered\",\"watch\":'\"$(jq -c --argjson h \"$OLDHELD\" '.held=$h' <<< \"$W0\")\"'}' LINES='isDraft=false' ack chk 'old held: an ack with no new line still prints and drops it' \"$(printf '%s\\n' \"$out\" | grep -c 'review 101 alice')|$(jq -c '.run.watch|has(\"held\")' \"$REC/state.json\")\" '1|false'",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/delivered-window/scripts/watch-step.py",
+        "start_line": 250,
+        "end_line": 254,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "Items dropped from an old record's `held` list are printed only to stdout, but the only caller (window-watch.py) captures and discards that stdout, so the items are lost unseen.",
+        "evidence": "    for h in old_held if isinstance(old_held, list) else []:\n        if isinstance(h, dict):\n            print(\"held: dropped from the cursor: \" + \" \".join(",
+        "suggested_fix": "Make window-watch.py log or queue the 'held:' lines from ack's stdout, print the dropped items on stderr, or have ack append the dropped items to the window's pending events or log so a window session picks them up.",
+        "explanation": "window-watch.py runs `watch-step.py ack` with capture_output=True and logs only stderr on failure, so the 'held: dropped' lines are never shown and the claim that a person sees them does not hold.",
+        "needs_context": false,
+        "fingerprint": "5e6bb255318e3a87",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "print(\"held: dropped from the cursor: \" + \" \".join(",
+            "old_held = new.pop(\"held\", None)",
+            "done = subprocess.run([sys.executable, str(WATCH_STEP), \"ack\", str(record)], input=\"\\n\".join(known) + \"\\n\",",
+            "                                  capture_output=True, text=True)",
+            "                log(f\"ack failed: {done.stderr.strip()[:300]}\")",
+            "reaches you once. You never run `watch-step.py ack`."
+          ],
+          "rationale": "The claim holds. The new `ack` code removes `held` from the cursor and prints the dropped items only to stdout. Its only caller, window-watch.py, captures the output and logs only stderr when the call fails, and SKILL.md says sessions never run `ack`, so nobody sees the printed lines, even though design §15.177 says a person will. This only affects old records that still have held items, which is an unusual path, but those PR items are lost without any trace.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "for h in old_held if isinstance(old_held, list) else []: if isinstance(h, dict): print(\"held: dropped from the cursor: \" + \" \".join( str(h.get(f, \"\")) for f in (\"kind\", \"id\", \"author\", \"at\", \"summary\")).rstrip()) print(\"ack: \" + (\"; \".join(said) if said else \"no change\"))",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          },
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7061,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13602,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013691999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1045,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 13115,
+            "webSearchRequests": 0,
+            "costUSD": 0.0630402,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0644094
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1606,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4084,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004174,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 80,
+            "cacheReadInputTokens": 10484,
+            "cacheCreationInputTokens": 3593,
+            "webSearchRequests": 0,
+            "costUSD": 0.0324488,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0328662
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4165,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4082,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004172,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 382,
+            "cacheReadInputTokens": 10290,
+            "cacheCreationInputTokens": 3591,
+            "webSearchRequests": 0,
+            "costUSD": 0.038434,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 111,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0388512
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3055,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4088,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00041779999999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 279,
+            "cacheReadInputTokens": 11259,
+            "cacheCreationInputTokens": 3601,
+            "webSearchRequests": 0,
+            "costUSD": 0.0183239,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 91,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0187417
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8375,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20142,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020232,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 708,
+            "cacheReadInputTokens": 71551,
+            "cacheCreationInputTokens": 21296,
+            "webSearchRequests": 0,
+            "costUSD": 0.0994311,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 387,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1014543
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9488,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4094,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004184000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 732,
+            "cacheReadInputTokens": 38414,
+            "cacheCreationInputTokens": 4528,
+            "webSearchRequests": 0,
+            "costUSD": 0.0585708,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 133,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0589892
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 11118,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4080,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00041700000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 979,
+            "cacheReadInputTokens": 39352,
+            "cacheCreationInputTokens": 5656,
+            "webSearchRequests": 0,
+            "costUSD": 0.07272239999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 246,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0731394
+      }
+    ],
+    "total_cost_usd": 0.3884514,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 36,
+      "gather": 251,
+      "scope": 13,
+      "triage": 7973,
+      "find_verify": 11901,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

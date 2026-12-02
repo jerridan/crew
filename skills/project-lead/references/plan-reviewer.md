@@ -201,6 +201,10 @@ A finding on two or more plans writes `Plans: <id>, <id>` in place of
 | 15, 16 | `interface` |
 | 17, 18 | `split` |
 
+A finding that two questions give takes the most exact tag: a bug fix that
+hides the symptom is `root-cause`, not `approach`, and a plan that a refactor
+first would fix is `refactor`, not `approach`.
+
 On another question, use the tag that names the problem best: `design`,
 `boundary`, `edge-case`, `performance` or `security-tradeoff`. Use `high` only
 when you read the code that proves the finding. Use `low` when the finding

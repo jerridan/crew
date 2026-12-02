@@ -524,7 +524,9 @@ def cmd_run(rv):
             raise Stop(2, ["Round 2 reads only the owed plans (%s), and %s is not one." % (
                 ", ".join(o["owed"]), ", ".join(extra))])
         rv.round = 2
-        o.update(round=2, try_launches=0, reason=None, blocked_at=None, evidence=None)
+        # The Codex tokens of round 1 stay in the total of every attempt.
+        o.update(round=2, try_launches=0, reason=None, blocked_at=None, evidence=None,
+                 tokens_prior=int(o.get("tokens") or 0))
         launch(rv, o, checkout)
     elif status == "reviewing":
         if not rv.f("-result.exit").exists():

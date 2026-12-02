@@ -241,7 +241,8 @@ def cmd_ack(a):
     if draft_line is True and not new.get("draft"):
         new["draft"] = True
     said = []
-    if new != watch:
+    base = {k: v for k, v in watch.items() if k != "held"}
+    if new != (watch if old_held else base):
         set_watch(a.record, new)
         said.append(f"run.watch written (seen_ids {len(new['seen_ids'])})")
     for kind in ends:

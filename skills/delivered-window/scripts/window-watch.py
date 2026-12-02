@@ -756,6 +756,9 @@ def tick(record, ctx):
                                   capture_output=True, text=True)
             if done.returncode != 0:
                 log(f"ack failed: {done.stderr.strip()[:300]}")
+            for line in done.stdout.splitlines():
+                if line.startswith("held: "):
+                    log(line)
         after_queue(record, events, wj)
     wj["heartbeat_at"] = now()
     wj_write(record, wj)

@@ -1783,7 +1783,7 @@ echo "\$*" >>"$TMP/usage.log"
 if [ "\$1" = settings ]; then echo '{"statusLine": {"type": "command", "command": "stub"}}'; exit 0; fi
 lv=normal; [ -f "$TMP/level" ] && lv=\$(cat "$TMP/level")
 echo "\$lv five_hour=50% sampled=2026-11-24T10:00:00Z"
-case "\$lv" in slowed) exit 10 ;; stopped) exit 20 ;; *) exit 0 ;; esac
+case "\$lv" in slowed) exit 10 ;; stopped) exit 20 ;; unknown) exit 30 ;; *) exit 0 ;; esac
 EOF
 chmod +x "$TMP/bin/usagestub"
 rm -f "$TMP/level"
@@ -1872,6 +1872,19 @@ STEP="R5 (c) a reset writes the mode and the restored slots.max and exits with o
 echo normal >"$TMP/level"
 expect_exit 0 worch wait --interval 0.05 --polls 5
 grep -q '^wake usage -: reset' "$TMP/out" || fail "no reset line: $(cat "$TMP/out")"
+wjcheck 's["pace"]["mode"] == "normal" and s["pace"]["slots"]["max"] == 3'
+pass
+
+STEP="R5 (c2) an unknown level holds the mode at slowed, wakes with the word unknown, and a later reading restores it"
+echo unknown >"$TMP/level"
+expect_exit 0 worch wait --interval 0.05 --polls 5
+grep -q '^wake usage -: level=unknown was=normal' "$TMP/out" || fail "bad unknown wake line: $(cat "$TMP/out")"
+wjcheck 's["pace"]["mode"] == "slowed" and s["pace"]["slots"]["max"] == 1'
+expect_exit 0 worch wait --interval 0.05 --polls 3
+[ ! -s "$TMP/out" ] || fail "a re-check of an unknown level printed: $(cat "$TMP/out")"
+echo normal >"$TMP/level"
+expect_exit 0 worch wait --interval 0.05 --polls 5
+grep -q '^wake usage -: reset' "$TMP/out" || fail "no reset line after unknown: $(cat "$TMP/out")"
 wjcheck 's["pace"]["mode"] == "normal" and s["pace"]["slots"]["max"] == 3'
 pass
 

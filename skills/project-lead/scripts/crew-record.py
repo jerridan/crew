@@ -157,7 +157,9 @@ describes each field. The lists in this script are the lists it checks.
   `plan_path` `plans/<id>.md` and `report_path` `reports/<id>.md`.
 - Transitions. `run state`, `run set run_state`, `deliver`, `ship`,
   `deliverable <id> state`, `package <id> state` and `integrate` check each
-  state change against `RUN_NEXT`, `DELIVERABLE_NEXT` and `PACKAGE_NEXT`.
+  state change against `run_next` (`RUN_NEXT`, and `complete` from `blocked`
+  or `interrupted` when `delivered_at` is set), `DELIVERABLE_NEXT` and
+  `PACKAGE_NEXT`.
   The message names the current state and the states it can go to. A write
   that keeps the same state always passes, so a rerun is safe. An absent
   `run_state` reads as `active`. An absent deliverable or package state reads
@@ -230,6 +232,7 @@ PACKAGE_FIELDS = (
 ESCALATION_FIELDS = ("draft", "draft_changed")
 RUN_STATES = ("active", "blocked", "delivered", "interrupted", "complete")
 KINDS = ("review",)
+PATHS = ("change", "investigation")
 DISPATCH_MODES = ("teammate", "subagent")
 DELIVERABLE_STATES = ("pending", "in-flight", "pr-opened", "work-complete", "under-review", "abandoned")
 PACKAGE_STATES = ("pending", "in-flight", "integrated", "abandoned")
@@ -244,6 +247,23 @@ RUN_NEXT = {
     "interrupted": ("active", "blocked", "delivered"),
     "complete": (),
 }
+
+
+def run_next(run: dict) -> dict:
+    """The run state table for this run.
+
+    A run that was handed over, so `delivered_at` is set, can go from
+    `blocked` or `interrupted` to `complete`: an escalation or a crash in the
+    delivered window must not stop the ship word. Every write of `run_state`
+    uses this table.
+    """
+    table = dict(RUN_NEXT)
+    if run.get("delivered_at"):
+        for name in ("blocked", "interrupted"):
+            table[name] = table[name] + ("complete",)
+    return table
+
+
 DELIVERABLE_NEXT = {
     "pending": ("in-flight", "under-review", "abandoned"),
     "in-flight": ("pr-opened", "work-complete", "under-review", "abandoned"),
@@ -324,7 +344,7 @@ def check_run_field(run: dict, top: str, before, reconcile: bool) -> None:
     value = run[top]
     if top == "run_state":
         check_value("run_state", value, RUN_STATES)
-        check_move("run_state", before or "active", value, RUN_NEXT, reconcile)
+        check_move("run_state", before or "active", value, run_next(run), reconcile)
     elif top == "kind":
         check_value("kind", value, KINDS)
     elif top == "path":
@@ -511,9 +531,6 @@ def refuse_flags(command: str, rest: list[str], names: tuple[str, ...]) -> None:
     for name in names:
         if name in rest:
             die(f"{command} does not take {name}")
-
-
-PATHS = ("change", "investigation")
 
 
 def take_path(rest: list[str]) -> tuple[list[str], str | None]:
@@ -862,7 +879,7 @@ def main_locked(argv: list[str], reconcile: bool = False) -> None:
         if verb == "state":
             new = arg(rest, 1)
             check_value("run_state", new, RUN_STATES)
-            check_move("run_state", before or "active", new, RUN_NEXT, reconcile)
+            check_move("run_state", before or "active", new, run_next(run), reconcile)
             run["run_state"] = new
             stamp_on_transition(run, before)
         elif verb == "set":
@@ -926,7 +943,7 @@ def main_locked(argv: list[str], reconcile: bool = False) -> None:
         check_value("deliverable state", new, DELIVERABLE_STATES)
         check_move(f"deliverable {rest[0]}", dl.get("state") or "pending", new, DELIVERABLE_NEXT, False)
         before = run.get("run_state")
-        check_move("run_state", before or "active", "delivered", RUN_NEXT, False)
+        check_move("run_state", before or "active", "delivered", run_next(run), False)
         dl["state"] = new
         dl["state_changed_at"] = now()
         url = flag(rest, "--pr-url")
@@ -945,7 +962,7 @@ def main_locked(argv: list[str], reconcile: bool = False) -> None:
         round_cmd(run, rest)
     elif kind == "ship":
         before = run.get("run_state")
-        check_move("run_state", before or "active", "complete", RUN_NEXT, False)
+        check_move("run_state", before or "active", "complete", run_next(run), False)
         run["run_state"] = "complete"
         stamp_on_transition(run, before)
     else:

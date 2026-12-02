@@ -60,7 +60,7 @@ owns.
 | `integrate <package-id> [--published] [--review-head <sha>]` | the package `integrated` | the last act of a delivered-window package's "Integrate" |
 | `deliver <deliverable-id> <state> [--pr-url <url>] [--review-head <sha>]` | the deliverable's terminal state and `run_state: delivered`, in one write | `crew-step.py hand-over`, a report ending, a review run |
 | `arm-review --head <sha>` | `run.review_pending`, on a review run only | `skeptical-review.md` |
-| `ship` | `run_state: complete` | `crew:delivered-window`'s ship word |
+| `ship` | `run_state: complete`, from `delivered`, or from `blocked` or `interrupted` when `run.delivered_at` is set | `crew:delivered-window`'s ship word |
 | `decision`, `decision update` | one `decisions.md` entry | "The decision forms" below |
 | `round open`, `round go-ahead`, `round replied`, `round drop` | one `run.rounds` entry or its stamps | `crew:delivered-window`'s patch rounds |
 

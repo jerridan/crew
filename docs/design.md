@@ -73,8 +73,7 @@ those stops is the whole point. Section 14 lists every deliberate deviation.
 | **Project lead** | `/crew:project-lead <goal>` in your session | your session's | the run |
 | **Scout** | named agent, new `crew:scout` | haiku | one question |
 | **Advocate** | named agent, new `crew:council-advocate` | sonnet | one position |
-| **Spec critic** | named agent, new `crew:spec-critic` | opus / high | one review |
-| **Split critic** | named agent, new `crew:split-critic` | opus / high | one review |
+| **Plan reviewer** | a headless `codex exec` or `claude -p`, from the `Plan reviewer` setting (§15.185) | `gpt-6.1-terra` / medium by default | one round |
 | **IC** | named agent, `crew:ic` | per band | a territory |
 | **Instruction IC** | named agent, `crew:ic-instructions` | per band | a territory |
 
@@ -170,7 +169,7 @@ One directory per goal, outside the target repo so the repo stays clean:
 ├── worktrees.json    IC name → worktree path → branch → session ids → orphaned
 ├── reports/          one report per package, written by its IC
 ├── plans/            one plan per package, written by its IC
-└── reviews/          raw critic and reviewer output
+└── reviews/          raw reviewer output
 ```
 
 `state.json` is **authoritative for the plan** — which packages exist, their
@@ -285,30 +284,14 @@ In this repo that means `plugin.json` and `marketplace.json` specifically:
 `CLAUDE.md` requires both to change for any content change, so no two packages
 could ever own them disjointly.
 
-### The critic
+### The check of the split
 
-`crew:split-critic` reviews `split.md` before any IC is dispatched. It checks
-only the invariant, and nothing else:
-
-1. Is every file set disjoint from its concurrent siblings? Look hardest at
-   shared config, barrel and `index` files, test helpers, snapshots, lockfiles,
-   and version manifests. The shared files below belong to the project lead and
-   never to a package. A test helper or a snapshot two packages both touch is a
-   collision too, but it belongs to one of them.
-2. Is every interface contract written, with exact signatures and types?
-3. Can each acceptance test pass with only its own package's changes?
-4. Is anything mis-split — two packages that should be one, or one that must be
-   serialized behind another?
-5. Is any "parallel" set a dependency chain in disguise?
-6. **Type consistency:** do names, signatures, and types used by a later package
-   match what an earlier package defines? A function called `clearLayers()` in
-   one package and `clearFullLayers()` in another is a bug.
-7. Does any package reference a type, function, or method that no package
-   defines?
-
-This is one cheap Opus call that prevents days of wasted IC work. It is skipped
-only on the simple path (section 9.1), where there is one package and nothing to
-check.
+No critic reviews the split alone (§15.185). The plan reviewer reads
+`split.md` beside the plans, before any code. Two of its questions check the
+invariant above: is each package a vertical slice in the right order, and do
+the file sets of two packages that run at the same time overlap? Its
+interface questions check that two plans describe one interface the same way,
+and that no plan depends on something that nothing provides.
 
 ---
 
@@ -742,12 +725,15 @@ has a diagnosis to build from.
    brief, the declared file set, the worktree path, the interface contracts, the
    acceptance test, and the global constraints. A teammate inherits no
    conversation history, so the prompt must be self-contained.
-3. The plan review (§15.149). Each IC writes the plan of every package of
-   its territory into the record and stops. One Codex reviewer reads all the
-   plans of the run together, and the project lead routes its findings and
-   sends each IC the start word by message. When Codex cannot run, the run
-   stops, the project lead tells the principal the cause and waits, and only
-   the principal's word to go on skips the review (§15.182).
+3. The plan review (§15.149, §15.185), the one review before code. Each IC
+   writes the plan of every package of its territory into the record and
+   stops. One reviewer, from the `Plan reviewer` setting, reads all the plans
+   of the run together, the approach first. The project lead routes its
+   findings and sends each IC the start word by message. A plan that the
+   reviewer stopped on, or that was missing, gets one more review before its
+   code. When the reviewer cannot run, the run stops, the project lead tells
+   the principal the cause and waits, and only the principal's word ends the
+   wait (§15.182).
 4. The IC implements test-first, **commits after every green step**, self-reviews,
    and writes its report into the record.
 5. The project lead verifies the worktree itself — no review agent runs over
@@ -1176,7 +1162,7 @@ Deliberately different:
 | superpowers | crew | Why |
 |---|---|---|
 | Every stage stops for human approval; brainstorming has a hard gate | No gates. The project lead self-approves and records the decision. | The gates are the problem being removed |
-| The spec review gate is the human's | The crew-owned spec critic plus the council are the review | Independence without a stop |
+| The spec review gate is the human's | The crew-owned plan review, which checks the approach and the charter's coverage, plus the council are the review (§15.185) | Independence without a stop |
 | `writing-plans` offers an execution choice | The project lead picks the shape itself (section 9.1) | No prompt |
 | `finishing-a-development-branch` presents a 3-option integration menu | Hardcoded to push and open a PR that is ready for review | Not autonomous merging; not a menu either |
 | No cost policy beyond "promote after repeated fix rounds" | Per-package bands, a rubric, spend measured from the transcripts | Section 8 is a primary motive |

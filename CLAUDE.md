@@ -48,7 +48,7 @@ directory, runs `tests/orch-board.test.tsx` against the TypeScript mod
 | `.claude-plugin/plugin.json` | plugin manifest | the plugin loader |
 | `.claude-plugin/marketplace.json` | marketplace entry | `/plugin marketplace add` |
 | `agents/*.md` | definitions for dispatched agents | the dispatcher, at spawn time |
-| `skills/project-lead/SKILL.md` | the `/crew:project-lead` entry point — the goal, the scouting, the size, the spec and the shape, which review step the principal replaced (the spec review), then a route to one path file | its skill trigger |
+| `skills/project-lead/SKILL.md` | the `/crew:project-lead` entry point — the goal, the scouting, the size, the spec and the shape, then a route to one path file | its skill trigger |
 | `skills/delivered-window/SKILL.md`, `skills/delivered-window/references/pr-watch.md`, `skills/delivered-window/references/patch-mode.md`, `skills/delivered-window/references/ledger.md` | `crew:delivered-window`, the window session that the watcher starts for each burst of events after the hand-over, and the project lead's hand-over; the poll and the cursor of the watcher; the patch rounds of a review's findings; the dispositions, the resume list and the recovery of a round, for every run kind | a window session, from its first prompt; the project lead, at the hand-over; a resume of a delivered run |
 | `skills/delivered-window/scripts/window-watch.py`, `skills/delivered-window/scripts/test-window-watch.sh` | the watcher with no model: one detached process per delivered run that polls the PR and the deploy, queues events, and starts one window session per burst through `launcher.py window`; its inbox (`say`), the session slot (`claim`, `next`, `done`) and `ensure`; the seeded test | `crew-step.py hand-over`, a window session, a review run, a resume and the orchestrator, from Bash; a person runs the test |
 | `skills/delivered-window/scripts/pr-watch.sh`, `skills/delivered-window/scripts/dequeue-diagnosis.sh` | the PR watch poll: reads the PR and the cursor from `state.json`, and prints one line per new item; the diagnosis of a PR that left the merge queue | `window-watch.py`, on each poll; a window session, on a `dequeued` line |
@@ -88,7 +88,7 @@ is `$CREW_RECORD_ROOT` or, by default, `~/.claude/crew/`.
 
 ## Build state
 
-Stages 0 through 7 are built: six agents — the five workers and the
+Stages 0 through 7 are built: four agents — the three workers and the
 read-only `crew:scout` — seventeen references, both hooks and all three of
 `/crew:project-lead`'s paths. The **simple path** runs one package on
 one branch under one named agent; the **full path** runs several packages
@@ -143,10 +143,9 @@ it.
 T79 closed eleven audit issues (§15.111 onwards): the runner's checks and
 allow list, standing instructions from `.claude/crew.md`, a red-test baseline
 per deliverable, a gate decided by each item's author, a review that stops on
-an accepted verdict, a delta re-review, a round cap on the spec critic,
-whole-class fix rounds, and `crew-record.py`'s `decision` and `round`
-subcommands. No run has read any of it yet. T88 cut the spec critic to one
-round (§15.148), and T89 did the same for the split critic (§15.150). T90
+an accepted verdict, a delta re-review, whole-class fix rounds, and
+`crew-record.py`'s `decision` and `round` subcommands. No run has read any of
+it yet. §15.185 cut the spec critic and the split critic. T90
 made a goal run's end-of-run review one **goal check** (§15.151), and
 §15.176 cut it with its baseline: a goal run hands over a ready PR and ends
 with no review step. No run has exercised the cut. A review run keeps the
@@ -206,9 +205,12 @@ and two result counts per PR (§15.171). Only the seeded tests have run them,
 and no crew run has used them.
 
 The plan review is built: every simple-path and full-path run stops its ICs
-after their plans, and Codex reviews all the plans together before any code.
-It ran once, on two packages of the run that built it (§15.149). Its skips,
-its resume and subagent mode are unexercised.
+after their plans, and one reviewer reads all the plans together before any
+code. It is the one review before code (§15.185). It ran once, on two
+packages of the run that built it (§15.149). Its resume and subagent mode are
+unexercised. Its approach questions, its reviewer setting, the Claude runner,
+the owed plans and round 2 ran only in the seeded tests and three probes
+(§15.185), and no crew run has used them.
 
 The headless review and the plan review run as scripts: `review-run.py`
 runs one round of the headless review in one call, and `plan-review.py` the
@@ -289,10 +291,12 @@ Each reference owns one subject and is canonical for it:
 - `band-rubric.md` — the model a package gets.
 - `ic-contract.md` — what an IC may and may not do, and its report statuses.
 - `review-output.md` — the shape every review reports its findings in.
-- `plan-review.md` — the plan review: the planning stop, the run with
-  `plan-review.py`, the skips, the adjudication, the start word and its resume.
+- `plan-review.md` — the plan review, the one review before code: the
+  reviewer and its default, the planning stop, the run with `plan-review.py`,
+  the block, the adjudication, the owed plans, the start word and its resume.
 - `plan-reviewer.md` — the plan reviewer's own instructions, which
-  `plan-review.py` pipes into `codex exec` and the project lead does not follow.
+  `plan-review.py` pipes into the runner that the `Plan reviewer` setting
+  names, and the project lead does not follow.
 - `skills/delivered-window/references/ledger.md` — what every round of the
   window shares: the dispositions, the rubric, the resume list and the
   recovery of a round a kill stopped.
@@ -301,8 +305,8 @@ Each reference owns one subject and is canonical for it:
 - `review-runner.md` — how a review run runs `review-run.py`, and the rules it
   enforces for a headless review: the detached worktree, the instructions file, the
   runner, the checks and the session id.
-- `substitution.md` — how the spec review, or a review run's skeptical
-  review, runs when the principal replaced it.
+- `substitution.md` — how a review run's skeptical review runs when the
+  principal replaced it.
 - `resume.md` — what `--resume` reopens, re-enters and re-runs.
 - `park.md` — when a project lead parks, the call, the waiter's rules and the
   wake.

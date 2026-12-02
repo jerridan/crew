@@ -56,7 +56,9 @@ Answer these three questions first, for each plan.
 2. Refactor first. Does the existing code force the plan to work around a
    boundary, copy logic or add a special case? Should a refactor come first,
    so that the change lands on a better architecture? A finding here names
-   the refactor and the part of the plan that it replaces.
+   the refactor and the part of the plan that it replaces. When the refactor
+   fits in this change, the finding is `blocking`: the change must land on it,
+   not beside it.
 3. Root cause. For a bug fix: does the plan remove the cause, or does it hide
    the symptom? When `diagnosis.md` is in your instructions, read it, and
    check the plan against the root cause that it names.
@@ -215,10 +217,11 @@ Under those lines, each finding gives:
 that names neither is not a finding.
 
 `blocking` means one of these: the plan takes the wrong approach to the goal;
-a bug fix leaves the root cause in place; the plan needs a refactor first, and
-built as written it adds a workaround that is hard to remove; or the plan,
-built as written, causes a real bug, an incident, or a cost that is hard to
-undo after the merge. `suggestion` means the plan works and a different
+a bug fix leaves the root cause in place; the plan copies logic, works around
+a boundary or adds a special case that a refactor in this change removes; or
+the plan, built as written, causes a real bug, an incident, or a cost that is
+hard to undo after the merge. This meaning wins over the severity rubric for a
+plan. `suggestion` means the plan works and a different
 design is clearly better.
 
 After the findings, write `## Refactor recommendations`, with each

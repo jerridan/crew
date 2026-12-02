@@ -10920,11 +10920,13 @@ Deliberately different:
     the kill table are gone from `ledger.md`. `record-format.md` no longer
     lists `held` in `run.watch`. An old record that holds items in
     `run.watch.held` breaks no script: the next `ack` prints each item once on
-    stdout, so that a person sees it, and writes the cursor with no `held`
-    key. `window-watch.py`'s session slot and `crew-step.py`'s `held` step
+    stdout, `window-watch.py` writes each of those lines into
+    `window/watcher.log`, where a person and a window session read it, and the
+    cursor write leaves no `held` key. An empty `held` list prints nothing and
+    makes no write of its own. `window-watch.py`'s session slot and `crew-step.py`'s `held` step
     line are other things and did not change.
     - **Risk.** An item that an old record held back never opens a round. The
-      next `ack` prints it, and a person sends it as a message.
+      next `ack` prints it into the watcher log, and a person sends it as a message.
     - **Unexercised.** Only the seeded test has run the change, and it covers
       an old record with held items.
 

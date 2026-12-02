@@ -155,7 +155,7 @@ in this order:
    that is exactly `tokens used`. The runner echoes the whole prompt to
    `-result.stderr`, and the prompt holds that phrase too, so the script reads
    only the last exact match. The script adds the count to `tokens_prior`, the
-   sum of the retired attempts, and writes the sum in `tokens`.
+   sum of the retired attempts and of round 1, and writes the sum in `tokens`.
 7. **The transcription.** It copies `-result.txt` to
    `<record-dir>/reviews/plan-review-r<round>.md`, from its `Plans reviewed:
    <n>` line to the end, with `Source: <runner> output` as the second line.

@@ -11112,3 +11112,111 @@ Deliberately different:
     hooks. No live session showed that a second `$.ui.open` of the same id
     leaves one pane, that the model picks the tool when asked in other words,
     or that the Bash hook sees the real result of an `init` call.
+
+185. **One review before code: the plan review, approach first, with no caps —
+    2026-12-02, jerridan/crew#212.** Three reviews ran before an IC wrote
+    code: the spec critic, the split critic and the plan review. One run on
+    record spent 42 of 69 minutes before an IC started. The spec critic wrote
+    170 reports, and many of its findings were about wording. The split
+    critic's invariants are about packages that merge into one PR. The plan
+    review is the only one of the three that reads the code: on this machine,
+    22 reviews held 109 findings, and the project lead accepted 105. Half of the
+    22 reports hit the cap of six findings exactly, and nothing recorded what
+    was cut. The plan review asked only design questions, never whether the
+    plan was the right plan.
+    Decision: one review before code, the plan review, by one reviewer in one
+    pass, with the approach first. The section of the issue dated 2026-12-02
+    holds: no fallback reviewer. A run whose reviewer cannot run stops, tells
+    the principal and waits.
+    - **Cut.** `agents/spec-critic.md` and `agents/split-critic.md`, "Have
+      the spec reviewed" in `SKILL.md`, "Have the split reviewed" in
+      `full-path.md`, the round reservation rules, the critic name rows and
+      the `spec-critic` step of `substitution.md`, which now covers only a
+      review run's skeptical review. A goal run reads `Reviewers` not at all.
+      The shared adjudication rules moved to `SKILL.md`'s "Adjudicate every
+      review". `review-output.md` drops the return path of a dispatched
+      agent, because no dispatched review agent is left.
+    - **The questions.** `plan-reviewer.md` asks three approach questions
+      first (right approach, refactor first, root cause, with `diagnosis.md`
+      in the instructions when an investigation ran), then the nine design
+      questions, then two checks from the spec critic (charter coverage, a
+      criterion that can fail), then four across the plans: the two interface
+      questions, whether each package is a vertical slice in the right order,
+      and whether two file sets that run at the same time overlap. The last
+      keeps the split critic's collision check, which today's full path still
+      needs.
+    - **The rules.** A `blocking` approach finding stops the questions on that
+      plan, with a `Review stopped: <id>` line. No count limits remain. A
+      refactor that this change needs is a finding that can block, and the
+      refactor comes first in the same package. `blocking` covers a wrong
+      approach, a fix that leaves the root cause, and a plan that copies logic
+      or works around a boundary that a refactor in this change removes. The
+      reviewer's own `blocking` wins over the rubric for a plan.
+    - **New tags**: `approach`, `root-cause`, `coverage` and `split`. `split`
+      is one more than the issue named: the slice and collision questions
+      needed a tag of their own. `decide` takes the tag on each `--finding`
+      line and writes `findings_by_tag` and `accepted_by_tag`.
+      `crew-stats.py` prints "Plan review findings by tag", with the reviews
+      from before the tags on one row with their findings, so the rows add up
+      to every labelled finding. On this machine that row reads 22 reviews,
+      109 findings, 105 accepted.
+    - **Every plan gets one whole review before its code.** A plan that the
+      reviewer stopped on, and a plan that was missing, is owed. `decide`
+      writes `owed`, `started` refuses while a plan is owed, and the IC of an
+      owed plan gets `Revise <id>` or `Write <id>` in place of the start word.
+      Round 2 reads only the owed plans, once, and answers every question. No
+      round 3 runs. A plan still missing after round 2 needs the principal's
+      word (`skip`).
+    - **The reviewer is a setting.** `Plan reviewer: <codex|claude> <model>
+      [<effort>]`, from the charter line, then the repo file, then the machine
+      file, then the line `Default plan reviewer: codex gpt-6.1-terra medium`
+      in `plan-review.md`. The script holds no model name. On 2026-12-01
+      `codex debug models` gave `gpt-6.1-terra` as the latest Terra, and no
+      `gpt-6.2-terra` exists. A Claude reviewer runs `claude -p` with `Read`,
+      `Grep` and `Glob` only, and its session id goes to
+      `run.review_session_ids`, so `spend.py` prices it as a reviewer.
+      `tokens` holds the Codex tokens of every attempt, so a Codex block
+      followed by a Claude review keeps them. The report's `Source:` line
+      names the runner. A setting that cannot run blocks with the new cause
+      `setting`.
+    - **The record states the truth.** `history` keeps each block and each
+      answer of the principal, with the words: `try again`, `another
+      reviewer` and `skip`. "Try again" now needs `--principal-word`, and
+      `--reviewer` with the principal's word runs another reviewer for this
+      run, with a `decisions.md` entry. `planning` and `off` refuse a record
+      past `planning`, so neither can erase a block. `started` refuses a
+      record with no decision.
+    - **Old records.** `crew-stats.py` keeps the critic review kinds, as
+      retired kinds that print only when a record holds one, and the
+      `spec-critic` step in its skipped and substituted lists. A
+      `plan_review` with no `reviewer`, `round` or tags reads as a round 1
+      Codex review from before the tags. An older record that decided under
+      the old script holds `status: reviewing` with `outcome: ran`, and
+      `started` and the resume accept it.
+    - **#205 is not built.** The review runs once over all plans with
+      `split.md` beside them, not once per slice, and an accepted refactor
+      goes first in the same package, not to the bottom PR of a stack.
+    - **Probes.** Three seeded records against a copy of
+      `crew-fixture-string-kit`, each with one planted plan, ran `plan-review.py
+      run` with the default reviewer. (a) A `truncate` helper put on
+      `String.prototype`; (b) a `snakeCase` plan that copies a word-split loop
+      that two helpers already hold; (c) a fix that patches the output of
+      `encodeQuery` for `&` while `diagnosis.md` names `encodeURI` as the
+      cause. Run 1: (a) and (c) gave a `blocking` finding tagged `approach`
+      and `root-cause`, and (b) a `suggestion` tagged `refactor`. The
+      blocking meaning then named a copy that a refactor removes. Run 2: all
+      three `blocking`, but (c) tagged `approach`. The tag rule then named
+      the most exact tag. Run 3: all three `blocking`, tagged `approach`,
+      `refactor` and `root-cause`, each with `Review stopped: p1`, at 7,000 to
+      10,000 Codex tokens each. Then `decide` on (c) wrote `owed: [p1]` and
+      `started` refused. Round 2 on the revised plan found nothing, at 17,512
+      tokens, and `started` passed. That probe showed that round 2 dropped the
+      tokens of round 1 from `tokens`. A seeded check now covers it, and the
+      fix keeps them. These are one sample per case, not a rate.
+    - **Risks.** A dropped charter constraint is found after the IC wrote its
+      plan. With no cap, a review can return a long list: watch the count of
+      findings per review. A file-set collision that the reviewer misses is
+      found at the merge.
+    - **Unexercised.** No crew run has used any of it. The Claude runner ran
+      only against a stub `claude`: its `--allowedTools` read-only use and
+      its error lines for a logged-out account are not verified live.

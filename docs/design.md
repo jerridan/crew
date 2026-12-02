@@ -10905,6 +10905,29 @@ Deliberately different:
     - **Unexercised.** Only the seeded tests have run the changes. No run has
       handed over a ready PR with the new `hand-over`.
 
+177. **Remove the held items of the PR watch —
+    2026-12-01, jerridan/crew#233.**
+    `watch-step.py ack --hold` put a PR item into `run.watch.held`, and
+    `watch-step.py release` took it out. The window sessions (§15.163) left no
+    caller of `--hold`: no script and no instruction file passed it, so no new
+    run wrote a held item. Resume entry 1b of `ledger.md` still told a
+    resumed window session to release held items that had no open round, and
+    that rule could not apply to a new run. The `window.hold` of the watcher
+    (§15.176) is another thing and stays gone.
+
+    Decision: remove the held items. `ack` has no `--hold`, `release` is gone,
+    and the first cursor writes no `held` key. Resume entry 1b and its row in
+    the kill table are gone from `ledger.md`. `record-format.md` no longer
+    lists `held` in `run.watch`. An old record that holds items in
+    `run.watch.held` breaks no script: the next `ack` prints each item once on
+    stdout, so that a person sees it, and writes the cursor with no `held`
+    key. `window-watch.py`'s session slot and `crew-step.py`'s `held` step
+    line are other things and did not change.
+    - **Risk.** An item that an old record held back never opens a round. The
+      next `ack` prints it, and a person sends it as a message.
+    - **Unexercised.** Only the seeded test has run the change, and it covers
+      an old record with held items.
+
 178. **The deliverable state is `pr-opened` — 2026-12-01,
     jerridan/crew#234.**
     After finding 176, `crew-step.py hand-over` opens the PR ready unless

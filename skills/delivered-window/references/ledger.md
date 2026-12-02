@@ -119,12 +119,6 @@ says.
    **This comes right after entry 1**, so the report goes out as soon as a
    gated round's work is in. Entries 2, 4 and 6 finish a round whose work is
    still open.
-1b. **`run.watch.held` holds items of a kind with no open round of that
-   kind.** A record from before the window sessions can hold them. The kill
-   came after the open round's reply was sent, and before the held items
-   opened their own round. Open it, as `crew:delivered-window`'s
-   `references/patch-mode.md` says, then run `watch-step.py release
-   <record-dir> <id>...`. Re-enter.
 2. **An unfinished ledger names a package id that `packages[]` does not
    hold.** Create that package from the ledger. Re-enter. **This comes right
    after entry 1** because a kill during package creation must not look like
@@ -212,4 +206,3 @@ somewhere else.
 | **Gate**, the answer recorded, `go_ahead_at` not yet written | 1a, an answered escalation, or 2 to 6 for a package the answer added | the answer is finished and `go_ahead_at` written, then re-entry takes entry 5 |
 | **Gate**, `go_ahead_at` written, before the push | 5, the head is not on the remote | the push happens, then re-entry takes entry 7 |
 | **Patch 2**, every accepted entry complete and the round past its gate or not gated, the reply not sent, or posted on the PR in part | 7, a `null` `replied_at` | the reply file is sent as it stands; on the PR, the marker search skips each item already answered |
-| **Hold**, a round's reply sent, its held items not yet a round | 1b, `run.watch.held` with no open round of that kind | the held items open their round |

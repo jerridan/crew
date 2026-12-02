@@ -94,6 +94,7 @@ class Ctx:
 
 def planning_obj():
     return {"status": "planning", "outcome": None, "reason": None, "at": None, "started_at": None, "attempts": 0,
+            "blocked_at": None, "evidence": None, "decided_by": None,
             "labels": {"blocking": 0, "suggestion": 0, "nit": 0, "unsure": 0, "don't post": 0, "not real": 0},
             "accepted": 0, "recommendations": 0, "tokens": None}
 
@@ -162,12 +163,35 @@ TITLE = "Plan review: which findings does the run act on?"
 
 c = seed()
 rc = go(c, "run", *PLANS, path=EMPTY)
-check("absent: exit 20 and a SKIPPED line", rc == 20 and "SKIPPED: absent" in c.out)
-check("absent: the record says skipped, absent, attempts 0, status unchanged",
-      pr_of(c)["outcome"] == "skipped" and pr_of(c)["reason"] == "absent" and pr_of(c)["attempts"] == 0
-      and pr_of(c)["status"] == "planning")
-check("absent: the skip decision entry names the reason", TITLE in decisions(c) and "skipped: absent" in decisions(c))
-check("absent: nothing was built", rv(c, "plan-review-r1-instructions.md") is None)
+check("absent: exit 22, a BLOCKED line with the cause, and the status line",
+      rc == 22 and "BLOCKED: absent" in c.out and "status: BLOCKED" in c.out)
+check("absent: the record says blocked, with the cause, the time and the evidence, and no outcome",
+      pr_of(c)["status"] == "blocked" and pr_of(c)["reason"] == "absent" and pr_of(c)["blocked_at"]
+      and "codex" in pr_of(c)["evidence"] and pr_of(c)["outcome"] is None and pr_of(c)["decided_by"] is None
+      and pr_of(c)["attempts"] == 0)
+check("absent: the words for the principal name the two ways on, and no start word goes out",
+      "try again" in c.out.lower() and "--principal-word" in c.out and "Do not send the start word" in c.out
+      and "Give the start word" not in c.out)
+check("absent: no decisions entry, and nothing was built", TITLE not in decisions(c)
+      and rv(c, "plan-review-r1-instructions.md") is None)
+rc = go(c, "started")
+check("a blocked record refuses the started command", rc == 2 and pr_of(c)["status"] == "blocked")
+rc = go(c, "skip", "--evidence", "x")
+check("skip fails with no principal word, and the record stays blocked",
+      rc == 2 and pr_of(c)["status"] == "blocked" and pr_of(c)["outcome"] is None and TITLE not in decisions(c))
+rc = go(c, "skip", "--principal-word", "   ")
+check("skip fails with a blank principal word", rc == 2 and pr_of(c)["outcome"] is None)
+rc = go(c, "skip", "--principal-word", "Go on with no plan review.")
+check("skip with the principal's word: skipped, the cause kept, the principal named, the word in the entry",
+      rc == 0 and pr_of(c)["outcome"] == "skipped" and pr_of(c)["reason"] == "absent"
+      and pr_of(c)["decided_by"] == "principal" and pr_of(c)["status"] == "blocked"
+      and "skipped by the principal: absent" in decisions(c) and "Go on with no plan review." in decisions(c)
+      and "start word" in c.out)
+rc = go(c, "run", *PLANS)
+check("run refuses a record that the principal skipped", rc == 2 and launches(c) == 0)
+c = seed()
+rc = go(c, "skip", "--principal-word", "Go on.")
+check("skip fails when the review is not blocked", rc == 2 and pr_of(c)["outcome"] is None)
 
 # `codex login status` hangs on one machine while `codex exec` works (design §15.181):
 # the script never runs it, so the review runs and the record has no skip.
@@ -181,13 +205,17 @@ check("login check that hangs: no check runs, and the review runs",
 # a logged-out account: the review call fails, and the project lead states the reason
 c = seed()
 rc = go(c, "run", *PLANS, mode="loggedout")
-check("logged out: the review call exits 1, and the script asks the project lead to decide",
-      rc == 21 and "QUOTA CHECK" in c.out and "Not logged in" in c.out and "not logged in" in c.out
-      and pr_of(c)["outcome"] is None and pr_of(c)["reason"] is None and not os.path.exists(c.stub + ".login"))
-rc = go(c, "skip", "--reason", "not logged in", "--evidence", "Not logged in. Run `codex login` first.")
-check("logged out: skip --reason \"not logged in\" writes that reason and the entry",
-      rc == 0 and pr_of(c)["outcome"] == "skipped" and pr_of(c)["reason"] == "not logged in"
-      and "skipped: not logged in" in decisions(c))
+check("logged out: the review call exits 1, and the script blocks with the cause and the stderr lines",
+      rc == 22 and "BLOCKED: not logged in" in c.out and "Not logged in. Run `codex login` first." in c.out
+      and pr_of(c)["status"] == "blocked" and pr_of(c)["reason"] == "not logged in"
+      and "Not logged in" in pr_of(c)["evidence"] and pr_of(c)["outcome"] is None
+      and TITLE not in decisions(c) and not os.path.exists(c.stub + ".login"))
+rc = go(c, "run", *PLANS)
+check("try again: run from the blocked state runs the review, and the blocked fields clear",
+      rc == 0 and "status: RAN" in c.out and launches(c) == 2 and pr_of(c)["status"] == "reviewing"
+      and pr_of(c)["attempts"] == 2 and pr_of(c)["reason"] is None and pr_of(c)["blocked_at"] is None
+      and pr_of(c)["evidence"] is None and pr_of(c)["decided_by"] is None
+      and rv(c, "plan-review-r1-result-attempt1.stderr") is not None)
 
 # ---- a review that ran ------------------------------------------------------
 
@@ -252,47 +280,49 @@ check("no Plans reviewed line: a notice, and the whole text is the report under 
 
 c = seed()
 rc = go(c, "run", *PLANS, "--wall-clock", "2", mode="hang")
-check("timeout: the wall clock kills the runner, exit 124, skipped with reason timeout",
-      rc == 20 and pr_of(c)["reason"] == "timeout" and (rv(c, "plan-review-r1-result.exit") or "").strip() == "124"
-      and "wall clock" in (rv(c, "plan-review-r1-result.stderr") or "") and "skipped: timeout" in decisions(c))
+check("timeout: the wall clock kills the runner, exit 124, blocked with cause timeout",
+      rc == 22 and pr_of(c)["reason"] == "timeout" and pr_of(c)["status"] == "blocked"
+      and (rv(c, "plan-review-r1-result.exit") or "").strip() == "124"
+      and "wall clock" in (rv(c, "plan-review-r1-result.stderr") or "") and TITLE not in decisions(c))
 check("timeout: the token count is read after a launch that was killed", pr_of(c)["tokens"] == 99)
 sh = rv(c, "plan-review-r1-run.sh") or ""
 check("the wall clock option is in the script, not 600", "-ge 2 " in sh or "-ge 2]" in sh)
 
 c = seed()
 rc = go(c, "run", *PLANS, mode="noverdict")
-check("no verdict pair: skipped with reason failed", rc == 20 and pr_of(c)["reason"] == "failed"
-      and pr_of(c)["outcome"] == "skipped" and "skipped: failed" in decisions(c))
+check("no verdict pair: blocked with cause failed", rc == 22 and pr_of(c)["reason"] == "failed"
+      and pr_of(c)["status"] == "blocked" and pr_of(c)["outcome"] is None and TITLE not in decisions(c))
 
 c = seed()
 rc = go(c, "run", *PLANS, mode="quota")
-check("quota: a non-zero exit stops with exit 21 and the last 20 stderr lines",
-      rc == 21 and "You have hit your usage limit." in c.out and "line 6\n" in c.out and "line 5\n" not in c.out
-      and "QUOTA CHECK:" in c.out)
-check("quota: no skip record yet, reviewing, exit file present, tokens written",
-      pr_of(c)["outcome"] is None and pr_of(c)["status"] == "reviewing" and pr_of(c)["tokens"] == 99
-      and (rv(c, "plan-review-r1-result.exit") or "").strip() == "1" and TITLE not in decisions(c))
-rc = go(c, "skip", "--reason", "quota", "--evidence", "You have hit your usage limit.")
-check("skip --reason quota writes the skip record and the skip decision entry",
+check("quota: a non-zero exit blocks with the last 20 stderr lines and cause quota",
+      rc == 22 and "BLOCKED: quota" in c.out and "You have hit your usage limit." in c.out
+      and "line 6\n" in c.out and "line 5\n" not in c.out)
+check("quota: blocked, tokens written, exit file present, no entry",
+      pr_of(c)["status"] == "blocked" and pr_of(c)["reason"] == "quota" and pr_of(c)["outcome"] is None
+      and pr_of(c)["tokens"] == 99 and (rv(c, "plan-review-r1-result.exit") or "").strip() == "1"
+      and TITLE not in decisions(c))
+rc = go(c, "skip", "--principal-word", "Skip it, the quota is gone.")
+check("quota: the principal's skip writes the cause, the principal and the entry",
       rc == 0 and pr_of(c)["outcome"] == "skipped" and pr_of(c)["reason"] == "quota"
-      and "Answer: skipped: quota" in decisions(c) and "Citation: You have hit your usage limit." in decisions(c))
+      and pr_of(c)["decided_by"] == "principal" and "Answer: skipped by the principal: quota" in decisions(c)
+      and "Citation: Skip it, the quota is gone." in decisions(c))
 c2 = seed()
-rc = go(c2, "skip", "--reason", "bogus", "--evidence", "x")
-check("skip refuses a reason that is not quota or failed", rc == 2 and pr_of(c2)["outcome"] is None)
+go(c2, "run", *PLANS, mode="failed")
+check("any other non-zero exit blocks with cause failed", pr_of(c2)["status"] == "blocked" and pr_of(c2)["reason"] == "failed")
 c2 = seed()
-go(c2, "run", *PLANS, mode="quota")
-go(c2, "skip", "--reason", "failed", "--evidence", "exit 1")
-check("skip --reason failed", pr_of(c2)["reason"] == "failed")
+rc = go(c2, "skip", "--reason", "bogus", "--principal-word", "x")
+check("skip takes no reason option", rc == 2 and pr_of(c2)["outcome"] is None)
 
 c = seed()
 shutil.rmtree(c.checkout)
 rc = go(c, "run", *PLANS)
-check("a failed cd writes exit 1 and a distinct stderr line, and is a failed skip with no judgment stop",
-      rc == 20 and "SKIPPED:" in c.out and "QUOTA CHECK:" not in c.out
+check("a failed cd writes exit 1 and a distinct stderr line, and blocks with cause failed",
+      rc == 22 and "BLOCKED: failed" in c.out
       and (rv(c, "plan-review-r1-result.exit") or "").strip() == "1"
       and "crew: cd to the checkout failed" in (rv(c, "plan-review-r1-result.stderr") or "")
-      and pr_of(c)["outcome"] == "skipped" and pr_of(c)["reason"] == "failed"
-      and "skipped: failed" in decisions(c) and "cd to the checkout failed" in decisions(c))
+      and pr_of(c)["status"] == "blocked" and pr_of(c)["reason"] == "failed"
+      and "cd to the checkout failed" in pr_of(c)["evidence"])
 
 # ---- decide -----------------------------------------------------------------
 
@@ -347,9 +377,9 @@ check("resume: no exit file and no live script retires the attempt and reruns on
 two = dict(reviewing, attempts=2)
 c = seed(status="reviewing", pr=two)
 rc = go(c, "run", *PLANS)
-check("resume: a second attempt that died is skipped as failed, with no launch",
-      rc == 20 and launches(c) == 0 and pr_of(c)["reason"] == "failed" and pr_of(c)["outcome"] == "skipped"
-      and "skipped: failed" in decisions(c))
+check("resume: a second attempt that died is blocked as failed, with no launch",
+      rc == 22 and launches(c) == 0 and pr_of(c)["reason"] == "failed" and pr_of(c)["status"] == "blocked"
+      and pr_of(c)["outcome"] is None and TITLE not in decisions(c))
 
 c = seed(status="reviewing", pr=dict(reviewing))
 live = os.path.join(c.rec, "reviews", "plan-review-r1-run.sh")
@@ -371,9 +401,9 @@ proc = subprocess.Popen(["sh", live])
 rc = go(c, "run", *PLANS, "--wall-clock=-60")
 proc.kill()
 proc.wait()
-check("resume: a live run script that leaves no exit file is skipped with reason timeout, with no launch",
-      rc == 20 and launches(c) == 0 and pr_of(c)["reason"] == "timeout" and pr_of(c)["outcome"] == "skipped"
-      and "skipped: timeout" in decisions(c) and "no exit file" in decisions(c))
+check("resume: a live run script that leaves no exit file is blocked with cause timeout, with no launch",
+      rc == 22 and launches(c) == 0 and pr_of(c)["reason"] == "timeout" and pr_of(c)["status"] == "blocked"
+      and pr_of(c)["outcome"] is None and "no exit file" in pr_of(c)["evidence"])
 
 # ---- planning, off, started -------------------------------------------------
 
@@ -396,6 +426,10 @@ o = pr_of(c)
 check("started: status started and started_at, the rest kept",
       rc == 0 and o["status"] == "started" and o["started_at"] and o["accepted"] == 2 and o["tokens"] == 5
       and o["outcome"] == "ran")
+c = seed()
+rc = go(c, "off")
+check("off: no wait, no blocked fields, and the decider stays empty",
+      rc == 0 and pr_of(c)["status"] == "started" and pr_of(c)["blocked_at"] is None and pr_of(c)["decided_by"] is None)
 c = seed(status="started")
 rc = go(c, "run", *PLANS)
 check("run refuses a record whose status is started", rc == 2 and launches(c) == 0)

@@ -722,6 +722,7 @@ check("round 2 reads only the owed plans, with the split beside them, and the ro
       rc == 0 and pr_of(c)["round"] == 2 and "NEW PATH" in ins and "PLAN-p3 BODY" in ins and "PLAN-p2" not in ins
       and "SPLIT BODY" in ins and "Round: 2" in ins and rv(c, "plan-review-r2.md") is not None
       and rv(c, "plan-review-r1.md") is not None)
+check("round 2 keeps the Codex tokens of round 1", pr_of(c)["tokens"] == 2 * 1234)
 rc = go(c, "decide", "--finding", "Finding: F1 suggestion (reviewer: suggestion, tag: design) — sent to ic-t1")
 o = pr_of(c)
 check("decide in round 2: nothing owed, the counts of both rounds summed, and the round 2 entry",

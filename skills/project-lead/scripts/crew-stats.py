@@ -258,7 +258,8 @@ HEADER_LINES = 5
 BLOCKING_COUNT = re.compile(r"Blocking count:\s*(\d+)")
 
 # `record-format.md`'s terminal deliverable states.
-TERMINAL_DELIVERABLE = ("draft-pr-opened", "work-complete", "under-review", "abandoned")
+# `draft-pr-opened` is the name that an old record holds for `pr-opened`.
+TERMINAL_DELIVERABLE = ("pr-opened", "draft-pr-opened", "work-complete", "under-review", "abandoned")
 
 
 def delivered(state: dict) -> bool:

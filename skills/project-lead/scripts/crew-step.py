@@ -788,7 +788,7 @@ def cmd_hand_over(argv):
         out.fail("handover", "handover.md is missing in %s: write it, then run hand-over again" % rec)
         return out.finish()
 
-    if dl.get("state") in ("draft-pr-opened", "work-complete"):
+    if dl.get("state") in ("pr-opened", "draft-pr-opened", "work-complete"):
         out.ok("push", "already done")
         out.ok("pr", "already done")
         out.ok("deliver", "already done")
@@ -830,7 +830,7 @@ def cmd_hand_over(argv):
         if local:
             args = ["deliver", did, "work-complete"]
         else:
-            args = ["deliver", did, "draft-pr-opened", "--pr-url", url]
+            args = ["deliver", did, "pr-opened", "--pr-url", url]
         if not record_step(out, rec, args[2], args, step="deliver"):
             return out.finish()
 

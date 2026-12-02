@@ -65,7 +65,8 @@ A session that no launcher started has no wrapper. It gets a figure in one of
 two ways: `crew-usage.py show --fresh` or `refresh` takes a fresh reading, or
 the session starts with `--settings` set to the output of `crew-usage.py
 settings`. When neither gives a figure for the current window, `show` and
-`check` say that no figure exists (below). They never print one.
+`check` say that no current figure exists (below). They withhold a current
+level, and they print the last reading of that window with its age.
 
 The fresh reading covers the sessions that contribute nothing. It starts a
 bare `claude` and reads the account's figures (below). It does not read a

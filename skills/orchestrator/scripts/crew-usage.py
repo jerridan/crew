@@ -721,9 +721,11 @@ def cmd_watch(a):
                 say("usage level=stopped five_hour=%s limit=%s %s" % (pct, limit, sampled_text(d)))
                 return EXIT["stopped"]
         elif reset:
-            # A reset after a window that stayed normal changes nothing for the
-            # orchestrator: print no line, so it costs no model turn.
-            if last_level != "normal":
+            # A reset after a window that stayed normal, into a level that is
+            # normal, changes nothing for the orchestrator: print no line, so
+            # it costs no model turn. A new level that is not normal is
+            # printed, because the reader must see a slow-down start.
+            if last_level != "normal" or lv != "normal":
                 say("usage reset: level=%s five_hour=%s %s" % (lv, pct, sampled_text(d)))
         elif last_level is not None and lv != last_level:
             say("usage level=%s five_hour=%s limit=%s %s" % (lv, pct, limit, sampled_text(d)))

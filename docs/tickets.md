@@ -547,12 +547,12 @@ Status: done
 Depends on: nothing
 Stage: any
 
-A deliverable has four states: `pending`, `in-flight`, `pr-opened` and
+A deliverable has four states: `pending`, `in-flight`, `draft-pr-opened` and
 `abandoned`. None of them fits a deliverable that finished its work and could
 not open a PR, so a project lead in that position has to record something
 untrue. Both probe runs on 2026-09-02 did: the scratch repo had no git remote,
 so `git push` and `gh pr create` could not run, and each run closed with
-`state: "pr-opened"` and `pr_url: null` — a state that names a PR nobody
+`state: "draft-pr-opened"` and `pr_url: null` — a state that names a PR nobody
 opened (design §15.40f).
 
 `abandoned` is not the answer. It means a re-plan dropped the deliverable or a
@@ -2907,8 +2907,8 @@ Scope. `skeptical-review.md` gets "Mark the PR ready": `gh pr ready` when the
 review loop is idle, checked from GitHub so a resume can repeat it. Entry 9
 of its resume list runs the step. `SKILL.md`'s "Take the goal" writes
 `PR: draft` to `charter.md` when the principal asks to keep the PR a draft,
-and the step then never runs. The deliverable state is named
-`pr-opened`.
+and the step then never runs. The deliverable state keeps the name
+`draft-pr-opened`.
 
 Run it. Hand one goal to a project lead on the fixture repo, and one goal
 that asks to keep the PR a draft.

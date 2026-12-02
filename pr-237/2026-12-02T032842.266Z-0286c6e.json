@@ -1,0 +1,1862 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 237,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Rename the deliverable state draft-pr-opened to pr-opened",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/237"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "f0681b047b896364541e7fd43583c079fb325d6a",
+    "head": "0286c6edea62e97332e01aca4972438938c02587",
+    "started_at": "2026-12-02T03:28:42.266Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Rename the deliverable state draft-pr-opened to pr-opened\n\n## Summary\n\nA deliverable whose PR opened now has the state `pr-opened`. The old name, `draft-pr-opened`, was wrong for most runs, because the hand-over opens the PR ready. Old records that hold the old name still work: every script reads it as the same state.\n\nCloses #234\n\n**Ticket:** [#234 Rename the deliverable state draft-pr-opened to pr-opened](https://github.com/jerridan/crew/issues/234)\n**Type:** Refactor\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.99, §15.176 and the new §15.178. `skills/project-lead/references/record-format.md` owns the state values.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: `hand-over` writes `pr-opened` and skips the deliver steps for `pr-opened`, `draft-pr-opened` or `work-complete`.\n- `skills/project-lead/scripts/crew-stats.py`: both names count as a terminal deliverable state.\n- `skills/project-lead/scripts/crew-record.py`: the docstring names `pr-opened`. `deliver` checks no state value, so it still writes `draft-pr-opened` for an older caller.\n- `test-crew-step.py`, `test-crew-record.py`, `test-crew-stats.py`, `test-spend.py`, `test-window-watch.sh`: new records use `pr-opened`. New checks cover an old record with `draft-pr-opened` in `crew-step.py`, `crew-record.py` and `crew-stats.py`.\n- `record-format.md`, `crew-step.md`, `simple-path.md`, `skills/delivered-window/SKILL.md`, `docs/tickets.md`: name `pr-opened`. `record-format.md` says that an old record holds `draft-pr-opened`.\n- `docs/design.md`: finding 178 (finding 177 belongs to another PR).\n- Both manifests: version 0.1.143 to 0.1.145.\n\n### Constraints that applied\n\nManifest versions equal. Prose follows ASD-STE100. `window-watch.py`, `crew-orch.py` and the hooks read no deliverable state, so they need no change.\n\n### How this was verified\n\n`test-crew-step.py` 273 of 273, `test-crew-record.py` 137 of 137, `test-crew-stats.py` 84 of 84, `test-spend.py` 47 of 47, and `test-window-watch.sh` ran to its last check with no failure. A grep for `draft-pr-opened` finds only `docs/design.md`, the old-value line of `record-format.md`, and code and tests that read the old name.\n\n### Known gaps\n\nNone.\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/tickets.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/test-spend.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes a persisted state value name in scripts (crew-step.py, crew-stats.py) with backward-compat logic that must catch every consumer of the old name.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-step.py (cmd_hand_over: idempotence check and deliver args)",
+        "skills/project-lead/scripts/crew-stats.py (TERMINAL_DELIVERABLE)",
+        "Other readers of 'draft-pr-opened' not updated, e.g. window-watch.py, crew-orch.py, hooks, spend.py, crew-record.py validation (design claims none read it)",
+        "skills/project-lead/scripts/test-crew-stats.py (state_name_checks loads module and calls run_end)"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "hand-over writes pr-opened; rerun check accepts old name too"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "terminal states include both names"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "docstring only; deliver checks no value"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "updated expectations and new old-name rerun test"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "new test for both state names"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "updated values and old-caller test"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-spend.py",
+          "note": "fixture rename"
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "fixture rename"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new finding 178"
+        },
+        {
+          "file": "docs/tickets.md",
+          "note": "text rename"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "doc rename of state"
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "doc rename"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "doc rename"
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "doc rename"
+        }
+      ],
+      "summary": "Renames the deliverable state `draft-pr-opened` to `pr-opened`. New records get the new name from `crew-step.py hand-over`. The idempotence check and `crew-stats.py` accept both names, so old records still work. Docs, version numbers and tests are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes a persisted state value name in scripts (crew-step.py, crew-stats.py) with backward-compat logic that must catch every consumer of the old name.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/tickets.md",
+            "start_line": 550,
+            "end_line": 556,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "A done ticket's history now says that the 2026-09-02 probe runs closed with `pr-opened`, a state name that did not exist then.",
+            "evidence": "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "suggested_fix": "Put back `draft-pr-opened` in the done ticket's history text.",
+            "explanation": "A done ticket records past events. Renaming the state there makes the record untrue. Elsewhere the repo keeps the old name for old records, as `design.md` and `record-format.md` do.",
+            "needs_context": false
+          },
+          {
+            "file": "docs/tickets.md",
+            "start_line": 2910,
+            "end_line": 2911,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "This edit rewrites the scope of an older ticket, which said the state kept the name `draft-pr-opened`, so the ticket no longer matches what it delivered.",
+            "evidence": "and the step then never runs. The deliverable state is named\n`pr-opened`.",
+            "suggested_fix": "Keep the original sentence, and record the rename in a new ticket or in design §15.178.",
+            "explanation": "The ticket records a scope decision from before §15.178. The rename belongs to its own ticket (#234), not to the older ticket's text.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7814,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 16451,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0016581,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 748,
+              "cacheReadInputTokens": 10290,
+              "cacheCreationInputTokens": 15961,
+              "webSearchRequests": 0,
+              "costUSD": 0.144714,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 136,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1463721
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 15757,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 16447,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0016562,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 1428,
+              "cacheReadInputTokens": 123299,
+              "cacheCreationInputTokens": 20865,
+              "webSearchRequests": 0,
+              "costUSD": 0.22017979999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 270,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.22183599999999998
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/tickets.md",
+            "start_line": 550,
+            "end_line": 556,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The ticket's historical account of the 2026-09-02 probe runs was rewritten to say they closed with `pr-opened`, a state name that did not exist then.",
+            "evidence": "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "suggested_fix": "Restore `draft-pr-opened` in this done ticket's history text, and in its list of the four states.",
+            "explanation": "The ticket records past runs, and those records held `draft-pr-opened`, so the rename makes the history false.",
+            "needs_context": false
+          },
+          {
+            "file": "docs/tickets.md",
+            "start_line": 2910,
+            "end_line": 2911,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "A past ticket's scope originally said the state keeps the name `draft-pr-opened`. The rewrite changes what that ticket decided.",
+            "evidence": "and the step then never runs. The deliverable state is named\n`pr-opened`.",
+            "suggested_fix": "Keep the original sentence, or add a note that §15.178 later renamed the state.",
+            "explanation": "The rename is the decision of §15.178, not of this earlier ticket, so the edit misattributes it.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8023,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 16441,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0016571000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 712,
+              "cacheReadInputTokens": 36351,
+              "cacheCreationInputTokens": 16964,
+              "webSearchRequests": 0,
+              "costUSD": 0.1572382,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 98,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1588953
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/tickets.md",
+            "start_line": 550,
+            "end_line": 555,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The diff rewrites a historical ticket's account of the 2026-09-02 probe runs so that it names a state those runs never wrote.",
+            "evidence": "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "suggested_fix": "Leave the historical ticket text as it was, or add a note that the state has a new name.",
+            "explanation": "The probe runs wrote `draft-pr-opened`. The ticket is a frozen backlog entry, so the rename makes it state something untrue about those runs.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 6091,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 36901,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0037016,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 588,
+              "cacheReadInputTokens": 57599,
+              "cacheCreationInputTokens": 37349,
+              "webSearchRequests": 0,
+              "costUSD": 0.16104390000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 188,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16474550000000002
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1612,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 16443,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0016558,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 67,
+              "cacheReadInputTokens": 10484,
+              "cacheCreationInputTokens": 15953,
+              "webSearchRequests": 0,
+              "costUSD": 0.13106879999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1327246
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/test-crew-record.py",
+            "start_line": 184,
+            "end_line": 188,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The test pins that `deliver` accepts an arbitrary state string, which is incidental pass-through behaviour and not a contract.",
+            "evidence": "check(\"deliver still accepts draft-pr-opened from an older caller\",",
+            "suggested_fix": "Drop this check, or keep it and say that it documents the pass-through on purpose.",
+            "explanation": "The command checks no state value, so this asserts only the absence of validation. It would break if validation were added later, even though that would be a valid change.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 5426,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 16451,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0016581,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 628,
+              "cacheReadInputTokens": 38483,
+              "cacheCreationInputTokens": 17084,
+              "webSearchRequests": 0,
+              "costUSD": 0.0784723,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 227,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.08013039999999999
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/tickets.md",
+          "start_line": 550,
+          "end_line": 555,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The diff rewrites a historical ticket's account of the 2026-09-02 probe runs so that it names a state those runs never wrote.",
+          "evidence": "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+          "suggested_fix": "Leave the historical ticket text as it was, or add a note that the state has a new name.",
+          "explanation": "The probe runs wrote `draft-pr-opened`. The ticket is a frozen backlog entry, so the rename makes it state something untrue about those runs.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody"
+          ],
+          "rationale": "The probe runs on 2026-09-02 predate the rename and wrote `draft-pr-opened`. The diff rewrites that historical account to say `pr-opened`, which is untrue of those runs.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "untrue. Both probe runs on 2026-09-02 did: the scratch repo had no git remote,",
+            "and then recorded `state: \"draft-pr-opened\"` with `pr_url: null` — a"
+          ],
+          "rationale": "The diff changes done ticket T16 to say the 2026-09-02 probe runs closed with `state: \"pr-opened\"`. Design.md, which the diff leaves alone, says those runs recorded `draft-pr-opened`, so the ticket now gives a state the runs never wrote. The fix is cheap and only touches a closed ticket, so this is a nit.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "untrue. Both probe runs on 2026-09-02 did: the scratch repo had no git remote,",
+            "and then recorded `state: \"draft-pr-opened\"` with `pr_url: null` — a"
+          ],
+          "rationale": "The diff changes done ticket T16 to say the 2026-09-02 probe runs closed with `state: \"pr-opened\"`. Design.md, which the diff leaves alone, says those runs recorded `draft-pr-opened`, so the ticket now gives a state the runs never wrote. The fix is cheap and only touches a closed ticket, so this is a nit.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/tickets.md",
+          "start_line": 550,
+          "end_line": 556,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "A done ticket's history now says that the 2026-09-02 probe runs closed with `pr-opened`, a state name that did not exist then.",
+          "evidence": "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+          "suggested_fix": "Put back `draft-pr-opened` in the done ticket's history text.",
+          "explanation": "A done ticket records past events. Renaming the state there makes the record untrue. Elsewhere the repo keeps the old name for old records, as `design.md` and `record-format.md` do.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody"
+          ],
+          "rationale": "The diff rewrites a done ticket's account of the 2026-09-02 runs, which recorded `draft-pr-opened`, to say `pr-opened`. That state name did not exist then. The error is a small historical inaccuracy in a docs file.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "untrue. Both probe runs on 2026-09-02 did: the scratch repo had no git remote,"
+          ],
+          "rationale": "The finding holds. The diff rewrites the history of done ticket T16 so that the 2026-09-02 probe runs appear to close with `state: \"pr-opened\"`. That state name did not exist until this rename, and `record-format.md` keeps `draft-pr-opened` for old records. The record is now untrue, but this is a docs-only problem and the fix is cheap.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "untrue. Both probe runs on 2026-09-02 did: the scratch repo had no git remote,"
+          ],
+          "rationale": "The finding holds. The diff rewrites the history of done ticket T16 so that the 2026-09-02 probe runs appear to close with `state: \"pr-opened\"`. That state name did not exist until this rename, and `record-format.md` keeps `draft-pr-opened` for old records. The record is now untrue, but this is a docs-only problem and the fix is cheap.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/tickets.md",
+          "start_line": 2910,
+          "end_line": 2911,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "This edit rewrites the scope of an older ticket, which said the state kept the name `draft-pr-opened`, so the ticket no longer matches what it delivered.",
+          "evidence": "and the step then never runs. The deliverable state is named\n`pr-opened`.",
+          "suggested_fix": "Keep the original sentence, and record the rename in a new ticket or in design §15.178.",
+          "explanation": "The ticket records a scope decision from before §15.178. The rename belongs to its own ticket (#234), not to the older ticket's text.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and the step then never runs. The deliverable state is named\n`pr-opened`."
+          ],
+          "rationale": "The edit does rewrite the older T69 ticket text, but this is a deliberate repo-wide rename that keeps docs consistent. It is not a harmful change. Leaving the old name would leave a stale statement.",
+          "score": 30,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and the step then never runs. The deliverable state is named\n`pr-opened`."
+          ],
+          "rationale": "The edit does rewrite the older T69 ticket text, but this is a deliberate repo-wide rename that keeps docs consistent. It is not a harmful change. Leaving the old name would leave a stale statement.",
+          "score": 30,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/tickets.md",
+          "start_line": 550,
+          "end_line": 556,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The ticket's historical account of the 2026-09-02 probe runs was rewritten to say they closed with `pr-opened`, a state name that did not exist then.",
+          "evidence": "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+          "suggested_fix": "Restore `draft-pr-opened` in this done ticket's history text, and in its list of the four states.",
+          "explanation": "The ticket records past runs, and those records held `draft-pr-opened`, so the rename makes the history false.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody"
+          ],
+          "rationale": "The diff changes a historical account of the 2026-09-02 runs from `draft-pr-opened` to `pr-opened`. The runs recorded the old name, so the history is now inaccurate.",
+          "score": 90,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody"
+          ],
+          "rationale": "The diff changes a historical account of the 2026-09-02 runs from `draft-pr-opened` to `pr-opened`. The runs recorded the old name, so the history is now inaccurate.",
+          "score": 90,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/tickets.md",
+          "start_line": 2910,
+          "end_line": 2911,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "A past ticket's scope originally said the state keeps the name `draft-pr-opened`. The rewrite changes what that ticket decided.",
+          "evidence": "and the step then never runs. The deliverable state is named\n`pr-opened`.",
+          "suggested_fix": "Keep the original sentence, or add a note that §15.178 later renamed the state.",
+          "explanation": "The rename is the decision of §15.178, not of this earlier ticket, so the edit misattributes it.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and the step then never runs. The deliverable state is named\n`pr-opened`."
+          ],
+          "rationale": "The diff rewrites T69's historical sentence \"keeps the name `draft-pr-opened`\" to \"is named `pr-opened`\", so the earlier ticket now appears to have decided the new name. This is a minor historical-doc inaccuracy, and the PR's description says it renames the state throughout the docs.",
+          "score": 75,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and the step then never runs. The deliverable state is named",
+            "`pr-opened`.",
+            "Status: closed, not run"
+          ],
+          "rationale": "The diff changes closed ticket T69's recorded decision from \"keeps the name `draft-pr-opened`\" (written in a9d729f) to \"is named `pr-opened`\". The rename is §15.178's decision, so the ticket now misstates what T69 decided. Restoring the sentence or adding a note fixes it cheaply, and no runtime behavior is affected.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and the step then never runs. The deliverable state is named",
+            "`pr-opened`.",
+            "Status: closed, not run"
+          ],
+          "rationale": "The diff changes closed ticket T69's recorded decision from \"keeps the name `draft-pr-opened`\" (written in a9d729f) to \"is named `pr-opened`\". The rename is §15.178's decision, so the ticket now misstates what T69 decided. Restoring the sentence or adding a note fixes it cheaply, and no runtime behavior is affected.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "start_line": 184,
+          "end_line": 188,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The test pins that `deliver` accepts an arbitrary state string, which is incidental pass-through behaviour and not a contract.",
+          "evidence": "check(\"deliver still accepts draft-pr-opened from an older caller\",",
+          "suggested_fix": "Drop this check, or keep it and say that it documents the pass-through on purpose.",
+          "explanation": "The command checks no state value, so this asserts only the absence of validation. It would break if validation were added later, even though that would be a valid change.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# An older caller still passes the old value, and `deliver` writes it as given.",
+            "check(\"deliver still accepts draft-pr-opened from an older caller\","
+          ],
+          "rationale": "The check does pin pass-through behaviour. But a comment above it says so on purpose, and the description names the same behaviour. The finding's own suggested fix is already in place.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# An older caller still passes the old value, and `deliver` writes it as given.",
+            "check(\"deliver still accepts draft-pr-opened from an older caller\",",
+            "value, so an older caller that passes `draft-pr-opened` still writes it."
+          ],
+          "rationale": "The check is not incidental. The crew-record.py docstring states that an older caller that passes `draft-pr-opened` still writes it, so the PR makes this backward-compatibility behaviour an explicit contract. The test's comment already says the pass-through is deliberate, which is the second fix the finding suggests.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# An older caller still passes the old value, and `deliver` writes it as given.",
+            "check(\"deliver still accepts draft-pr-opened from an older caller\",",
+            "value, so an older caller that passes `draft-pr-opened` still writes it."
+          ],
+          "rationale": "The check is not incidental. The crew-record.py docstring states that an older caller that passes `draft-pr-opened` still writes it, so the PR makes this backward-compatibility behaviour an explicit contract. The test's comment already says the pass-through is deliberate, which is the second fix the finding suggests.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [
+      {
+        "group": [
+          0,
+          1,
+          2
+        ],
+        "result": {
+          "merged": [
+            {
+              "member_index": 1,
+              "claim": "A done ticket's history was rewritten to say the 2026-09-02 probe runs closed with `pr-opened`, a state name that did not exist when those runs happened.",
+              "explanation": "The probe runs wrote `draft-pr-opened`, and a done ticket is a frozen record, so the rename makes it untrue (design.md and record-format.md keep the old name for old records).",
+              "suggested_fix": "Restore `draft-pr-opened` in the done ticket's history text (including its list of the four states), or add a note that the state has a new name.",
+              "severity": "nit"
+            }
+          ]
+        }
+      }
+    ],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "docs/tickets.md",
+        "start_line": 550,
+        "end_line": 556,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "A done ticket's history was rewritten to say the 2026-09-02 probe runs closed with `pr-opened`, a state name that did not exist when those runs happened.",
+        "evidence": "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+        "explanation": "The probe runs wrote `draft-pr-opened`, and a done ticket is a frozen record, so the rename makes it untrue (design.md and record-format.md keep the old name for old records).",
+        "needs_context": false,
+        "fingerprint": "608109539ec64814",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody",
+            "untrue. Both probe runs on 2026-09-02 did: the scratch repo had no git remote,"
+          ],
+          "rationale": "The finding holds. The diff rewrites the history of done ticket T16 so that the 2026-09-02 probe runs appear to close with `state: \"pr-opened\"`. That state name did not exist until this rename, and `record-format.md` keeps `draft-pr-opened` for old records. The record is now untrue, but this is a docs-only problem and the fix is cheap.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "A deliverable has four states: `pending`, `in-flight`, `pr-opened` and `abandoned`. None of them fits a deliverable that finished its work and could not open a PR, so a project lead in that position has to record something untrue. Both probe runs on 2026-09-02 did: the scratch repo had no git remote, so `git push` and `gh pr create` could not run, and each run closed with `state: \"pr-opened\"` and `pr_url: null` — a state that names a PR nobody opened (design §15.40f).",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          },
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          },
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Restore `draft-pr-opened` in the done ticket's history text (including its list of the four states), or add a note that the state has a new name."
+      },
+      {
+        "file": "docs/tickets.md",
+        "start_line": 2910,
+        "end_line": 2911,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "A past ticket's scope originally said the state keeps the name `draft-pr-opened`. The rewrite changes what that ticket decided.",
+        "evidence": "and the step then never runs. The deliverable state is named\n`pr-opened`.",
+        "suggested_fix": "Keep the original sentence, or add a note that §15.178 later renamed the state.",
+        "explanation": "The rename is the decision of §15.178, not of this earlier ticket, so the edit misattributes it.",
+        "needs_context": false,
+        "fingerprint": "79edd0587cb1500a",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and the step then never runs. The deliverable state is named",
+            "`pr-opened`.",
+            "Status: closed, not run"
+          ],
+          "rationale": "The diff changes closed ticket T69's recorded decision from \"keeps the name `draft-pr-opened`\" (written in a9d729f) to \"is named `pr-opened`\". The rename is §15.178's decision, so the ticket now misstates what T69 decided. Restoring the sentence or adding a note fixes it cheaply, and no runtime behavior is affected.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "and the step then never runs. The deliverable state is named `pr-opened`.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6144295502,
+      "review_url": "https://github.com/jerridan/crew/pull/237#pullrequestreview-6144295502",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "608109539ec64814",
+          "comment_id": 4764336197
+        },
+        {
+          "fingerprint": "79edd0587cb1500a",
+          "comment_id": 4764336199
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 143193621083
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6559,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15051,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015166000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1068,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 14565,
+            "webSearchRequests": 0,
+            "costUSD": 0.0690702,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0705868
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1612,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16443,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016558,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 67,
+            "cacheReadInputTokens": 10484,
+            "cacheCreationInputTokens": 15953,
+            "webSearchRequests": 0,
+            "costUSD": 0.13106879999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1327246
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6091,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 36901,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0037016,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 588,
+            "cacheReadInputTokens": 57599,
+            "cacheCreationInputTokens": 37349,
+            "webSearchRequests": 0,
+            "costUSD": 0.16104390000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 188,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16474550000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7814,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16451,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016581,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 748,
+            "cacheReadInputTokens": 10290,
+            "cacheCreationInputTokens": 15961,
+            "webSearchRequests": 0,
+            "costUSD": 0.144714,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 136,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1463721
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8023,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16441,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016571000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 712,
+            "cacheReadInputTokens": 36351,
+            "cacheCreationInputTokens": 16964,
+            "webSearchRequests": 0,
+            "costUSD": 0.1572382,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 98,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1588953
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5426,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16451,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016581,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 628,
+            "cacheReadInputTokens": 38483,
+            "cacheCreationInputTokens": 17084,
+            "webSearchRequests": 0,
+            "costUSD": 0.0784723,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 227,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08013039999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5860,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10969,
+            "outputTokens": 571,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013824,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 545,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 624,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10479,
+            "webSearchRequests": 0,
+            "costUSD": 0.0485967,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0499791
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3789,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10980,
+            "outputTokens": 424,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00131,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 398,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 468,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10490,
+            "webSearchRequests": 0,
+            "costUSD": 0.047080699999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.048390699999999995
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4425,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10708,
+            "outputTokens": 328,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012348,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 302,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 532,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10218,
+            "webSearchRequests": 0,
+            "costUSD": 0.0466327,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0478675
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4779,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10999,
+            "outputTokens": 355,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012774,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 331,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 588,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10509,
+            "webSearchRequests": 0,
+            "costUSD": 0.048356699999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.049634099999999994
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 15757,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16447,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016562,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1428,
+            "cacheReadInputTokens": 123299,
+            "cacheCreationInputTokens": 20865,
+            "webSearchRequests": 0,
+            "costUSD": 0.22017979999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 270,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22183599999999998
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3919,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9604,
+            "outputTokens": 360,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011404,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 333,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 473,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 9114,
+            "webSearchRequests": 0,
+            "costUSD": 0.0416267,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0427671
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4975,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10698,
+            "outputTokens": 308,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012238,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 283,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 579,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10208,
+            "webSearchRequests": 0,
+            "costUSD": 0.0470627,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 256,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.048286499999999996
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6778,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11001,
+            "outputTokens": 348,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012741000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 322,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 677,
+            "cacheReadInputTokens": 19241,
+            "cacheCreationInputTokens": 10869,
+            "webSearchRequests": 0,
+            "costUSD": 0.10435620000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 176,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.10563030000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7667,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10971,
+            "outputTokens": 372,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012831,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 346,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 827,
+            "cacheReadInputTokens": 19211,
+            "cacheCreationInputTokens": 11114,
+            "webSearchRequests": 0,
+            "costUSD": 0.1093102,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 271,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1105933
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7102,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9608,
+            "outputTokens": 431,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011763000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 405,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 760,
+            "cacheReadInputTokens": 17848,
+            "cacheCreationInputTokens": 11822,
+            "webSearchRequests": 0,
+            "costUSD": 0.1133616,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 270,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1145379
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6565,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10688,
+            "outputTokens": 386,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012618,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 358,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 698,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10194,
+            "webSearchRequests": 0,
+            "costUSD": 0.0963934,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 302,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0976552
+      },
+      {
+        "role": "merge",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1859,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2066,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00021810000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 246,
+            "cacheReadInputTokens": 1062,
+            "cacheCreationInputTokens": 1580,
+            "webSearchRequests": 0,
+            "costUSD": 0.008890200000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.009108300000000001
+      }
+    ],
+    "total_cost_usd": 1.6997407000000002,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 58,
+      "gather": 581,
+      "triage": 7600,
+      "find_verify": 27298,
+      "merge": 2655
+    },
+    "errors": []
+  }
+}

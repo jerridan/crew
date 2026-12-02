@@ -10660,8 +10660,6 @@ Deliberately different:
       README name `opus` for the project lead, and §8 states Opus 5.5. A
       project lead that an orchestrator starts already ran on `opus` by
       default. §15.50 stays as history.
-    - **To do.** Copy the figures of the A/B from the record on the second
-      machine into this finding.
 
 171. **Cost by role, a session priced once, and the path, the Codex cost and
     the results in the record — 2026-12-01, jerridan/crew#216.**

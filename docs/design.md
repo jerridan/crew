@@ -10994,3 +10994,26 @@ Deliberately different:
     seconds after its CI run ends can miss the set when another deploy run
     already succeeded. The seeded test covers each rule with a stub `gh`
     that serves pages and filters by event. No crew run has used it.
+
+181. **The plan review runs no login check — 2026-12-02, `plan-review.py`,
+    jerridan/crew#239.** `plan-review.py run` ran `codex login status` under
+    `timeout 15` and recorded a skip with the reason `not logged in` for any
+    non-zero exit. On one machine (macOS, `codex-cli 0.172.0` from Homebrew)
+    that command ran for more than 120 seconds with no output, two times,
+    while `codex exec` worked. The `timeout` tool made it exit 124, so every
+    run there skipped the plan review with a false reason. The cause is not
+    found. A probe of the same machine later gave `Logged in using ChatGPT` in
+    0.1 seconds, with stdin closed and open, so the hang did not come back.
+    The credential is in `~/.codex/auth.json`, and `config.toml` has no
+    credential store setting, so a keychain prompt is not likely the cause for
+    this login. No macOS alert was seen or answered. A lock on the credential
+    files, or a stuck app server, are other candidates that no probe tested.
+    Now `run` checks only `command -v codex`. A logged-out account shows in the
+    review call: it exits non-zero and writes a line to stderr, so the run
+    returns `QUOTA CHECK:` with those lines, and the project lead runs
+    `skip --reason "not logged in"`. A timeout of the review call stays
+    `timeout`. The help of `codex exec` states no exit code for a logged-out
+    account, and no probe logged out, so the stderr line and the exit are
+    unverified against the real CLI: the test uses a stub. `crew-stats.py`
+    counts any reason string, so old records that hold `not logged in` stay
+    readable. `review-run.py` runs no login check. No crew run has used it.

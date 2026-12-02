@@ -72,6 +72,16 @@ for n in ("plan-review-r1-instructions.md", "plan-review-r1-run.sh", "plan-revie
 seed("ran-run", {"plan_review": {"status": "started", "outcome": "ran", "reason": None, "attempts": 1,
                                  "labels": LABELS, "accepted": 3, "recommendations": 2, "tokens": 1000}},
      SEED_FILES)
+# A record with tags (#212): two tagged findings of approach, one of design and
+# one with the tag none, which is an untagged finding of a tagged review.
+TAGGED_LABELS = {"blocking": 1, "suggestion": 2, "nit": 0, "unsure": 0, "don't post": 1, "not real": 0}
+seed("tagged-run", {"plan_review": {"status": "started", "outcome": "ran", "reason": None, "attempts": 1,
+                                    "labels": TAGGED_LABELS, "accepted": 1, "recommendations": 0, "tokens": None,
+                                    "findings_by_tag": {"approach": 2, "design": 1, "none": 1},
+                                    "accepted_by_tag": {"approach": 1}}})
+# A critic report of an older record: its review kind still parses.
+seed("old-critic-run", {}, {"spec-critic-r1.md": "### F1. A\nSeverity: nit\n\nFindings: 0 blocking, 0 suggestion, 1 nit, "
+                                               "0 unsure\nVerdict: ready to split\nBlocking count: 0\n"})
 seed("timeout-run", {"plan_review": {"status": "started", "outcome": "skipped", "reason": "timeout",
                                      "attempts": 1, "labels": {k: 0 for k in LABELS}, "accepted": 0,
                                      "recommendations": 0, "tokens": 500}})
@@ -485,14 +495,26 @@ def main():
         pr = data.get("plan_reviews", {})
         recs = {x["run"]: x for x in data["records"]}
         check("plan_reviews has exactly the contract keys",
-              sorted(pr) == ["accepted", "blocked", "labels", "outcomes", "principal_skips_by_reason", "recommendations", "skips_by_reason", "tokens"])
-        check("outcomes are ran 1, skipped 1, off 0", pr.get("outcomes") == {"ran": 1, "skipped": 1, "off": 0})
+              sorted(pr) == ["accepted", "accepted_by_tag", "blocked", "findings_by_tag", "labels", "outcomes",
+                             "principal_skips_by_reason", "recommendations", "skips_by_reason", "tokens", "untagged"])
+        check("outcomes are ran 2, skipped 1, off 0", pr.get("outcomes") == {"ran": 2, "skipped": 1, "off": 0})
+        check("findings by tag sum the tagged records, the tag none included",
+              pr.get("findings_by_tag") == {"approach": 2, "design": 1, "none": 1}
+              and pr.get("accepted_by_tag") == {"approach": 1})
+        check("a review from before the tags counts apart, with its findings and its accepted ones",
+              pr.get("untagged") == {"reviews": 1, "findings": sum(LABELS.values()), "accepted": 3})
+        check("the tag rows and the untagged row add up to every labelled finding",
+              sum(pr.get("findings_by_tag", {}).values()) + pr.get("untagged", {}).get("findings", 0)
+              == sum(pr.get("labels", {}).values()))
+        check("the critic report of an older record still parses as its review kind",
+              recs["old-critic-run"]["reviews"]["spec critic"] == 1)
         check("skips by reason is timeout 1", pr.get("skips_by_reason") == {"timeout": 1})
         check("a blocked review counts in blocked, in no outcome", pr.get("blocked") == 1)
         check("a skip by the principal counts apart, by reason, and not in the skipped outcome",
               pr.get("principal_skips_by_reason") == {"not logged in": 1})
-        check("labels sum the seeded counts", pr.get("labels") == LABELS)
-        check("accepted is 3", pr.get("accepted") == 3)
+        check("labels sum the seeded counts",
+              pr.get("labels") == {k: LABELS[k] + TAGGED_LABELS[k] for k in LABELS})
+        check("accepted is 4", pr.get("accepted") == 4)
         check("recommendations is 2", pr.get("recommendations") == 2)
         check("tokens sum is 2000", pr.get("tokens") == 2000)
         check("the older skip record counts nowhere in plan_reviews", recs["old-skip-run"].get("plan_review") is None)
@@ -547,6 +569,9 @@ def main():
               "Goal checks" in out and "blocking findings in those reports" in out)
         check("the text report exits 0", t.returncode == 0)
         check("the text report has a Plan reviews section", "Plan reviews" in out)
+        tag_part = out.split("Plan review findings by tag")[-1].split("\n\n\n")[0] if "Plan review findings by tag" in out else ""
+        check("the text report has a table of findings by tag, with the untagged reviews on their own row",
+              "approach" in tag_part and "none" in tag_part and "reviews from before the tags: 1" in tag_part)
         check("the text report names the blocked review and the skip by the principal",
               "blocked, waiting for the principal" in out and "skipped by the principal, not logged in" in out)
         check("the text report lists spec-critic and plan-review under steps skipped",

@@ -162,7 +162,7 @@ const world = (
   on('ui.close', (_, e) => {
     w.closes.push(e)
     w.open.value = false
-    return {}
+    return { value: undefined }
   })
   on('tool.register', (_, e) => {
     w.tools.push(e as never)

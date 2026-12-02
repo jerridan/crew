@@ -3,7 +3,7 @@
 
 usage:
   plan-review.py <record-dir> run --plan <id>:<territory>:<k>/<m> [--plan ...]
-  plan-review.py <record-dir> skip --reason quota|failed|"not logged in" --evidence "<text>"
+  plan-review.py <record-dir> skip --principal-word "<the principal's words>"
   plan-review.py <record-dir> decide --finding "<line>" [--finding ...] [--refactor "<line>" ...]
   plan-review.py <record-dir> planning
   plan-review.py <record-dir> off
@@ -12,29 +12,32 @@ usage:
 `skills/project-lead/references/plan-review.md` owns how the project lead uses
 this script and what it does on each output prefix and exit status.
 
-`run` does the skip check, builds the instructions file from files, writes
-`status: reviewing` just before the launch, runs the Codex runner under a wall
-clock, reads the exit, the verdict pair and the token count, transcribes the
-report, and writes the skip record of a skip it decides itself. `--plan` is
-given once for each package, in the order the reviewer reads the plans. A plan
-whose file is absent goes in the `Missing plans:` line. It reads the checkout
-from `run.checkout`. With `status: reviewing` in the record it follows the
-resume of "Resume in the planning step", case 3.
+`run` builds the instructions file from files, writes `status: reviewing` just
+before the launch, runs the Codex runner under a wall clock, reads the exit,
+the verdict pair and the token count, and transcribes the report. A review
+that cannot run is never a skip. `run` writes `status: blocked` with the cause
+(`absent`, `not logged in`, `quota`, `timeout` or `failed`), the evidence and
+the time, and prints the words for the principal. A run of `run` from a
+blocked record is the "try again". `--plan` is given once for each package,
+in the order the reviewer reads the plans. A plan whose file is absent goes in
+the `Missing plans:` line. It reads the checkout from `run.checkout`. With
+`status: reviewing` in the record it follows the resume of "Resume in the
+planning step", case 3.
 
 `decide` writes `outcome: ran`, the label counts, `accepted` and
 `recommendations`, and then the `decisions.md` entry. Each `--finding` line has
 the form `Finding: F<k> <label> (reviewer: <label>) — sent to <ic> | declined:
-<reason>`. Each `--refactor` line starts `Refactor:`. `skip` writes the skip
-record and the skip entry for a `quota`, `failed` or `not logged in` skip that the project lead
-judged. `planning`, `off` and `started` write points 1 and 5 of "The record",
-and `Plan review: off`, each as the whole object.
+<reason>`. Each `--refactor` line starts `Refactor:`. `skip` needs the
+principal's own words in `--principal-word`, and a blocked record. It writes
+`outcome: skipped`, `decided_by: principal` and the entry. No other command
+writes a skip. `planning`, `off` and `started` write points 1 and 5 of "The
+record", and `Plan review: off`, each as the whole object. `started` fails on
+a blocked record.
 
 Exit status, and the line that starts the output:
   0   `PLAN REVIEW RAN:`  the report is `reviews/plan-review-r1.md`. The
                           `skip` command also exits 0
-  20  `SKIPPED:`          `run` wrote the skip record and the entry
-  21  `QUOTA CHECK:`      the runner exited non-zero: read the stderr lines,
-                          then run `skip --reason quota|failed|"not logged in"`
+  22  `BLOCKED:`          `run` wrote the blocked state: tell the principal and wait
   2   usage error or a record that is in the wrong state
   14  `RECORD ERROR:`     a `crew-record.py` call failed
 
@@ -100,6 +103,7 @@ def read_text(path):
 
 def initial():
     return {"status": "planning", "outcome": None, "reason": None, "at": None, "started_at": None, "attempts": 0,
+            "blocked_at": None, "evidence": None, "decided_by": None,
             "labels": {k: 0 for k in LABELS}, "accepted": 0, "recommendations": 0, "tokens": None}
 
 
@@ -146,14 +150,26 @@ def need_status(rv, allowed):
     return o
 
 
-def skip(rv, reason, evidence, o=None, code=20):
+def block(rv, cause, evidence, o=None, tail=()):
     o = o or rv.obj()
-    o.update(outcome="skipped", reason=reason)
+    o.update(status="blocked", outcome=None, reason=cause, blocked_at=now(), evidence=one_line(evidence),
+             decided_by=None)
     rv.write(o)
-    rv.decision("skipped: %s" % reason, evidence)
-    raise Stop(code, ["SKIPPED: %s. Evidence: %s. The record and the decisions.md entry are written. Add the hand-over "
-                    "line, then give the start word with no findings." % (reason, one_line(evidence, 300)),
-                    "status: SKIPPED"])
+    raise Stop(22, ["BLOCKED: %s. The plan review could not run. The record says `blocked`. Tell the principal now: "
+                    "the plan review could not run, the cause, and the evidence below. Under an orchestrator, write the "
+                    "same words as a question for the principal. Do not send the start word. The ICs stay stopped. "
+                    "Wait for the principal. On \"try again\", run `run` again with the same arguments. On an explicit "
+                    "word to go on with no plan review, run `skip --principal-word \"<the principal's words>\"`. "
+                    "Evidence: %s" % (cause, one_line(evidence, 300))] + list(tail) + ["status: BLOCKED"])
+
+
+def cause_of(tail):
+    text = " ".join(tail).lower()
+    if re.search(r"usage limit|rate limit", text):
+        return "quota"
+    if "not logged in" in text:
+        return "not logged in"
+    return "failed"
 
 
 def skip_checks(rv, o):
@@ -161,7 +177,7 @@ def skip_checks(rv, o):
     # `codex exec` works (design §15.181), so the review call reports a
     # logged-out account itself, through its exit status and its stderr.
     if not shutil.which("codex"):
-        skip(rv, "absent", "command -v codex printed nothing", o)
+        block(rv, "absent", "command -v codex printed nothing", o)
 
 
 def standing_text(rv):
@@ -273,12 +289,18 @@ def pair_at_end(text):
 def cmd_run(rv):
     if not rv.args.plan:
         raise Stop(2, ["run needs --plan <id>:<territory>:<k>/<m> for each package"])
-    o = need_status(rv, ("planning", "reviewing"))
+    o = need_status(rv, ("planning", "reviewing", "blocked"))
     checkout = rv.state().get("run", {}).get("checkout")
     if not checkout:
         raise Stop(2, ["run.checkout is absent in the record"])
     launched = False
-    if o["status"] == "planning":
+    if o["status"] in ("planning", "blocked"):
+        if o["status"] == "blocked":
+            if o.get("outcome") is not None:
+                raise Stop(2, ["The principal decided to skip this review. Give the start word with no findings."])
+            retire(rv)
+            say("retry: the blocked attempt is retired and the review runs again.")
+            o.update(reason=None, blocked_at=None, evidence=None, decided_by=None)
         skip_checks(rv, o)
         launch(rv, o, checkout)
         launched = True
@@ -289,32 +311,29 @@ def cmd_run(rv):
                 wait_for_exit(rv)
             if not rv.f("-result.exit").exists() and not live(rv):
                 if int(o.get("attempts") or 0) >= 2:
-                    skip(rv, "failed", "a second attempt of the run script died with the session", o)
+                    block(rv, "failed", "a second attempt of the run script died with the session", o)
                 retire(rv)
                 say("retry: the run script died with the session. The attempt is retired and the review runs once more.")
                 skip_checks(rv, o)
                 launch(rv, o, checkout)
                 launched = True
             elif not rv.f("-result.exit").exists():
-                skip(rv, "timeout", "the live run script left no exit file", o)
+                block(rv, "timeout", "the live run script left no exit file", o)
     code_text = read_text(rv.f("-result.exit")) or ""
     code = int(code_text.strip()) if code_text.strip().lstrip("-").isdigit() else None
     o = rv.obj()
     o["tokens"] = token_count(rv)
     if code == 124:
-        skip(rv, "timeout", "result.exit holds 124: not done at the wall clock", o)
+        block(rv, "timeout", "result.exit holds 124: not done at the wall clock", o)
     if code == 1 and CD_FAILED in (read_text(rv.f("-result.stderr")) or ""):
-        skip(rv, "failed", CD_FAILED + ": " + str(checkout), o)
+        block(rv, "failed", CD_FAILED + ": " + str(checkout), o)
     if code != 0:
-        rv.write(o)
         tail = (read_text(rv.f("-result.stderr")) or "").rstrip("\n").split("\n")[-20:]
-        raise Stop(21, ["QUOTA CHECK: the runner exited %s. Read the last 20 lines of the stderr. When they name a "
-                        "usage limit or a rate limit, run `skip --reason quota`. When they say the account is not logged in, run "
-                        "`skip --reason \"not logged in\"`. Otherwise run `skip --reason failed`."
-                        % code] + tail + ["status: QUOTA-CHECK"])
+        evidence = " ".join(" ".join(tail).split())[-600:] or "the runner exited %s with no stderr" % code
+        block(rv, cause_of(tail), evidence, o, tail)
     result = read_text(rv.f("-result.txt")) or ""
     if not pair_at_end(result):
-        skip(rv, "failed", "result.txt ends with no Verdict and Blocking count pair", o)
+        block(rv, "failed", "result.txt ends with no Verdict and Blocking count pair", o)
     lines = result.split("\n")
     start = next((i for i, x in enumerate(lines) if re.match(r"Plans reviewed: ", x)), None)
     note = []
@@ -331,12 +350,18 @@ def cmd_run(rv):
 
 
 def cmd_skip(rv):
-    if rv.args.reason not in ("quota", "failed", "not logged in"):
-        raise Stop(2, ["skip needs --reason quota, --reason failed or --reason \"not logged in\""])
-    if not rv.args.evidence:
-        raise Stop(2, ["skip needs --evidence"])
-    o = need_status(rv, ("planning", "reviewing"))
-    skip(rv, rv.args.reason, rv.args.evidence, o, code=0)
+    word = " ".join((rv.args.principal_word or "").split())
+    if not word:
+        raise Stop(2, ["skip needs --principal-word with the principal's own words. Only the principal can decide "
+                       "to go on with no plan review."])
+    o = need_status(rv, ("blocked",))
+    if o.get("outcome") is not None:
+        raise Stop(2, ["run.plan_review.outcome is already %s." % o["outcome"]])
+    o.update(outcome="skipped", decided_by="principal")
+    rv.write(o)
+    rv.decision("skipped by the principal: %s" % o.get("reason"), word)
+    raise Stop(0, ["ok: the record and the decisions.md entry are written. Add the hand-over line, then give the "
+                   "start word with no findings."])
 
 
 def cmd_decide(rv):
@@ -374,6 +399,8 @@ def cmd_simple(rv, name):
         o = rv.obj()
         if o is None:
             raise Stop(2, ["run.plan_review is absent. Run `planning` or `off` first."])
+        if o.get("status") == "blocked" and o.get("outcome") is None:
+            raise Stop(2, ["The plan review is blocked. Wait for the principal."])
         o.update(status="started", started_at=now())
         rv.write(o)
     raise Stop(0, ["ok"])
@@ -384,8 +411,7 @@ def main(argv):
     ap.add_argument("record_dir")
     ap.add_argument("command", choices=["run", "skip", "decide", "planning", "off", "started"])
     ap.add_argument("--plan", action="append")
-    ap.add_argument("--reason")
-    ap.add_argument("--evidence")
+    ap.add_argument("--principal-word")
     ap.add_argument("--finding", action="append")
     ap.add_argument("--refactor", action="append")
     ap.add_argument("--wall-clock", type=int, default=600)

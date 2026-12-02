@@ -108,9 +108,10 @@ hypothesis ends the order. A test that refutes one goes on to the next. No
 council runs over competing hypotheses.
 
 **Return to Phase 1 when every test refutes its hypothesis.** Take with you
-what the failures taught. Return at most twice. On a third return, escalate
-instead: the trigger list is a floor, and an investigation that will not
-converge in three passes is spending the run on one symptom.
+what the failures taught. Return at most twice. On a third return, stop the
+tests: an investigation that will not converge in three passes is spending
+the run on one symptom. Ask the principal nothing. End the run at "Ending
+two", as its "A diagnosis with no root cause" says.
 
 ## The diagnosis
 
@@ -164,7 +165,7 @@ principal asked to have answered rather than fixed.
 
 **A run does not choose this ending to avoid the work.** It ends here only
 when the diagnosis says there is no change to make in this repo, and
-`diagnosis.md` says which.
+`diagnosis.md` says which, or when no root cause can be defended (below).
 
 **Verify the diagnosis before you end on it.** A report ending produces no
 diff, so no reviewer can run over it, and your own artifact would otherwise be
@@ -182,8 +183,24 @@ that file whole. You have to read it to judge it, so nothing is saved by
 asking it to write.
 
 Rebut the case in writing on the entry's `Losing:` line, or change the
-diagnosis. A root cause you cannot defend in writing is an escalation, not a
-finished run.
+diagnosis. A root cause you cannot defend in writing does not stand.
+
+**A diagnosis with no root cause.** Two cases end here with no root cause: a
+third return to Phase 1, and a root cause that you cannot defend against the
+advocate's case. Ask the principal nothing, and change nothing in the repo.
+Write `diagnosis.md` so that the principal can go on from it:
+
+- `## Reproduction` keeps the failing test or command, when one exists.
+- `## Evidence` keeps every finding.
+- `## Root cause` starts with `Not known.` Then it says what the evidence
+  shows, and what is still not known.
+- `## Ruled out` lists each hypothesis you tested, with its test and its
+  result. A root cause the advocate's case broke goes here too.
+- `## Outcome` is `no change`, with the reason `no root cause found`.
+
+After a third return, no advocate runs: no root cause exists to argue
+against. After a root cause you could not defend, the advocate's case is
+already in `reviews/diagnosis-adversary.md`.
 
 **Then hand the work over in one write:** `crew-record.py deliver
 <deliverable-id> work-complete`. It sets the deliverable's terminal state and

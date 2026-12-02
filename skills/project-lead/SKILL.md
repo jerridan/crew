@@ -1,6 +1,6 @@
 ---
 name: project-lead
-description: Take one goal to a PR ready for review. It stops for approval only in the delivered window, before a push or a reply on the PR. With `Gate: off` in the charter, nothing waits. It writes a spec for every change, then plans, builds and verifies the work. Use for a goal that needs a spec, a design choice or a judgment, and for a symptom whose cause is unknown. Triggers on "run this as a project", "hand this to crew".
+description: Take one goal to a PR ready for review. It asks only on a fixed list of triggers, decides each other question itself, and lists its choices in the PR body. After the hand-over it pushes and replies on the PR with no wait, unless `Gate: on` in the charter or a `Go-ahead: on` section turns on the go-ahead gate. It writes a spec for every change, then plans, builds and verifies the work. Use for a goal that needs a spec, a design choice or a judgment, and for a symptom whose cause is unknown. Triggers on "run this as a project", "hand this to crew".
 ---
 
 # Project lead
@@ -78,9 +78,9 @@ second run on the same ticket without saying so.
 **A path that exists on disk** becomes `charter.md` unchanged. **Any other
 string** you expand into `charter.md`: the goal, and one falsifiable acceptance
 criterion. In the goal or at launch, a principal who asks to keep the PR a
-draft gets the line `PR: draft` in `charter.md`, and one who asks to skip the
-go-ahead gets `Gate: off`. A goal that names a GitHub issue the work
-resolves, as `#<n>`, `issue <n>` or an issue URL, gets one line
+draft gets the line `PR: draft` in `charter.md`. One who asks for the
+go-ahead gate gets `Gate: on`, and one who asks to skip it gets `Gate: off`.
+A goal that names a GitHub issue the work resolves, as `#<n>`, `issue <n>` or an issue URL, gets one line
 `Issue: <owner>/<repo>#<n>` per issue. Take `<owner>/<repo>` from the URL,
 or else from `gh repo view --json nameWithOwner` in `run.repo`. A goal that
 carries a `Usage limit: <pct>` line gets that line in `charter.md` unchanged
@@ -170,7 +170,7 @@ reads `Plan reviewer`. You act on the other twelve:
 | `PR readiness` | `ready` or `draft`. `draft` adds `PR: draft` to `charter.md` |
 | `Done` | `merged` or `rolled out`. `crew:delivered-window`'s "The word that the work shipped" reads it |
 | `Branch names` | the rule for a branch name. It replaces crew's default, `crew/<goal-slug>/<deliverable-id>`, at `simple-path.md`'s "Create the branch" |
-| `Go-ahead` | `on` or `off`. `off` adds `Gate: off` to `charter.md` |
+| `Go-ahead` | `on` or `off`. It adds `Gate: on` or `Gate: off` to `charter.md`. With no section and no `Gate:` line, a goal run's gate is off (`crew:delivered-window`'s "The go-ahead gate"). A review run keeps its own rule: `/crew:review` owns it |
 | `Plan review` | `on` or `off`. `off` adds `Plan review: off` to `charter.md`. `references/plan-review.md`'s "When the plan review runs" acts on it |
 | `Plan reviewer` | one line, `<runner> <model> [<effort>]`: the reviewer of the plan review. `scripts/plan-review.py` reads it, and `references/plan-review.md`'s "The reviewer" owns it |
 | `Checkouts` | one line per repo, the principal's checkout of that repo. The orchestrator launcher reads it from the machine file. `skills/orchestrator/references/launcher.md` owns the line format |
@@ -213,7 +213,7 @@ most specific source to the least:
 | `repo` | `.claude/crew.md` |
 | `machine` | `~/.claude/crew/config.md` |
 
-The most specific source that answers wins. So a charter `Gate: off` line
+The most specific source that answers wins. So a charter `Gate:` line
 overrides a `Go-ahead` section, and a repo section overrides a machine
 section of the same name.
 
@@ -387,7 +387,7 @@ is final, and it alone decides whether the finding takes action:
 | `blocking` | a fix: on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says which. After the hand-over, a patch-round package |
 | `suggestion`, `nit` | on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says what the IC does. Any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at "Integrate" ("Choose the shape"), so no inline edit is possible there |
 | `don't post`, `not real` | the ledger only: `decisions.md` for the plan review, the reply file after the hand-over |
-| `unsure` | one question to the principal, by `autonomy-contract.md`'s escalation rules |
+| `unsure` | no question to the principal. Decide it on your recommendation, and give it one of the labels above. Before the hand-over, list it under the PR body's `## Choices to check` (`autonomy-contract.md`'s "The preference sweep"). After the hand-over, name it and your choice in your next message to the principal |
 
 The label decides whether a finding takes action, as a package. It never
 removes the reply that an item from the PR or CI gets by
@@ -403,18 +403,16 @@ whether a finding takes action, and `crew:delivered-window`'s
 ## Sweep for preference questions
 
 Before you split, take every question in `charter.md` and `spec.md` that
-the repo cannot answer. Decide each one the reversible rule allows, and
-escalate the rest as one batch. `autonomy-contract.md`'s "The preference
-sweep" owns both rules. Open the sweep's entry with one call. When you
-escalate, it is this call. When you escalate nothing, it is a complete call
-with `--answer none`.
+the repo cannot answer. Decide each one on your recommendation, with one
+entry each, and ask none of them. `autonomy-contract.md`'s "The preference
+sweep" owns the rule and the launch checks that run here. Then write the
+sweep's own entry with one complete call:
 
 ```
-crew-record.py <record-dir> decision preference "Preference sweep: what does the principal want that the repo cannot say?" --pending --line "Questions: <each question>"
+crew-record.py <record-dir> decision preference "Preference sweep: what does the principal want that the repo cannot say?" --answer "<the title of each question you decided, or none>" --citation "<the files the sweep read>" --confidence high
 ```
 
-`record-format.md`'s "A preference-sweep entry" owns the entry's later
-writes.
+`record-format.md`'s "A preference-sweep entry" owns the entry.
 
 ## Choose the shape
 

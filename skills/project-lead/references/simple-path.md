@@ -281,6 +281,15 @@ has one, and put `spec.md` and `decisions.md` in the body, one long line per
 paragraph and list item. Never hard wrap what you send to GitHub
 (`writing-standard.md`).
 
+**List every choice you made for the principal under `## Choices to
+check`.** Put the section near the top of the body, before `spec.md`. It
+holds one item for each preference you decided on your recommendation, in
+the shape `autonomy-contract.md`'s "The preference sweep" gives, one for each
+`unsure` finding you decided, and one for each council you decided when the
+case was close (`council.md`). Each item states the choice and its reason in
+plain words. With no such choice, the section holds the one line `None.` The
+principal reads this section to find each choice before the merge.
+
 **Close the issue with the PR.** For each `Issue:` line in `charter.md`, put
 `Closes <owner>/<repo>#<n>` on a line of its own in the body. GitHub then
 closes the issue when the PR merges into the default branch.
@@ -299,7 +308,7 @@ and it prints the processes the run left listening. Stop each one that is
 yours (§15.50).
 
 When the push or `gh pr create` fails, the call prints the escalation entry
-for `launch check 3 (trigger 6): no remote`. The preference sweep writes that
+for `launch check 3: no remote`. The preference sweep writes that
 entry only when check 3 of `full-path.md`'s "Check the launch conditions"
 failed, before the split (`autonomy-contract.md`). Found: act on the answer,
 and do not ask again. "Keep the work local" means run the call again with
@@ -322,8 +331,8 @@ means files exist nowhere else, so commit them to the branch first. A worktree
 left registered is work for a human (design §15.88g, §15.90).
 
 **The call restores the checkout at every end.** Name both branches in your
-closing report, and list in it every decision taken on a recommendation
-(`autonomy-contract.md`'s "The preference sweep"). The report also carries the
+closing report, and list in it every item of the PR body's `## Choices to
+check`. The report also carries the
 plan review line, and the reviewer's refactor recommendations under the
 heading `Refactor recommendations`: `plan-review.md`'s "The hand-over" gives
 both. When the call wrote a `FAIL orch` line, name it in the report: write nothing

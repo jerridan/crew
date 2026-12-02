@@ -203,7 +203,7 @@ that script and its child.
 It never writes a `decisions.md` entry for the block and never gives a start
 word. Then you do three things:
 
-1. **Tell the principal**, the way `autonomy-contract.md`'s trigger 9 says. Say
+1. **Tell the principal**, the way `autonomy-contract.md`'s trigger 6 says. Say
    that the plan review could not run, the reviewer, the cause, and the
    evidence lines that the script printed. Say the three answers below. Under
    an orchestrator, the same words go to the orchestrator as a question for
@@ -270,13 +270,10 @@ plan. The actions:
   package. It does not revise the plan.
 - **A declined finding, with any label, and every `don't post` and `not
   real`.** `decisions.md` only.
-- **An `unsure` finding.** One question to the principal, by
-  `autonomy-contract.md`'s escalation rules. The start word does not wait for
-  the answer. When the answer makes the finding `blocking`, it goes where the
-  package then is. Before you accept the package, send it to the IC by
-  message as an accepted `blocking` finding; `simple-path.md`'s "Verify before
-  you believe" then checks it. After the package is integrated, it is a
-  finding from the principal in the delivered window.
+- **An `unsure` finding.** No question to the principal. Decide it on your
+  recommendation and give it another label, as `SKILL.md`'s "Adjudicate every
+  review" says, then act on that label as this list says. The PR body lists
+  it under `## Choices to check`.
 
 **Then run `decide`**, once every finding has your label. Give one `--finding`
 for each finding and one `--refactor` for each refactor recommendation, in
@@ -329,7 +326,7 @@ When `decide` names owed plans, its output says so. Then:
 4. **Adjudicate round 2** as above, and run `decide` again.
 
 After round 2, a plan still owed has no review. Its package does not start
-code. Tell the principal, as `autonomy-contract.md`'s trigger 9 says, and
+code. Tell the principal, as `autonomy-contract.md`'s trigger 6 says, and
 wait. On the principal's word to start it with no review, run `skip
 --principal-word "<the principal's words>"`. It clears `owed`, adds the words
 to `history`, and writes the entry `Plan review: which plans start with no
@@ -434,7 +431,7 @@ that matches:
    that is `outcome: null`. The run waits for the principal. Do not run the
    review and do not start an IC. Tell the principal again, with the reviewer,
    the cause and the evidence from the record, as `autonomy-contract.md`'s
-   trigger 9 says, unless the wake message or the escalation answer already
+   trigger 6 says, unless the wake message or the escalation answer already
    holds the principal's word. Then wait, or act on that word as "When the
    review cannot run" says. After a park or a restart, no IC that the session
    ran is alive: the start word respawns each one as case 2 says. With

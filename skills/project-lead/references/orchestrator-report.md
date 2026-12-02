@@ -37,7 +37,7 @@ Write each question with `ask <id> "<text>"` before you send it to the
 principal. `ask` prints a question id. Send the question by `SendMessage`, as
 `autonomy-contract.md`'s "Reach the principal the way the goal arrived" says,
 and name that id in it. A plan review that cannot run is such a question
-(`autonomy-contract.md`'s trigger 9): its text holds the reviewer, the cause
+(`autonomy-contract.md`'s trigger 6): its text holds the reviewer, the cause
 and the error lines, and the three answers: "try again", another reviewer for
 this run, and a word to go on with no plan review. The answer arrives as a message, and the orchestrator
 records it with `answer`. If no session is addressable, the failed-send rule

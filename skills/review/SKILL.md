@@ -61,7 +61,10 @@ launch:
 
 - "Fix the blockers yourself", or words to that effect, selects the assist
   path and writes `Assist: on` to the charter.
-- "Post without asking" writes `Gate: off`.
+- "Post without asking" writes `Gate: off`. With no `Gate: off` line, a
+  review run's gate is on. A goal run's gate is off by default, but that
+  default does not apply here: a review run posts on a colleague's PR,
+  outside its own branch.
 - "<n> fix rounds", such as "2 fix rounds", writes `Rounds: <n>`. "The
   assist path" reads it.
 - "Skip the re-review when prose-only or under 20 lines" writes `Re-review:
@@ -245,7 +248,7 @@ Otherwise, send the principal one message:
 - every finding held back, with its reason;
 - the draft's path.
 
-The ask is escalation trigger 8, with the trigger text `go-ahead (round
+The ask is escalation trigger 5, with the trigger text `go-ahead (round
 skeptical-r<n>)`. Write and send it as `autonomy-contract.md`'s "How to
 escalate" says. The entry carries two more fields: `draft:
 reviews/github-r<n>.md` and `draft_changed: null`. Write each one on the

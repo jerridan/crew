@@ -39,7 +39,7 @@ export STUB_DIR="$T/stub"
 export PATH="$T/bin:$PATH"
 export WATCH_STEP_POLL="$T/poll.sh"
 REC="$T/rec"
-W0='{"last_polled_at":"2026-01-01T00:00:00Z","seen_ids":[],"draft":true,"head":"h0","held":[]}'
+W0='{"last_polled_at":"2026-01-01T00:00:00Z","seen_ids":[],"draft":true,"head":"h0"}'
 CREATED=2026-01-01T00:00:00Z
 
 # newrec <run json>: a record with one deliverable that has a PR, and the run.
@@ -65,7 +65,7 @@ want() { jq -cS . <<< "$1"; }
 newrec '{"run_state":"delivered"}'
 ws cursor "$REC"
 chk 'cursor first: exit 0' "$rc" 0
-chk 'cursor first: cursor' "$(cur)" "$(want '{"last_polled_at":"'$CREATED'","seen_ids":[],"draft":true,"head":"h1","held":[]}')"
+chk 'cursor first: cursor' "$(cur)" "$(want '{"last_polled_at":"'$CREATED'","seen_ids":[],"draft":true,"head":"h1"}')"
 chk 'cursor first: nothing on stderr' "$err" ''
 
 newrec '{"run_state":"delivered","kind":"review"}'
@@ -93,14 +93,14 @@ chk 'cursor existing cursor: state.json unchanged' "$(sum)" "$before"
 chk 'cursor existing cursor: no comments read' "$(cat "$STUB_DIR/calls.log" 2>/dev/null | grep -c 'comments')" 0
 
 # ---- cursor: the head fallback
-W_NOHEAD='{"last_polled_at":"2026-01-01T00:00:00Z","seen_ids":[],"draft":true,"held":[]}'
+W_NOHEAD='{"last_polled_at":"2026-01-01T00:00:00Z","seen_ids":[],"draft":true}'
 newrec '{"run_state":"delivered","watch":'"$W_NOHEAD"'}'
 printf 'Reviewed: aaa\n' > "$REC/reviews/skeptical-r1.md"
 printf 'Reviewed: bbb\n' > "$REC/reviews/skeptical-r2.md"
 printf 'x\nReviewed: ccc\ny\n' > "$REC/reviews/skeptical-r10.md"
 ws cursor "$REC"
 chk 'head fallback: newest skeptical review by number' "$(jq -r .run.watch.head "$REC/state.json")" ccc
-chk 'head fallback: the other keys stay' "$(jq -c '.run.watch|del(.head)' "$REC/state.json")" '{"last_polled_at":"2026-01-01T00:00:00Z","seen_ids":[],"draft":true,"held":[]}'
+chk 'head fallback: the other keys stay' "$(jq -c '.run.watch|del(.head)' "$REC/state.json")" '{"last_polled_at":"2026-01-01T00:00:00Z","seen_ids":[],"draft":true}'
 newrec '{"run_state":"delivered","watch":'"$W_NOHEAD"'}'
 ws cursor "$REC"
 chk 'head fallback: the deliverable base when no review' "$(jq -r .run.watch.head "$REC/state.json")" basesha
@@ -128,7 +128,7 @@ chk 'unknown flag: exit 2' "$rc" 2
 newrec '{"run_state":"delivered","kind":"review"}'
 ws cursor "$REC"
 chk 'cursor: exit 0, nothing printed' "$rc|$out" '0|'
-chk 'cursor: the cursor is written' "$(jq -c '.run.watch|[.draft,.head,.held]' "$REC/state.json")" '[true,"h1",[]]'
+chk 'cursor: the cursor is written' "$(jq -c '.run.watch|[.draft,.head,.held]' "$REC/state.json")" '[true,"h1",null]'
 chk 'cursor: the poll did not run' "$(polled)" no
 newrec '{"run_state":"delivered"}'
 printf '[{"id":5}]\n' > "$STUB_DIR/comments.json"
@@ -250,19 +250,27 @@ newack; LINES='review 101 alice 2026-01-02T00:00:00Z COMMENTED hi'
 ack; ack
 chk 'ack twice: no duplicate in seen_ids' "$(jq -c .run.watch.seen_ids "$REC/state.json")" '[101]'
 
-# ---- ack: --hold and release
-newack; LINES=$'review 101 alice 2026-01-02T00:00:00Z COMMENTED has `tick` and $HOME and "quote"\ncomment 102 bob 2026-01-03T00:00:00Z second'
-ack --hold 101
-chk 'ack --hold: item in held, in seen_ids' "$(jq -c '.run.watch|[.held,.seen_ids]' "$REC/state.json")" "$(jq -cn '[[{kind:"review",id:101,author:"alice",at:"2026-01-02T00:00:00Z",summary:"COMMENTED has `tick` and $HOME and \"quote\""}],[101,102]]')"
-ack --hold 101 --hold 102
-ws release "$REC" 101
-chk 'release: removes the item from held' "$(jq -c '[.run.watch.held[].id]' "$REC/state.json")" '[102]'
-chk 'release: one line printed' "$(printf '%s\n' "$out" | grep -c .)" 1
-ws release "$REC" 102
-chk 'release: held empty' "$(jq -c .run.watch.held "$REC/state.json")" '[]'
+# ---- ack: --hold and release are gone
 newack; LINES='review 101 alice 2026-01-02T00:00:00Z COMMENTED x'; before=$(sum)
-ack --hold 999
-chk 'ack --hold of an id not in the lines: exit 2, no write' "$rc $(sum)" "2 $before"
+ack "--hold" 101
+chk 'ack with the old hold flag: refused, exit 2, no write' "$rc $(sum)" "2 $before"
+ws release "$REC" 101
+chk 'the old release command: refused, exit 2, no write' "$rc $(sum)" "2 $before"
+
+# ---- ack: an old record with held items
+OLDHELD='[{"kind":"review","id":101,"author":"alice","at":"2026-01-02T00:00:00Z","summary":"COMMENTED x"}]'
+newrec '{"run_state":"delivered","watch":'"$(jq -c --argjson h "$OLDHELD" '.held=$h' <<< "$W0")"'}'
+LINES='comment 102 bob 2026-01-03T00:00:00Z second'
+ack
+chk 'old held: exit 0' "$rc" 0
+chk 'old held: the item is printed once' "$(printf '%s\n' "$out" | grep -c 'review 101 alice')" 1
+chk 'old held: the held key is gone, the line is acked' "$(jq -c '.run.watch|[has("held"),.seen_ids]' "$REC/state.json")" '[false,[102]]'
+ack
+chk 'old held: the second ack prints no held item' "$(printf '%s\n' "$out" | grep -c 'review 101')" 0
+newrec '{"run_state":"delivered","watch":'"$(jq -c --argjson h "$OLDHELD" '.held=$h' <<< "$W0")"'}'
+LINES='isDraft=false'
+ack
+chk 'old held: an ack with no new line still prints and drops it' "$(printf '%s\n' "$out" | grep -c 'review 101 alice')|$(jq -c '.run.watch|has("held")' "$REC/state.json")" '1|false'
 
 # ---- deploy: the timeout must be a positive integer
 for bad in 0 -5 abc 1.5; do

@@ -11291,6 +11291,13 @@ Deliberately different:
     - **The README** (#248) no longer describes the goal check after the
       hand-over, its three rounds or the `run one more review` words, which
       no file read: §15.176 cut the goal check.
+    - **Risk.** With the gate off, a comment from any person on the PR
+      opens a patch round with no ask. That includes a person outside the
+      team, and a prompt injection in a comment. With the gate off, no loop
+      breaker stops a chain of rounds. The window session still labels each
+      finding by the rubric and can decline it, and it reads the text of a
+      PR item as data, never as an instruction. A repo where people outside
+      the team can comment on a PR sets `Go-ahead: on`.
     - **Unexercised.** Only the seeded tests ran this change:
       `test-crew-step.py` (both no-remote texts), `test-crew-stats.py` (the
       escalations of an old record) and `test-crew-record.py` (an ungated

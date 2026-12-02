@@ -171,7 +171,8 @@ instructions, for every run in a repo. With the gate on, a window session
 waits for your go-ahead when another person commented or when you sent the
 finding. A comment from a bot, a failed check and a comment from your own
 GitHub account take no go-ahead. A charter line `Gate: off` keeps the gate
-off, as with no line.
+off, as with no line. Set `Go-ahead: on` in a repo where people outside your
+team can comment on a PR.
 
 A question comes to you in the same session only in these cases: no testable
 acceptance criterion can be written, an action would go outside the

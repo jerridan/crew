@@ -33,7 +33,9 @@ T = os.path.realpath(tempfile.mkdtemp(prefix="crew-step-test-"))
 SLUG = "goal-abcd"
 SESSION = "sess-test"
 PR_URL = "https://github.com/o/r/pull/7"
-NO_REMOTE = "launch check 3 (trigger 6): no remote"
+NO_REMOTE = "launch check 3: no remote"
+# The text an older record holds, from before the triggers were numbered again.
+OLD_NO_REMOTE = "launch check 3 (trigger 6): no remote"
 passed = 0
 total = 0
 
@@ -851,6 +853,14 @@ check("R16 a refused push with an entry prints its answer",
 check("R16 with an entry: no gh call and state.json unchanged",
       log_calls(d, "gh") == [] and raw(os.path.join(rec, "state.json")) == before)
 
+d, repo, bare, rec, bodyfile = seed_handover("h5old")
+shutil.rmtree(bare)
+rec_call(rec, "escalation", "add", OLD_NO_REMOTE, "No remote: keep it local?")
+rec_call(rec, "escalation", "answer", "0", "Keep the work local")
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+check("R16 a refused push finds the entry of an older record by its old text",
+      rc == 1 and has(out, "FAIL push:") and "escalation: Keep the work local" in lines(out))
+
 d, repo, bare, rec, bodyfile = seed_handover("h6")
 before = raw(os.path.join(rec, "state.json"))
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d, STUB_GH_EXIT="1")
@@ -1550,7 +1560,7 @@ for reason in ("usage", "pause", "question"):
     write(os.path.join(rec, "plans", "p1.md"), "# Plan: p1\n")
     write(os.path.join(rec, "handover.md"), "# Handover\n\n## Standing words\n\nShip on green, said ann.\n")
     if reason == "question":
-        rec_call(rec, "escalation", "add", "trigger 4", "Which schema wins?")
+        rec_call(rec, "escalation", "add", "plan review cannot run (trigger 6)", "Codex is logged out: try again?")
     seeded = snapshot(rec)
     args = ["--reason", reason, "--next", NEXT, "--delay", "0"] + (["--by", "ann"] if reason == "pause" else [])
     rc, out, err = park(rec, logd, *args, session=OLD)

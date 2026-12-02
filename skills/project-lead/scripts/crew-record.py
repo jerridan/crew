@@ -8,11 +8,15 @@ usage:
   crew-record.py <record-dir> session-id <id>
   crew-record.py <record-dir> deliverable add <json-object>
   crew-record.py <record-dir> deliverable <id> state <state> [--pr-url <url>]
+  crew-record.py <record-dir> deliverable <id> state <state> --reconcile [--pr-url <url>]
   crew-record.py <record-dir> deliverable <id> set <field> <json>
   crew-record.py <record-dir> package add <json-object>
   crew-record.py <record-dir> package <id> state <state>
+  crew-record.py <record-dir> package <id> state <state> --reconcile
   crew-record.py <record-dir> package <id> set <field> <json>
   crew-record.py <record-dir> run state <state>
+  crew-record.py <record-dir> run state <state> --reconcile
+  crew-record.py <record-dir> run set run_state <json> --reconcile
   crew-record.py <record-dir> run set <dotted.field> <json>
   crew-record.py <record-dir> run set <dotted.field> <json> --if <dotted.field>=<json> [--if ...]
   crew-record.py <record-dir> run append <dotted.field> <json>
@@ -47,8 +51,8 @@ remote, where the commit is the publication and no push is ever owed.
 `deliver` sets the deliverable's terminal state and `run_state: delivered` in
 one write, which `record-format.md` requires for `work-complete`. The state is
 one of `pr-opened`, `work-complete` and `under-review`, the last for a
-review run's one deliverable, the colleague's PR. The command checks no
-value, so an older caller that passes `draft-pr-opened` still writes it.
+review run's one deliverable, the colleague's PR. The command checks the
+state and the move, as "The checks" below says.
 `--review-head <sha>` on either one writes `run.review_pending` in that same
 write, so a state change and the review it owes cannot come apart
 (`skeptical-review.md`). `arm-review --head` does the same arming on its own,
@@ -121,8 +125,51 @@ flag on any other `round` form.
 A decision value (the title, `--answer`, `--citation`, `--line`) is one line:
 a newline exits 2. `--opened-at` must read `YYYY-MM-DDTHH:MM:SSZ` and be no
 later than the clock, or `round open` exits 2. A flag with no value exits 2.
-`record-format.md` owns every field name and every transition; this script
-checks none of them. A `set` value is JSON: `3`, `"text"`, `null`, `["a"]`.
+
+The checks. Each check runs before the write. A refused call exits 2, writes
+nothing (neither state.json nor decisions.md), and prints one line on stderr
+that names the valid values or the valid command. `record-format.md`
+describes each field. The lists in this script are the lists it checks.
+
+- Field names. The first part of a `run set|append|delete|remove` path must
+  be a field in `RUN_FIELDS`. A path in `escalations` is refused: use
+  `escalation add`, `escalation answer` or `escalation <index> set`. A path
+  `rounds.<id>.opened_at`, `.go_ahead_at` or `.replied_at` is refused: use
+  `round open`, `round go-ahead` or `round replied`. `run append`,
+  `run delete` and `run remove` of `run_state` are refused: use `run state`.
+  A key of `deliverable add` and the field of `deliverable <id> set` must be
+  in `DELIVERABLE_FIELDS`. A key of `package add` and the field of
+  `package <id> set` must be in `PACKAGE_FIELDS`. `deliverable <id> set state`
+  and `package <id> set state` are refused: use `deliverable <id> state` and
+  `package <id> state`. The field of `escalation <index> set` is `draft` or
+  `draft_changed`.
+- Values. `run_state` is one of `RUN_STATES`. `kind` is `review`. `path` is
+  `change` or `investigation`. Each value of `dispatch_modes` is `teammate`
+  or `subagent`. The check reads the field after the change in memory, so it
+  covers each path into the field. A deliverable state is one of
+  `DELIVERABLE_STATES`, and a package state is one of `PACKAGE_STATES`. A band
+  is `standard` or `deep`. A value is JSON: `3`, `"text"`, `null`, `["a"]`.
+  A value that is not JSON exits 2. `deliverable add` and `package add` take
+  a JSON object.
+- Defaults. `deliverable add` and `package add` with no `state` write
+  `pending`. `package add` needs an `id`. It fills each absent field:
+  `fix_rounds_used` 0, `nudges_used` 0, `ic_name` null, `base` null,
+  `plan_path` `plans/<id>.md` and `report_path` `reports/<id>.md`.
+- Transitions. `run state`, `run set run_state`, `deliver`, `ship`,
+  `deliverable <id> state`, `package <id> state` and `integrate` check each
+  state change against `RUN_NEXT`, `DELIVERABLE_NEXT` and `PACKAGE_NEXT`.
+  The message names the current state and the states it can go to. A write
+  that keeps the same state always passes, so a rerun is safe. An absent
+  `run_state` reads as `active`. An absent deliverable or package state reads
+  as `pending`. An old `draft-pr-opened` reads as `pr-opened`, and a new write
+  of `draft-pr-opened` is refused. A stored state that no table holds can go
+  to no state without `--reconcile`.
+- `--reconcile` on `run state`, `run set run_state`, `deliverable <id> state`
+  and `package <id> state` skips the transition check, for a reconciliation
+  after a kill. It does not skip the value check. On each other command it
+  exits 2.
+- Ids. An unknown package or deliverable id exits 2 and names the ids that
+  the record holds.
 """
 
 from __future__ import annotations
@@ -148,26 +195,168 @@ def write_json(path: Path, data) -> None:
     os.replace(tmp, path)
 
 
-def find(items, value):
-    for item in items:
-        if item.get("id") == value:
-            return item
-    sys.exit(f"no entry with id {value}")
-
-
 def die(message: str) -> None:
     """Exit 2 with a one-line message: a usage error or a refused change."""
     print(message, file=sys.stderr)
     sys.exit(2)
 
 
+def find(items, value, what: str):
+    """Return the entry with this id, or exit 2 and name the ids the record holds."""
+    for item in items:
+        if item.get("id") == value:
+            return item
+    held = ", ".join(str(item.get("id")) for item in items) or "none"
+    die(f"no {what} with id {value}: the record holds {held}")
+
+
+# The names and values that a write may use. `record-format.md` describes each
+# one; these lists are the ones the script checks.
+RUN_FIELDS = (
+    "run_state", "kind", "path", "dispatch_modes", "pr", "session_ids", "review_rounds", "review_pending",
+    "unreviewed_heads", "review_results", "review_session_ids", "review_sessions", "repo", "rounds", "watch",
+    "deploy", "window", "checkout", "worktree_base", "principal", "orchestrator", "park", "parks", "created_at",
+    "delivered_at", "completed_at", "spend", "escalations", "compactions", "steps_skipped", "steps_substituted",
+    "plan_review", "standing_instructions", "substitutions_requested", "instruments_used",
+)
+DELIVERABLE_FIELDS = (
+    "id", "branch", "base", "state", "state_changed_at", "pr_url", "checkout_branch", "checkout_restored", "results",
+)
+PACKAGE_FIELDS = (
+    "id", "deliverable", "territory", "state", "state_changed_at", "band", "file_set", "interface_contract",
+    "acceptance_criterion", "base", "fix_rounds_used", "nudges_used", "ic_name", "round", "pushed_at", "plan_path",
+    "report_path",
+)
+ESCALATION_FIELDS = ("draft", "draft_changed")
+RUN_STATES = ("active", "blocked", "delivered", "interrupted", "complete")
+KINDS = ("review",)
+DISPATCH_MODES = ("teammate", "subagent")
+DELIVERABLE_STATES = ("pending", "in-flight", "pr-opened", "work-complete", "under-review", "abandoned")
+PACKAGE_STATES = ("pending", "in-flight", "integrated", "abandoned")
 BANDS = ("standard", "deep")
+
+# The states each state can go to. A write that keeps the same state always
+# passes, so a rerun is safe.
+RUN_NEXT = {
+    "active": ("blocked", "delivered", "interrupted"),
+    "blocked": ("active", "delivered", "interrupted"),
+    "delivered": ("blocked", "complete"),
+    "interrupted": ("active", "blocked", "delivered"),
+    "complete": (),
+}
+DELIVERABLE_NEXT = {
+    "pending": ("in-flight", "under-review", "abandoned"),
+    "in-flight": ("pr-opened", "work-complete", "under-review", "abandoned"),
+    "pr-opened": (),
+    "work-complete": (),
+    "under-review": (),
+    "abandoned": (),
+}
+PACKAGE_NEXT = {
+    "pending": ("in-flight", "abandoned"),
+    "in-flight": ("integrated", "abandoned"),
+    "integrated": (),
+    "abandoned": (),
+}
+# A stored state of an older record, and the state it reads as.
+OLD_STATES = {"draft-pr-opened": "pr-opened"}
+ROUND_STAMPS = ("opened_at", "go_ahead_at", "replied_at")
+RECONCILE_COMMANDS = "run state, run set run_state, deliverable <id> state or package <id> state"
+
+
+def check_value(name: str, value, allowed: tuple) -> None:
+    """Refuse a value that is not in the list, and name the list."""
+    if not isinstance(value, str) or value not in allowed:
+        die(f"{name} must be one of {', '.join(allowed)}: got {json.dumps(value)}")
 
 
 def check_band(value) -> None:
     """Refuse a band other than the two a new package can take (band-rubric.md)."""
-    if value not in BANDS:
-        die(f"band must be one of {', '.join(BANDS)}: {value!r}")
+    check_value("band", value, BANDS)
+
+
+def check_keys(what: str, keys, allowed: tuple) -> None:
+    """Refuse a field name that is not in the list, and name the list."""
+    for key in keys:
+        if key not in allowed:
+            die(f"{what} has no field {key}: the fields are {', '.join(allowed)}")
+
+
+def check_move(what: str, current: str, new: str, table: dict, reconcile: bool) -> None:
+    """Refuse a state change that the table does not allow.
+
+    A write that keeps the same state passes. An old state reads as its new
+    name. `--reconcile` skips this check, and only this check.
+    """
+    if reconcile:
+        return
+    current = OLD_STATES.get(current, current)
+    if current == new:
+        return
+    if current not in table:
+        die(f"{what} is {current}, which no transition leaves: use {RECONCILE_COMMANDS} with --reconcile")
+    if new not in table[current]:
+        die(f"{what} cannot go from {current} to {new}: {current} goes to {', '.join(table[current]) or 'none'}")
+
+
+def check_run_path(verb: str, dotted: str) -> None:
+    """Refuse a `run set|append|delete|remove` path that the contract does not allow."""
+    parts = dotted.split(".")
+    top = parts[0]
+    if top == "escalations":
+        die(f"run {verb} escalations is refused: use escalation add, escalation answer or escalation <index> set")
+    if top not in RUN_FIELDS:
+        die(f"run has no field {top}: the fields are {', '.join(RUN_FIELDS)}")
+    if top == "run_state" and verb != "set":
+        die(f"run {verb} run_state is refused: use run state or run set run_state")
+    if top == "rounds" and len(parts) >= 3 and parts[2] in ROUND_STAMPS:
+        die(f"run {verb} {dotted} is refused: use round open, round go-ahead or round replied")
+
+
+def check_run_field(run: dict, top: str, before, reconcile: bool) -> None:
+    """Check the field that a run write changed, after the change in memory.
+
+    Nothing is written yet, so a refusal here writes nothing. A field that the
+    write removed is not checked.
+    """
+    if top not in run:
+        return
+    value = run[top]
+    if top == "run_state":
+        check_value("run_state", value, RUN_STATES)
+        check_move("run_state", before or "active", value, RUN_NEXT, reconcile)
+    elif top == "kind":
+        check_value("kind", value, KINDS)
+    elif top == "path":
+        check_value("path", value, PATHS)
+    elif top == "dispatch_modes" and value is not None:
+        if not isinstance(value, dict):
+            die(f"dispatch_modes must be an object of session ids, each one of {', '.join(DISPATCH_MODES)}")
+        for key, mode in value.items():
+            check_value(f"dispatch_modes.{key}", mode, DISPATCH_MODES)
+
+
+def take_reconcile(argv: list[str]) -> tuple[list[str], bool]:
+    """Take `--reconcile` out of the arguments.
+
+    Exit 2 when the command is not one of the four that take it.
+    """
+    if len(argv) < 2 or "--reconcile" not in argv[2:]:
+        return argv, False
+    argv = argv[:2] + [item for item in argv[2:] if item != "--reconcile"]
+    kind, rest = argv[1], argv[2:]
+    if not ((kind == "run" and rest[:1] == ["state"])
+            or (kind == "run" and rest[:2] == ["set", "run_state"])
+            or (kind in ("deliverable", "package") and len(rest) >= 2 and rest[1] == "state")):
+        die(f"--reconcile goes with {RECONCILE_COMMANDS} only")
+    return argv, True
+
+
+def json_object(command: str, text: str) -> dict:
+    value = parse_json(text)
+    if not isinstance(value, dict):
+        die(f"{command} takes a JSON object: got {json.dumps(value)}")
+    return value
 
 
 def usage() -> None:
@@ -556,7 +745,7 @@ def round_cmd(run: dict, rest: list[str]) -> None:
         entry["replied_at"] = now()
 
 
-def main_locked(argv: list[str]) -> None:
+def main_locked(argv: list[str], reconcile: bool = False) -> None:
     if argv and argv[0] in ("--help", "-h"):
         print(__doc__)
         sys.exit(0)
@@ -602,35 +791,59 @@ def main_locked(argv: list[str]) -> None:
             ids.append(rest[0])
     elif kind == "deliverable":
         if arg(rest, 0) == "add":
-            entry = json.loads(arg(rest, 1))
+            entry = json_object("deliverable add", arg(rest, 1))
+            check_keys("a deliverable", entry, DELIVERABLE_FIELDS)
+            entry.setdefault("state", "pending")
+            check_value("deliverable state", entry["state"], DELIVERABLE_STATES)
             entry.setdefault("state_changed_at", now())
             state.setdefault("deliverables", []).append(entry)
         else:
-            dl = find(state.get("deliverables", []), rest[0])
+            dl = find(state.get("deliverables", []), rest[0], "deliverable")
             if arg(rest, 1) == "state":
-                dl["state"] = arg(rest, 2)
+                new = arg(rest, 2)
+                check_value("deliverable state", new, DELIVERABLE_STATES)
+                check_move(f"deliverable {rest[0]}", dl.get("state") or "pending", new, DELIVERABLE_NEXT, reconcile)
+                dl["state"] = new
                 dl["state_changed_at"] = now()
                 url = flag(rest, "--pr-url")
                 if url:
                     dl["pr_url"] = url
             elif arg(rest, 1) == "set":
-                dl[arg(rest, 2)] = json.loads(arg(rest, 3))
+                if arg(rest, 2) == "state":
+                    die("deliverable <id> set state is refused: use deliverable <id> state")
+                check_keys("a deliverable", [rest[2]], DELIVERABLE_FIELDS)
+                dl[rest[2]] = parse_json(arg(rest, 3))
             else:
                 usage()
     elif kind == "package":
         if arg(rest, 0) == "add":
-            entry = json.loads(arg(rest, 1))
+            entry = json_object("package add", arg(rest, 1))
+            if "id" not in entry:
+                die("package add needs an id")
+            check_keys("a package", entry, PACKAGE_FIELDS)
             if "band" in entry:
                 check_band(entry["band"])
+            entry.setdefault("state", "pending")
+            check_value("package state", entry["state"], PACKAGE_STATES)
+            for key, value in (("fix_rounds_used", 0), ("nudges_used", 0), ("ic_name", None), ("base", None),
+                               ("plan_path", f"plans/{entry['id']}.md"),
+                               ("report_path", f"reports/{entry['id']}.md")):
+                entry.setdefault(key, value)
             entry.setdefault("state_changed_at", now())
             state.setdefault("packages", []).append(entry)
         else:
-            pkg = find(state.get("packages", []), rest[0])
+            pkg = find(state.get("packages", []), rest[0], "package")
             if arg(rest, 1) == "state":
-                pkg["state"] = arg(rest, 2)
+                new = arg(rest, 2)
+                check_value("package state", new, PACKAGE_STATES)
+                check_move(f"package {rest[0]}", pkg.get("state") or "pending", new, PACKAGE_NEXT, reconcile)
+                pkg["state"] = new
                 pkg["state_changed_at"] = now()
             elif rest[1] == "set":
-                value = json.loads(arg(rest, 3))
+                if arg(rest, 2) == "state":
+                    die("package <id> set state is refused: use package <id> state")
+                check_keys("a package", [rest[2]], PACKAGE_FIELDS)
+                value = parse_json(arg(rest, 3))
                 if rest[2] == "band":
                     check_band(value)
                 pkg[rest[2]] = value
@@ -639,22 +852,32 @@ def main_locked(argv: list[str]) -> None:
     elif kind == "run":
         before = run.get("run_state")
         rest, conditions = take_conditions(rest)
+        verb = arg(rest, 0)
+        if verb in ("set", "append", "delete", "remove"):
+            check_run_path(verb, arg(rest, 1))
         if conditions:
-            if arg(rest, 0) not in ("set", "append"):
+            if verb not in ("set", "append"):
                 die("--if goes with run set and run append only")
             check_conditions(run, conditions)
-        if arg(rest, 0) == "state":
-            run["run_state"] = arg(rest, 1)
+        if verb == "state":
+            new = arg(rest, 1)
+            check_value("run_state", new, RUN_STATES)
+            check_move("run_state", before or "active", new, RUN_NEXT, reconcile)
+            run["run_state"] = new
             stamp_on_transition(run, before)
-        elif rest[0] == "set":
-            set_dotted(run, arg(rest, 1), json.loads(arg(rest, 2)))
+        elif verb == "set":
+            set_dotted(run, rest[1], parse_json(arg(rest, 2)))
+            check_run_field(run, rest[1].split(".")[0], before, reconcile)
             stamp_on_transition(run, before)
-        elif rest[0] == "append":
-            append_dotted(run, arg(rest, 1), parse_json(arg(rest, 2)))
-        elif rest[0] == "delete":
-            delete_dotted(run, arg(rest, 1))
-        elif rest[0] == "remove":
-            remove_dotted(run, arg(rest, 1), parse_json(arg(rest, 2)))
+        elif verb == "append":
+            append_dotted(run, rest[1], parse_json(arg(rest, 2)))
+            check_run_field(run, rest[1].split(".")[0], before, reconcile)
+        elif verb == "delete":
+            delete_dotted(run, rest[1])
+            check_run_field(run, rest[1].split(".")[0], before, reconcile)
+        elif verb == "remove":
+            remove_dotted(run, rest[1], parse_json(arg(rest, 2)))
+            check_run_field(run, rest[1].split(".")[0], before, reconcile)
         else:
             usage()
     elif kind == "escalation":
@@ -681,12 +904,14 @@ def main_locked(argv: list[str]) -> None:
                 sys.exit(f"escalation index is not an integer: {rest[0]}")
             if index < 0 or index >= len(asks):
                 sys.exit(f"no escalation at index {index}")
-            asks[index][arg(rest, 2)] = json.loads(arg(rest, 3))
+            check_keys("an escalation", [arg(rest, 2)], ESCALATION_FIELDS)
+            asks[index][rest[2]] = parse_json(arg(rest, 3))
         else:
             usage()
     elif kind == "integrate":
         refuse_flags("integrate", rest, ("--pr-url", "--past-cap", "--no-review"))
-        pkg = find(state.get("packages", []), arg(rest, 0))
+        pkg = find(state.get("packages", []), arg(rest, 0), "package")
+        check_move(f"package {rest[0]}", pkg.get("state") or "pending", "integrated", PACKAGE_NEXT, False)
         pkg["state"] = "integrated"
         pkg["state_changed_at"] = now()
         # A branch with no remote is published by the commit itself, so the
@@ -696,14 +921,18 @@ def main_locked(argv: list[str]) -> None:
         arm_review(run, flag(rest, "--review-head"))
     elif kind == "deliver":
         refuse_flags("deliver", rest, ("--published", "--past-cap", "--no-review"))
-        dl = find(state.get("deliverables", []), arg(rest, 0))
-        dl["state"] = arg(rest, 1)
+        dl = find(state.get("deliverables", []), arg(rest, 0), "deliverable")
+        new = arg(rest, 1)
+        check_value("deliverable state", new, DELIVERABLE_STATES)
+        check_move(f"deliverable {rest[0]}", dl.get("state") or "pending", new, DELIVERABLE_NEXT, False)
+        before = run.get("run_state")
+        check_move("run_state", before or "active", "delivered", RUN_NEXT, False)
+        dl["state"] = new
         dl["state_changed_at"] = now()
         url = flag(rest, "--pr-url")
         if url:
             dl["pr_url"] = url
         arm_review(run, flag(rest, "--review-head"))
-        before = run.get("run_state")
         run["run_state"] = "delivered"
         stamp_on_transition(run, before)
     elif kind == "arm-review":
@@ -716,6 +945,7 @@ def main_locked(argv: list[str]) -> None:
         round_cmd(run, rest)
     elif kind == "ship":
         before = run.get("run_state")
+        check_move("run_state", before or "active", "complete", RUN_NEXT, False)
         run["run_state"] = "complete"
         stamp_on_transition(run, before)
     else:
@@ -733,6 +963,8 @@ def main(argv: list[str]) -> None:
     covers the whole read, change and write, so a call waits for the one before
     it.
     """
+    # A misplaced --reconcile exits 2 before `init` makes a directory.
+    argv, reconcile = take_reconcile(argv)
     if len(argv) >= 2 and argv[1] == "init":
         # A bad --path exits 2 before the directory exists.
         take_path(argv[2:])
@@ -740,9 +972,9 @@ def main(argv: list[str]) -> None:
     if len(argv) >= 2 and argv[0] not in ("--help", "-h") and Path(argv[0]).is_dir():
         with (Path(argv[0]) / "state.json.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            main_locked(argv)
+            main_locked(argv, reconcile)
     else:
-        main_locked(argv)
+        main_locked(argv, reconcile)
 
 
 if __name__ == "__main__":

@@ -46,8 +46,9 @@ exits 2 and creates nothing. `integrate` sets a package
 remote, where the commit is the publication and no push is ever owed.
 `deliver` sets the deliverable's terminal state and `run_state: delivered` in
 one write, which `record-format.md` requires for `work-complete`. The state is
-one of `draft-pr-opened`, `work-complete` and `under-review`, the last for a
-review run's one deliverable, the colleague's PR.
+one of `pr-opened`, `work-complete` and `under-review`, the last for a
+review run's one deliverable, the colleague's PR. The command checks no
+value, so an older caller that passes `draft-pr-opened` still writes it.
 `--review-head <sha>` on either one writes `run.review_pending` in that same
 write, so a state change and the review it owes cannot come apart
 (`skeptical-review.md`). `arm-review --head` does the same arming on its own,

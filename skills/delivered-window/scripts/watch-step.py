@@ -5,14 +5,15 @@ usage:
   watch-step.py cursor <record-dir> [--resume]
   watch-step.py deploy <record-dir> --source <name> [--environment <e>]
                 [--workflow <w>] [--timeout <minutes>] [--setup-only]
-  watch-step.py ack <record-dir> [--hold <id>...]     (wake lines on stdin)
-  watch-step.py release <record-dir> <id>...
+  watch-step.py ack <record-dir>                      (wake lines on stdin)
 
 `cursor` writes the first cursor and nothing else. `deploy` writes `run.deploy`
 as `SKILL.md`'s "The deploy watch" says, then runs the poll in deploy mode.
 With `--setup-only` it writes `run.deploy` and returns, and `window-watch.py`
-polls. `ack` makes the cursor write for a batch of poll lines. `release`
-removes held items. The watcher runs `cursor`, `deploy --setup-only` and `ack`.
+polls. `ack` makes the cursor write for a batch of poll lines. A record from
+before the watch dropped its held items can have a `held` list in
+`run.watch`: the first `ack` prints each item on stdout and removes the key.
+The watcher runs `cursor`, `deploy --setup-only` and `ack`.
 Every write goes through `crew-record.py`. A failed step prints
 `watch-step.py: <message>` on stderr and exits 2.
 
@@ -133,7 +134,7 @@ def ensure_cursor(record, resume):
                 seen.extend(c["id"] for c in page)
         polled = now() if (review or resume) else pr["createdAt"]
         watch = {"last_polled_at": polled, "seen_ids": seen,
-                 "draft": bool(pr["isDraft"]), "head": pr["headRefOid"], "held": []}
+                 "draft": bool(pr["isDraft"]), "head": pr["headRefOid"]}
         set_watch(record, watch)
     elif not watch.get("head"):
         head = None
@@ -213,17 +214,13 @@ def parse_lines(text):
 
 def cmd_ack(a):
     items, draft_line = parse_lines(sys.stdin.read())
-    held_ids = {str(h) for h in a.hold}
-    missing = held_ids - {str(i["id"]) for i in items}
-    if missing:
-        fail(f"--hold names {', '.join(sorted(missing))}, which is no line of the input. Nothing was written")
     state = load_state(a.record)
     watch = (state.get("run") or {}).get("watch")
     if not isinstance(watch, dict):
         fail("run.watch is absent; run window-watch.py start first")
     new = json.loads(json.dumps(watch))
     new.setdefault("seen_ids", [])
-    new.setdefault("held", [])
+    old_held = new.pop("held", None)
     ends = []
     for it in items:
         k = it["kind"]
@@ -241,32 +238,20 @@ def cmd_ack(a):
             new["queued"] = False
         elif k in DEPLOY_END_KINDS:
             ends.append(k)
-        if str(it["id"]) in held_ids and not any(str(h.get("id")) == str(it["id"]) for h in new["held"]):
-            new["held"].append({"kind": k, "id": it["id"], "author": it["author"],
-                                "at": it["at"], "summary": it["summary"]})
     if draft_line is True and not new.get("draft"):
         new["draft"] = True
     said = []
     if new != watch:
         set_watch(a.record, new)
-        said.append(f"run.watch written (seen_ids {len(new['seen_ids'])}, held {len(new['held'])})")
+        said.append(f"run.watch written (seen_ids {len(new['seen_ids'])})")
     for kind in ends:
         rec(a.record, "run", "set", "deploy.ended", json.dumps(kind))
         said.append(f"run.deploy.ended {kind}")
+    for h in old_held if isinstance(old_held, list) else []:
+        if isinstance(h, dict):
+            print("held: dropped from the cursor: " + " ".join(
+                str(h.get(f, "")) for f in ("kind", "id", "author", "at", "summary")).rstrip())
     print("ack: " + ("; ".join(said) if said else "no change"))
-
-
-def cmd_release(a):
-    state = load_state(a.record)
-    watch = (state.get("run") or {}).get("watch")
-    if not isinstance(watch, dict):
-        fail("run.watch is absent; there is nothing held")
-    ids = {str(i) for i in a.ids}
-    held = watch.get("held") or []
-    keep = [h for h in held if str(h.get("id")) not in ids]
-    if len(keep) != len(held):
-        rec(a.record, "run", "set", "watch.held", json.dumps(keep))
-    print(f"release: {len(held) - len(keep)} item(s) removed from held")
 
 
 def main():
@@ -287,12 +272,7 @@ def main():
     s.set_defaults(fn=cmd_deploy)
     s = sub.add_parser("ack")
     s.add_argument("record")
-    s.add_argument("--hold", action="append", default=[])
     s.set_defaults(fn=cmd_ack)
-    s = sub.add_parser("release")
-    s.add_argument("record")
-    s.add_argument("ids", nargs="+")
-    s.set_defaults(fn=cmd_release)
     a = p.parse_args()
     try:
         a.fn(a)

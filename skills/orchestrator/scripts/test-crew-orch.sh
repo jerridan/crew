@@ -1797,6 +1797,27 @@ s = json.load(open(sys.argv[1]))
 sys.exit(0 if eval(sys.argv[2]) else 1)
 PYW
 }
+# rec_edit <record dir> <python statement over s>: change a record the way
+# crew-orch.py does. Hold the record lock, write a temporary file, and rename
+# it over orchestrator.json. A write in place leaves the file empty for a
+# moment, and a poller that reads then fails with "not valid JSON".
+rec_edit() {
+  python3 - "$1" "$2" <<'PYE' || fail "rec_edit failed: $2"
+import fcntl, json, os, sys
+d, stmt = sys.argv[1], sys.argv[2]
+lock = os.open(os.path.join(d, "orchestrator.lock"), os.O_CREAT | os.O_RDWR, 0o644)
+fcntl.flock(lock, fcntl.LOCK_EX)
+p = os.path.join(d, "orchestrator.json")
+s = json.load(open(p))
+exec(stmt)
+tmp = os.path.join(d, ".orchestrator.json.test.tmp")
+with open(tmp, "w") as fh:
+    json.dump(s, fh)
+    fh.flush()
+    os.fsync(fh.fileno())
+os.replace(tmp, p)
+PYE
+}
 # flip_pr <n> <python statement over d>: change a stub PR.
 flip_pr() {
   python3 - "$TMP/gh/pr-$1.json" "$2" <<'PYF' || fail "cannot change pr $1"
@@ -1937,17 +1958,36 @@ for _ in $(seq 1 50); do
   python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("wait_owner") else 1)' "$WD/orchestrator.json" && break
   sleep 0.1
 done
-python3 - "$WD/orchestrator.json" <<'PY'
-import json, sys
-p = sys.argv[1]
-s = json.load(open(p)); s["wait_owner"] = {"token": "foreign", "pid": 1}
-json.dump(s, open(p, "w"))
-PY
+rec_edit "$WD" 's["wait_owner"] = {"token": "foreign", "pid": 1}'
 for _ in $(seq 1 50); do kill -0 "$THIRD" 2>/dev/null || break; sleep 0.1; done
 kill -0 "$THIRD" 2>/dev/null && { kill "$THIRD"; fail "a superseded poller kept running"; }
 wait "$THIRD" 2>/dev/null
 wjcheck 's["wait_owner"]["token"] == "foreign"'
 [ ! -s "$TMP/third.out" ] || fail "a superseded poller printed: $(cat "$TMP/third.out")"
+pass
+
+STEP="R5 (F5) a reader never sees an empty or partial record while the script and rec_edit write it"
+expect_exit 0 python3 "$ORCH_PY" --orch rdr init
+RD5="$CREW_RECORD_ROOT/orchestrators/rdr"
+rm -f "$TMP/rdr.stop" "$TMP/rdr.bad"
+python3 - "$RD5/orchestrator.json" "$TMP/rdr.stop" "$TMP/rdr.bad" <<'PYR' &
+import json, os, sys
+p, stop, bad = sys.argv[1:4]
+while not os.path.exists(stop):
+    try:
+        json.loads(open(p, encoding="utf-8").read())
+    except ValueError as err:
+        open(bad, "w").write(str(err))
+        break
+PYR
+READER=$!
+for n in $(seq 1 40); do
+  python3 "$ORCH_PY" --orch rdr inbox add idea "entry $n" >/dev/null 2>&1 || { touch "$TMP/rdr.stop"; wait "$READER"; fail "inbox add failed"; }
+  rec_edit "$RD5" 's["wait_owner"] = {"token": "t'"$n"'", "pid": 1}'
+done
+touch "$TMP/rdr.stop"
+wait "$READER"
+[ ! -e "$TMP/rdr.bad" ] || fail "a reader saw a bad record: $(cat "$TMP/rdr.bad")"
 pass
 
 # ---------------------------------------------------------------- wake filter (p4)
@@ -2161,12 +2201,7 @@ for _ in $(seq 1 50); do
   python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("wait_owner") else 1)' "$CREW_RECORD_ROOT/orchestrators/pother/orchestrator.json" && break
   sleep 0.1
 done
-python3 - "$PD/orchestrator.json" "$OTHER" <<'PY'
-import json, sys
-p = sys.argv[1]
-s = json.load(open(p)); s["wait_owner"] = {"token": "old", "pid": int(sys.argv[2])}
-json.dump(s, open(p, "w"))
-PY
+rec_edit "$PD" 's["wait_owner"] = {"token": "old", "pid": '"$OTHER"'}'
 expect_exit 0 norch wait --interval 0.05 --polls 2
 kill -0 "$OTHER" 2>/dev/null || fail "a wait of another record was stopped"
 kill "$OTHER"; wait "$OTHER" 2>/dev/null

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Seeded test of `run append`, `run delete`, `run remove`, the `--if` of
 `run set` and `run append`, the two-band check of `package add` and
-`package set band`, and the `--path` of `init`, of crew-record.py.
+`package set band`, the `--path` of `init`, and the go-ahead gate of
+`round replied`, of crew-record.py.
 
 usage: python3 skills/project-lead/scripts/test-crew-record.py
 
@@ -201,6 +202,36 @@ try:
     refused("arm-review --past-cap", "arm-review", "--head", "x", "--past-cap")
     refused("deliver --no-review on a review run", "deliver", "d1", "under-review", "--review-head", "x",
             "--no-review", "accepted-round")
+
+    # The go-ahead gate is off by default on a goal run (#207): a round opened
+    # with no --gated takes its reply at once. A gated round waits for its go-ahead.
+    rec("run", "set", "kind", '"goal"')
+    check("round open with no --gated writes no go_ahead_at",
+          rec("round", "open", "ci-r1", "--kind", "ci", "--ref", "run-1", "--reply-to", "u").returncode == 0
+          and "go_ahead_at" not in state()["run"]["rounds"]["ci-r1"])
+    check("round replied on an ungated round passes with no go-ahead",
+          rec("round", "replied", "ci-r1").returncode == 0
+          and state()["run"]["rounds"]["ci-r1"]["replied_at"] is not None)
+    check("round open --gated writes go_ahead_at null",
+          rec("round", "open", "principal-r1", "--kind", "principal", "--ref", "m1", "--reply-to", "u",
+              "--gated").returncode == 0
+          and state()["run"]["rounds"]["principal-r1"]["go_ahead_at"] is None)
+    refused("round replied on a gated round with no go-ahead", "round", "replied", "principal-r1")
+    check("round go-ahead stamps go_ahead_at",
+          rec("round", "go-ahead", "principal-r1").returncode == 0
+          and state()["run"]["rounds"]["principal-r1"]["go_ahead_at"] is not None)
+    check("round replied after the go-ahead passes",
+          rec("round", "replied", "principal-r1").returncode == 0
+          and state()["run"]["rounds"]["principal-r1"]["replied_at"] is not None)
+    # An older record: a round that an older run opened gated, before the default
+    # changed, keeps its gate. The stored field decides, not the charter of today.
+    st = state()
+    st["run"]["rounds"]["pr-comments-r1"] = {
+        "source": {"kind": "pr-comments", "ref": "c1"}, "reply_to": "u",
+        "opened_at": "2026-11-01T00:00:00Z", "replied_at": None, "go_ahead_at": None}
+    with open(os.path.join(T, "state.json"), "w", encoding="utf-8") as handle:
+        json.dump(st, handle)
+    refused("round replied on an old record's gated round with no go-ahead", "round", "replied", "pr-comments-r1")
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seeded test of crew-stats.py: the plan review and goal check figures, a
 session that several records share, the cost by role, the paths, the Codex
-cost and the result counts.
+cost, the result counts and the escalation count of an older record.
 
 usage: python3 skills/project-lead/scripts/test-crew-stats.py
 
@@ -492,6 +492,25 @@ def cost_checks():
           "unmeasured" in text("misc").stdout.split("\nCodex")[1])
 
 
+# An older record holds the trigger numbers and texts from before #207 renumbered
+# the triggers. Its escalations count by their answer, never by their trigger.
+seed("old-escalation-run", {"escalations": [
+    {"trigger": "preference question with no instruction (trigger 2)", "question": "q1",
+     "asked_at": "2026-11-01T00:00:00Z", "answer": "lowercase"},
+    {"trigger": "launch check 3 (trigger 6): no remote", "question": "q2",
+     "asked_at": "2026-11-01T00:00:01Z", "answer": "Keep the work local"},
+    {"trigger": "go-ahead (round principal-r1)", "question": "q3",
+     "asked_at": "2026-11-01T00:00:02Z", "answer": "go"},
+    {"trigger": "go-ahead (round pr-comments-r1)", "question": "q4",
+     "asked_at": "2026-11-01T00:00:03Z", "answer": "Gate: off"},
+    {"trigger": "go-ahead (round skeptical-r2)", "question": "q5",
+     "asked_at": "2026-11-01T00:00:04Z", "answer": "auto: findings answered"},
+    {"trigger": "go-ahead (round skeptical-r1)", "question": "q6",
+     "asked_at": "2026-11-01T00:00:05Z", "answer": "auto: no findings"},
+    {"trigger": "launch check 3: no remote", "question": "q7",
+     "asked_at": "2026-11-01T00:00:06Z", "answer": None}]})
+
+
 def main():
     try:
         r = run(["--json"])
@@ -604,6 +623,13 @@ def main():
         check("no promotion count is reported", "promotions" not in old and "promos" not in out
               and "promotions" not in out)
         check("the text report has a light row", any(line.startswith("light") for line in out.splitlines()))
+        esc = recs["old-escalation-run"]
+        check("an old record's escalations count by answer, whatever their trigger number: 4",
+              esc["escalations"] == 4)
+        check("an old record's auto posts count: 2", esc["auto_posts"] == 2)
+        check("the text totals count the old record's escalations and auto posts",
+              any(line.split()[:2] == ["escalations", "4"] for line in out.splitlines())
+              and any(line.split()[:3] == ["auto", "posts", "2"] for line in out.splitlines()))
         cost_checks()
         dedup_checks()
         state_name_checks()

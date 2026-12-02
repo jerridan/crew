@@ -93,6 +93,10 @@ type World = {
   writes: string[]
   reads: string[]
   opens: unknown[]
+  closes: unknown[]
+  tools: { name: string; description: string; inputSchema?: Record<string, unknown> }[]
+  // Set to false to stand for a session that draws no pane.
+  placed: { value: boolean }
   open: { value: boolean }
   clock: ReturnType<typeof mock.clock>
 }
@@ -117,6 +121,9 @@ const world = (
     writes: [],
     reads: [],
     opens: [],
+    closes: [],
+    tools: [],
+    placed: { value: true },
     open: { value: true },
     clock: mock.clock(on, { now: NOW }),
   }
@@ -148,8 +155,18 @@ const world = (
   })
   on('ui.open', (_, e) => {
     w.opens.push(e)
+    if (!w.placed.value) return { value: { isPlaced: false, reason: 'No surface draws panes here.' } }
     w.open.value = true
     return { value: { isPlaced: true } }
+  })
+  on('ui.close', (_, e) => {
+    w.closes.push(e)
+    w.open.value = false
+    return {}
+  })
+  on('tool.register', (_, e) => {
+    w.tools.push(e as never)
+    return { value: { tool: `mcp__crew__${(e as { name: string }).name}` } }
   })
   on('ui.panes', () => ({
     value: w.open.value
@@ -1188,4 +1205,128 @@ test('R7 a board with no events key draws no Recent block', async ($, on) => {
   expect(byKey(tree, 'recent')).toBeUndefined()
   expect(keys(tree).filter(k => k.startsWith('event-'))).toHaveLength(0)
   await ui.unmount()
+})
+
+// ---------------------------------------------------------------- issue 244
+
+const OPEN_TOOL = 'mcp__crew__open_orch_board'
+const CLOSE_TOOL = 'mcp__crew__close_orch_board'
+
+const callTool = async ($: Json, tool: string, input: object = {}) => {
+  await start($)
+  return $.tool.call({ tool, ...input } as never)
+}
+
+test('244 the mod registers an open tool and a close tool, each with a description', async ($, on) => {
+  const w = world(on, [board()])
+  await start($)
+  const names = w.tools.map(t => t.name)
+  expect(names).toContain('open_orch_board')
+  expect(names).toContain('close_orch_board')
+  const open = w.tools.find(t => t.name === 'open_orch_board')
+  expect(open?.description ?? '').toMatch(/board/i)
+  expect(open?.description ?? '').toMatch(/orchestrator/i)
+})
+
+test('244 the open tool opens the pane for the name in the call', async ($, on) => {
+  const w = world(on, [board()])
+  const result = await callTool($, OPEN_TOOL, { name: 'x' })
+  expect(w.opens).toHaveLength(1)
+  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'x', 'board', '--json']])
+  expect(JSON.stringify(result)).toContain('x')
+})
+
+test('244 the open tool with no name uses CREW_ORCH', async ($, on) => {
+  const w = world(on, [board()], { env: { CREW_ORCH: 'y' } })
+  await callTool($, OPEN_TOOL, {})
+  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'y', 'board', '--json']])
+})
+
+test('244 a second open call leaves one pane, on the newest name', async ($, on) => {
+  const w = world(on, [board({ sections: [singles([row(1, 'from-x')])] }), board({ sections: [singles([row(1, 'from-y')])] })])
+  await callTool($, OPEN_TOOL, { name: 'x' })
+  await callTool($, OPEN_TOOL, { name: 'y' })
+  const ids = w.opens.map(o => (o as { id: string }).id)
+  expect(new Set(ids)).toEqual(new Set([PANE_ID]))
+  expect(w.board.at(-1)?.slice(2)).toEqual(['--orch', 'y', 'board', '--json'])
+  const ui = await mount($)
+  const text = words(await ui.drawn())
+  expect(text).toContain('from-y')
+  expect(text).not.toContain('from-x')
+  await ui.unmount()
+})
+
+test('244 in a session that draws no pane the open tool says so in one line and does not fail', async ($, on) => {
+  const w = world(on, [board()])
+  w.placed.value = false
+  const result = (await callTool($, OPEN_TOOL, { name: 'x' })) as Json
+  expect(result.deny).toBeUndefined()
+  const text = String(result.text ?? JSON.stringify(result.result))
+  expect(text).toMatch(/no surface draws panes/i)
+  expect(text.trim().split('\n')).toHaveLength(1)
+})
+
+test('244 the close tool closes the pane', async ($, on) => {
+  const w = world(on, [board()])
+  await callTool($, OPEN_TOOL, { name: 'x' })
+  await $.tool.call({ tool: CLOSE_TOOL } as never)
+  expect(w.closes).toHaveLength(1)
+  expect((w.closes[0] as { id: string }).id).toBe(PANE_ID)
+})
+
+const bash = ($: Json, command: string) => $.tool.call({ tool: 'Bash', command } as never)
+const ranOk = (on: On) => on('tool.call', () => ({ result: { stdout: '', stderr: '' }, text: 'ok' }) as never)
+
+test('244 a Bash call of crew-orch.py init opens the pane for its --orch name', async ($, on) => {
+  const w = world(on, [board()])
+  ranOk(on)
+  await start($)
+  await bash($, 'python3 /p/skills/orchestrator/scripts/crew-orch.py --orch fleet init --title "t"')
+  expect(w.opens).toHaveLength(1)
+  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'fleet', 'board', '--json']])
+})
+
+test('244 a Bash call of crew-orch.py resume opens the pane, and resume --read-only does not', async ($, on) => {
+  const w = world(on, [board()])
+  ranOk(on)
+  await start($)
+  await bash($, 'crew-orch.py --orch fleet resume --read-only')
+  expect(w.opens).toHaveLength(0)
+  await bash($, 'crew-orch.py --orch fleet resume')
+  expect(w.opens).toHaveLength(1)
+})
+
+test('244 other Bash calls, and a failed init, open no pane', async ($, on) => {
+  const w = world(on, [board()])
+  on('tool.call', (_, e) =>
+    ({ result: {}, text: 'x', isError: String((e as { command?: string }).command).includes('fail') }) as never)
+  await start($)
+  await bash($, 'crew-orch.py --orch fleet board')
+  await bash($, 'ls')
+  await bash($, 'crew-orch.py --orch fleet init fail')
+  expect(w.opens).toHaveLength(0)
+})
+
+test('244 an init with no --orch uses CREW_ORCH, and with neither opens nothing', async ($, on) => {
+  const w = world(on, [board()], { env: { CREW_ORCH: 'z' } })
+  ranOk(on)
+  await start($)
+  await bash($, 'crew-orch.py init')
+  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'z', 'board', '--json']])
+})
+
+test('244 a pane that cannot draw fails no Bash call', async ($, on) => {
+  const w = world(on, [board()])
+  w.placed.value = false
+  ranOk(on)
+  await start($)
+  const result = (await bash($, 'crew-orch.py --orch fleet init')) as Json
+  expect(result.deny).toBeUndefined()
+})
+
+test('244 /orch-board still opens the pane', async ($, on) => {
+  const w = world(on, [board()])
+  const result = (await command($, 'x')) as Json
+  expect(w.opens).toHaveLength(1)
+  expect(String(result.text)).toContain('x')
 })

@@ -32,11 +32,11 @@ otherwise unchanged. The script writes the whole file to
 | `skeptical-review` | `skeptical` |
 
 Every file this file names uses `<prefix>`, so a substituted step writes the
-same names the rest of the run already looks for (`record-format.md`). Write
-the step name to `run.substitutions_requested` and to each
-`run.steps_substituted` entry. An older goal record may hold the step
-`goal-check` or `spec-critic`, from a review that no longer runs: read it as
-no request.
+same names the rest of the run already looks for (`record-format.md`'s
+`reviews/` entry). Write the step name to `run.substitutions_requested` and to
+each `run.steps_substituted` entry. An older goal record may hold the step
+`goal-check` or `spec-critic`, from a review that no longer runs: read it as no
+request.
 
 ## Running it
 
@@ -178,14 +178,13 @@ display that ran as the `display` of the invocation's `run.steps_substituted`
 entry: `tmux-split`, `iterm2-split`, `tmux-session` or `headless`. This rule
 is for a replacement alone. The default Claude runner stays headless.
 
-**`-result.txt` and `-result.exit` sit where `-result.json` would.** A
-review the Claude runner ran saves its own JSON output; a
-replacement saves the runner's output as text and its status beside it, under
-the round's name, and a retry retires all of them the same way
-(`record-format.md`). **A `-result.txt` with no `-result.exit` is an
-incomplete attempt**: the shell never reached the status write, so retire the
-attempt and retry the round. `/crew:review` names the resume entries that read
-these files on a review run.
+**`-result.txt` and `-result.exit` sit where `-result.json` would.** A review
+the Claude runner ran saves its own JSON output; a replacement saves the
+runner's output as text and its status beside it, under the round's name, and a
+retry retires all of them the same way (`record-format.md`'s `reviews/` entry).
+**A `-result.txt` with no `-result.exit` is an incomplete attempt**: the shell
+never reached the status write, so retire the attempt and retry the round.
+`/crew:review` names the resume entries that read these files on a review run.
 
 ## The lifecycle of a skeptical review holds; three checks change
 
@@ -231,7 +230,8 @@ run changes.
 `run.steps_substituted` per run of the replacement: the step, the round, the
 principal's own words for it, the time, a `usage` object holding what the
 runner reported, the `display` that ran, and the `report_source` you used,
-`file` or `output`. `record-format.md` owns the field.
+`file` or `output`. `record-format.md`'s `steps_substituted` row owns the
+field.
 
 ## One worked example
 

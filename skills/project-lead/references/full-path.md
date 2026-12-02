@@ -76,12 +76,13 @@ lesson, and four is a wasted run.
 
 ## Write the split
 
-Write `split.md` in `record-format.md`'s format: one deliverable, its packages
-grouped into territories. One IC owns one territory and works its packages in
-the listed order. Mirror every field into `state.json`'s `packages[]`.
+Write `split.md` as `simple-path.md`'s "Write the split" says: one deliverable,
+its packages grouped into territories. One IC owns one territory and works its
+packages in the listed order. Mirror every field into `state.json`'s
+`packages[]`.
 
-Two rules shape the full path's split, on top of the format rules
-`record-format.md` carries (design §15.50):
+Two rules shape the full path's split, on top of the rules that section
+gives (design §15.50):
 
 - **Read the charter's `Favour:` line first.** `spend`, the
   default, is one territory and one IC that carries its context from package to
@@ -116,11 +117,11 @@ and never a rebase (design §9.3). A `Branch names` section names the
 deliverable branch alone. The territory branches keep crew's names, because
 they never reach the remote.
 
-`run.worktree_base` is the base launch check 1 chose (`record-format.md`).
-A repo-local base breaks the suite: a test runner that globs collects every
-worktree's tests as well as the repo's own, so the run measures the wrong
-tree (design §15.35b). The isolated fallback is the one repo-local base
-allowed, and check 1 confirmed that the suite skips it.
+`run.worktree_base` is the base launch check 1 chose (`crew-step.md`'s
+`launch-check`). A repo-local base breaks the suite: a test runner that globs
+collects every worktree's tests as well as the repo's own, so the run measures
+the wrong tree (design §15.35b). The isolated fallback is the one repo-local
+base allowed, and check 1 confirmed that the suite skips it.
 
 The call writes `worktrees.json` and every package's `ic_name`. Name each IC
 in the `--territory` flags as `SKILL.md`'s "Every dispatch is named" says.
@@ -413,7 +414,7 @@ run `crew-step.py hand-over`, send the report. One deliverable is one branch
 and one PR however many packages it took.
 
 A deliverable that cannot open a PR ends in `work-complete`. "End the run" owns
-that procedure too, and `record-format.md` owns what the state means.
+that procedure too.
 
 The call restores the checkout to `checkout_branch` at either end.
 
@@ -475,6 +476,7 @@ Three rules make this work:
 2. **Reconcile from git, then correct the record.** `git -C <wt> log
    <base>..HEAD` and `git -C <wt> status --porcelain` are the evidence.
    `state.json` is rewritten to match them, never the other way round.
+   `resume.md` owns that write, `--reconcile` and the `work-complete` rule.
 3. **A respawned IC is a new IC.** Its brief must describe what is already in
    its worktree and say which work is done. Its acceptance criterion is what
    makes the respawn idempotent. Give it a fresh name, as `SKILL.md`'s "Every

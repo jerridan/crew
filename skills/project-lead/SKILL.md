@@ -27,7 +27,7 @@ agent is absolute: its cwd is not yours.
 | `autonomy-contract.md` | routing, escalation, spend, and who the principal is | before your first question, not at one |
 | `council.md` | the council: when you convene one, its one form, the adjudication and its entry | when a council starts |
 | `crew-step.md` | `crew-step.py`: the command line, the step lines, the evidence and the exit codes of the set-up, the verification of a package, the hand-over and the cleanup | when a path file tells you to run one of its subcommands |
-| `record-format.md` | the record: every file, field and state transition, and how `crew-record.py` writes `state.json` | before you create the record |
+| `record-commands.md` | your read of the record: where it is, each `crew-record.py` command you call, the fields you write by hand, the `decision` forms, and the sections of `record-format.md` you read on demand | at "Take the goal", before the sibling search: before you create the record |
 | `band-rubric.md` | the band: the model it buys | at the split |
 | `review-output.md` | the shape every review agent reports in | inject it whole into every review dispatch; you do not follow it |
 | `skills/review/references/severity-rubric.md` | the labels a reviewer proposes, and you give each finding again | inject it whole beside `review-output.md`; read it before you label |
@@ -63,7 +63,7 @@ ask.
 **Then look for a live run on the same ticket**, unless the argument is
 `--resume`. A ticket id is any token in the goal that matches `[A-Z]+-[0-9]+`.
 Read `goal_slug`, `run.kind` and `run.run_state` in every `state.json` under
-the record root (`record-format.md` says where the root is). **A sibling
+the record root (`record-commands.md`'s "Where the record is"). **A sibling
 record** is one whose `goal_slug` starts with the ticket id in lowercase, and
 whose `run.kind` is not `review`. The slug test keeps a token such as `UTF-8`
 in the goal text from matching an unrelated record, and the kind test keeps
@@ -109,7 +109,7 @@ command. Escalation trigger 1 fires there instead of here when no reproduction
 can be written.
 
 Then the record: `<record-root>/<slug>-<4 hex chars>/`, the suffix generated
-once; `record-format.md` says where the root is. A goal that names a ticket id
+once and never again. A goal that names a ticket id
 starts its slug with that id in lowercase, so the sibling match finds it.
 Write `charter.md`, then `crew-record.py init` with `$CLAUDE_CODE_SESSION_ID`
 — read it, never invent it — and `--path change` or `--path investigation`
@@ -120,13 +120,13 @@ name").
 
 **Write `run.repo` in the same turn**: `git rev-parse --show-toplevel`, the
 clone this session was launched in. It is the path every worktree command of
-the run works from (`record-format.md`).
+the run works from (`record-commands.md`).
 
 **Read the standing instructions in the same turn**, as "Standing
 instructions" below says.
 
 **The path you picked is the first entry in `decisions.md`**, once the record
-exists. Write it with one call, as `record-format.md`'s "`decisions.md`"
+exists. Write it with one call, as `record-commands.md`'s "The decision forms"
 says. The `Answer:` is one line, and the `Citation:` quotes the words in the
 goal you read the path off:
 
@@ -175,12 +175,12 @@ reads `Plan reviewer`. You act on the other twelve:
 | `Plan reviewer` | one line, `<runner> <model> [<effort>]`: the reviewer of the plan review. `scripts/plan-review.py` reads it, and `references/plan-review.md`'s "The reviewer" owns it |
 | `Checkouts` | one line per repo, the principal's checkout of that repo. The orchestrator launcher reads it from the machine file. `skills/orchestrator/references/launcher.md` owns the line format |
 | `Deploy` | what shows that a merge is live, read as below. `crew:delivered-window`'s "The word that the work shipped" acts on it |
-| `Window model` | a model name for the window sessions. The most specific source wins, and the default is `opus`. `window-watch.py start` reads it, and its `--model` flag overrides it (`record-format.md`'s `run.window` rows) |
+| `Window model` | a model name for the window sessions. The most specific source wins, and the default is `opus`. `window-watch.py start` reads it, and its `--model` flag overrides it (`record-format.md`'s `window.model` row) |
 | `Usage limit` | the plan usage limit of an orchestrator, a percent of the five-hour window. Only an orchestrator reads it; `skills/orchestrator/references/usage.md`'s "The limit" owns it |
 | `Merge` | prose steps that replace part of the orchestrator's merge procedure. `skills/orchestrator/SKILL.md` acts on it |
 | `Concurrency` | machine file only: how many implementers an orchestrator runs at once. `skills/orchestrator/SKILL.md` acts on it |
 | `Implementer model` | machine file only: the model of an implementer. `skills/orchestrator/SKILL.md` acts on it |
-| `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens. `scripts/spend.py` prices the run's Codex tokens with it (`record-format.md`'s `spend.codex`) |
+| `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens. `scripts/spend.py` prices the run's Codex tokens with it |
 
 **`Deploy` names the signal that the work is live.** Its lines are:
 
@@ -281,8 +281,8 @@ hand-back in subagent mode.
 **A compaction resets your own count, not the record's.** A scout, a spec
 writer, a lookup or an advocate keeps its counter only in your
 own context, and a compaction of your session loses it, so a name chosen
-after one can repeat a name chosen before it. Read `record-format.md`'s
-`run.compactions` before your first dispatch after a compaction — `k` is its
+after one can repeat a name chosen before it. Read `run.compactions` in
+`state.json` before your first dispatch after a compaction — `k` is its
 length — and restart that role's counter at 1, with the suffix `-c<k>`
 appended to the name (`k = 0` takes no suffix). A session about to name its
 next lookup `lookup-2` names it `lookup-1-c1` instead if a compaction lands
@@ -314,6 +314,11 @@ above.
 table above says where the result arrives. Where an agent also writes a
 record file — an IC, a review — that file stays the durable copy
 in both modes.
+
+**A repo-local skill or agent is an instrument.** Dispatch one only when the
+charter's `Instruments:` line names it, even when the repo holds it (design
+§6.4). A charter with no such line gives the run none. Append each
+instrument dispatch to `run.instruments_used` (`record-commands.md`).
 
 **Permission prompts surface here in teammate mode.** A teammate's prompt
 reaches this session, for you to approve. Pre-approve what the run needs, or
@@ -412,7 +417,7 @@ sweep's own entry with one complete call:
 crew-record.py <record-dir> decision preference "Preference sweep: what does the principal want that the repo cannot say?" --answer "<the title of each question you decided, or none>" --citation "<the files the sweep read>" --confidence high
 ```
 
-`record-format.md`'s "A preference-sweep entry" owns the entry.
+`autonomy-contract.md`'s "The preference sweep" owns what the entry holds.
 
 ## Choose the shape
 

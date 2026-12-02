@@ -80,14 +80,14 @@ says.
      what the round would have answered. Tell the principal the message
      needs sending again, then remove the orphan entry with `crew-record.py
      <record-dir> round drop <round-id>`.
-   - **`reviews/<round-id>-reply.md` exists and `run.rounds[<round-id>]`
-     does not.** The reply file survived past the write that was meant to
-     follow it — the ordinary kill point under this run's own order.
-     Rebuild the entry from `record-format.md`'s reply-ledger header with
-     `crew-record.py <record-dir> round open <round-id> --kind <kind>
-     --ref "<ref>" --reply-to "<where>" --opened-at <the Opened at: line>`.
-     `--kind` and `--ref` come from its `Source:` line, and `--reply-to`
-     from its `Reply to:` line. Add `--gated` when the round takes the gate
+   - **`reviews/<round-id>-reply.md` exists and `run.rounds[<round-id>]` does
+     not.** The reply file survived past the write that was meant to follow it
+     — the ordinary kill point under this run's own order. Rebuild the entry
+     from the reply file's header (`record-format.md`'s `reviews/` entry), with
+     `crew-record.py <record-dir> round open <round-id> --kind <kind> --ref
+     "<ref>" --reply-to "<where>" --opened-at <the Opened at: line>`. `--kind`
+     and `--ref` come from its `Source:` line, and `--reply-to` from its `Reply
+     to:` line. Add `--gated` when the round takes the gate
      (`crew:delivered-window`'s "The go-ahead gate").
    Either way, re-enter: removing an orphan or rebuilding an entry proves
    nothing about whatever else the record still owes. **This is first**,
@@ -143,16 +143,16 @@ says.
    memory**, so a session that died between an integration and its line
    finds the line missing and fills it from what landed.
 7. **An unfinished ledger has every accepted entry complete** (entry 1a says
-   when a line with no package is), and its round
-   is not one the gate covers with `go_ahead_at: null`. Send the file
-   to the round's `reply_to`, as `crew:delivered-window`'s "Send the reply
-   file" says, then run `round replied <round-id>`. Re-enter. An entry still
-   missing its outcome is entry 6's work, and a package still open is entry
-   4's; both come first (`record-format.md`, `crew:delivered-window`'s
-   "Findings from a review"). On a `run.kind: review` run, the reply of a
-   `skeptical` round is the posted GitHub review, so this entry runs
-   `/crew:review`'s "Post the review", whose owner file searches for a review
-   already posted before it posts.
+   when a line with no package is), and its round is not one the gate covers
+   with `go_ahead_at: null`. Send the file to the round's `reply_to`, as
+   `crew:delivered-window`'s "Send the reply file" says, then run `round
+   replied <round-id>`. Re-enter. An entry still missing its outcome is entry
+   6's work, and a package still open is entry 4's; both come first
+   (`record-format.md`'s "What a delivered-window round still owes",
+   `crew:delivered-window`'s "Findings from a review"). On a `run.kind: review`
+   run, the reply of a `skeptical` round is the posted GitHub review, so this
+   entry runs `/crew:review`'s "Post the review", whose owner file searches for
+   a review already posted before it posts.
 The numbers 3 and 8 to 13 belong to a review run. Its entries there read
 `run.review_pending`, and a goal run has none, so a goal run skips those
 numbers.
@@ -181,11 +181,12 @@ Then read the package's `base`:
   `simple-path.md`'s "Verify before you believe" when the log holds commits,
   or dispatch a fresh IC when it holds none.
 
-What a finished package still owes is `record-format.md`'s rule, not this
-one.
+What a finished package still owes is `record-format.md`'s "What a
+delivered-window round still owes", not this list.
 
-`run_state` stays `delivered` throughout. An escalation raised in this window
-goes `delivered → blocked → delivered` (`record-format.md`).
+`run_state` stays `delivered` throughout: a round moves it nowhere. Only an
+escalation raised in this window moves it, `delivered → blocked →
+delivered`.
 
 ## Where a kill lands
 

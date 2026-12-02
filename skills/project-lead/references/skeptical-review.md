@@ -84,7 +84,8 @@ there.
 the sha owed a review, and `round` is the round that review will run at: one
 more than `run.review_rounds` when the head is recorded. `arm_review`
 computes it, at the hand-over and at a push alike. One field carries both, so
-the sha and the report name it expects cannot disagree (`record-format.md`).
+the sha and the report name it expects cannot disagree (`record-format.md`'s
+`review_pending` row).
 
 **Launch in this order, every time:**
 
@@ -220,10 +221,10 @@ of them is recoverable. A round from any other source follows
 those rounds.
 
 1. **Write the reply file**, `reviews/skeptical-r<round>-reply.md`, opening
-   with `record-format.md`'s header. It gives every finding in the report
-   your label and one of the dispositions below. It is also the hand-off the next round reads: the resume
-   prompt carries it to the reviewer (`review-runner.md`'s "Resume the
-   reviewer").
+   with the reply-file header of `record-format.md`'s `reviews/` entry. It
+   gives every finding in the report your label and one of the dispositions
+   below. It is also the hand-off the next round reads: the resume prompt
+   carries it to the reviewer (`review-runner.md`'s "Resume the reviewer").
 2. **Open the round.** Run `round open` from the header you just wrote,
    right after it, as that skill's "Open the round" says.
 3. **Create those packages** in `packages[]`, with the ids the reply named.

@@ -50,7 +50,7 @@ run builds it.
 Write one `deliverables[]` entry before you dispatch anything: `id`,
 `state: pending`, and `branch`, `base`, `pr_url`, `checkout_branch` and
 `checkout_restored` all `null`. A diagnosis edits nothing, so it needs no
-branch and switches no checkout (`record-format.md`).
+branch and switches no checkout.
 
 Move that entry `in-flight` at your first evidence dispatch. A diagnosis
 deliverable holds no package, so that dispatch is what starts its work.
@@ -78,12 +78,17 @@ named" specifies. An `Explore` lookup is the only evidence dispatch on this
 path.
 
 **Evidence is a file, not a memory.** Every finding lands in
-`evidence/<n>-<slug>.md`, and you cite the path from then on. The *reading*
-must not inflate your context, for the same reason a review diff never enters
-it (`simple-path.md`'s "Integrate"). You write each file. `Explore` is
-read-only and carries no `Write` tool. It has already done the reading, so
-what returns is an answer with citations, not a dump: paste that into the file
-yourself. `record-format.md` owns the name and the counter.
+`evidence/<n>-<slug>.md`, and you cite the path from then on. `<slug>` names
+the question the dispatch answered. `<n>` counts up from the highest number on
+disk. **Allocate one `<n>` per dispatch before you send a batch.** Several
+dispatches go out in one message, so a counter read off disk per file would
+give every file in the batch the same number, and a later finding would
+overwrite an earlier one. No `state.json` field holds the counter, so a resumed
+run reads it off disk too. The *reading* must not inflate your context, for the
+same reason a review diff never enters it (`simple-path.md`'s "Integrate"). You
+write each file. `Explore` is read-only and carries no `Write` tool. It has
+already done the reading, so what returns is an answer with citations, not a
+dump: paste that into the file yourself.
 
 ## Phase 2. Pattern
 
@@ -115,9 +120,22 @@ two", as its "A diagnosis with no root cause" says.
 
 ## The diagnosis
 
-Write `diagnosis.md` yourself, in `record-format.md`'s five headings and
-order. That file owns every field. Two of them decide what happens next:
-`## Reproduction` becomes the fix package's acceptance criterion, and
+Write `diagnosis.md` yourself, with five headings, in this order:
+
+- `## Reproduction`: the test or command that fails now, with its failing
+  output. It becomes the fix package's acceptance criterion.
+- `## Evidence`: one line per finding. Each names the `evidence/` file that
+  holds it and the repo path or command that produced it. A finding with no
+  path is a memory, not evidence.
+- `## Root cause`: one paragraph, with the citation that proves it. With no
+  root cause you can defend, it starts with `Not known.` ("A diagnosis with
+  no root cause").
+- `## Ruled out`: one line per rejected hypothesis, with the evidence that
+  rejected it.
+- `## Outcome`: `fix`, with one line that names the change, or `no change`,
+  with the reason. The reason `no root cause found` marks a diagnosis with no
+  root cause. Name no deliverable: the fix's deliverable does not exist yet.
+
 `## Outcome` picks the ending below.
 
 `## Ruled out` is the part that pays. A later run on the same symptom reads it
@@ -132,9 +150,8 @@ shape — usually one package on the simple path. Four things carry across:
 
 - **The reproduction is the package's acceptance criterion** (design §5
   invariant 1). It already fails, so this package writes no red commit:
-  `diagnosis.md` holds the failing output instead (design §7,
-  `record-format.md`'s `reports/` row). Verify the criterion against the
-  branch head as usual.
+  `diagnosis.md` holds the failing output instead (design §7). Verify the
+  criterion against the branch head as usual.
 - **`diagnosis.md` goes into the IC's spawn prompt and into the PR body.** The
   IC gets the absolute path; an IC that gets the symptom without the cause
   fixes the symptom. The PR body gets `## Reproduction` and `## Root cause`
@@ -148,8 +165,8 @@ shape — usually one package on the simple path. Four things carry across:
   "Create the branch" creates its branch, so fill `branch`, `base` and
   `checkout_branch` on that same entry. Add no second deliverable, and **leave
   `state` alone**: yours is already `in-flight`, and that rule's
-  `state: pending` is for an entry it creates. `in-flight → pending` is
-  backwards on a one-way graph (`record-format.md`).
+  `state: pending` is for an entry it creates. `crew-record.py` refuses
+  `in-flight → pending`.
 - **The checklist above travels with the IC.** Quote it in the spawn prompt.
 
 **Record the shape you picked at "Choose the shape", with its reason.** A
@@ -169,12 +186,13 @@ when the diagnosis says there is no change to make in this repo, and
 
 **Verify the diagnosis before you end on it.** A report ending produces no
 diff, so no reviewer can run over it, and your own artifact would otherwise be
-its own evidence (design §7). `council.md` owns the council. Write its entry
-first, then dispatch one `crew:council-advocate`, named for this council's number as `SKILL.md`'s
-"Every dispatch is named" says, at `band-rubric.md`'s council model. Give it
-your root cause as the position to argue against, and the same evidence
-paths. The entry is the one `council.md` shows, and `Prior:` holds your root
-cause.
+its own evidence (design §7). Only `no change` needs this: an `Outcome: fix`
+has the fix package's own acceptance test. `council.md` owns the council. Write
+its entry first, then dispatch one `crew:council-advocate`, named for this
+council's number as `SKILL.md`'s "Every dispatch is named" says, at
+`band-rubric.md`'s council model. Give it your root cause as the position to
+argue against, and the same evidence paths. The entry is the one `council.md`
+shows, and `Prior:` holds your root cause.
 
 **You save its case yourself**, to `reviews/diagnosis-adversary.md`. An
 advocate writes nothing outside its report (`agents/council-advocate.md`), so
@@ -204,9 +222,8 @@ already in `reviews/diagnosis-adversary.md`.
 
 **Then hand the work over in one write:** `crew-record.py deliver
 <deliverable-id> work-complete`. It sets the deliverable's terminal state and
-`run_state: delivered` together, which `record-format.md` requires here.
-`pr_url` stays `null`, the four branch and checkout fields stay `null`, and
-there is no checkout to restore.
+`run_state: delivered` in one write. `pr_url` stays `null`, the four branch and
+checkout fields stay `null`, and there is no checkout to restore.
 
 Then run `scripts/spend.py --write` (`autonomy-contract.md`), and stop every
 process the run left listening — `lsof -iTCP -sTCP:LISTEN` names them

@@ -41,7 +41,7 @@ every file by its absolute path, and give every agent absolute paths.
 | `review-output.md` | the shape the reviewer reports in | `review-run.py` injects it whole into the instructions file |
 | `skeptical-review.md` | when the review runs, the ledger of a skeptical round, and the resume entries that only a review run has | at "Review" and "Adjudicate", and on a resume |
 | `<plugin-dir>/skills/delivered-window/references/ledger.md` | the dispositions, the rubric between them, the resume list and the recovery of a round a kill stopped | at "Adjudicate", and on a resume |
-| `record-format.md` | every record file and field | before you create the record |
+| `record-commands.md` | where the record is, each `crew-record.py` command, the fields you write by hand, the `decision` forms, and the sections of `record-format.md` you read on demand | before you create the record |
 | `autonomy-contract.md` | escalation, and who the principal is | before your first question |
 | `crew:delivered-window` and its `pr-watch.md` | the window session: the rounds, the gate, the replies and the merge, and the watcher's poll | at "Hand over to the window" |
 
@@ -51,7 +51,7 @@ every file by its absolute path, and give every agent absolute paths.
 ## The launch requirement
 
 Run inside a checkout of the PR's repo, with `gh` logged in as the principal.
-The record root is `record-format.md`'s.
+The record root is `record-commands.md`'s "Where the record is".
 
 ## The argument
 
@@ -145,7 +145,7 @@ sanitizing" says so.
    The PR already exists, so the run is `delivered` from its first write, and
    that write arms the first review.
 8. **Write the first `decisions.md` entry**: the path, watch or assist, and
-   the gate. It is one `decision precedent` call, as `record-format.md`
+   the gate. It is one `decision precedent` call, as `record-commands.md`
    says, and its `Citation:` quotes the launch words. **Then log the runner
    choice**, before round 1. Read the `skeptical-review` entry of
    `run.substitutions_requested`. With none, the answer is
@@ -212,8 +212,8 @@ reason. The skeptical ledger names no package on a review run. Write each
 accepted finding's label, and its comment text, on its ledger line. Only the
 assist path makes packages, in a round of its own.
 
-Write the ledger to `reviews/skeptical-r<n>-reply.md`, with
-`record-format.md`'s header. Then open the round:
+Write the ledger to `reviews/skeptical-r<n>-reply.md`, with the reply-file
+header of `record-format.md`'s `reviews/` entry. Then open the round:
 
 ```bash
 python3 <project-lead-dir>/scripts/crew-record.py <record-dir> round open skeptical-r<n> --kind skeptical --ref skeptical-r<n> --reply-to "<PR URL>" --gated
@@ -297,9 +297,9 @@ body. A second failure is an escalation.
 
 Run this step once, after round 1's post and its `round replied`. In order:
 
-1. Write `handover.md`, with the nine headings of `record-format.md`. Put
-   each finding held back, with its whole text, under the first heading. An
-   empty heading says `none`.
+1. Write `handover.md`, with the nine headings of `crew:delivered-window`'s
+   "The hand-over". Put each finding held back, with its whole text, under
+   the first heading. An empty heading says `none`.
 2. Run `python3 <plugin-dir>/skills/delivered-window/scripts/window-watch.py
    start <record-dir>`. It starts the watcher.
 3. Print the `say` command that `crew:delivered-window`'s "The go-ahead
@@ -386,11 +386,11 @@ fix, push, re-review, approve, so an approval never lands before a fix:
    step 10 writes the head to `run.window.own.pushes` first, so the watcher
    starts no session for your own push. Then re-read the head, as "Later
    rounds" says.
-5. **Run the re-review.** The integration write arms the new head, and
-   "Review" runs again. Skip it when the charter's `Re-review:` line holds
-   and the pushed diff meets one of its tests, which `record-format.md`'s
-   `charter.md` list defines. These two commands give the files and the line
-   count:
+5. **Run the re-review.** The integration write arms the new head, and "Review"
+   runs again. Skip it when the charter's `Re-review:` line holds and the
+   pushed diff meets one of its tests, which the `Re-review:` line of
+   `record-format.md`'s "`charter.md`" defines. These two commands give the
+   files and the line count:
 
    ```bash
    git -C <run.checkout> diff --name-only <previous head> <new head>
@@ -408,10 +408,10 @@ A round that reaches step 3 posts no empty `COMMENT`. Its gate is the fix
 round's gate, and not the no-findings rule of "Report and wait at the gate".
 
 **The fix-round cap is the charter's `Rounds:` line**, which
-`record-format.md` defines. At the cap, open no further fix round. The open
-`blocking` findings post as inline comments, and the body names them, as
-`github-review.md`'s "The body shape" item 3 says. Its "The event rule" gives
-the event.
+`record-format.md`'s "`charter.md`" defines. At the cap, open no further fix
+round. The open `blocking` findings post as inline comments, and the body names
+them, as `github-review.md`'s "The body shape" item 3 says. Its "The event
+rule" gives the event.
 
 A merge is the window's "A merge request" as it stands.
 

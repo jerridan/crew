@@ -71,6 +71,9 @@ if mode == "quota":
         sys.stderr.write("line %%d\n" %% i)
     sys.stderr.write("You have hit your usage limit.\n")
     sys.exit(1)
+if mode == "failed":
+    sys.stderr.write("panic: the runner broke\n")
+    sys.exit(3)
 sys.stderr.write("tokens used\n1,234\n")
 if mode == "noheader":
     sys.stdout.write("preface\nno header here\nFindings: 0\nVerdict: plans sound\nBlocking count: 0\n")

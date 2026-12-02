@@ -394,15 +394,86 @@ const openBoard = async ($: Engine, load: Load, typed: string) => {
   return name ? `Board pane opened for ${name}.` : MISSING
 }
 
-// The record name of a Bash command that starts or resumes an orchestrator
-// record, or null for any other command. `resume --read-only` is the hook's
-// own read, so it starts nothing.
-export const startOf = (command: string): { name: string | null } | null => {
-  const call = /crew-orch\.py((?:\s+--[^\s]+(?:\s+(?!init\b|resume\b)[^\s-][^\s]*)?)*)\s+(init|resume)\b([^\n;&|]*)/.exec(command)
-  if (!call) return null
-  if (call[2] === 'resume' && /--read-only/.test(call[3] ?? '')) return null
-  const flag = /--orch(?:=|\s+)(['"]?)([^\s'"]+)\1/.exec(call[1] ?? '')
-  return { name: flag?.[2] ?? null }
+// Split a shell command into commands of words. It handles single and double
+// quotes, a backslash outside quotes, and the separators ; & | and a newline
+// outside quotes. It expands nothing: a word with a variable keeps its `$`.
+const shellWords = (command: string): string[][] => {
+  const commands: string[][] = []
+  let words: string[] = []
+  let word = ''
+  let has = false
+  let quote: '"' | "'" | null = null
+  const endWord = () => {
+    if (has) words.push(word)
+    word = ''
+    has = false
+  }
+  const endCommand = () => {
+    endWord()
+    if (words.length) commands.push(words)
+    words = []
+  }
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i] as string
+    if (quote) {
+      if (c === quote) quote = null
+      else if (c === '\\' && quote === '"' && i + 1 < command.length) word += command[++i]
+      else word += c
+    } else if (c === '"' || c === "'") {
+      quote = c
+      has = true
+    } else if (c === '\\' && i + 1 < command.length) {
+      word += command[++i]
+      has = true
+    } else if (c === ';' || c === '&' || c === '|' || c === '\n') endCommand()
+    else if (c === ' ' || c === '\t') endWord()
+    else {
+      word += c
+      has = true
+    }
+  }
+  endCommand()
+  return commands
+}
+
+const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/
+
+// The start a Bash command makes, or null for any other command. A start is
+// `crew-orch.py [options] init` or `resume`, the script alone or after
+// python3, in any command of a chain. `name` is the `--orch` value when it is
+// a plain record name, and null when the command has none or has a value that
+// the hook cannot resolve, as `$CREW_ORCH` is. `resume --read-only` is the
+// SessionStart hook's own read, so it starts nothing.
+export const startOf = (command: string): { sub: 'init' | 'resume'; name: string | null } | null => {
+  for (const words of shellWords(command)) {
+    const at = /^python3?$/.test(words[0] ?? '') ? 1 : 0
+    if (!/(^|\/)crew-orch\.py$/.test(words[at] ?? '')) continue
+    let orch: string | null = null
+    let sub: string | undefined
+    let rest: string[] = []
+    for (let i = at + 1; i < words.length; i++) {
+      const w = words[i] as string
+      if (w === '--orch') orch = words[++i] ?? null
+      else if (w.startsWith('--orch=')) orch = w.slice('--orch='.length)
+      else if (w.startsWith('-')) continue
+      else {
+        sub = w
+        rest = words.slice(i + 1)
+        break
+      }
+    }
+    if (sub !== 'init' && sub !== 'resume') continue
+    if (sub === 'resume' && rest.includes('--read-only')) continue
+    return { sub, name: orch !== null && NAME.test(orch) ? orch : null }
+  }
+  return null
+}
+
+// The record name that `init` prints: the last path of its record directory,
+// `<record root>/orchestrators/<name>`.
+const printedName = (text: string): string | null => {
+  const found = /\/orchestrators\/([a-z0-9][a-z0-9_-]{0,63})\s*$/m.exec(text)
+  return found?.[1] ?? null
 }
 
 // ---------------------------------------------------------------- register
@@ -468,13 +539,24 @@ export const register: Register = on => {
   // the pane never fails the call.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const result = await next(e)
-    try {
-      const asked = startOf(String((e as { command?: unknown }).command ?? ''))
-      const failed = 'deny' in result && result.deny !== undefined ? true : Boolean((result as { isError?: boolean }).isError)
-      if (asked && !failed) await openBoard($, load, asked.name ?? '')
-    } catch {
-      // No pane, no failure.
-    }
+    const asked = startOf(String((e as { command?: unknown }).command ?? ''))
+    const failed =
+      ('deny' in result && result.deny !== undefined) || Boolean((result as { isError?: boolean }).isError)
+    if (!asked || failed) return result
+    const out = result as { text?: unknown; result?: { stdout?: unknown } }
+    const printed = asked.sub === 'init' ? printedName(`${String(out.result?.stdout ?? '')}\n${String(out.text ?? '')}`) : null
+    // The open runs from a timer, so the call's result returns first. A
+    // failure of the open is caught here and never reaches the call.
+    $.clock.after(0, () => {
+      void (async () => {
+        const name = asked.name ?? printed ?? ((await $.env.get('CREW_ORCH'))?.trim() || null)
+        if (!name || !NAME.test(name)) {
+          $.ui.toast('The board did not open: no record name. Type /orch-board <name>.')
+          return
+        }
+        await openBoard($, load, name)
+      })().catch(() => undefined)
+    })
     return result
   })
 

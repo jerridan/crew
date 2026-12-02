@@ -806,7 +806,11 @@ rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--titl
 check("watch: a rerun on a live watcher is ok watch: already running, exit 0",
       rc == 0 and "ok watch: already running" in lines(out) and len(log_calls(d, "window-watch")) == 3)
 # An old record holds `draft-pr-opened`: a rerun reads it as the same state.
-rec_call(rec, "deliverable", "deliverable-1", "state", "draft-pr-opened")
+# crew-record.py refuses a new write of that value, so the seed writes it into
+# state.json directly, as an old record holds it.
+old = state(rec)
+next(x for x in old["deliverables"] if x["id"] == "deliverable-1")["state"] = "draft-pr-opened"
+write(os.path.join(rec, "state.json"), json.dumps(old, indent=2))
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "My title", log=d)
 check("an old record with draft-pr-opened reads as delivered, and the rerun writes no state",
       rc == 0 and "ok deliver: already done" in lines(out) and len(creates(d)) == 1

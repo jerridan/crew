@@ -573,9 +573,10 @@ chk 'start on a missing record exits 1' "$rc" 1
 
 # ---- F1: parallel writers lose no write
 mkrec lock
-for i in $(seq 1 20); do rec "$RECS/lock" run set "locktest.k$i" "$i" > /dev/null & done
+# review_results is a run field that a goal run never writes, so the 20 keys are the only ones.
+for i in $(seq 1 20); do rec "$RECS/lock" run set "review_results.k$i" "$i" > /dev/null & done
 wait
-chk 'F1: 20 parallel crew-record.py writes all land' "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["run"]["locktest"]))' "$RECS/lock/state.json")" 20
+chk 'F1: 20 parallel crew-record.py writes all land' "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["run"]["review_results"]))' "$RECS/lock/state.json")" 20
 
 # ---- a closed session leaves a delivered run delivered
 HR="$T/hookroot"; mkdir -p "$HR"

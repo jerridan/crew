@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Seeded test of `run append`, `run delete`, `run remove`, the `--if` of
 `run set` and `run append`, the two-band check of `package add` and
-`package set band`, the `--path` of `init`, and the go-ahead gate of
-`round replied`, of crew-record.py.
+`package set band`, the `--path` of `init`, the go-ahead gate of
+`round replied`, and the checks of a write, of crew-record.py: the field
+names, the values, the defaults of `deliverable add` and `package add`, the
+state transitions, `--reconcile`, the old `draft-pr-opened` and the unknown
+ids. Each refusal exits 2, prints one line that names the valid values or the
+valid command, and writes neither `state.json` nor `decisions.md`.
 
 usage: python3 skills/project-lead/scripts/test-crew-record.py
 
@@ -57,9 +61,9 @@ def refused(label, *args):
 
 try:
     for setup in (("init", "goal", "goal-slug", "s1"),
-                  ("run", "set", "results", '{"a": 1, "b": {"c": 2}}'),
-                  ("run", "set", "name", '"text"'),
-                  ("run", "set", "types", "[true, 1, 1.0, \"1\"]")):
+                  ("run", "set", "review_results", '{"a": 1, "b": {"c": 2}}'),
+                  ("run", "set", "repo", '"text"'),
+                  ("run", "set", "steps_skipped", "[true, 1, 1.0, \"1\"]")):
         check("setup " + " ".join(setup[:2]) + " exits 0", rec(*setup).returncode == 0)
 
     result = rec("run", "append", "session_ids", '"s2"')
@@ -68,42 +72,42 @@ try:
     check("append keeps a duplicate", state()["run"]["session_ids"] == ["s1", "s2", "s2"])
     rec("run", "append", "session_ids", '{"k": [1]}')
     check("append takes an object value", state()["run"]["session_ids"][-1] == {"k": [1]})
-    result = rec("run", "append", "fresh", "1")
-    check("append creates an absent list", result.returncode == 0 and state()["run"]["fresh"] == [1])
-    rec("run", "set", "empty", "null")
-    rec("run", "append", "empty", "2")
-    check("append replaces a null with a list", state()["run"]["empty"] == [2])
-    rec("run", "append", "results.new", '"x"')
-    check("append reaches a nested list", state()["run"]["results"]["new"] == ["x"])
-    refused("append to a string", "run", "append", "name", "1")
-    refused("append to an object", "run", "append", "results", "1")
-    refused("append under a missing level", "run", "append", "nope.list", "1")
-    refused("append under a string", "run", "append", "name.list", "1")
+    result = rec("run", "append", "instruments_used", "1")
+    check("append creates an absent list", result.returncode == 0 and state()["run"]["instruments_used"] == [1])
+    rec("run", "set", "substitutions_requested", "null")
+    rec("run", "append", "substitutions_requested", "2")
+    check("append replaces a null with a list", state()["run"]["substitutions_requested"] == [2])
+    rec("run", "append", "review_results.new", '"x"')
+    check("append reaches a nested list", state()["run"]["review_results"]["new"] == ["x"])
+    refused("append to a string", "run", "append", "repo", "1")
+    refused("append to an object", "run", "append", "review_results", "1")
+    refused("append under a missing level", "run", "append", "deploy.list", "1")
+    refused("append under a string", "run", "append", "repo.list", "1")
     refused("append bad JSON", "run", "append", "session_ids", "bare words")
 
-    result = rec("run", "delete", "results.new")
-    check("delete removes a nested key", result.returncode == 0 and "new" not in state()["run"]["results"])
-    rec("run", "delete", "results.a")
-    check("delete keeps the other keys", state()["run"]["results"] == {"b": {"c": 2}})
-    rec("run", "delete", "empty")
-    check("delete removes a top key", "empty" not in state()["run"])
-    refused("delete a missing key", "run", "delete", "results.a")
-    refused("delete under a missing level", "run", "delete", "nope.a")
-    refused("delete under a string", "run", "delete", "name.a")
+    result = rec("run", "delete", "review_results.new")
+    check("delete removes a nested key", result.returncode == 0 and "new" not in state()["run"]["review_results"])
+    rec("run", "delete", "review_results.a")
+    check("delete keeps the other keys", state()["run"]["review_results"] == {"b": {"c": 2}})
+    rec("run", "delete", "substitutions_requested")
+    check("delete removes a top key", "substitutions_requested" not in state()["run"])
+    refused("delete a missing key", "run", "delete", "review_results.a")
+    refused("delete under a missing level", "run", "delete", "deploy.a")
+    refused("delete under a string", "run", "delete", "repo.a")
 
     result = rec("run", "remove", "session_ids", '"s2"')
     check("remove drops the first equal value only",
           result.returncode == 0 and state()["run"]["session_ids"] == ["s1", "s2", {"k": [1]}])
     rec("run", "remove", "session_ids", '{"k": [1]}')
     check("remove matches an object value", state()["run"]["session_ids"] == ["s1", "s2"])
-    rec("run", "remove", "types", "1")
-    check("remove 1 skips true", state()["run"]["types"] == [True, 1.0, "1"])
-    rec("run", "remove", "types", "true")
-    check("remove true skips numbers", state()["run"]["types"] == [1.0, "1"])
-    refused("remove two finds no value of any type", "run", "remove", "types", '"2"')
+    rec("run", "remove", "steps_skipped", "1")
+    check("remove 1 skips true", state()["run"]["steps_skipped"] == [True, 1.0, "1"])
+    rec("run", "remove", "steps_skipped", "true")
+    check("remove true skips numbers", state()["run"]["steps_skipped"] == [1.0, "1"])
+    refused("remove two finds no value of any type", "run", "remove", "steps_skipped", '"2"')
     refused("remove an absent value", "run", "remove", "session_ids", '"zz"')
-    refused("remove from an object", "run", "remove", "results", "1")
-    refused("remove from a missing field", "run", "remove", "nope", "1")
+    refused("remove from an object", "run", "remove", "review_results", "1")
+    refused("remove from a missing field", "run", "remove", "deploy", "1")
     refused("remove bad JSON", "run", "remove", "session_ids", "bare words")
 
     # run set and run append with --if: a write only when a field equals a value.
@@ -126,18 +130,18 @@ try:
              "--if", 'park.at="t1"', "--if", 'park.from_session="B"')
     no_match("set --if with another JSON type", "run", "set", "park.waiter", "1", "--if", 'park.at=1')
     no_match("set --if on a missing field", "run", "set", "park.waiter", "1", "--if", 'nope.at="t1"')
-    rec("run", "set", "gone", "null")
-    no_match("set --if through a null level", "run", "set", "x", "1", "--if", 'gone.at="t1"')
-    result = rec("run", "set", "flag", "true", "--if", "gone=null")
-    check("set --if matches a null value", result.returncode == 0 and state()["run"]["flag"] is True)
+    rec("run", "set", "orchestrator", "null")
+    no_match("set --if through a null level", "run", "set", "principal", "1", "--if", 'orchestrator.at="t1"')
+    result = rec("run", "set", "spend.flag", "true", "--if", "orchestrator=null")
+    check("set --if matches a null value", result.returncode == 0 and state()["run"]["spend"]["flag"] is True)
     result = rec("run", "append", "parks", '{"at": "t1"}', "--if", 'park.at="t1"')
     check("append --if writes when the field matches", result.returncode == 0
           and state()["run"]["parks"] == [{"at": "t1"}])
     no_match("append --if with another value", "run", "append", "parks", '{"at": "t1"}', "--if", 'park.at="t9"')
-    refused("--if with no =", "run", "set", "x", "1", "--if", "park.at")
-    refused("--if with bad JSON", "run", "set", "x", "1", "--if", "park.at=bare words")
-    refused("--if with no value", "run", "set", "x", "1", "--if")
-    refused("--if on run delete", "run", "delete", "flag", "--if", "gone=null")
+    refused("--if with no =", "run", "set", "principal", "1", "--if", "park.at")
+    refused("--if with bad JSON", "run", "set", "principal", "1", "--if", "park.at=bare words")
+    refused("--if with no value", "run", "set", "principal", "1", "--if")
+    refused("--if on run delete", "run", "delete", "spend.flag", "--if", "orchestrator=null")
 
     # init --path writes run.path in the write that creates the record.
     for value in ("change", "investigation"):
@@ -158,8 +162,8 @@ try:
     check("init with no --path writes no path", "path" not in state()["run"])
 
     with ThreadPoolExecutor(8) as pool:
-        list(pool.map(lambda n: rec("run", "append", "many", str(n)), range(16)))
-    check("parallel appends lose none", sorted(state()["run"]["many"]) == list(range(16)))
+        list(pool.map(lambda n: rec("run", "append", "compactions", str(n)), range(16)))
+    check("parallel appends lose none", sorted(state()["run"]["compactions"]) == list(range(16)))
     check("no temp file is left", not [n for n in os.listdir(T) if n.endswith(".tmp")])
 
     # Two bands: a new package takes `standard` or `deep`, never `light`.
@@ -173,7 +177,8 @@ try:
           and state()["packages"][0]["band"] == "deep")
 
     # A goal run owes no review: no arming, and `deliver` writes no review_pending.
-    rec("deliverable", "add", '{"id": "d1", "state": "in-progress"}')
+    rec("deliverable", "add", '{"id": "d1", "state": "in-flight"}')
+    rec("package", "ps", "state", "in-flight")
     refused("arm-review on a goal run", "arm-review", "--head", "abc")
     refused("deliver --review-head on a goal run", "deliver", "d1", "pr-opened", "--review-head", "abc")
     refused("deliver --no-review on a goal run", "deliver", "d1", "pr-opened", "--no-review", "accepted-round")
@@ -183,10 +188,10 @@ try:
           and "review_pending" not in state()["run"] and "unreviewed_heads" not in state()["run"]
           and state()["run"]["run_state"] == "delivered"
           and state()["deliverables"][0]["state"] == "pr-opened")
-    # An older caller still passes the old value, and `deliver` writes it as given.
-    check("deliver still accepts draft-pr-opened from an older caller",
-          rec("deliver", "d1", "draft-pr-opened", "--pr-url", "u").returncode == 0
-          and state()["deliverables"][0]["state"] == "draft-pr-opened")
+    # A new write of the old value `draft-pr-opened` is refused.
+    refused("deliver refuses a new draft-pr-opened", "deliver", "d1", "draft-pr-opened", "--pr-url", "u")
+    # d1 is `pr-opened`, a terminal state, so the review run part uses d2.
+    rec("deliverable", "add", '{"id": "d2", "state": "in-flight"}')
     # A review run arms every head.
     rec("run", "set", "kind", '"review"')
     check("arm-review on a review run writes review_pending, round one",
@@ -197,15 +202,15 @@ try:
     check("arm-review on a review run arms at any round count",
           state()["run"]["review_pending"] == {"head": "def", "round": 4} and "unreviewed_heads" not in state()["run"])
     check("deliver --review-head on a review run arms the head",
-          rec("deliver", "d1", "under-review", "--review-head", "ghi").returncode == 0
+          rec("deliver", "d2", "under-review", "--review-head", "ghi").returncode == 0
           and state()["run"]["review_pending"]["head"] == "ghi")
     refused("arm-review --past-cap", "arm-review", "--head", "x", "--past-cap")
-    refused("deliver --no-review on a review run", "deliver", "d1", "under-review", "--review-head", "x",
+    refused("deliver --no-review on a review run", "deliver", "d2", "under-review", "--review-head", "x",
             "--no-review", "accepted-round")
 
     # The go-ahead gate is off by default on a goal run (#207): a round opened
     # with no --gated takes its reply at once. A gated round waits for its go-ahead.
-    rec("run", "set", "kind", '"goal"')
+    rec("run", "delete", "kind")
     check("round open with no --gated writes no go_ahead_at",
           rec("round", "open", "ci-r1", "--kind", "ci", "--ref", "run-1", "--reply-to", "u").returncode == 0
           and "go_ahead_at" not in state()["run"]["rounds"]["ci-r1"])
@@ -232,6 +237,239 @@ try:
     with open(os.path.join(T, "state.json"), "w", encoding="utf-8") as handle:
         json.dump(st, handle)
     refused("round replied on an old record's gated round with no go-ahead", "round", "replied", "pr-comments-r1")
+
+    # ---- The checks of a write (spec R4). Each refusal exits 2, prints one
+    # line that names the valid values or the valid command, and writes
+    # neither state.json nor decisions.md.
+    R = os.path.join(T, "r4")
+
+    def at(d, *args):
+        return subprocess.run([sys.executable, SCRIPT, d, *args], capture_output=True, text=True)
+
+    def load(d):
+        with open(os.path.join(d, "state.json"), encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def snap(d):
+        out = []
+        for name in ("state.json", "decisions.md"):
+            path = os.path.join(d, name)
+            out.append(open(path, "rb").read() if os.path.exists(path) else None)
+        return out
+
+    def refused_naming(label, names, *args, d=None):
+        d = d or R
+        before = snap(d)
+        result = at(d, *args)
+        err = result.stderr.strip()
+        check(label + ": exit 2", result.returncode == 2)
+        check(label + ": one line on stderr", len(err.splitlines()) == 1)
+        check(label + ": no traceback", "Traceback" not in result.stderr)
+        missing = [n for n in names if n not in err]
+        check(label + ": names " + "; ".join(names) + ("" if not missing else " (got: %s)" % err), not missing)
+        check(label + ": no write", snap(d) == before)
+
+    def passes(label, *args, d=None):
+        result = at(d or R, *args)
+        check(label + ": exit 0" + ("" if result.returncode == 0 else " (got %d: %s)" % (
+            result.returncode, result.stderr.strip())), result.returncode == 0)
+
+    RUN_STATES = ["active", "blocked", "delivered", "interrupted", "complete"]
+    DL_STATES = ["pending", "in-flight", "pr-opened", "work-complete", "under-review", "abandoned"]
+    PK_STATES = ["pending", "in-flight", "integrated", "abandoned"]
+    ESC_CMDS = ["escalation add", "escalation answer", "escalation <index> set"]
+    ROUND_CMDS = ["round open", "round go-ahead", "round replied"]
+    REC_CMDS = ["run state", "run set run_state", "deliverable <id> state", "package <id> state"]
+
+    passes("r4 setup init", "init", "g", "g-slug", "s1")
+    passes("r4 setup decision", "decision", "precedent", "Seed", "--answer", "a", "--citation", "c",
+           "--confidence", "high")
+    passes("r4 setup deliverable add", "deliverable", "add", '{"id": "d1"}')
+    passes("r4 setup package add", "package", "add", '{"id": "p1"}')
+    passes("r4 setup package add with values", "package", "add",
+           '{"id": "p2", "state": "in-flight", "fix_rounds_used": 2, "ic_name": "ic-x", "plan_path": "other.md"}')
+    passes("r4 setup escalation add", "escalation", "add", "t", "q")
+    passes("r4 setup round open", "round", "open", "r1", "--kind", "ci", "--ref", "x", "--reply-to", "y")
+
+    # The defaults of deliverable add and package add.
+    DEFAULT_KEYS = ("state", "fix_rounds_used", "nudges_used", "ic_name", "base", "plan_path", "report_path")
+    check("deliverable add with no state writes pending", load(R)["deliverables"][0].get("state") == "pending")
+    check("package add fills every default",
+          {k: load(R)["packages"][0].get(k, "absent") for k in DEFAULT_KEYS}
+          == {"state": "pending", "fix_rounds_used": 0, "nudges_used": 0, "ic_name": None, "base": None,
+              "plan_path": "plans/p1.md", "report_path": "reports/p1.md"})
+    check("package add keeps a given value and fills the rest",
+          {k: load(R)["packages"][1].get(k, "absent") for k in DEFAULT_KEYS}
+          == {"state": "in-flight", "fix_rounds_used": 2, "nudges_used": 0, "ic_name": "ic-x", "base": None,
+              "plan_path": "other.md", "report_path": "reports/p2.md"})
+    refused_naming("package add with no id", ["id"], "package", "add", '{"band": "deep"}')
+
+    # An unknown first part of a run path.
+    for form, args in (("set", ("bogus.x", "1")), ("append", ("bogus", "1")), ("delete", ("bogus",)),
+                       ("remove", ("bogus", "1"))):
+        refused_naming("run %s of an unknown field" % form, ["run_state", "instruments_used"], "run", form, *args)
+
+    # escalations, in any form.
+    for form, args in (("set", ("escalations", "[]")), ("append", ("escalations", "{}")),
+                       ("delete", ("escalations.0",)), ("remove", ("escalations", "{}"))):
+        refused_naming("run %s escalations" % form, ESC_CMDS, "run", form, *args)
+
+    # The round stamps.
+    for stamp in ("opened_at", "go_ahead_at", "replied_at"):
+        refused_naming("run set rounds.r1.%s" % stamp, ROUND_CMDS,
+                       "run", "set", "rounds.r1." + stamp, '"2026-01-01T00:00:00Z"')
+        refused_naming("run delete rounds.r1.%s" % stamp, ROUND_CMDS, "run", "delete", "rounds.r1." + stamp)
+    refused_naming("run append rounds.r1.replied_at", ROUND_CMDS, "run", "append", "rounds.r1.replied_at", "1")
+    refused_naming("run remove rounds.r1.replied_at", ROUND_CMDS, "run", "remove", "rounds.r1.replied_at", "1")
+
+    # run_state changes only through run state and run set run_state.
+    refused_naming("run delete run_state", ["run state"], "run", "delete", "run_state")
+    refused_naming("run append run_state", ["run state"], "run", "append", "run_state", '"active"')
+    refused_naming("run remove run_state", ["run state"], "run", "remove", "run_state", '"active"')
+    RC = os.path.join(T, "r4-complete")
+    passes("complete setup init", "init", "g", "g-slug", "s1", d=RC)
+    passes("complete setup delivered", "run", "state", "delivered", d=RC)
+    passes("complete setup ship", "ship", d=RC)
+    refused_naming("run delete run_state on a complete run", ["run state"], "run", "delete", "run_state", d=RC)
+    refused_naming("run state active on a complete run", ["complete", "none"], "run", "state", "active", d=RC)
+
+    # An unknown field.
+    DL_NAMES = ["checkout_restored", "results"]
+    PK_NAMES = ["report_path", "acceptance_criterion"]
+    refused_naming("deliverable add with an unknown key", DL_NAMES, "deliverable", "add", '{"id": "dx", "color": 1}')
+    refused_naming("deliverable set of an unknown field", DL_NAMES, "deliverable", "d1", "set", "color", "1")
+    refused_naming("package add with an unknown key", PK_NAMES, "package", "add", '{"id": "px", "color": 1}')
+    refused_naming("package set of an unknown field", PK_NAMES, "package", "p1", "set", "color", "1")
+    refused_naming("escalation set of an unknown field", ["draft", "draft_changed"],
+                   "escalation", "0", "set", "color", "1")
+
+    # set state names the state command.
+    refused_naming("deliverable set state", ["deliverable <id> state"],
+                   "deliverable", "d1", "set", "state", '"in-flight"')
+    refused_naming("package set state", ["package <id> state"], "package", "p1", "set", "state", '"in-flight"')
+
+    # A bad value.
+    refused_naming("run state with a bad value", RUN_STATES, "run", "state", "bogus")
+    refused_naming("run set run_state with a bad value", RUN_STATES, "run", "set", "run_state", '"bogus"')
+    refused_naming("run set kind with a bad value", ["review"], "run", "set", "kind", '"goal"')
+    refused_naming("run set path with a bad value", ["change", "investigation"], "run", "set", "path", '"other"')
+    refused_naming("run set dispatch_modes.<id> with a bad value", ["teammate", "subagent"],
+                   "run", "set", "dispatch_modes.s1", '"bogus"')
+    refused_naming("run set dispatch_modes with a bad value", ["teammate", "subagent"],
+                   "run", "set", "dispatch_modes", '{"s1": "bogus"}')
+    refused_naming("deliverable add with a bad state", DL_STATES, "deliverable", "add",
+                   '{"id": "dx", "state": "bogus"}')
+    refused_naming("deliverable state with a bad value", DL_STATES, "deliverable", "d1", "state", "bogus")
+    refused_naming("deliver with a bad state", DL_STATES, "deliver", "d1", "bogus")
+    refused_naming("package add with a bad state", PK_STATES, "package", "add", '{"id": "px", "state": "bogus"}')
+    refused_naming("package state with a bad value", PK_STATES, "package", "p1", "state", "bogus")
+    refused_naming("package add with a bad band", ["standard", "deep"], "package", "add", '{"id": "px", "band": "x"}')
+    refused_naming("package set band with a bad value", ["standard", "deep"], "package", "p1", "set", "band", '"x"')
+
+    # A value that is not JSON.
+    for label, args in (("run set", ("run", "set", "repo", "bare words")),
+                        ("deliverable add", ("deliverable", "add", "bare words")),
+                        ("deliverable set", ("deliverable", "d1", "set", "base", "bare words")),
+                        ("package add", ("package", "add", "bare words")),
+                        ("package set", ("package", "p1", "set", "base", "bare words")),
+                        ("escalation set", ("escalation", "0", "set", "draft", "bare words"))):
+        refused_naming(label + " with a value that is not JSON", ["JSON"], *args)
+
+    # An unknown id names the ids the record holds.
+    refused_naming("deliverable set on an unknown id", ["d1"], "deliverable", "nope", "set", "base", "1")
+    refused_naming("deliverable state on an unknown id", ["d1"], "deliverable", "nope", "state", "in-flight")
+    refused_naming("deliver on an unknown id", ["d1"], "deliver", "nope", "pr-opened")
+    refused_naming("package set on an unknown id", ["p1", "p2"], "package", "nope", "set", "base", "1")
+    refused_naming("package state on an unknown id", ["p1", "p2"], "package", "nope", "state", "in-flight")
+    refused_naming("integrate on an unknown id", ["p1", "p2"], "integrate", "nope")
+
+    # State transitions, and a rerun with the same state.
+    RT = os.path.join(T, "r4-moves")
+    passes("moves setup init", "init", "g", "g-slug", "s1", d=RT)
+    passes("moves setup deliverable", "deliverable", "add", '{"id": "d1"}', d=RT)
+    passes("moves setup package", "package", "add", '{"id": "p1"}', d=RT)
+    ACTIVE_NEXT = ["active", "blocked, delivered, interrupted"]
+    refused_naming("run state active to complete", ACTIVE_NEXT, "run", "state", "complete", d=RT)
+    refused_naming("run set run_state active to complete", ACTIVE_NEXT, "run", "set", "run_state", '"complete"', d=RT)
+    refused_naming("ship from active", ACTIVE_NEXT, "ship", d=RT)
+    PENDING_NEXT = ["pending", "in-flight, under-review, abandoned"]
+    refused_naming("deliverable state pending to pr-opened", PENDING_NEXT, "deliverable", "d1", "state", "pr-opened",
+                   d=RT)
+    refused_naming("deliver from pending to pr-opened", PENDING_NEXT, "deliver", "d1", "pr-opened", d=RT)
+    PK_PENDING_NEXT = ["pending", "in-flight, abandoned"]
+    refused_naming("package state pending to integrated", PK_PENDING_NEXT, "package", "p1", "state", "integrated",
+                   d=RT)
+    refused_naming("integrate from pending", PK_PENDING_NEXT, "integrate", "p1", d=RT)
+    passes("run state rerun with the same state", "run", "state", "active", d=RT)
+    passes("run set run_state rerun with the same state", "run", "set", "run_state", '"active"', d=RT)
+    passes("deliverable state rerun with the same state", "deliverable", "d1", "state", "pending", d=RT)
+    passes("package state rerun with the same state", "package", "p1", "state", "pending", d=RT)
+    passes("deliverable state pending to in-flight", "deliverable", "d1", "state", "in-flight", d=RT)
+    passes("deliver in-flight to pr-opened", "deliver", "d1", "pr-opened", d=RT)
+    passes("deliver rerun with the same state", "deliver", "d1", "pr-opened", d=RT)
+    refused_naming("deliverable state out of a terminal state", ["pr-opened", "none"],
+                   "deliverable", "d1", "state", "in-flight", d=RT)
+    passes("package state pending to in-flight", "package", "p1", "state", "in-flight", d=RT)
+    passes("integrate in-flight", "integrate", "p1", d=RT)
+    passes("integrate rerun with the same state", "integrate", "p1", d=RT)
+    passes("ship from delivered", "ship", d=RT)
+    passes("ship rerun with the same state", "ship", d=RT)
+    check("the moves wrote their states", load(RT)["run"]["run_state"] == "complete"
+          and load(RT)["deliverables"][0]["state"] == "pr-opened" and load(RT)["packages"][0]["state"] == "integrated")
+
+    # --reconcile skips the transition check, not the value check.
+    passes("run state --reconcile out of complete", "run", "state", "active", "--reconcile", d=RT)
+    passes("run set run_state --reconcile active to complete", "run", "set", "run_state", '"complete"', "--reconcile",
+           d=RT)
+    passes("deliverable state --reconcile out of a terminal state", "deliverable", "d1", "state", "in-flight",
+           "--reconcile", d=RT)
+    passes("package state --reconcile out of integrated", "package", "p1", "state", "in-flight", "--reconcile", d=RT)
+    check("--reconcile wrote the states", load(RT)["run"]["run_state"] == "complete"
+          and load(RT)["deliverables"][0]["state"] == "in-flight" and load(RT)["packages"][0]["state"] == "in-flight")
+    refused_naming("run state --reconcile with a bad value", RUN_STATES, "run", "state", "bogus", "--reconcile", d=RT)
+    refused_naming("run set run_state --reconcile with a bad value", RUN_STATES,
+                   "run", "set", "run_state", '"bogus"', "--reconcile", d=RT)
+    refused_naming("deliverable state --reconcile with a bad value", DL_STATES,
+                   "deliverable", "d1", "state", "bogus", "--reconcile", d=RT)
+    refused_naming("package state --reconcile with a bad value", PK_STATES,
+                   "package", "p1", "state", "bogus", "--reconcile", d=RT)
+    for label, args in (("deliver", ("deliver", "d1", "pr-opened", "--reconcile")),
+                        ("ship", ("ship", "--reconcile")),
+                        ("integrate", ("integrate", "p1", "--reconcile")),
+                        ("run set", ("run", "set", "repo", '"x"', "--reconcile")),
+                        ("decision", ("decision", "precedent", "T", "--answer", "a", "--citation", "c",
+                                      "--confidence", "high", "--reconcile"))):
+        refused_naming("--reconcile on " + label, REC_CMDS, *args)
+    fresh = os.path.join(T, "r4-reconcile-init")
+    result = at(fresh, "init", "g", "g-slug", "s1", "--reconcile")
+    check("--reconcile on init: exit 2", result.returncode == 2)
+    check("--reconcile on init: names the four commands", all(n in result.stderr for n in REC_CMDS))
+    check("--reconcile on init: no record", not os.path.exists(fresh))
+
+    # An old draft-pr-opened reads as pr-opened. A new write of it is refused.
+    RO = os.path.join(T, "r4-old")
+    passes("old setup init", "init", "g", "g-slug", "s1", d=RO)
+    passes("old setup deliverable", "deliverable", "add", '{"id": "dz", "state": "in-flight"}', d=RO)
+    st = load(RO)
+    st["deliverables"].append({"id": "dd", "state": "draft-pr-opened"})
+    with open(os.path.join(RO, "state.json"), "w", encoding="utf-8") as handle:
+        json.dump(st, handle)
+    refused_naming("an old draft-pr-opened is terminal like pr-opened", ["pr-opened", "none"],
+                   "deliverable", "dd", "state", "in-flight", d=RO)
+    passes("deliver pr-opened on an old draft-pr-opened is a rerun", "deliver", "dd", "pr-opened", d=RO)
+    check("the rerun writes pr-opened", load(RO)["deliverables"][1]["state"] == "pr-opened")
+    refused_naming("deliverable add with draft-pr-opened", DL_STATES,
+                   "deliverable", "add", '{"id": "dn", "state": "draft-pr-opened"}', d=RO)
+    refused_naming("deliverable state draft-pr-opened", DL_STATES, "deliverable", "dz", "state", "draft-pr-opened",
+                   d=RO)
+    refused_naming("deliver draft-pr-opened", DL_STATES, "deliver", "dz", "draft-pr-opened", d=RO)
+
+    # The docstring states the checks.
+    helptext = subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True).stdout
+    check("--help names --reconcile, the transitions and exit 2",
+          all(n in helptext for n in ("--reconcile", "transition", "exits 2")))
+    check("--help no longer says the script checks no field or transition",
+          "checks none of them" not in helptext and "checks no value" not in helptext)
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

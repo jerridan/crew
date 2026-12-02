@@ -62,7 +62,11 @@ It also prints a "Plan reviews" section, from `run.plan_review` of each record
 (`record-format.md`): the runs per outcome, the blocked reviews, the skips by
 reason (an older record's skip), the skips by the principal by reason, the findings by
 the project lead's label, the accepted findings, the refactor recommendations
-and the summed tokens. `--json` carries it under `plan_reviews`. A record with
+and the summed tokens. A "Plan review findings by tag" table gives the findings
+and the accepted findings per tag, and one row for the reviews from before the
+tags, with their findings, so the rows add up to every labelled finding.
+`--json` carries it under `plan_reviews`, the tags as `findings_by_tag`,
+`accepted_by_tag` and `untagged`. A record with
 no `plan_review` counts nowhere, and an unreadable value gives a skip line. A
 plan review's companion and retired attempt files are no review.
 
@@ -190,11 +194,12 @@ REVIEW_KINDS = [
     ("plan review", re.compile(r"^plan-review-r\d+\.md$")),
 ]
 
-# The package review and the deliverable review are retired (§15.94d). Their
-# patterns stay above so a record written before T58 or T59 still parses, and
+# The package review and the deliverable review are retired (§15.94d), and so
+# are the spec and split critics (§15.185). Their
+# patterns stay above so an older record still parses, and
 # their rows print only when a record holds one. A retired kind with no file
 # left says nothing, and a row of zeroes reads as a step that failed to run.
-RETIRED_KINDS = {"package review", "deliverable review"}
+RETIRED_KINDS = {"package review", "deliverable review", "spec critic", "split critic"}
 
 # Files under `reviews/` that are not themselves a review (`record-format.md`):
 # a review's inputs and its adjudication, and every file of a retried attempt,
@@ -505,7 +510,15 @@ def read_plan_review(name: str, run: dict, skips: list) -> dict | None:
         return None
     reason = value.get("reason")
     tokens = value.get("tokens")
+    by_tag = value.get("findings_by_tag")
+    accepted_by_tag = value.get("accepted_by_tag")
+    tagged = isinstance(by_tag, dict)
     return {
+        # A review from before the tags (#212) holds no `findings_by_tag`.
+        "tagged": tagged,
+        "findings_by_tag": {str(k): count_of(n) for k, n in by_tag.items()} if tagged else {},
+        "accepted_by_tag": ({str(k): count_of(n) for k, n in accepted_by_tag.items()}
+                            if tagged and isinstance(accepted_by_tag, dict) else {}),
         "outcome": outcome,
         "blocked": value.get("status") == "blocked" and outcome is None,
         "by_principal": value.get("decided_by") == "principal",
@@ -528,6 +541,12 @@ def plan_review_totals(records: list[dict]) -> dict:
         "accepted": 0,
         "recommendations": 0,
         "tokens": 0,
+        "findings_by_tag": {},
+        "accepted_by_tag": {},
+        # The reviews that ran before the tags, with their findings and their
+        # accepted findings, so the tag rows and this row add up to every
+        # labelled finding.
+        "untagged": {"reviews": 0, "findings": 0, "accepted": 0},
     }
     for r in records:
         pr = r.get("plan_review")
@@ -546,6 +565,14 @@ def plan_review_totals(records: list[dict]) -> dict:
             totals["labels"][label] += n
         for key in ("accepted", "recommendations", "tokens"):
             totals[key] += pr[key]
+        if pr["tagged"]:
+            for key in ("findings_by_tag", "accepted_by_tag"):
+                for tag, n in pr[key].items():
+                    totals[key][tag] = totals[key].get(tag, 0) + n
+        elif pr["outcome"] == "ran":
+            totals["untagged"]["reviews"] += 1
+            totals["untagged"]["findings"] += sum(pr["labels"].values())
+            totals["untagged"]["accepted"] += pr["accepted"]
     return totals
 
 
@@ -1481,6 +1508,17 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     rows += [["accepted", plan["accepted"]], ["refactor recommendations", plan["recommendations"]],
              ["tokens", plan["tokens"]]]
     print(table(["measure", "value"], rows))
+
+    # The accepted findings by tag (#212). An approach group that stays near
+    # empty, while outside reviewers still find wrong approaches, is the signal
+    # to give the approach its own reviewer. `none` is a finding with no tag in
+    # a tagged review; the last row holds the reviews from before the tags.
+    print("\nPlan review findings by tag\n")
+    tags = sorted(set(plan["findings_by_tag"]) | set(plan["accepted_by_tag"]))
+    rows = [[tag, plan["findings_by_tag"].get(tag, 0), plan["accepted_by_tag"].get(tag, 0)] for tag in tags]
+    rows.append([f"reviews from before the tags: {plan['untagged']['reviews']}", plan["untagged"]["findings"],
+                 plan["untagged"]["accepted"]])
+    print(table(["tag", "findings", "accepted"], rows))
 
     # A replaced step ran, so its report is on disk and the catch rate above
     # counts it. What no other table holds is what the replacement cost: the

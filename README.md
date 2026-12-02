@@ -86,18 +86,16 @@ For two goals in one clone, tell the second run that the clone is taken:
 It then cuts a worktree of its own instead of switching the branch under the
 first run.
 
-You can name your own reviewer for either of the two review steps — the spec
-review, and the review of the finished diff. Say it in plain words with the
-goal:
+One reviewer reads the implementers' plans before any code is written. It
+runs through the Codex CLI with `gpt-6.1-terra` unless you name another. Name
+it with the goal, as a runner, a model and an optional effort:
 
 ```
-/crew:project-lead add a --json flag to the export command. use Codex for the spec review
+/crew:project-lead add a --json flag to the export command. Plan reviewer: claude opus
 ```
 
-The run calls what you named in that step's place, writes its report into the
-record with the others, and records what ran and what it used.
-
-To name a reviewer for every run, write the same words in a file:
+The runner is `codex` or `claude`. To name the plan reviewer for every run,
+write it in a file:
 
 | File | Applies to |
 |---|---|
@@ -105,13 +103,18 @@ To name a reviewer for every run, write the same words in a file:
 | `.claude/crew.md` in the repo | every run in that repo |
 
 ```
-use Codex via tmux for the spec review
+## Plan reviewer
+codex gpt-6.1-terra medium
 ```
 
 Words with the goal win over the repo file, and the repo file wins over the
-machine file. To turn off a replacement from a file for one run, say "use the
-default spec review" with the goal. On `/crew:review`, the same words name
-the skeptical review.
+machine file. When the reviewer you named cannot run, the run stops, tells
+you why and waits. Say "try again", name another reviewer for this run, or
+say to go on with no plan review. No other reviewer runs in its place.
+
+On `/crew:review`, name your own reviewer for the skeptical review in plain
+words, such as `use Codex for the review`, with the PR or in a `Reviewers`
+section of the same files.
 
 Give a project lead a goal that needs a spec, a design choice or a
 judgment, or a symptom whose cause you do not know. It writes a spec for
@@ -123,8 +126,8 @@ The project lead picks the path:
 
 | Path | When | What runs |
 |---|---|---|
-| Simple | One package | Spec, spec critic, one implementer on one branch, checked by the project lead. |
-| Full | Several packages | Spec, both critics, one implementer per package in its own worktree, a merge per package. |
+| Simple | One package | Spec, plan review, one implementer on one branch, checked by the project lead. |
+| Full | Several packages | Spec, plan review, one implementer per package in its own worktree, a merge per package. |
 | Investigation | A symptom | Reproduce, gather evidence, diagnose. Then a spec and a fix, or a report with no change. |
 
 The result is a branch named `crew/<goal-slug>/<deliverable-id>` and a
@@ -393,7 +396,7 @@ The mouse wheel also scrolls the pane in terminals that pass it on.
 | iTerm2, tmux or Herdr, for `/crew:orchestrator` | iTerm2 3.7.5 or newer with its Python API turned on, and `uv` installed, for tab groups. Or start the session inside tmux. Or start it in Herdr with `herdr-app` and `hc` installed | every `/crew:orchestrator` run |
 | `CREW_LAUNCHER_START_WAIT`, to change the wait for a new tab | The seconds that `/crew:orchestrator` waits for `claude` to start in a new iTerm2 tab, such as `90` or `2.5`. The default is 60. tmux and Herdr ignore it | optional, every `/crew:orchestrator` run in iTerm2 |
 | tmux, for a pane per dispatched agent | `--teammate-mode tmux` from inside tmux; without a split-pane display mode (tmux or iTerm2) every dispatched agent runs in the sidebar | optional, every path |
-| The Codex CLI, signed in | `codex exec` runs. Without it, the plan review cannot run: the run stops, tells you why and waits for your word | optional, the simple and full paths |
+| The plan reviewer's CLI, signed in | the Codex CLI by default, or `claude` when you name it. Without it, the plan review cannot run: the run stops, tells you why and waits for your word | optional, the simple and full paths |
 | Standing instructions | `.claude/crew.md` in the repo, or `~/.claude/crew/config.md` for every repo on this machine | optional, every run |
 
 Crew never widens your permissions itself. Without the teams variable, every
@@ -407,7 +410,7 @@ under a `##` heading with one of these names:
 
 | Section | What to write |
 |---|---|
-| `Reviewers` | the reviewer to use in place of a review step, in plain words |
+| `Reviewers` | the reviewer to use in place of `/crew:review`'s skeptical review, in plain words |
 | `Gates` | the exact commands CI runs: tests, types, lint and build. Only a goal run reads this section |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run checks that bot's blocking findings too |
 | `Hook workarounds` | what to do when a git hook stops a push or a merge |
@@ -417,6 +420,7 @@ under a `##` heading with one of these names:
 | `Branch names` | your rule for a branch name |
 | `Go-ahead` | `on` or `off`: whether crew waits for you before it pushes and replies on the PR |
 | `Plan review` | `on` or `off`: whether a reviewer reads the implementers' plans before any code is written. The default is `on` |
+| `Plan reviewer` | the plan reviewer: `codex` or `claude`, a model and an optional effort, such as `codex gpt-6.1-terra medium`, the default |
 | `Merge` | your own merge steps for an orchestrator, in plain words, such as "post the PR link in the review channel and wait for an approval, then use the merge queue" |
 | `Concurrency` | how many project leads an orchestrator runs at one time. Only the machine file sets it |
 | `Implementer model` | the model of each project lead that an orchestrator starts, such as `sonnet`. Only the machine file sets it |
@@ -439,11 +443,6 @@ yarn check-types-strict
    │ PROJECT LEAD   scout, spec, split             │
    └───────────────────────────────────────────────┘
       │
-      ▼
-   ┌───────────────────────────────────────────────┐
-   │ CRITICS        reject a bad spec or split     │
-   └───────────────────────────────────────────────┘
-      │
       │   each package gets a band:  standard / deep
       │
       ├────────────────┬────────────────┐
@@ -457,8 +456,8 @@ yarn check-types-strict
       │   each IC writes its plans, then stops
       ▼                ▼                ▼
    ┌───────────────────────────────────────────────┐
-   │ PLAN REVIEW    Codex reads all the plans      │
-   │                together, before any code      │
+   │ PLAN REVIEW    one reviewer reads all plans,  │
+   │                approach first, before code    │
    └───────────────────────────────────────────────┘
       │                │                │
       │   the ICs revise their plans, then build
@@ -487,12 +486,15 @@ worktree and cannot see its siblings' work, so that contract is the only
 channel between packages.
 
 Before any code is written, each IC writes the plan of each of its packages
-and stops. One reviewer, run through the Codex CLI, reads all the plans
-together as a skeptical staff engineer. The project lead labels each finding,
-and sends each IC the ones it accepts. A blocking finding makes the IC revise
-its plan before it starts. The review runs once, and a run continues without
-it when Codex is not installed, not signed in, out of quota or slow. To turn
-the plan review off for one run, say:
+and stops. One reviewer reads all the plans together as a skeptical staff
+engineer. It is the only review before code. It checks first that each plan
+takes the right approach, lands on a sound architecture and, for a bug, fixes
+the cause. Then it checks the design, the charter's requirements and the
+split. The project lead labels each finding, and sends each IC the ones it
+accepts. A blocking finding makes the IC revise its plan before it starts. A
+plan that the reviewer stopped on, or that was missing, gets one more review
+before its code starts. When the reviewer cannot run, the run waits for your
+word. To turn the plan review off for one run, say:
 
 ```
 Plan review: off
@@ -552,9 +554,7 @@ model and nothing else: every package takes the same steps.
 | IC, Instruction IC | the package's band: sonnet or opus | your session's |
 | Scout | haiku | your session's |
 | Council advocate | sonnet, or opus for a deep decision | high |
-| Spec critic | opus | high |
-| Decomposition critic | opus | high |
-| Plan review | `gpt-6.2-sol`, through the Codex CLI | medium |
+| Plan review | `gpt-6.1-terra`, through the Codex CLI, unless `Plan reviewer` names another | medium |
 | Skeptical review, in `/crew:review` | opus | high |
 
 The project lead, the ICs and the scouts take your session's effort, so set
@@ -576,7 +576,7 @@ to see every judgment call with its citation.
 ├── window/         the watcher's log, its queue of events and its inbox
 ├── reports/        one report per package
 ├── plans/          one plan per package
-├── reviews/        every critic and reviewer output, and the reply to each
+├── reviews/        every reviewer output, and the reply to each
 └── diffs/          one diff per deliverable
 ```
 
@@ -596,7 +596,7 @@ python3 skills/project-lead/scripts/crew-stats.py
 ```
 
 It prints cost per band, fix rounds, councils, reviews, the
-plan reviews run, blocked and skipped by you, the review catch rate and the finding labels the reviewers proposed for each
+plan reviews run, blocked and skipped by you, their findings by tag, the review catch rate and the finding labels the reviewers proposed for each
 review kind, over every record. It also prints the cost of each role, the project lead first, the Codex cost,
 the path each run took, and two counts per PR after the hand-over: the review comments by a person and the
 commits pushed after the PR went ready. A session that several runs share counts one time in each total.
@@ -610,9 +610,7 @@ commits pushed after the PR went ready. A session that several runs share counts
 | Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs you, and merges in order. |
 | IC | Implements one package of code, in its own worktree, test-first. |
 | Instruction IC | Implements one package of prose, such as a `CLAUDE.md`, a rule file, a `SKILL.md` or an agent definition, where a checklist decides done. |
-| Spec critic | Reviews the spec before any work starts. |
-| Decomposition critic | Reviews the work split before any IC starts. |
-| Plan review | Reads all the implementers' plans together before any code is written, through the Codex CLI. |
+| Plan review | Reads all the implementers' plans together before any code is written: the approach first, then the design, the charter's requirements and the split. |
 | Skeptical review | In `/crew:review`, reviews a colleague's PR on every new push. |
 | Scout | Answers one lookup for the project lead, then exits. |
 | Advocate | Argues against the project lead's answer in a council. |

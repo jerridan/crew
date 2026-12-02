@@ -3,7 +3,8 @@
 This file owns the park: when a project lead ends its large session at a long
 wait, the call that does it, the rules of the small waiter session that takes
 its place, and the wake. `crew-step.md` owns the `park` and `unpark` command
-lines. `record-format.md` owns `run.park`, `run.parks` and the `park/` files.
+lines. `record-format.md`'s `park` and `parks` rows own those fields, and
+its layout the `park/` files.
 
 A park ends your session and starts a **waiter** in its place. The waiter has
 your session name, working directory and model, and it holds only its first
@@ -33,7 +34,8 @@ line says, and wait for its report.
 
 ## The call
 
-1. Write `handover.md` with all nine headings filled, as at the hand-over.
+1. Write `handover.md` with all nine headings filled, as
+   `crew:delivered-window`'s "The hand-over" says.
    Heading 8 holds one line that points at `run.park`.
 2. Commit.
 3. Arm the in-place wait of the table above, when it has one. A failed park

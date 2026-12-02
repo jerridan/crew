@@ -49,8 +49,8 @@ In order:
    label rule" does. A question or a notice gets no label. Then
    `ledger.md` owns the rubric that decides and the
    dispositions. Each ledger line names the label. Write each
-   decision in `decisions.md` as well, with `decision`, as `record-format.md`
-   says.
+   decision in `decisions.md` as well, with `decision`, as
+   `record-commands.md`'s "The decision forms" says.
 2. **An out-of-scope finding is a proposed new goal.** It is the rubric's
    "Otherwise" case, a pre-existing issue that is not a small cleanup related
    to the change, so it takes no package in this run. It goes in the reply,
@@ -64,20 +64,20 @@ In order:
    findings or one is a change request from the same message (**"A message
    that holds a finding"** above).
 4. **Write the round's reply file first, at `reviews/<round-id>-reply.md`,
-   opening with `record-format.md`'s header.** This is the round's one
-   durable artifact, and it is written before the round exists anywhere
-   else. The header is what a resumed session rebuilds `run.rounds` from if
-   the write after this one never lands. Then every item — finding or change
-   request — with its disposition and, for an accepted one, the package id
-   you just named, though that package exists nowhere in `packages[]` yet.
-   Naming the id here, before the package does, is what stops an item being
-   answered twice. A line for an item from the watch also names its kind, id
-   and author, as `record-format.md` says.
+   opening with the reply-file header of `record-format.md`'s `reviews/`
+   entry.** This is the round's one durable artifact, and it is written before
+   the round exists anywhere else. The header is what a resumed session
+   rebuilds `run.rounds` from if the write after this one never lands. Then
+   every item — finding or change request — with its disposition and, for an
+   accepted one, the package id you just named, though that package exists
+   nowhere in `packages[]` yet. Naming the id here, before the package does, is
+   what stops an item being answered twice. A line for an item from the watch
+   also names its kind, id and author, as that entry says.
 5. **Open the round**, right after the reply file lands, with `crew-record.py
    <record-dir> round open <round-id> --kind <kind> --ref "<ref>" --reply-to
    "<where>"`. Add `--gated` when the round takes the gate. The clock writes
-   `opened_at`. `record-format.md` owns the id, the fields, and where
-   `reply_to` points for each kind.
+   `opened_at`. `record-format.md`'s `rounds` row owns the id and the fields,
+   and its `rounds[].reply_to` row where the reply goes for each kind.
 6. **Create those packages** in `packages[]`, `pending`, under the ids the
    reply named, each with its file set, its acceptance criterion and
    `round: <round-id>`. The criterion is what proves the group's findings are
@@ -107,7 +107,7 @@ In order:
     `pushed_at` on every package the push carried, and only after the push
     succeeded. A push the remote refuses twice is a
     `push_refused` entry on the round instead, and the head stays
-    unpublished (`record-format.md`). Then run
+    unpublished (`record-format.md`'s `rounds` row). Then run
     `<project-lead-dir>/scripts/crew-step.py cleanup` (`crew-step.md`).
 11. **Send the reply file**, once every accepted entry in it is complete. A
     `skeptical` round's reply is the file, and a `principal` round's reply

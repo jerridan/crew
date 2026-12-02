@@ -1,8 +1,11 @@
 # Record format
 
-This file owns the goal record: one directory per goal, written by the
-project lead. The orchestrator's own record is a different thing:
-`skills/orchestrator/references/orchestrator-record.md` owns it.
+This file is the spec of the goal record, for the scripts and for a person:
+every file, field, value and transition. **The project lead reads
+`record-commands.md`, not this file.** It reads one section here only when
+`record-commands.md` or a step names that section.
+`skills/orchestrator/references/orchestrator-record.md` owns the orchestrator's
+own record, which is a different thing.
 
 One directory per goal, outside the target repo (design §4):
 
@@ -31,92 +34,18 @@ Every relative path named in `state.json` resolves against this directory
 root. `worktrees.json`'s `worktree` field is the one path that is already
 absolute.
 
-The root is `$CREW_RECORD_ROOT` when that variable is set, and
-`~/.claude/crew/` otherwise. Both hooks check both places. Set it to keep
-two runs of one charter apart, as an experiment does (design §15.50).
+`record-commands.md`'s "Where the record is" owns the root rule. Both hooks
+check both places. Set `$CREW_RECORD_ROOT` to keep two runs of one charter
+apart, as an experiment does (design §15.50).
 
-**Write `state.json` with `scripts/crew-record.py`**, beside this skill:
-
-```
-python3 <skill-dir>/scripts/crew-record.py <record-dir> init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID"
-python3 <skill-dir>/scripts/crew-record.py <record-dir> session-id "$CLAUDE_CODE_SESSION_ID"
-python3 <skill-dir>/scripts/crew-record.py <record-dir> deliverable add '<json object>'
-python3 <skill-dir>/scripts/crew-record.py <record-dir> deliverable <id> state in-flight
-python3 <skill-dir>/scripts/crew-record.py <record-dir> deliverable <id> set checkout_restored '"dirty tree, 3 files modified"'
-python3 <skill-dir>/scripts/crew-record.py <record-dir> package add '<json object>'
-python3 <skill-dir>/scripts/crew-record.py <record-dir> package <id> state in-flight
-python3 <skill-dir>/scripts/crew-record.py <record-dir> package <id> set fix_rounds_used 1
-python3 <skill-dir>/scripts/crew-record.py <record-dir> run state blocked
-python3 <skill-dir>/scripts/crew-record.py <record-dir> run append <dotted.field> '<json>'
-python3 <skill-dir>/scripts/crew-record.py <record-dir> run set <dotted.field> '<json>' --if <dotted.field>='<json>'
-python3 <skill-dir>/scripts/crew-record.py <record-dir> run delete <dotted.field>
-python3 <skill-dir>/scripts/crew-record.py <record-dir> run remove <dotted.field> '<json>'
-python3 <skill-dir>/scripts/crew-record.py <record-dir> escalation add "<trigger>" "<question>"
-python3 <skill-dir>/scripts/crew-record.py <record-dir> escalation answer <index> "<answer>"
-python3 <skill-dir>/scripts/crew-record.py <record-dir> integrate <package-id> [--review-head <sha>] [--published]
-python3 <skill-dir>/scripts/crew-record.py <record-dir> deliver <deliverable-id> pr-opened --pr-url <url> [--review-head <sha>]
-python3 <skill-dir>/scripts/crew-record.py <record-dir> ship
-python3 <skill-dir>/scripts/crew-record.py <record-dir> decision <route> "<title>" --answer "<text>" --citation "<text>" --confidence <high|medium|low> [--line "<Key>: <text>"]...
-python3 <skill-dir>/scripts/crew-record.py <record-dir> decision <route> "<title>" --pending [--line "<Key>: <text>"]...
-python3 <skill-dir>/scripts/crew-record.py <record-dir> decision update "<title>" --answer "<text>" --citation "<text>" --confidence <high|medium|low> [--line "<Key>: <text>"]...
-python3 <skill-dir>/scripts/crew-record.py <record-dir> round open <round-id> --kind <ci|pr-comments|principal|skeptical> --ref "<ref>" --reply-to "<where>" [--gated] [--opened-at <YYYY-MM-DDTHH:MM:SSZ>]
-python3 <skill-dir>/scripts/crew-record.py <record-dir> round go-ahead <round-id>
-python3 <skill-dir>/scripts/crew-record.py <record-dir> round replied <round-id>
-python3 <skill-dir>/scripts/crew-record.py <record-dir> round drop <round-id>
-```
-
-Write every path in these commands as a literal. A worktree-isolated session
-refuses a command that it cannot parse, such as one that builds a path from
-a shell variable or loops over files. A long command that names git goes in
-a script file in the record, run with `bash <file>`, as `review-run.py`
-does (design §15.126).
-
-`decision` writes `decisions.md`, and "`decisions.md`" below owns its three
-forms. `round` writes `run.rounds`, and the `rounds` row below owns its
-fields.
-
-**Change one part of a list or an object with `run append`, `run delete` and
-`run remove`, never with `run set`.** `run set` replaces the whole value.
-`run append` adds one JSON value to a list, and creates the list when it is
-absent. `run delete` removes one key of an object: the last part of the dotted
-path is the key. `run remove` removes the first value of a list that equals the
-JSON value in value and in JSON type, so `1`, `1.0` and `true` differ. Each
-one exits 2 and writes nothing when its JSON does not parse (`append` and
-`remove`) or when a level above its last path part is missing or is not an
-object. `append` also exits 2 when the field is not a list. `delete` also exits
-2 when the key is missing. `remove` also exits 2 when the field is missing or
-is not a list, or when it finds no equal value. Each runs under
-the lock and in the atomic write of `run set`. `crew-record.py`'s own docstring
-owns the exact rules.
-
-**`--if <dotted.field>=<json>` makes a `run set` or a `run append`
-conditional.** The call writes only when that field of `run` equals the
-value, in value and in JSON type, under the same lock. When the field does
-not match, the call writes nothing and exits 3. The flag can repeat, and
-every condition must hold. `crew-step.py park` uses it (`crew-step.md`).
-
-**Never write `escalations` with `run set`.** That command replaces the key,
-so it drops every ask already in the list. `escalation add` appends one ask,
-stamps `asked_at`, and prints the index that `escalation answer` takes. A
-batch of questions is one call per question.
-
-`init` creates the file with `created_at`. `integrate` writes a package
-`integrated` and, on a review run with `--review-head`, `run.review_pending`
-in the same write. Its
-`--published` flag stamps `pushed_at` in that same write, for a branch with
-no remote, where the commit is the publication. `deliver`
-writes the deliverable's terminal state and `run_state: delivered` together,
-which the `work-complete` exception below requires, and stamps
-`delivered_at`. `ship`
-writes `run_state: complete` and stamps `completed_at`. Every write stamps
-`state_changed_at` and replaces the file in one step. The script checks no
-transition; this file owns those. Rewriting the whole file by hand costs a turn of output per
-transition and is where the invented session id came from (design §15.39,
-§15.50).
-
-A `set` value is JSON, so a string carries its own quotes inside the shell
-quotes, as the `checkout_restored` line above shows. A bare sentence fails to
-parse and writes nothing.
+**`scripts/crew-record.py` writes `state.json` and `decisions.md`**, one
+change per call, under the lock, in one atomic replace. It checks the field
+names, the values and the state transitions that this file gives, and it
+refuses a bad write with exit 2 and a message that names the valid values.
+Its docstring states each check and owns the command line and the exact
+rules. `record-commands.md` owns how the project lead calls it. A rewrite of
+the whole file by hand costs a turn of output per transition, and is where
+the invented session id came from (design §15.39, §15.50).
 
 ## `charter.md`
 
@@ -132,8 +61,7 @@ each on its own, anywhere in the file:
   run may dispatch (design §6.4). Comma-separated, each the exact name the
   principal would type to invoke that skill or agent in the target repo — a
   slash command without its leading `/`, or an agent's frontmatter `name`.
-  Without this line the run has none, and the project lead never dispatches
-  one it finds in the repo but the charter does not name.
+  `SKILL.md`'s "Every dispatch is named" owns what the line permits.
 - `PR: draft` — the PR opens as a draft, and only the principal marks it
   ready. Without the line, `crew-step.py hand-over` opens the PR ready for
   review.
@@ -176,34 +104,12 @@ instructions" writes them for a `PR readiness: draft`, `Go-ahead: on` or
 ## `diagnosis.md`
 
 The investigation path's artifact (design §9.5). Written by the project lead,
-absent from every other run. Five headings, in this order:
-
-- `## Reproduction` — the test or command that fails now, with the failing
-  output. This is the charter's acceptance criterion, and it becomes the fix
-  package's `acceptance_criterion` when the run goes on to build one.
-- `## Evidence` — one line per finding, each naming the `evidence/` file that
-  holds it and the repo path or command that produced it. A finding with no
-  path is a memory, not evidence.
-- `## Root cause` — one paragraph, with the citation that proves it. When
-  no root cause can be defended, it starts with `Not known.` and says what
-  the evidence shows and what is not known (`investigation-path.md`'s "A
-  diagnosis with no root cause").
-- `## Ruled out` — one line per rejected hypothesis, each with the evidence
-  that rejected it. A later run reads this as precedent (design §6.2), so an
-  empty entry costs the next run those tests.
-- `## Outcome` — `fix`, with one line naming the change to make, or
-  `no change`, with the reason. The reason `no root cause found` marks a
-  diagnosis with no root cause. Nothing here names a deliverable: the fix's
-  deliverable does not exist when this file is written. `no change` is what
-  ends the run at `work-complete`.
-
-An `Outcome: no change` needs the adversary review design §9.5 requires:
-`reviews/diagnosis-adversary.md`, the case one `crew:council-advocate` made
-against the root cause. The project lead copies that case into the file — an
-advocate writes no file (`agents/council-advocate.md`). An `Outcome: fix`
-needs none, because the fix package's own acceptance test covers it. A `no
-root cause found` diagnosis after a third return to Phase 1 needs none
-either: it holds no root cause to argue against.
+absent from every other run. Five headings, in this order: `## Reproduction`,
+`## Evidence`, `## Root cause`, `## Ruled out` and `## Outcome`. `Outcome` is
+`fix` or `no change`, and `no change` ends the run at `work-complete`.
+`investigation-path.md`'s "The diagnosis" owns what each heading holds, and
+its "Ending two" owns the adversary review that a `no change` needs, saved to
+`reviews/diagnosis-adversary.md`.
 
 ## `reports/`, `plans/`, `diffs/`, `evidence/`, and `reviews/`
 
@@ -236,17 +142,11 @@ naming convention. Do not mix their contents.
   carries the shared-file edits. It is evidence of what the hand-over
   shipped.
 - **`evidence/`** — what one evidence dispatch found on the investigation
-  path, `evidence/<n>-<slug>.md`, absent from every other run. The project lead writes each file, because an `Explore`
-  subagent carries no `Write` tool (`investigation-path.md` Phase 1). `<slug>` names the question the
-  dispatch answered. `<n>` counts up from the highest already on disk, and
-  **the project lead allocates one `<n>` per dispatch before it sends a
-  batch** — several dispatches go out in one message, so a writer that reads
-  the counter off disk for itself would give every file in the batch the same
-  number. The counter keeps a later dispatch from overwriting an earlier
-  finding, and a resumed run reads it off disk because no `state.json` field
-  holds it. These files are the evidence set the advocate of an
-  investigation council is given (`council.md`), and
-  `diagnosis.md`'s `## Evidence` points at them.
+  path, `evidence/<n>-<slug>.md`, absent from every other run. The project
+  lead writes each file, because an `Explore` subagent carries no `Write`
+  tool. `investigation-path.md` Phase 1 owns the name and the counter. These
+  files are the evidence set the advocate of an investigation council is
+  given (`council.md`), and `diagnosis.md`'s `## Evidence` points at them.
 - **`reviews/`** — raw output from every reviewer, one file per
   review, never overwritten by a later one. **The critic files are history**
   (design §15.185): an older record can hold `reviews/spec-critic-r<n>.md`,
@@ -409,10 +309,8 @@ The project lead never has to parse a review to find a report or a plan. It read
 `report_path` or `plan_path` from `state.json` and opens that file directly.
 
 **The IC writes both files, on either path.** When a sandbox denies the
-write, the IC returns the contents as its final message and the project lead
-transcribes them from the IC's result, wherever `SKILL.md`'s "Every
-dispatch is named" says it arrives. A transcribed file says so, so an audit can
-tell a first-hand file from a copy.
+write, the project lead transcribes them, as `simple-path.md`'s "Expect the
+contents instead of the file" says.
 
 ## Goal-slug uniqueness
 
@@ -423,88 +321,20 @@ time, always — not only on a collision:
 <kebab-case-slug>-<4 lowercase hex chars>
 ```
 
-Example: `add-request-logging-a1b2`. The project lead generates the suffix
-once, when it creates the record directory, and never regenerates it. Design
+Example: `add-request-logging-a1b2`. `SKILL.md`'s "Take the goal" generates
+the suffix once, when it creates the record directory. Design
 §1 runs several goals in parallel sessions with no shared lock, so a
 fixed-format slug with no randomness lets two similar goals collide. A random
 suffix avoids the collision without needing a lock or an existence check.
 
 ## `split.md`
 
-The project lead's decomposition, in markdown, one file per goal. The plan
-reviewer reads it beside the plans (`plan-review.md`). It holds one section
-per deliverable, in run order, and one subsection per package, with the
-packages of one territory listed together in the order that territory's IC works
-them.
-
-```markdown
-# Split: <goal>
-
-## Global Constraints
-
-Project-wide requirements, copied verbatim from `spec.md` — version floors,
-dependency limits, naming rules, platform requirements (design §5). Every
-package's requirements include these, and the project lead injects this section
-into every IC spawn prompt.
-
-## Deliverable <deliverable-id> — <title>
-
-Branch: crew/<goal-slug>/<deliverable-id>
-Depends on: <deliverable-id> | nothing
-
-### Package <package-id>
-
-Territory: <file-tree region>
-Band: <standard | deep>[ — <justification, required for deep>]
-File set:
-- <path>
-- <path>
-Consumes:
-- <exact signature, or "nothing">
-Produces:
-- <exact signature>
-Acceptance criterion: <executable test, or the checklist path>
-```
-
-Rules the format carries:
-
-- **Every package states all four invariants** (design §5): an acceptance
-  criterion satisfied by its own changes, a file set disjoint from every
-  concurrent sibling, a written interface contract, and a band. A package
-  missing one of the four is not dispatchable.
-- **`Consumes` and `Produces` carry exact signatures**, not descriptions. An IC
-  cannot see its siblings' worktrees, so this block is the only channel between
-  packages.
-- **A `deep` band needs a written justification** on the `Band` line (design
-  §8). `standard` does not.
-- **Territories set what runs in parallel**, not the deliverable. Territories
-  run beside each other; the packages inside one territory run in order, top to
-  bottom as listed, in one IC's worktree (design §5). `Depends on` orders the
-  deliverables, which run sequentially.
-- **`Consumes` names an earlier package, never a concurrent one.** A package may
-  consume a package listed earlier in its own territory, a package from an
-  earlier deliverable, or code the repo already holds. An entry naming a package
-  in a concurrent territory is a serialization bug. The plan review's split
-  questions look for it (`plan-reviewer.md`).
-- **The verification tool is the first package.** When an acceptance criterion
-  needs a tool the repo does not have — a screenshot diff, an audit, a
-  comparison — build it first, and have its IC prove it deterministic against a
-  known-equal pair before any package that uses it starts. Then every later
-  brief names the tool, and `ic-contract.md` makes the IC run it before
-  reporting (design §15.50).
-- **Shared files never appear in a package's file set.** Version manifests,
-  lockfiles, barrel and `index` files, and shared config belong to the project
-  lead at integration (design §5).
-
-`state.json` stays authoritative for the plan (see Authority rule below). Every
-package here has a `packages[]` entry whose `id`, `territory`, `band`,
-`file_set`, `interface_contract`, and `acceptance_criterion` hold the same
-values. `split.md` adds what `state.json` does not carry: the global
-constraints, the band justifications, and the deliverable order. When the two
-disagree, `state.json` wins and the project lead rewrites `split.md` to match.
-
-A re-plan (design §10) overwrites `split.md` in place. `decisions.md` holds
-why the split changed. An older record also holds the split critic's reviews
+The project lead's decomposition, in markdown, one file per goal: one section
+per deliverable and one subsection per package. The plan reviewer reads it
+beside the plans (`plan-review.md`). `simple-path.md`'s "Write the split" owns
+its format and its rules. Each package's `id`, `territory`, `band`,
+`file_set`, `interface_contract` and `acceptance_criterion` hold the same
+values in `packages[]`. An older record also holds the split critic's reviews
 of earlier splits, as history.
 
 ## `state.json`
@@ -520,7 +350,7 @@ One entry per deliverable (design §5):
 | `id` | referenced by each package's `deliverable` field |
 | `branch` | the deliverable branch every package's IC branches from (design §9.3). Always `crew/<goal-slug>/<deliverable-id>`, except on an `under-review` deliverable. The slug carries the run's random suffix, which is what keeps two runs in one repo from generating the same branch name — deliverable ids restart at 1 every run (design §15.34). `null` on an investigation run that ends in a report: nothing is edited, so no branch is created (design §9.5). |
 | `base` | the commit sha at the deliverable branch's head when it was created — the `<base>` in `git -C <wt> log <base>..HEAD` (design §10.1). `null` when `branch` is `null`. |
-| `state` | one of `pending`, `in-flight`, `pr-opened`, `work-complete`, `under-review`, `abandoned`. `pr-opened`, `work-complete` and `under-review` are a deliverable's own terminal states, not `integrated` — design §9.3 and §11 stop at opening a PR, so no crew state ever means a deliverable reached `main`. The state stays `pr-opened` whether the PR opened ready or as a draft, and after it leaves draft (design §15.99, §15.176, §15.178). A record from before design §15.178 holds `draft-pr-opened` for the same state, and every script reads it as `pr-opened`. `work-complete` means the work is complete and trusted but no PR was opened; `abandoned` means the work is not trusted. `under-review` is written only by a review run, for the one deliverable that is the colleague's PR. Its `branch` is the PR's head ref, its `pr_url` is the PR, and its `base` is the merge base. |
+| `state` | one of `pending`, `in-flight`, `pr-opened`, `work-complete`, `under-review`, `abandoned`. `pr-opened`, `work-complete` and `under-review` are a deliverable's own terminal states, not `integrated` — design §9.3 and §11 stop at opening a PR, so no crew state ever means a deliverable reached `main`. The state stays `pr-opened` whether the PR opened ready or as a draft, and after it leaves draft (design §15.99, §15.176, §15.178). A record from before design §15.178 holds `draft-pr-opened` for the same state, and every script reads it as `pr-opened`. `crew-record.py` refuses a new write of `draft-pr-opened`. `work-complete` means the work is complete and trusted but no PR was opened; `abandoned` means the work is not trusted. `under-review` is written only by a review run, for the one deliverable that is the colleague's PR. Its `branch` is the PR's head ref, its `pr_url` is the PR, and its `base` is the merge base. |
 | `state_changed_at` | ISO-8601 UTC timestamp of this deliverable's last `state` transition |
 | `pr_url` | the PR opened in `pr-opened` (design §9.3); `null` until then. Stays `null` in `work-complete`. There, the `branch` name is what the principal gets instead — or, for an investigation run that ends in a report and not a change, `diagnosis.md` (design §9.5). |
 | `checkout_branch` | the branch the checkout was on before the run switched it, so the run can put it back. Both paths switch it and both write this field: `simple-path.md`'s "Create the branch" on the simple path, `full-path.md`'s "Create the branch and the worktrees" on the full path. `base` holds the sha at the deliverable branch's head, which is not the same thing. `null` for a detached head, and `null` on an investigation run that ends in a report, which never switches the checkout (design §15.54, §9.5). Also `null` on a review run, which never switches the main working tree (`review-runner.md`, "Never review in the run's own checkout"). |
@@ -570,6 +400,12 @@ pending ──▶ in-flight ──▶ integrated   (terminal)
   transition (design §10). Correcting integrated work never revises the same
   record — it creates a new package in `pending`.
 
+`crew-record.py` checks every package, deliverable and `run_state` write
+against these arrows, on `run state`, `run set run_state`, `deliver`, `ship`,
+`deliverable <id> state`, `package <id> state` and `integrate`. A write that
+keeps the same state always passes, so a rerun is safe. A refusal names the
+current state and the states it can go to.
+
 A deliverable follows the same shape, with `pr-opened`,
 `work-complete` and, on a review run, `under-review` in place of
 `integrated`:
@@ -578,8 +414,8 @@ A deliverable follows the same shape, with `pr-opened`,
                         ┌──▶ pr-opened         (terminal)
                         │
 pending ──▶ in-flight ──┼──▶ work-complete     (terminal)
-   │            │       │
-   │            │       └──▶ under-review      (terminal)
+   │ │          │       │
+   │ └──────────┼───────┴──▶ under-review      (terminal)
    └─────┬──────┘
          ▼
      abandoned                                 (terminal)
@@ -596,8 +432,10 @@ pending ──▶ in-flight ──┼──▶ work-complete     (terminal)
   leaves the deliverable `work-complete`. Or the run took the
   investigation path and its `diagnosis.md` `Outcome` is `no change`, so there
   was never a PR to open (design §9.5).
-- `in-flight → under-review`: written only by a review run, in the `deliver`
-  write, for the one deliverable that is the colleague's PR. A review run
+- `pending → under-review` or `in-flight → under-review`: written only by a
+  review run, in the `deliver` write, for the one deliverable that is the
+  colleague's PR. `/crew:review` adds that deliverable and delivers it in the
+  same turn, so it goes from `pending`. A review run
   has no package of its own at the hand-over. The packages it creates later
   are the delivered window's patch-round packages, and only when its charter
   carries `Assist: on`.
@@ -611,21 +449,11 @@ has an outgoing transition (design §10).
 These arrows are **transitions**: one-way project lead decisions. A
 **reconciliation** is different — after a crash, design §10.1 rewrites
 `state.json` to match git, and that correction may move a wrongly recorded
-value in either direction, including out of a mistaken `integrated` or
-`pr-opened`.
-
-**`work-complete` is the exception, because git cannot prove it.** Every other
-terminal state has evidence outside the record: `integrated` has a merge,
-`pr-opened` has a `pr_url`. A `work-complete` deliverable looks exactly
-like an `in-flight` one that died just before "End the run" — commits on a branch,
-a clean tree, no PR. A resume that reconciles from git alone would re-enter
-"End the run" and open the very PR the principal refused.
-
-So the evidence for `work-complete` lives in the record, and a resume reads it
-there: the `escalations` entry whose `answer` records what the principal said,
-or, on the investigation path, `diagnosis.md`'s `Outcome: no change`.
-**Never move a deliverable out of `work-complete` on git evidence alone.**
-Move it only when the principal says to.
+value in either direction. `--reconcile` lets that write skip the transition
+check, and never the value check, on `run state`, `run set run_state`,
+`deliverable <id> state` and `package <id> state`. On any other command it
+exits 2. `resume.md` owns when a reconciliation runs, and the rule that keeps
+a deliverable in `work-complete`, which git cannot prove.
 
 Write the deliverable's `work-complete` and the run's `delivered` in **one**
 write, against the usual rule of one write per transition. The one write keeps
@@ -637,19 +465,20 @@ either way. The one write protects the record, not the resume.
 
 ### At creation
 
-A new package starts `pending`, with `fix_rounds_used: 0`,
-`nudges_used: 0`, `ic_name: null`, and `base: null` until it is dispatched.
-A package written in the delivered window starts with `pushed_at: null` as
-well, and carries a `round` only when a patch round wrote it.
-A record written before T58 can also carry `plan_approved_at`, from the plan
-gate that step retired (design §15.94d). Read it as history, and write it on
-no new package.
-`plan_path` and `report_path` name files that do not exist yet. On the simple
-path (design §9.1) there is one package and no territory, so `worktrees.json`
-gets no per-IC entry; `ic_name` is still written there, at "Dispatch the IC"
-(`simple-path.md`), before every dispatch. The project lead writes
-`worktrees.json` there only when it cut the deliverable a checkout of its
-own (`worktrees.json` below).
+A new package starts `pending`, with `fix_rounds_used: 0`, `nudges_used: 0`,
+`ic_name: null`, and `base: null` until it is dispatched. `package add` writes
+each of these defaults, and `plan_path` and `report_path`, when the JSON leaves
+it out, and exits 2 with no `id`. `deliverable add` writes `state: pending`
+when the JSON leaves it out. A package written in the delivered window starts
+with `pushed_at: null` as well, and carries a `round` only when a patch round
+wrote it. A record written before T58 can also carry `plan_approved_at`, from
+the plan gate that step retired (design §15.94d). Read it as history, and write
+it on no new package. `plan_path` and `report_path` name files that do not
+exist yet. On the simple path (design §9.1) there is one package and no
+territory, so `worktrees.json` gets no per-IC entry; `ic_name` is still written
+there, at "Dispatch the IC" (`simple-path.md`), before every dispatch. The
+project lead writes `worktrees.json` there only when it cut the deliverable a
+checkout of its own (`worktrees.json` below).
 
 ### What a delivered-window round still owes
 
@@ -704,7 +533,7 @@ run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
 | `review_session_ids` | a list of session ids, one per review process this run started, a skeptical round (or, in an older goal record, a goal check), or a plan review that a Claude reviewer ran (`scripts/plan-review.py` appends its id before the launch). `scripts/review-run.py` generates each id and appends it **before** it launches that review, then passes it to the review as `--session-id`, so a review that dies halfway is still priced. `spend.py` prices these transcripts into the run and `crew-stats.py` reports them. **Both hooks ignore this field.** An id here is a foreign session, so it never goes in `run.session_ids`, whose ending marks the whole run `interrupted` (`hooks/session-end.py`, design §15.90h). Absent until the first review. |
 | `review_sessions` | an object keyed by round id (`skeptical-r<n>`). Each value is `{runner: "claude" \| "codex", session_id, resumed_from: <round id> \| null, fresh_reason: null \| <string>}`: the reviewer session that round ran in, the round whose session it resumed, and, for a later round that launched fresh, why. A review run's round finds its predecessor's session here. Codex ids go only here, never in `review_session_ids`, which `spend.py` prices as Claude sessions. `scripts/review-run.py` makes every write. Absent on a record from before T76, so its next round launches fresh. |
 | `repo` | the absolute path to the target-repo clone the project lead was launched in, written at `SKILL.md`'s "Take the goal" from `git rev-parse --show-toplevel`, before any step can need it. On a free checkout the two are equal; on a held one, `checkout` is the worktree this run cut and `repo` is the clone it was cut from. **It is the path that outlives the run's own worktrees**, so every `worktree add`, `remove` and `prune` runs against it — the removal at "End the run", and every skeptical review. Every run has one: "Take the goal" writes it before the path is chosen. |
-| `rounds` | an object keyed by `<round-id>`, one entry per patch round, written with `round open` when the project lead opens the round and before it writes any package (`crew:delivered-window`'s "Findings from a review"). The clock writes the three stamps: `round open` writes `opened_at`, `round go-ahead` writes `go_ahead_at`, and `round replied` writes `replied_at`. Never write a stamp with `run set`. Each value holds: `source`, the `{kind, ref}` pair below; `reply_to`, where the reply goes; `opened_at`, an ISO-8601 UTC timestamp; `replied_at`, the timestamp of the send that delivered `reviews/<round-id>-reply.md`, `null` until it happens; `go_ahead_at`, the timestamp the principal's go-ahead to push and reply landed, `null` until it does, and absent on a round the go-ahead gate does not cover, a later skeptical round that posted with no wait included (`crew:delivered-window`'s "The go-ahead gate"); and `push_refused`, a `{at, reason}` written only when the remote refused this round's push twice. A round entry with a `null` `replied_at` is the one thing that says a reply is still owed, and a round with no package at all still has one, so an all-declined round knows its own reader. Absent until the first patch round. |
+| `rounds` | an object keyed by `<round-id>`, one entry per patch round, written with `round open` when the project lead opens the round and before it writes any package (`crew:delivered-window`'s "Findings from a review"). The clock writes the three stamps: `round open` writes `opened_at`, `round go-ahead` writes `go_ahead_at`, and `round replied` writes `replied_at`. `crew-record.py` refuses a `run` write to a stamp, and names those three commands. Each value holds: `source`, the `{kind, ref}` pair below; `reply_to`, where the reply goes; `opened_at`, an ISO-8601 UTC timestamp; `replied_at`, the timestamp of the send that delivered `reviews/<round-id>-reply.md`, `null` until it happens; `go_ahead_at`, the timestamp the principal's go-ahead to push and reply landed, `null` until it does, and absent on a round the go-ahead gate does not cover, a later skeptical round that posted with no wait included (`crew:delivered-window`'s "The go-ahead gate"); and `push_refused`, a `{at, reason}` written only when the remote refused this round's push twice. A round entry with a `null` `replied_at` is the one thing that says a reply is still owed, and a round with no package at all still has one, so an all-declined round knows its own reader. Absent until the first patch round. |
 | `rounds[].source` | `{kind, ref}`. `kind` is one of `ci`, `pr-comments`, `principal` and `skeptical`. `ref` names the one source of that kind. For `pr-comments` it is the PR URL. For `ci` it is the failing run's URL, or the PR's checks page URL, `<pr_url>/checks`, when one wake found failures in more than one run. For `principal` it is the principal's session name or `"typed"`, and for `skeptical` it is `skeptical-r<n>`. |
 | `rounds[].posted_review_id` | an integer, the id of the GitHub review that a review-run round posted. Absent on a goal run. |
 | `rounds[].reply_to` | where this round's reply is sent, decided by `kind` and written when the round opens. **`pr-comments` and `ci` are the PR.** Each item gets its own reply there, placed by the kind and id on its ledger line: a `review-comment` in its own thread, a `review` or a `comment` as a PR comment that quotes its first line, and a `check` as a PR comment that links the failing run. **Every comment the project lead posts on the PR ends with the marker line `<!-- pr-review: <round-id> <item id> -->`**, the id of the item it answers, whatever the round's kind (`crew:delivered-window`'s "Send the reply file"). `principal` is the channel the message arrived on. `skeptical` is the record alone — the reply file is the reply, and the next status message to the principal names its path. On a `run.kind: review` run, a `skeptical` round's `reply_to` is the PR URL, and the reply is the review posted there. |
@@ -722,7 +551,7 @@ run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
 | `window.poll`, `window.quiet`, `window.cap` | the seconds of the poll interval, of the quiet wait before a burst and of the burst cap, from the flags of `start`. |
 | `checkout` | the absolute path this run does its git work in, written at `simple-path.md`'s "Create the branch". It is the target repo the charter named, unless another run already held that checkout — then it is the worktree this run cut, registered in `worktrees.json`. On a `run.kind: review` run it is the review worktree, and `/crew:review` owns its path. Every git command, the test suite and the push run against it. It is not where the run's transcripts live: those follow the session's own working directory, which the launch fixed (design §15.90). Absent on an investigation run that ends in a report, which creates no branch. |
 | `worktree_base` | the absolute path every worktree of this run lives under: territory worktrees and a held checkout under `worktrees/`, the review worktree under `review-worktrees/`. Written at the preference sweep by `full-path.md`'s launch check 1, with `run set worktree_base '"<path>"'`. It is `<record-dir>`, or `<repo>/.claude/worktrees/crew/<goal-slug>` in a worktree-isolated session whose guard refuses `<record-dir>` (design §15.126). Absent on a record written before T80 and on a review run: read `<record-dir>` then. |
-| `principal` | who to send an escalation to, when the goal did not arrive in this session. Set it with `run set principal '"<name>"'` from the `from-name` attribute of the `<cross-session-message>` that carried the goal — `from` only when there is no `from-name`, because `from` is a socket path that dies with its process (`autonomy-contract.md`, design §15.72f). When `run.orchestrator` is set, a later message can replace it (`orchestrator-report.md`'s "A new orchestrator name"). Absent when a human typed the goal in this session, and a `--resume` session that finds it absent escalates in its own pane. |
+| `principal` | who to send an escalation to, when the goal did not arrive in this session. The `from-name` of the `<cross-session-message>` that carried the goal; `autonomy-contract.md` owns which name to write (design §15.72f). When `run.orchestrator` is set, a later message can replace it (`orchestrator-report.md`'s "A new orchestrator name"). Absent when a human typed the goal in this session, and a `--resume` session that finds it absent escalates in its own pane. |
 | `orchestrator` | `{name, item}`, the orchestrator that started this run and the item id it uses for the run. `name` is the orchestrator's record name, fixed at its `init`. It can differ from the name of the orchestrator's session now, which `principal` holds. Written with `run set orchestrator <json>` when the goal carries an `Orchestrator: <name>, item <id>` line (`orchestrator-report.md`). Absent when no orchestrator started the run, and then the run reports to none. |
 | `park` | `null`, or `{reason, by, at, until, next, from_session, prompt, waiter}`, the park that holds the run now. `reason` is `usage`, `pause` or `question`. `by` is `usage`, `project-lead` for a question, or the principal's name for a pause. `until` is epoch seconds, or `null`. `next` is the step the resumed run takes first. `from_session` is the id of the session that parked, `prompt` the path of the waiter's prompt file. `waiter` is `null`, or `{name, session_id, tab, terminal, tab_group, model, started_at}`, and `crew-step.py park` writes it only while the park is still its own. While this park holds, the end of `waiter.session_id` marks the run `interrupted` in the `SessionEnd` hook, though that id is not in `run.session_ids`. The hook ignores the end of a retired session: the `from_session` of this park, or of a `parks` entry that a different session woke. The end of any other session of the run marks it `interrupted` as usual. `spend.py` prices the waiter's session of this park and of each `parks` entry. `park.md` owns when a park starts, and `crew-step.md` the commands. Absent on a run that never parked. |
 | `parks` | a list, one entry per ended park: the `park` object plus `woke: {at, by, session_id}`. A park that failed after the waiter started holds `failed: {step, at, error}` in place of `woke`. Absent until the first park ends. |
@@ -739,45 +568,46 @@ run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
 | `substitutions_requested` | a list of `{step, replacement, source}`, one entry per review step whose replacement won, written by `/crew:review` before any step runs. `step` is `skeptical-review`, by the same rule as `steps_substituted`; an older goal record may hold `spec-critic`, which no run reads. `replacement` is the principal's words. `source` is `launch`, `goal`, `charter`, `repo` or `machine`, naming the source whose words won; `SKILL.md`'s "Standing instructions" owns what each one means and which one wins. A record written before T63 holds only the first three. **This field is the request, and `steps_substituted` is what ran.** A resumed session reads this one, because the words that named the replacement are in no later session's context. Absent when the principal named none. Write it with `run set substitutions_requested <json>`, the whole list each time. |
 | `instruments_used` | a list of `{instrument, dispatched_by, purpose, at}`, appended each time the project lead dispatches a charter-listed instrument (design §6.4). `instrument` is the name from the charter's `Instruments:` line, `dispatched_by` is `project-lead`, and `purpose` is one line naming the question the dispatch answered. Absent until the first dispatch. |
 
-**Read the session id, never invent it.** `echo $CLAUDE_CODE_SESSION_ID`
-prints this session's own id, and it is the same string the `SessionEnd` hook
-matches against. Run it. A plausible-looking id you wrote yourself matches
-nothing, so the hook silently marks no run, and `--resume` cannot prove which
-worktree it owns (design §15.39). This holds on both paths: a simple-path run
-that cut no worktree still writes `run.session_ids`, and that list is what
-prices it.
+**A session id in the record is `$CLAUDE_CODE_SESSION_ID`**, the same
+string the `SessionEnd` hook matches against. An invented id matches nothing,
+so the hook marks no run, and `--resume` cannot prove which worktree it owns
+(design §15.39). `SKILL.md`'s "Take the goal" owns the rule. A simple-path
+run that cut no worktree still writes `run.session_ids`, and that list is
+what prices it.
 
 ### `run_state` transitions
 
 | From | To | Trigger |
 |---|---|---|
 | `active` or `delivered` | `blocked` | the project lead hits an escalation trigger (design §6) |
-| `blocked` | `active` or `delivered` | the principal answers; the project lead records it in `escalations`. Back to `delivered` when every deliverable holds a terminal state, and to `active` otherwise |
+| `blocked` | `active` or `delivered` | the principal answers. `autonomy-contract.md`'s "How to escalate" owns both escalation moves |
 | `active` or `blocked` | `interrupted` | `SessionEnd` fires on a crash (design §13.1). A `delivered` run stays `delivered` when the project lead's tab or a window tab closes, because no session of a delivered run is long-lived. No exception holds: an older record's `run.window.hold` is ignored |
-| `interrupted` | `blocked` | `--resume`, when an `escalations` entry has no `answer` yet |
-| `interrupted` | `delivered` | `--resume`, when no answer is missing and every deliverable holds a terminal state |
-| `interrupted` | `active` | `--resume`, when no answer is missing and a deliverable is still open |
+| `interrupted` | `active`, `blocked` or `delivered` | `--resume`, by the rule that `resume.md` owns |
 | `active` | `delivered` | the project lead hands the work over: the PR opens, or the run ends in `work-complete` (`simple-path.md`'s "End the run"). `crew-record.py deliver` writes the deliverable's state and `run_state: delivered` in one write. A review run adds `--review-head <sha>`, which writes `run.review_pending` in that write, so its hand-over cannot land without the review it owes |
 | `delivered` | `complete` | the principal says the work shipped, the deploy poll queues `deployed` or `no-deploy`, or a merge lands under `Deploy: none`, and a window session writes `ship` (`crew:delivered-window`) |
+
+An absent `run_state` reads as `active`. `complete` is terminal. The
+`SessionEnd` hook writes `interrupted` into `state.json` itself, not through
+`crew-record.py`.
 
 An `interrupted` run whose deliverables all hold a terminal state, and that
 nobody resumes — a principal who typed the goal and closed the pane after the
 merge — stays `interrupted` with its `delivered_at`, and `crew-stats.py`
 prices it through its latest stamp.
 
-A round of the delivered window moves `run_state` nowhere: the run stays
-`delivered` while a window session's IC works, and `decisions.md` holds what the change
-request or the finding was. Only an escalation moves it, to `blocked` and
-back.
+A round of the delivered window moves `run_state` nowhere.
+`crew:delivered-window`'s `references/ledger.md` owns that rule.
 
-**Write `delivered` before the hand-over's `spend.py --write`, and `complete`
-before the last one.** The `complete` write stamps `completed_at` before the
-pricing run starts, so `spend.transcript.measured_at` lands after
-`completed_at`. `crew-stats.py` prefers a stored `spend.transcript` over
-recomputing one, so a run priced in this order keeps its own tail — the turns
-that answered the last question and wrote the closing summary. The figure
-written at the hand-over is what the closing report states; the one written
-at `ship` adds the delivered window, and it is the one that stands.
+**`delivered` is written before the hand-over's `spend.py --write`, and
+`complete` before the last one.** `crew-step.py hand-over` and
+`crew:delivered-window`'s ship steps make the writes in this order. The
+`complete` write stamps `completed_at` before the pricing run starts, so
+`spend.transcript.measured_at` lands after `completed_at`. `crew-stats.py`
+prefers a stored `spend.transcript` over recomputing one, so a run priced in
+this order keeps its own tail — the turns that answered the last question and
+wrote the closing summary. The figure written at the hand-over is what the
+closing report states; the one written at `ship` adds the delivered window, and
+it is the one that stands.
 
 ### Spend
 
@@ -785,8 +615,9 @@ Spend is measured from the transcripts, not from agent notifications, because
 the transcripts are the only count that includes the project lead's own
 session, the teammates and the subagents (design §8, §15.50).
 
-No figure gates a run. `spend` is a report the closing summary states and
-`crew-stats.py` totals, and nothing stops on it (design §8, §15.76).
+`spend` is a report the closing summary states and `crew-stats.py` totals.
+`autonomy-contract.md`'s "Spend" owns when to price a run, and that no figure
+gates it (design §8, §15.76).
 
 | Field | Meaning |
 |---|---|
@@ -820,7 +651,8 @@ transcript, and `crew-stats.py` then closes the window at `completed_at`
 
 The project lead writes `draft` and `draft_changed` with `crew-record.py
 <record-dir> escalation <index> set <field> <json>`, for example `escalation
-0 set draft_changed false`. `run set escalations` stays forbidden.
+0 set draft_changed false`. `crew-record.py` refuses every `run` write to
+`escalations`.
 
 ### Worked example
 
@@ -915,28 +747,10 @@ One run, two packages, in different states:
 ## `handover.md` and `window/`
 
 The project lead writes `handover.md` at the hand-over and at a park
-(`park.md`), and each window
-session appends to it. A window session reads `charter.md`, `state.json`,
-`handover.md`, the last entries of `decisions.md` that it needs, and its
-events. Nothing else is a source of fact. So anything that only the build
-session knew goes here.
-
-The file holds these nine headings, in this order. An empty heading says
-`none`.
-
-1. `## Findings not on GitHub`: the whole text of each finding that no PR
-   comment holds.
-2. `## Offers made`: each offer to the principal, with its number.
-3. `## Files and URLs outside the schema`: each one, with its meaning.
-4. `## Figures in the PR`: the command and the inputs behind each figure.
-5. `## Build ICs and integration edits`: each build IC, and each edit the
-   project lead made itself, with its path, what changed and why.
-6. `## Standing words`: each word given mid-run, such as a limit, who merges,
-   a push rule or a shell workaround.
-7. `## Other PRs and next goals`: each one the run started.
-8. `## Pause state`: who paused, until when, and what stopped. At a park it
-   holds one line that points at `run.park`.
-9. `## Background waits`: what each background wait waited for.
+(`park.md`), and each window session appends to it. It holds what only the
+build session knew, under nine headings. `crew:delivered-window`'s "The
+hand-over" owns the headings, and its "Start a window session" what a window
+session reads.
 
 `window/` holds the watcher's files:
 
@@ -1047,34 +861,14 @@ level, and a timestamp. `Route` is one of `precedent`, `council`,
 own values are lowercase, as design §4's worked example shows). `Confidence`
 is one of `high`, `medium`, `low`.
 
-**Write every entry with `crew-record.py`'s `decision`**, in one of the three
-forms the usage block above gives. The script writes the heading `## <title>`,
-reads `Timestamp:` from the clock, and puts the lines in this order: `Route`,
-then `Prior` and `Positions` when given, `Answer`, `Citation`, `Losing` when
-given, `Confidence`, every other `--line` in the order given, then
-`Timestamp`, then `Updated` on an updated entry. Exit 2 names the missing
-field or the wrong route. Correct the call and run it again.
-
-- **One call** writes an entry that is complete when you write it.
-- **`--pending`, then `decision update`,** writes a council entry, and the sweep
-  entry of an older record. `Timestamp:` is the time of the first write, and it proves that the
-  routing came first. `update` rewrites the most recent entry with that
-  title. It keeps `Timestamp:`, and writes `Updated:` from the clock as the
-  last line. Each later update writes `Updated:` again. It keeps every other
-  line the entry holds, and a key you give again replaces its line. `--line`
-  may not carry `Updated`. It never appends.
-
-`pending` is the only sanctioned placeholder. The
-no-citation-at-high-confidence check does not apply to an entry that still
-holds it.
-
-**Write an entry by hand only when the script is unavailable.** Use the same
-lines in the same order. Read `Timestamp:` from `date -u
-+%Y-%m-%dT%H:%M:%SZ`, never from memory. A run that guesses stamps every
-entry at midnight, and a human cannot put that trail in order (design
-§15.47, the same failure as the invented session id of §15.39). End the entry
-with the line `Written by hand`. A later `decision update` drops that line,
-because the script then wrote the entry.
+An entry opens with the heading `## <title>`. Its lines come in this order:
+`Route`, then `Prior` and `Positions` when given, `Answer`, `Citation`,
+`Losing` when given, `Confidence`, every other line, `Timestamp`, and
+`Updated` on an updated entry. `pending` in `Answer` and `Confidence` marks
+an entry not yet answered, and it is the only placeholder. An entry written
+by hand ends with the line `Written by hand`, and a later `decision update`
+drops it. `record-commands.md`'s "The decision forms" owns how the project
+lead writes an entry, and the by-hand fallback.
 
 Design §4's worked example, as one call writes it:
 
@@ -1091,7 +885,8 @@ Confidence: high
 Timestamp: 2026-08-24T14:32:00Z
 ```
 
-An entry with high confidence and no citation is a defect.
+`autonomy-contract.md`'s "Routing" owns the rule on confidence with no
+citation.
 
 ### A plan review finding
 
@@ -1101,33 +896,10 @@ one `Finding:` line each, with both labels and the tag (`plan-review.md`'s
 critic or split critic finding that the project lead declined or labelled
 differently, as history.
 
-### A preference-sweep entry
+### An older sweep entry
 
-`autonomy-contract.md`'s sweep writes one entry before the split, on every
-run, including a run that found nothing. **The sweep's entry is one call.**
-Its `--answer` names the title of each question the sweep decided, or
-`none`:
-
-```
-python3 <skill-dir>/scripts/crew-record.py <record-dir> decision preference "Preference sweep: what does the principal want that the repo cannot say?" --answer "Decided on recommendation: Which label does the new menu entry use?" --citation "charter.md and spec.md." --confidence high
-```
-
-`Citation:` names the files the sweep read.
-
-**Each question the sweep decides gets an entry of its own**
-(`autonomy-contract.md`'s "The preference sweep"). It is one call, with
-`--line "Reversible: yes, decided on recommendation"`. `Answer:` holds the
-choice and the options, and `Citation:` the reason:
-
-```markdown
-## Which label does the new menu entry use?
-Route: preference
-Answer: "Export as CSV". Options: "Export as CSV" or "Download CSV".
-Citation: charter.md is silent on the label. src/menu.ts:40-52 holds the neighbours, and both say "Export as".
-Confidence: medium
-Reversible: yes, decided on recommendation
-Timestamp: 2026-08-24T14:30:00Z
-```
+`autonomy-contract.md`'s "The preference sweep" owns the sweep's entry and
+the entry of each question it decides.
 
 **An older record can hold a sweep that escalated.** Before design §15.186 a
 sweep asked the principal, and wrote its entry three times: `--pending` with
@@ -1169,10 +941,12 @@ example. The script's line order above holds for it. An old entry also holds
 ## Authority rule
 
 `state.json` is authoritative for the plan: which packages exist, their bands,
-file sets, and contracts. The worktrees are authoritative for progress: what
+file sets, and contracts. `simple-path.md`'s "Write the split" says what that
+means for `split.md`. The worktrees are authoritative for progress: what
 actually landed, proven by `git log` and `git status`, not by the record
-(design §4, §10.1). The project lead writes `state.json` after **every** state
-transition, never batched, so a crash loses at most one transition.
+(design §4, §10.1). `full-path.md`'s "Resume after a kill" reconciles the
+record to them. `record-commands.md` owns the rule of one write per
+transition.
 
 ---
 

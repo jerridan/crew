@@ -132,10 +132,10 @@ that protects an IC worktree (`simple-path.md`'s "End the run") protects
 something this tree never has.
 
 **You alone make and remove these worktrees.** No review agent touches them.
-Nothing registers a review worktree in `worktrees.json`, which holds the run's own worktrees only
-(`record-format.md`). So the "End the run" cleanup that the delivered window
-runs after a fix round leaves it in place, and the deliverable's
-`checkout_branch` stays `null`.
+Nothing registers a review worktree in `worktrees.json`, which holds the run's
+own worktrees only (`record-format.md`'s "`worktrees.json`"). So the "End the
+run" cleanup that the delivered window runs after a fix round leaves it in
+place, and the deliverable's `checkout_branch` stays `null`.
 
 **One worktree serves the review and the assist fix.** A review round
 detaches it at the pending head. A fix round puts it on a local branch named
@@ -265,12 +265,13 @@ prices into the run. A fresh round gets a new uuid from `uuidgen`, and the
 script appends it to `run.review_session_ids`. A resumed round appends none.
 The script writes `run.review_sessions[skeptical-r<n>]` too:
 `runner`, `session_id`, `resumed_from` and `fresh_reason`. A retry overwrites
-the entry. `record-format.md` owns both fields.
+the entry. `record-format.md`'s `review_session_ids` and `review_sessions`
+rows own both fields.
 
 `spend.py` prices those transcripts into the run, and `crew-stats.py` reports
 them. **Never put one in `run.session_ids`**: `hooks/session-end.py` marks the
 whole run `interrupted` when an id in that field ends, so a finished review
-would fake a dead run (`record-format.md`, design §15.90h).
+would fake a dead run (design §15.90h).
 
 ### The default command
 
@@ -373,12 +374,12 @@ directory. All four pass, or the round takes the failure path.
 `-result.exit` reads 124 and `-result.stderr` ends with `watchdog: no output
 for 600 seconds`: the alarm killed it.
 
-**The result is in the record.** The script writes
-`run.review_results[<n>] = {exit, denials_ok, report_ok, denied, at}`
-(`record-format.md`). A resumed session adjudicates a report only when that
-entry exists and passes. With no entry it runs the script again, which runs
-the four checks over the saved JSON ("A saved attempt"). When you adjudicate,
-read `denied` beside the report. A finding that rests on a denied command is
+**The result is in the record.** The script writes `run.review_results[<n>] =
+{exit, denials_ok, report_ok, denied, at}` (`record-format.md`'s
+`review_results` row). A resumed session adjudicates a report only when that
+entry exists and passes. With no entry it runs the script again, which runs the
+four checks over the saved JSON ("A saved attempt"). When you adjudicate, read
+`denied` beside the report. A finding that rests on a denied command is
 unverified.
 
 **When the report file is missing, the script reads `result` in the saved

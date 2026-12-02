@@ -95,8 +95,8 @@ what `Losing:` holds.
 
 A council entry has three lines that other entries do not have: `Prior:`,
 `Answer:` and `Losing:`, the rebuttal. `Route`, `Citation`, `Confidence` and
-`Timestamp` are in every entry (`record-format.md`'s "`decisions.md`"). Write
-it twice. The first write comes before the dispatch:
+`Timestamp` are in every entry (`record-commands.md`'s "The decision forms").
+Write it twice. The first write comes before the dispatch:
 
 ```
 python3 <skill-dir>/scripts/crew-record.py <record-dir> decision council "<question>" --pending --line "Prior: <the answer> (<confidence>)"

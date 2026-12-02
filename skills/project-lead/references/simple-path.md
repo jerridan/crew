@@ -20,13 +20,83 @@ fix-round breaker in "Fix rounds" below (design §9.1, §9.3, §10).
 
 ## Write the split
 
-Write `split.md` in `record-format.md`'s format, one deliverable and one
-package, banded by `band-rubric.md`, mirrored into `state.json`'s `packages[]`.
+This section owns `split.md`, your decomposition: its format and its rules.
+`full-path.md`'s "Write the split" borrows it. On this path, write one
+deliverable and one package, banded by `band-rubric.md`, mirrored into
+`state.json`'s `packages[]`.
 
 The one package consumes and produces nothing, and its acceptance criterion is
 the charter's. Its file set is the files the change touches, less any shared
-file: `record-format.md` keeps those out of a package's file set, and
-"Integrate" is where you edit them.
+file. "Integrate" is where you edit those.
+
+**The format.** One section per deliverable, in run order. One subsection per
+package, with the packages of one territory together, in the order that
+territory's IC works them:
+
+```markdown
+# Split: <goal>
+
+## Global Constraints
+
+Project-wide requirements, copied verbatim from `spec.md` — version floors,
+dependency limits, naming rules, platform requirements (design §5). Every
+package's requirements include these, and the project lead injects this section
+into every IC spawn prompt.
+
+## Deliverable <deliverable-id> — <title>
+
+Branch: crew/<goal-slug>/<deliverable-id>
+Depends on: <deliverable-id> | nothing
+
+### Package <package-id>
+
+Territory: <file-tree region>
+Band: <standard | deep>[ — <justification, required for deep>]
+File set:
+- <path>
+Consumes:
+- <exact signature, or "nothing">
+Produces:
+- <exact signature>
+Acceptance criterion: <executable test, or the checklist path>
+```
+
+**The rules the format carries:**
+
+- **Every package states all four invariants** (design §5): an acceptance
+  criterion that its own changes satisfy, a file set disjoint from every
+  concurrent sibling, a written interface contract, and a band. A package
+  that misses one is not dispatchable.
+- **`Consumes` and `Produces` carry exact signatures**, not descriptions. An
+  IC cannot see its siblings' worktrees, so this block is the only channel
+  between packages.
+- **A `deep` band needs a written justification** on the `Band` line (design
+  §8). `standard` does not.
+- **Territories set what runs in parallel**, not the deliverable. The
+  packages inside one territory run in order, top to bottom, in one IC's
+  worktree (design §5). `Depends on` orders the deliverables, which run in
+  sequence.
+- **`Consumes` names an earlier package, never a concurrent one**: an earlier
+  package in its own territory, a package from an earlier deliverable, or
+  code the repo already holds. An entry that names a package in a concurrent
+  territory is a serialization bug.
+- **The verification tool is the first package.** When a criterion needs a
+  tool the repo does not have — a screenshot diff, an audit, a comparison —
+  build it first. Its IC proves it deterministic against a known-equal pair
+  before any package that uses it starts. Every later brief names the tool
+  (design §15.50).
+- **Shared files never appear in a package's file set.** Version manifests,
+  lockfiles, barrel and `index` files, and shared config are yours, at
+  integration (design §5).
+
+**`state.json` wins over `split.md`.** Each package's `id`, `territory`,
+`band`, `file_set`, `interface_contract` and `acceptance_criterion` hold the
+same values in both. When the two disagree, rewrite `split.md` to match.
+`split.md` adds the global constraints, the band justifications and the
+deliverable order.
+
+**A re-plan (design §10) overwrites `split.md` in place.** `decisions.md`
+holds why the split changed.
 
 ## Create the branch
 
@@ -63,7 +133,7 @@ with `--start-point`.
 `<repo>`**: the dispatch prompt, the verification, the diff, the suite and
 the push. The shared checkout is read from and never written to. `run.repo`
 stays the clone you cut the worktree from, and it is the only path that
-outlives the worktree (`record-format.md`).
+outlives the worktree.
 
 ## Dispatch the IC
 
@@ -111,8 +181,8 @@ the whole change.
 package was never dispatched, and a resume dispatches it (`SKILL.md`).
 
 **Move the deliverable `in-flight` only when it is not terminal.** A package
-the delivered window adds leaves the deliverable where it is
-(`record-format.md`).
+the delivered window adds leaves the deliverable where it is:
+`crew-record.py` refuses a move out of a terminal state.
 
 ## Verify before you believe
 

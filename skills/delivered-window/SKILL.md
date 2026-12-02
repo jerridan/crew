@@ -36,27 +36,25 @@ name. In order:
 
 1. **Read the record.** Read `charter.md`, `state.json`, `handover.md`, the
    last entries of `decisions.md` that the work needs, and the event file.
-   Nothing else is a source of fact. `record-format.md` owns `handover.md`.
-2. **Sort the events** by "Sort what reaches you". Each line of the event
-   file is one event, with the shape in "What the watcher sends you".
+   Nothing else is a source of fact. "The hand-over" owns `handover.md`.
+2. **Sort the events** by "Sort what reaches you". Each line of the event file
+   is one event, with the shape in "What the watcher sends you".
 3. **Know who is out of reach.** The IC that built the work is gone.
    `handover.md` names its work. A patch round dispatches a fresh IC.
-4. **Take the late events.** Before you end, run `python3 <window-watch>
-   next <record-dir> --session <name>`. It prints the events that arrived
-   while you worked. Handle them, then run it again. End when it prints
-   nothing.
-5. **Write before you end.** Write every decision and every fact to the
-   record, and under its heading in `handover.md` when a heading holds it. A
-   later session knows only the record.
+4. **Take the late events.** Before you end, run `python3 <window-watch> next
+   <record-dir> --session <name>`. It prints the events that arrived while you
+   worked. Handle them, then run it again. End when it prints nothing.
+5. **Write before you end.** Write every decision and every fact to the record,
+   and under its heading in `handover.md` when a heading holds it. A later
+   session knows only the record.
 6. **End** with `python3 <window-watch> done <record-dir> --session <name>`.
    The watcher then closes your tab and records the end. A shipped run ends
    with `--final` (see "The word that the work shipped").
 
 `<window-watch>` is `window-watch.py` in `scripts/` beside this file, by its
-absolute path. Never copy it. A session that a person opened by hand takes
-the one session slot first, with `window-watch.py claim <record-dir>
---session <name>`. Exit 3 means a session holds the slot: end, and do no
-work. `record-format.md` owns the `run.window` fields.
+absolute path. Never copy it. A session that a person opened by hand takes the
+one session slot first, with `window-watch.py claim <record-dir> --session
+<name>`. Exit 3 means a session holds the slot: end, and do no work.
 
 ## What the watcher sends you
 
@@ -206,9 +204,6 @@ g. **Ask for the go-ahead and end**, when the round takes the gate. "The
 h. **Push once, then send the reply**, per "Push once" and "Send the reply
    file".
 
-A package built this way carries the round's id and appears in its reply the
-same as any other package the round writes (`record-format.md`).
-
 **A message with only change requests opens no round.** Run "A change
 request" below as it stands, one package with its own push, and its package
 carries no `round`. An event from the watcher is not a message, and opens its
@@ -231,55 +226,52 @@ path the run took: an IC makes the edit, and you verify it yourself (design
 §9.1). It gets no spec, no plan review and no reviewer of its own. In order:
 
 1. **Check it is inside the charter's goal.** Work outside the goal is a new
-   goal, and the principal opens a new item for it. Say so, and take nothing.
-   A deliverable whose `branch` is `null` — an investigation run that ended
-   in a report — takes no change to code at all. A fix after a report is a
-   new goal. Say so, and answer questions only.
-2. **Write the package.** A `packages[]` entry in `state.json`, `pending`,
-   with its own file set and acceptance criterion, and a `decisions.md`
-   entry naming the request and who sent it. A run that wrote `split.md`
-   adds the package there too.
+   goal, and the principal opens a new item for it. Say so, and take nothing. A
+   deliverable whose `branch` is `null` — an investigation run that ended in a
+   report — takes no change to code at all. A fix after a report is a new goal.
+   Say so, and answer questions only.
+2. **Write the package.** A `packages[]` entry in `state.json`, `pending`, with
+   its own file set and acceptance criterion, and a `decisions.md` entry naming
+   the request and who sent it. A run that wrote `split.md` adds the package
+   there too.
 3. **Get the branch back.** The tree was restored at `simple-path.md`'s "End
    the run", so run its "Create the branch" again with one difference: the
    branch exists. A free checkout switches to it — `git -C <repo> switch
-   crew/<goal-slug>/<deliverable-id>` — and writes `checkout_branch` from
-   what the tree was on, with `checkout_restored` back to `null`. When the tree
-   is already on the deliverable branch, keep `checkout_branch`: write it
-   only when the switch changes branches. A held one, or a run that cut its
-   own worktree the first time, cuts the worktree again at the same path from
-   the existing branch — no `-b` — and registers it. On a `run.kind: review`
-   run, skip the above: `run.checkout` is the review worktree. Run these
-   inside it. `<head>` is the head this round reviews: the `Head:` line of
-   the round's reply file, or `run.watch.head`. Stay on `crew/pr-<n>` only
-   when `git -C <run.checkout> branch --show-current` prints it **and** `git
-   -C <run.checkout> merge-base --is-ancestor <head> crew/pr-<n>` exits 0.
-   That keeps the commits of a killed IC. Otherwise run
-   `git switch -C crew/pr-<n> <head>`, which resets a stale branch to that
-   head. Write no `checkout_branch`.
-   `/crew:review` says why the worktree never holds `<headRefName>`.
+   crew/<goal-slug>/<deliverable-id>` — and writes `checkout_branch` from what
+   the tree was on, with `checkout_restored` back to `null`. When the tree is
+   already on the deliverable branch, keep `checkout_branch`: write it only
+   when the switch changes branches. A held one, or a run that cut its own
+   worktree the first time, cuts the worktree again at the same path from the
+   existing branch — no `-b` — and registers it. On a `run.kind: review` run,
+   skip the above: `run.checkout` is the review worktree. Run these inside it.
+   `<head>` is the head this round reviews: the `Head:` line of the round's
+   reply file, or `run.watch.head`. Stay on `crew/pr-<n>` only when `git -C
+   <run.checkout> branch --show-current` prints it **and** `git -C
+   <run.checkout> merge-base --is-ancestor <head> crew/pr-<n>` exits 0. That
+   keeps the commits of a killed IC. Otherwise run `git switch -C crew/pr-<n>
+   <head>`, which resets a stale branch to that head. Write no
+   `checkout_branch`. `/crew:review` says why the worktree never holds
+   `<headRefName>`.
 4. **Run `simple-path.md`'s "Dispatch the IC" through "Integrate"** on that
    package. Every rule of those sections holds, including the package's own
    `base` and the deliverable's terminal state: one with a PR stays
-   `pr-opened`, and a `work-complete` one stays `work-complete`.
-   "Integrate" runs in full, with one substitution. **Its last act is
-   `crew-record.py integrate <package-id>`**, run after every integration
-   edit, after the preference write-back commit, after the status sweep, after
-   the final verification and after the diff write. It marks the package
-   `integrated`. On a `run.kind: review` run, add `--review-head <head sha>`,
-   read at that point: the same write arms the review for that head, so the
-   record never holds a head that is integrated and unarmed (`/crew:review`).
-   A goal run arms nothing, and `crew-record.py` exits 2 on the flag there.
-5. **Push, and never before that write** (`record-format.md`). A
-   deliverable with a PR updates it; open no second one. A branch with no
-   remote, or a push the remote refuses again, skips the push and keeps the
-   local head. **Set `pushed_at` only after a push that
-   succeeded.** A refusal here leaves the field `null`, and you say so to the
-   principal, whose request this answers. On a `run.kind: review` run, the
-   push is `git push origin crew/pr-<n>:<headRefName>`. Before the push,
-   write the head sha to `run.window.own.pushes`, as "What the watcher sends
-   you" says. After a push that succeeded, run
-   `<project-lead-dir>/scripts/crew-step.py cleanup` (`crew-step.md` in the
-   project lead's references owns it). Report the way the message arrived.
+   `pr-opened`, and a `work-complete` one stays `work-complete`. "Integrate"
+   runs in full, with one substitution. **Its last act is `crew-record.py
+   integrate <package-id>`**, run after every integration edit, after the
+   preference write-back commit, after the status sweep, after the final
+   verification and after the diff write. It marks the package `integrated`. On
+   a `run.kind: review` run, add `--review-head <head sha>`, read at that
+   point: the same write arms the review for that head, so the record never
+   holds a head that is integrated and unarmed (`/crew:review`). A goal run
+   arms nothing, and `crew-record.py` exits 2 on the flag there.
+5. **Push, and never before that write.** A deliverable with a PR updates it;
+   open no second one. A branch with no remote, or a push the remote refuses
+   again, skips the push and keeps the local head. **Set `pushed_at` only after
+   a push that succeeded.** A refusal here leaves the field `null`, and you say
+   so to the principal, whose request this answers. On a `run.kind: review`
+   run, the push is `git push origin crew/pr-<n>:<headRefName>`. After a push
+   that succeeded, run `<project-lead-dir>/scripts/crew-step.py cleanup`
+   (`crew-step.md`). Report the way the message arrived.
 
 ### A merge request
 
@@ -486,14 +478,24 @@ watcher, and the next session takes up the owed work (`project-lead`'s
 The project lead runs this section last, in its own session. It ends the
 project lead's turn. No project lead session waits for a PR event.
 
-1. Write `handover.md`, with the nine headings of `record-format.md`. An
-   empty heading says `none`. Leave the PR URL out: a window session reads it
-   from `state.json`. Make every other record write of the hand-over now.
+1. Make every record write of the hand-over now, `handover.md` included.
+   The file holds what only this session knows, in nine headings, in order.
+   Write `none` under an empty one. Leave out the PR URL: `state.json` has it.
+   1. `## Findings not on GitHub`: the whole text of each finding no PR holds.
+   2. `## Offers made`: each offer to the principal, with its number.
+   3. `## Files and URLs outside the schema`: each one, with its meaning.
+   4. `## Figures in the PR`: the command and the inputs behind each figure.
+   5. `## Build ICs and integration edits`: each build IC, and each edit you
+      made yourself, with its path, what changed and why.
+   6. `## Standing words`: each word given mid-run, such as a limit, who
+      merges, a push rule or a shell workaround.
+   7. `## Other PRs and next goals`: each one the run started.
+   8. `## Pause state`: who paused, until when, and what stopped.
+   9. `## Background waits`: what each background wait waited for.
 2. `crew-step.py hand-over` opens the PR ready, unless `charter.md` says `PR:
    draft`, and starts the watcher as its last step (`crew-step.md` owns the
-   call). The watcher polls and queues every event, and starts a window
-   session for each burst. Write nothing to the record after this call. On a
-   review run, the post runs instead, as `/crew:review` says.
+   call). Write nothing to the record after this call. On a review run, the
+   post runs instead, as `/crew:review` says.
 3. Under an orchestrator, send it the ready line that its goal message names.
 4. Print the `say` command of "The go-ahead gate" for a person, and end the
    turn. Start no watch of your own and no recurring job. The orchestrator

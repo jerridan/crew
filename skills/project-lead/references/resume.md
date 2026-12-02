@@ -13,6 +13,23 @@ re-run nothing already finished. With `worktrees.json`, `full-path.md`'s
 deliverable branch is the whole job. A resumed run writes no charter, no spec
 and no new branch, and creates no record directory.
 
+**Move `run_state` out of `interrupted` first**: to `blocked` when an
+`escalations` entry has no `answer`, to `delivered` when every deliverable
+holds a terminal state, and to `active` otherwise. `autonomy-contract.md`
+says how to send each open ask again.
+
+**A reconciliation is not a transition.** It rewrites `state.json` to match
+git, so it can move a wrongly recorded state either way, out of a mistaken
+`integrated` or `pr-opened` too. Pass `--reconcile` on that write
+(`record-commands.md`). **Never move a deliverable out of `work-complete` on
+git evidence alone.** Git cannot prove that state: a `work-complete`
+deliverable looks like an `in-flight` one that died just before "End the
+run", with commits on a branch, a clean tree and no PR. A resume that
+reconciled from git alone would open the PR that the principal refused. The
+evidence is in the record: the `escalations` answer that holds what the
+principal said, or `diagnosis.md`'s `Outcome: no change`. Move it only when
+the principal says to.
+
 **A record that holds a package and no `spec.md` is an older run that wrote
 no spec** (design §15.174), whether the package was dispatched or not. Finish
 it as it started: write no spec and no `split.md`, and run no plan review. An undispatched package enters `simple-path.md` at "Dispatch
@@ -34,21 +51,20 @@ planning step" decides what you re-enter, before you recover any package. A
 record with no `run.plan_review` takes the rules below.
 
 **A record whose every deliverable holds a terminal state has no deliverable
-left to make**: set `run_state: delivered` — or `blocked`, when an escalation
-is open — and run `window-watch.py ensure <record-dir>`, which restarts a
-dead watcher. A machine restart kills it, and so does a crash. Then take the
-one session slot with `window-watch.py claim <record-dir> --session <name>`,
-with a name of your own. Exit 3 means a window session holds the slot: that
-session does the owed work, so say so and end. With the slot, invoke the skill
-`crew:delivered-window` and work as a window session. Which step you enter at
-is decided by one list, and only by it: `crew:delivered-window`'s
-`references/ledger.md`, "Resume in the delivered window". It covers every
-state this window can die in, and each entry names the file that owns the work
-it sends you to. Handle each
-obligation that `record-format.md`'s "What a delivered-window round still
-owes" lists, then run `window-watch.py done <record-dir> --session <name>` and
-end. No resumed session stays up for PR events. `window-watch.py status
-<record-dir>` prints `intake: on|off`.
+left to make**: move `run_state` as above, and run `window-watch.py ensure
+<record-dir>`, which restarts a dead watcher. A machine restart kills it, and
+so does a crash. Then take the one session slot with `window-watch.py claim
+<record-dir> --session <name>`, with a name of your own. Exit 3 means a window
+session holds the slot: that session does the owed work, so say so and end.
+With the slot, invoke the skill `crew:delivered-window` and work as a window
+session. Which step you enter at is decided by one list, and only by it:
+`crew:delivered-window`'s `references/ledger.md`, "Resume in the delivered
+window". It covers every state this window can die in, and each entry names the
+file that owns the work it sends you to. Handle each obligation that
+`record-format.md`'s "What a delivered-window round still owes" lists, then run
+`window-watch.py done <record-dir> --session <name>` and end. No resumed
+session stays up for PR events. `window-watch.py status <record-dir>` prints
+`intake: on|off`.
 
 **A goal run owes no review.** An older record may hold `run.review_pending`,
 `run.unreviewed_heads` or `run.window.hold` from a goal check that no longer

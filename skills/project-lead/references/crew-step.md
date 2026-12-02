@@ -181,16 +181,16 @@ crew-step.py hand-over <record-dir> <deliverable-id> --body <file> --title <t>
 crew-step.py hand-over <record-dir> <deliverable-id> --local
 ```
 
-Run it once, after you wrote the body file and `handover.md` (`record-format.md`
-owns the file). Make every other record write of the hand-over before this
-call, and write nothing to the record after it: its last step starts the
-watcher. The PR URL is not in `handover.md`: a window session reads it from
-`state.json`. Without `handover.md`, the call prints `FAIL handover: ...`,
-pushes nothing, opens no PR and starts no watcher. `--local` needs no file.
-`--body` and `--title` open a
-PR that is ready for review. The charter line `PR: draft` opens it as a draft
-instead. `--local` ends the run with no push and no PR. The script never
-writes, edits or reads the body for its content.
+Run it once, after you wrote the body file and `handover.md`
+(`crew:delivered-window`'s "The hand-over" owns the file). Make every other
+record write of the hand-over before this call, and write nothing to the record
+after it: its last step starts the watcher. The PR URL is not in `handover.md`:
+a window session reads it from `state.json`. Without `handover.md`, the call
+prints `FAIL handover: ...`, pushes nothing, opens no PR and starts no watcher.
+`--local` needs no file. `--body` and `--title` open a PR that is ready for
+review. The charter line `PR: draft` opens it as a draft instead. `--local`
+ends the run with no push and no PR. The script never writes, edits or reads
+the body for its content.
 
 It runs these steps in order and stops at the first `FAIL`, except `orch`,
 `watch`, `spend` and `worktree-remove`:
@@ -199,7 +199,7 @@ It runs these steps in order and stops at the first `FAIL`, except `orch`,
 |---|---|
 | `push` | `git push -u <remote> <branch>` in `run.checkout`. The remote is `origin`, or else the only remote. Two remotes and no `origin` is `FAIL push: no origin`. Skipped with `--local`. |
 | `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch>`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |
-| `deliver` | `crew-record.py deliver <id> pr-opened --pr-url <url>`, or `work-complete` with `--local`. The state is `pr-opened` whether the PR opened ready or as a draft (`record-format.md`). The call arms no review. |
+| `deliver` | `crew-record.py deliver <id> pr-opened --pr-url <url>`, or `work-complete` with `--local`. The state is `pr-opened` whether the PR opened ready or as a draft. The call arms no review. |
 | `orch` | Runs when `run.orchestrator` is set and a PR opened: `crew-orch.py --orch <name> item <item> pr <url>`, then `stage <item> pr`. A failed call prints `FAIL orch: <its error>` and the sequence goes on. |
 | `watch` | The last step, after the `cleanup` steps. It runs when a PR opened: `window-watch.py start <record-dir>`. The watcher polls and queues every event, and starts a window session for each burst. A live watcher makes the line `ok watch: already running`. A failure prints `FAIL watch: <its error>` and the sequence goes on. Skipped with `--local`, and with no PR. |
 | `spend`, `listeners`, `worktree-remove`, `restore` | The `cleanup` steps below. They run before `watch`. |
@@ -214,10 +214,10 @@ again, which changes nothing, and goes on.
 
 **A rerun after `deliver`.** On a deliverable already `pr-opened` or
 `work-complete`, or on one that an old record holds in its old name
-(`record-format.md`), the script skips `push`, `pr` and `deliver` with `ok <step>:
-already done`. It does not rearm the review. It runs `orch` again, because
-both `crew-orch.py` calls are idempotent. It runs `watch` again too, which
-starts no second watcher, and then the cleanup steps.
+(`record-format.md`'s deliverable `state` row), the script skips `push`, `pr`
+and `deliver` with `ok <step>: already done`. It does not rearm the review. It
+runs `orch` again, because both `crew-orch.py` calls are idempotent. It runs
+`watch` again too, which starts no second watcher, and then the cleanup steps.
 
 The exit code is 1 when any step failed, including `orch`, `watch`, `spend`
 and `worktree-remove`.

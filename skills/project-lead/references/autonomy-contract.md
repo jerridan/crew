@@ -33,7 +33,7 @@ through `ListAgents` after the peer restarts, so one address works live and in
 the record both.
 
 **Write the principal into `run.principal` when the goal arrives**
-(`record-format.md`), from that same `from-name` — `from` only when the
+(`record-commands.md`), from that same `from-name` — `from` only when the
 envelope carries no name. When `run.orchestrator` is set, a later message
 can change the value (`orchestrator-report.md`'s "A new orchestrator name").
 
@@ -51,7 +51,7 @@ directory, and stay `blocked`. A failed send is the one case that puts the
 question back in your pane.
 
 **A resumed run re-sends what is still open.** `--resume` reopens `blocked` on
-every `escalations` entry with no `answer` (`record-format.md`). Those asks
+every `escalations` entry with no `answer` (`resume.md`). Those asks
 were sent to a session that may be gone, so send each one again to
 `run.principal` before you wait. Nothing else re-delivers them, and an ask
 nobody holds stalls the run for good.
@@ -62,7 +62,7 @@ Classify every question, and **write the routing into `decisions.md` before
 you answer it**. A pivotal question that was routed wrongly is then visible
 to an audit. Routing with no recorded reason is a defect. Write every entry
 this file asks for with `crew-record.py`'s `decision`, in the form
-`record-format.md`'s "`decisions.md`" gives for it.
+`record-commands.md`'s "The decision forms" gives for it.
 
 | Route | For | How |
 |---|---|---|
@@ -114,10 +114,20 @@ the deliverable branch can change until the merge, so the principal can
 reverse a choice at PR review. A choice that acts outside the deliverable
 branch is not a preference question: it is trigger 2. Log each choice with
 one `decision preference` call and `--line "Reversible: yes, decided on
-recommendation"` (`record-format.md`). Write the options, your choice and
-the reason in the entry. For a split precedent, write each pattern with its
+recommendation"`. `Answer:` holds your choice and the options, and
+`Citation:` the reason. For a split precedent, write each pattern with its
 usage count, an example `path:line`, and whether the split tracks age. The
-rule holds for a preference question found later in the run too.
+rule holds for a preference question found later in the run too:
+
+```markdown
+## Which label does the new menu entry use?
+Route: preference
+Answer: "Export as CSV". Options: "Export as CSV" or "Download CSV".
+Citation: charter.md is silent on the label. src/menu.ts:40-52 holds the neighbours, and both say "Export as".
+Confidence: medium
+Reversible: yes, decided on recommendation
+Timestamp: 2026-08-24T14:30:00Z
+```
 
 **List every choice for the principal.** The PR body lists each one under
 `## Choices to check`, and the closing report lists them too
@@ -159,24 +169,25 @@ once, settles both ends of the run. An older record can hold the text
 Send the launch check asks as one batch, the way the goal arrived (Reach the
 principal, above). A principal that sent the goal by message answers by
 message; one that typed it answers in the session. Write each question with
-`crew-record.py escalation add` (`record-format.md`) — never `run set`,
-which replaces the whole list — and set `run_state: blocked`. Then wait —
-and when the batch went by message, wait by **ending your turn**. A message
-reaches an idle session as a new turn; a project lead that sits inside its
-own turn may never see the answer (design §15.72i). `park.md` says when to
-park the session instead of waiting in place. Never start the split under an
-assumption.
+`crew-record.py escalation add` (`record-commands.md`), and set `run_state:
+blocked`. Then wait — and when the batch went by message, wait by **ending your
+turn**. A message reaches an idle session as a new turn; a project lead that
+sits inside its own turn may never see the answer (design §15.72i). `park.md`
+says when to park the session instead of waiting in place. Never start the
+split under an assumption.
 
 An unanswered batch never becomes an assumption. A session that dies holding
 one is marked `interrupted`, and `--resume` reopens the run `blocked` on the
-same entries (`record-format.md`). Nothing else expires it. An older record
+same entries (`resume.md`). Nothing else expires it. An older record
 can also hold preference questions that its sweep asked before design
 §15.186. Wait for their answers the same way.
 
 A run whose launch checks pass escalates nothing at the sweep and goes
-straight to the split. Record the sweep in `decisions.md` on every run, so an
-audit can tell "none found" from "never looked". `record-format.md` owns that
-entry.
+straight to the split. **Record the sweep in `decisions.md` on every run**,
+so an audit can tell "none found" from "never looked". The sweep's entry is
+the one call that `SKILL.md`'s "Sweep for preference questions" gives. Its
+`--answer` names the title of each question you decided, or `none`, and its
+`--citation` names the files the sweep read.
 
 ## Council
 
@@ -252,11 +263,11 @@ yourself, such as a VPN drop, a DNS failure or a 5xx from GitHub, may clear
 on its own. Retry it on a timer, three times at one minute intervals. Then
 escalate, and name the three attempts in the question.
 
-Write the ask into `state.json`'s `escalations` with all four of its
-fields — `trigger`, `question`, `asked_at`, and `answer: null` — set
-`run_state: blocked`, and fill `answer` and set `run_state` back to the state
-it left when the answer lands: `active`, or `delivered` when every deliverable
-holds a terminal state (`record-format.md`'s transitions table).
+Write the ask with `crew-record.py escalation add`, which stamps `asked_at`
+and leaves `answer` `null`, and set `run_state: blocked`. When the answer
+lands, write it with `escalation answer <index>`, and set `run_state` back to
+the state it left: `active`, or `delivered` when every deliverable holds a
+terminal state.
 
 **Then send it, the way the goal arrived** (The principal, above). This holds
 for every trigger above, not only the sweep. An escalation that reaches the
@@ -301,15 +312,15 @@ crew in this repo goes in `.claude/crew.md`, under its section in
 you proposed. Run its container check again now, since the repo may have
 changed under you, and **name the file you wrote the rule into on the sweep
 entry's `Answer:` line**, with a second `decision update`
-(`record-format.md`).
+(`record-format.md`'s "An older sweep entry").
 
 `crew:ic-instructions` owns the answer that cannot pass the checklist as one
 rule. That is a package, so it goes in the split.
 
 Write nothing when the principal refuses, or answers the question and not the
 rule. Record the refusal in the sweep entry instead, with the same `decision
-update` (`record-format.md`), so an audit can tell a refusal from a step you
-skipped.
+update` (`record-format.md`'s "An older sweep entry"). An audit can then
+tell a refusal from a step you skipped.
 
 **After the hand-over, an approval is a change request.** When the principal
 approves a `Rule to record` line of the PR body, `crew:delivered-window`
@@ -324,7 +335,7 @@ deliverable branch and commit it. It goes out with the branch's next push.
 
 ## The usage limit line
 
-A charter can carry `Usage limit: <pct>` (`record-format.md`). Only the
+A charter can carry `Usage limit: <pct>`. Only the
 orchestrator writes it. With no line, nothing in this section applies.
 
 With the line, run `python3 <plugin>/skills/orchestrator/scripts/crew-usage.py
@@ -354,19 +365,18 @@ file.
 
 ## Spend
 
-A run's cost is measured from its transcripts, in dollars at list price.
-After each package integrates, again before the PR opens, again after each
-skeptical round of a review run returns and its session id is recorded, and once more at
-the ship word (`crew:delivered-window`'s "The word that the work
-shipped"), run
+A run's cost is measured from its transcripts, in dollars at list price. After
+each package integrates, again before the PR opens, again after each skeptical
+round of a review run returns and its session id is recorded, and once more at
+the ship word (`crew:delivered-window`'s "The word that the work shipped"), run
 `python3 <skill-dir>/scripts/spend.py <record-dir> <checkout> --write`. It
 prices this run's own sessions — yours, your subagents' and the teammates' —
-into `spend.transcript` (`record-format.md`). Nothing else counts the project
-lead's own session or a teammate, and those were 90% of two measured runs
-(design §15.50). `<checkout>` is `run.checkout`, and the script reads it only
-when the run's sessions wrote no transcript. The script also splits the cost
-by role and prints the Codex line apart from it (`record-format.md`'s Spend).
-State your own share and the Codex line in the closing report.
+into `spend.transcript`. Nothing else counts the project lead's own session or
+a teammate, and those were 90% of two measured runs (design §15.50).
+`<checkout>` is `run.checkout`, and the script reads it only when the run's
+sessions wrote no transcript. The script also splits the cost by role and
+prints the Codex line apart from it. State your own share and the Codex line in
+the closing report.
 
 **Spend is a report, not a gate.** No figure stops a run, and no trigger
 fires on cost (design §8, §15.76). State the run's spend in the closing

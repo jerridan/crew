@@ -36,11 +36,10 @@ The script holds no model name: it reads the default from the line above. A
 setting is the principal's choice made before the run, so it is never a
 fallback. The script runs no other reviewer when this one cannot run.
 
-The record names the reviewer of each launch, with its source
-(`record-format.md`'s `run.plan_review`). A Claude reviewer is a session of its
-own: the script writes its id to `run.review_session_ids`, and `spend.py`
-prices it as a reviewer. `run.plan_review.tokens` holds the Codex tokens of
-every attempt.
+The record names the reviewer of each launch, with its source. A Claude
+reviewer is a session of its own: the script writes its id to
+`run.review_session_ids`, and `spend.py` prices it as a reviewer.
+`run.plan_review.tokens` holds the Codex tokens of every attempt.
 
 ## When the plan review runs
 
@@ -362,8 +361,8 @@ accepted finding on them, and `Plan stop: off`.
 
 ## The record
 
-`record-format.md` owns `run.plan_review`: every key and every value. The script
-writes the whole object each time, through `crew-record.py run set
+`record-format.md`'s `plan_review` row owns every key and every value. The
+script writes the whole object each time, through `crew-record.py run set
 plan_review`. It writes at these points:
 
 1. **At the first planning dispatch**, you run `plan-review.py <record-dir>

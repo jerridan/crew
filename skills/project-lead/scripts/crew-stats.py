@@ -59,7 +59,8 @@ The plan review adds the review kind `plan review` (`plan-review-r<n>.md`, with
 the verdicts `plans sound` and `plan revision needed`, the second an action
 verdict) to the review tables, and `plan-review` to the steps a rule can skip.
 It also prints a "Plan reviews" section, from `run.plan_review` of each record
-(`record-format.md`): the runs per outcome, the skips by reason, the findings by
+(`record-format.md`): the runs per outcome, the blocked reviews, the skips by
+reason (an older record's skip), the skips by the principal by reason, the findings by
 the project lead's label, the accepted findings, the refactor recommendations
 and the summed tokens. `--json` carries it under `plan_reviews`. A record with
 no `plan_review` counts nowhere, and an unreadable value gives a skip line. A
@@ -506,6 +507,8 @@ def read_plan_review(name: str, run: dict, skips: list) -> dict | None:
     tokens = value.get("tokens")
     return {
         "outcome": outcome,
+        "blocked": value.get("status") == "blocked" and outcome is None,
+        "by_principal": value.get("decided_by") == "principal",
         "reason": reason if isinstance(reason, str) and reason else "unknown",
         "labels": {label: count_of(value["labels"].get(label)) for label in PLAN_LABELS},
         "accepted": count_of(value.get("accepted")),
@@ -519,6 +522,8 @@ def plan_review_totals(records: list[dict]) -> dict:
     totals = {
         "outcomes": {outcome: 0 for outcome in PLAN_OUTCOMES},
         "skips_by_reason": {},
+        "principal_skips_by_reason": {},
+        "blocked": 0,
         "labels": {label: 0 for label in PLAN_LABELS},
         "accepted": 0,
         "recommendations": 0,
@@ -528,9 +533,14 @@ def plan_review_totals(records: list[dict]) -> dict:
         pr = r.get("plan_review")
         if not pr:
             continue
-        if pr["outcome"] in PLAN_OUTCOMES:
+        if pr["blocked"]:
+            totals["blocked"] += 1
+        if pr["outcome"] == "skipped" and pr["by_principal"]:
+            by = totals["principal_skips_by_reason"]
+            by[pr["reason"]] = by.get(pr["reason"], 0) + 1
+        elif pr["outcome"] in PLAN_OUTCOMES:
             totals["outcomes"][pr["outcome"]] += 1
-        if pr["outcome"] == "skipped":
+        if pr["outcome"] == "skipped" and not pr["by_principal"]:
             totals["skips_by_reason"][pr["reason"]] = totals["skips_by_reason"].get(pr["reason"], 0) + 1
         for label, n in pr["labels"].items():
             totals["labels"][label] += n
@@ -1464,7 +1474,9 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     plan = plan_review_totals(records)
     print("\nPlan reviews\n")
     rows = [[f"outcome: {o}", n] for o, n in plan["outcomes"].items()]
+    rows += [["blocked, waiting for the principal", plan["blocked"]]]
     rows += [[f"skipped, {reason}", n] for reason, n in sorted(plan["skips_by_reason"].items())]
+    rows += [[f"skipped by the principal, {reason}", n] for reason, n in sorted(plan["principal_skips_by_reason"].items())]
     rows += [[f"findings: {label}", n] for label, n in plan["labels"].items()]
     rows += [["accepted", plan["accepted"]], ["refactor recommendations", plan["recommendations"]],
              ["tokens", plan["tokens"]]]

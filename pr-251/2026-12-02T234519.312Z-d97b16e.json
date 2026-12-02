@@ -1,0 +1,1853 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 251,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Give the project lead a short record command list, and make crew-record.py refuse a bad write",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/251"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "9f29441c0689d419075938d623be176c7253b6ca",
+    "head": "d97b16ec08846ee1efcc101dee7c260613428b4d",
+    "started_at": "2026-12-02T23:45:19.312Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Give the project lead a short record command list, and make crew-record.py refuse a bad write\n\n## Summary\n\nThe project lead used to read the whole record spec, about 31k tokens, before it made its record, and that text stayed in its context for the whole run. Now it reads a short command list of about 2k tokens, and each rule that needs its judgment sits in the step file that uses it. The record-writing script now refuses a bad field, a bad value or a bad state change, and its message names the valid values, so the rules that need no judgment no longer have to be read. The full spec stays as it was, for the scripts and for a person.\n\n**Ticket:** [jerridan/crew#202](https://github.com/jerridan/crew/issues/202)\n**Type:** Refactor\n\nCloses #202\n\n## Choices to check\n\n1. What is the name of the project lead's short command list?\nOptions: `record-commands.md`; `record-quick.md`; a section in `SKILL.md`.\nChosen: `record-commands.md`, in `skills/project-lead/references/`. A new file keeps `SKILL.md` short, and the name says what it holds.\nRule to record: none\n\n2. Where does the `split.md` format go?\nOptions: `simple-path.md`'s \"Write the split\"; a new `split-format.md`; `full-path.md`.\nChosen: `simple-path.md`'s \"Write the split\", which `full-path.md` borrows. `full-path.md` already borrows four rules from it, and a new file adds a read for a rule with one step.\nRule to record: none\n\n3. What is the name of the flag that skips the transition check?\nOptions: `--reconcile`; `--force`; `--no-check`.\nChosen: `--reconcile`. The spec calls the out-of-order write after a kill a reconciliation, and the value check still runs, so `--force` would say too much.\nRule to record: none\n\n4. Does \"What a delivered-window round still owes\" move out of `record-format.md`?\nOptions: keep it as a named section; move it to `ledger.md`.\nChosen: keep it. The issue makes the window a read on demand, and three files already point at it by name.\nRule to record: none\n\n5. Where does the sentence for finding 186 go?\nOptions: at the end of its \"Unexercised\" bullet; a new bullet.\nChosen: at the end of the \"Unexercised\" bullet, after the owner's plan to run one goal on the fixture repo.\nRule to record: none\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.187 (new) records this change; §15.178 (the `draft-pr-opened` write it reverses) and §15.186 (the sentence added).\n- `skills/project-lead/references/record-commands.md` (new) owns the project lead's read of the record. `record-format.md` owns every file, field, value and transition, as the spec for the scripts and for a person. The docstring of `skills/project-lead/scripts/crew-record.py` owns the exact checks.\n- Moved rules and their new owners: `simple-path.md` (\"Write the split\": the `split.md` format and rules), `investigation-path.md` (the `diagnosis.md` headings, the adversary exception, the `evidence/` counter), `autonomy-contract.md` (\"The preference sweep\": the entry shape; \"How to escalate\": the `escalation add` and `escalation answer` writes), `resume.md` (the move out of `interrupted`, the reconciliation and the `work-complete` rule), `SKILL.md` (\"Every dispatch is named\": the `Instruments:` rule), `crew:delivered-window` (\"The hand-over\": the nine `handover.md` headings), `ledger.md` (a round moves `run_state` nowhere).\n\n### What changed, by file\n\n- `skills/project-lead/references/record-commands.md`: new. Where the record is, how to call `crew-record.py` and what exit 2 and 3 mean, the commands, the fields written by hand, the `decision` forms, and the sections of `record-format.md` read on demand.\n- `skills/project-lead/references/record-format.md`: a note at the top that the project lead reads `record-commands.md`; one pointer for each moved rule; the transitions, `--reconcile` and the defaults match the script; the usage block and the copied rules are gone.\n- `skills/project-lead/SKILL.md`, `skills/review/SKILL.md`: the table row reads `record-commands.md` before the record is made; every pointer goes to the new owner or names one section or row.\n- `skills/project-lead/references/simple-path.md`, `full-path.md`, `investigation-path.md`, `autonomy-contract.md`, `resume.md`: hold the moved rules (see Authority).\n- `skills/project-lead/references/council.md`, `crew-step.md`, `plan-review.md`, `park.md`, `review-runner.md`, `skeptical-review.md`, `substitution.md`: pointers to the new owner or to a named section or row.\n- `skills/delivered-window/SKILL.md`: holds the nine `handover.md` headings; repeated lines cut, so the body stays at 500 lines.\n- `skills/delivered-window/references/ledger.md`, `patch-mode.md`: pointers to named sections and rows.\n- `skills/project-lead/scripts/crew-record.py`: refuses a bad field name, value or state transition with exit 2 and one line that names the valid values or the command to use; `--reconcile`; `package add` and `deliverable add` defaults; an unknown id names the ids held; a delete, append or remove of `run_state`, a write to `escalations` and a write to a round stamp are refused.\n- `skills/project-lead/scripts/test-crew-record.py`: 568 checks, up from 148, with a case for each refusal.\n- `skills/project-lead/scripts/test-crew-step.py`, `skills/delivered-window/scripts/test-window-watch.sh`: seeds that wrote an old state or an unknown field now write `state.json` directly or use a known field.\n- `CLAUDE.md`: the Authority list names `record-commands.md`; the `test-crew-record.py` descriptions name the new checks.\n- `docs/design.md`: finding 187; one sentence at the end of finding 186; four body sentences name the new owners.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.159.\n\n### Constraints that applied\n\n- A rule lives in one file: each moved rule has one owner, and `record-format.md` points at it.\n- `writing-standard.md`'s \"Before you open the PR\": applied to every changed instruction file. `CLAUDE.md` is 416 lines, over its 200-line target; it was 409 before, and the new lines are the ones R7 of the spec asks for. `crew:delivered-window`'s `SKILL.md` body is 500 lines, at its target.\n- The version is bumped in both manifests, equal.\n- No README change: no command, flag or record file that a person sees changed.\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are untouched.\n- §15.178 kept `deliver` open to a new `draft-pr-opened` for an older caller. This change refuses that write, as the issue asks; an old record's value still reads as `pr-opened`.\n\n### How this was verified\n\n- All eight seeded tests that reach `crew-record.py` exit 0 on the branch head: `test-crew-record.py` 568 of 568, `test-crew-step.py` 274, `test-window-watch.sh` 113, `test-watch-step.sh` 95, `test-pr-reply.sh` 55, `test-session-end.sh` all, `test-review-run.py` 121, `test-plan-review.py` 109.\n- The red commit of the script package fails `test-crew-record.py` (300 of 568) before the code, and passes after.\n- `grep -rn \"record-format\" skills/project-lead/SKILL.md skills/review/SKILL.md skills/project-lead/references/` finds no line that tells the project lead to read the file whole or before the record exists; each hit names one section or row.\n- The project lead read the whole diff against the spec's acceptance criteria and the writing checklist. A plan review (Codex) read both plans before any code and found one blocking edge case, now fixed and tested.\n\n### Known gaps\n\n- No crew run has read `record-commands.md` or hit a refusal. Only the seeded tests ran the change.\n- `hooks/session-end.py` and `hooks/pre-compact.py` still write `state.json` directly, with no check. The spec kept them out of scope.\n\n\n<details><summary>spec.md</summary>\n\n# Spec: take record-format.md out of the project lead's read\n\nIssue: jerridan/crew#202\nRepo: /Users/jerridan/src/crew/.claude/worktrees/stage2-202\n\nAll commands run from the repo root.\n\n## Requirements\n\nR1. No file of the project lead tells it to read `record-format.md` whole. No file tells it to read that file before it creates the record. The files in scope are `skills/project-lead/SKILL.md` (the table row at line 30 and every pointer), `skills/review/SKILL.md` (the table row at line 44) and every file in `skills/project-lead/references/`. A pointer that stays names one section or one field row of `record-format.md`, and the project lead reads it on demand. A pointer stays only for a rare case: the window, the park, the fields of a review run, an older record, the `reviews/` file names and the worked examples.\n\nR2. A new reference, `skills/project-lead/references/record-commands.md`, is the project lead's read of the record. The project lead reads it before it creates the record. It has about 100 lines. It holds:\n\n- where the record is (the root rule);\n- how to call `crew-record.py`: literal paths, JSON values, one write per transition and never batched, and what exit 2 and exit 3 mean;\n- each `crew-record.py` command that the project lead calls, in one table;\n- the fields that the project lead writes by hand, with their shape;\n- the `decision` forms and the by-hand fallback;\n- one list of the sections of `record-format.md` that the project lead reads on demand, and when.\n\nIt points at the docstring of `crew-record.py` for the exact rules. It does not copy them.\n\nR3. Every judgment rule that was in `record-format.md` has one owner. The project lead reads that owner at the step that uses the rule. `record-format.md` keeps every file, field, value and transition, as the spec for the scripts and for a person. It points at the owner for each rule that moved. The table in \"The judgment rules\" lists each rule, its old place and its new owner.\n\nR4. `crew-record.py` refuses a bad write. The refusal exits 2, writes nothing, and prints one line that names the valid values (or the valid command). The script checks field names, enumerated values and state transitions. `test-crew-record.py` covers each check.\n\nR5. Every seeded test that runs `crew-record.py` still exits 0.\n\nR6. The shared files are the project lead's, at integration:\n\n- the version is 0.1.159 in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`;\n- `docs/design.md` section 15 has finding 187, after line 11308;\n- finding 186 has one added sentence at its end (the text is in \"Global constraints\").\n\nR7. In `CLAUDE.md`, the Authority list names `record-commands.md` and what it owns. The `record-format.md` entry says that the file is the spec for the scripts and for a person. The descriptions of `test-crew-record.py` (the opening paragraph and the Layout row) name the new checks.\n\n## Acceptance criteria\n\nEach item can fail.\n\n- R1: run `grep -rn \"record-format\" skills/project-lead/SKILL.md skills/review/SKILL.md skills/project-lead/references/`. Read each hit. Every hit names one section or one field row, or is a rare case from R1. No hit tells the project lead to read the file whole or before the record exists. The hits in `skills/project-lead/SKILL.md` line 30 and `skills/review/SKILL.md` line 44 changed. Also run the same grep with `skills/project-lead/references/simple-path.md`, `full-path.md` and `investigation-path.md` named, to cover the acceptance line of the charter.\n- R2: `skills/project-lead/references/record-commands.md` exists. `wc -l` on it gives about 100 lines. Each of the six items in R2 has a heading or a table in it (check by reading). `grep -n \"record-commands\" skills/project-lead/SKILL.md` finds the pointer that sends the project lead there before it creates the record. The file does not copy the rules of the docstring of `crew-record.py` (check by reading).\n- R3: for each row of the move table, the new owner file holds the rule (check with a grep of one key term of the rule in the owner file). `record-format.md` points at the owner for that rule. `grep -rn \"record-format\" skills/` shows no pointer that leaves a rule in `record-format.md` as its only owner. The report of the prose package names each judgment rule that the table missed.\n- R4: `python3 skills/project-lead/scripts/test-crew-record.py` exits 0. It has a case for each of these, and each case exits 2, leaves `state.json` and `decisions.md` unchanged, and checks that stderr names the valid values:\n  - an unknown first part of a `run set|append|delete|remove` path;\n  - a `run set|append|delete|remove escalations` write, which names `escalation add`, `escalation answer` and `escalation <index> set`;\n  - a write to `rounds.<id>.opened_at`, `.go_ahead_at` or `.replied_at`, which names `round open`, `round go-ahead` and `round replied`;\n  - an unknown field of `deliverable add`, `deliverable <id> set`, `package add`, `package <id> set` and `escalation <index> set`;\n  - `deliverable <id> set state` and `package <id> set state`, which name `deliverable <id> state` and `package <id> state`;\n  - a bad value for `run_state`, `kind`, `path`, `dispatch_modes.<id>`, deliverable state, package state and `band`;\n  - a value that is not JSON, with no traceback;\n  - a bad state transition for each of `run state`, `run set run_state`, `deliver`, `ship`, `deliverable <id> state`, `package <id> state` and `integrate`, and a rerun with the same state that passes;\n  - an old `draft-pr-opened` that reads as `pr-opened`, and a new write of `draft-pr-opened`, which is refused;\n  - `--reconcile` that skips the transition check but not the value check, and `--reconcile` on another command, which exits 2;\n  - an unknown package or deliverable id, which names the ids the record holds;\n  - `package add` with no `id`;\n  - the defaults of `deliverable add` and `package add`.\n  Also run `python3 skills/project-lead/scripts/crew-record.py --help` or read the docstring: it states every check above and no longer says that the script checks no field or transition.\n- R5: each of these exits 0:\n  - `python3 skills/project-lead/scripts/test-crew-record.py`\n  - `python3 skills/project-lead/scripts/test-crew-step.py`\n  - `bash skills/delivered-window/scripts/test-window-watch.sh`\n  - `bash skills/delivered-window/scripts/test-watch-step.sh`\n  - `bash skills/delivered-window/scripts/test-pr-reply.sh`\n  - `bash hooks/test-session-end.sh`\n  - `python3 skills/project-lead/scripts/test-review-run.py`\n  - `python3 skills/project-lead/scripts/test-plan-review.py`\n- R6: `grep -n '\"version\"' .claude-plugin/plugin.json .claude-plugin/marketplace.json` shows 0.1.159 in both. `grep -n \"187\" docs/design.md` finds finding 187 in section 15, after finding 186. `grep -n \"crew-fixture-string-kit\" docs/design.md` finds the new sentence at the end of finding 186. `git diff --stat` shows no change to `docs/implementation-plan.md` or `docs/stage-2-run/`.\n- R7: `grep -n \"record-commands\" CLAUDE.md` finds an Authority entry that says what the file owns. The `record-format.md` entry in `CLAUDE.md` says \"spec for the scripts and for a person\". The opening paragraph and the Layout row of `test-crew-record.py` in `CLAUDE.md` name the new checks (check by reading).\n- Prose: each new or changed instruction file passes the checklist `## Before you open the PR` of `writing-standard.md`.\n\n## The judgment rules\n\n| Rule | Now in record-format.md | New owner (read at the step) |\n|---|---|---|\n| split.md format, the four invariants, exact signatures, deep justification, territories, Consumes earlier only, verification tool first, shared files never in a file set, state.json wins over split.md, a re-plan overwrites | `## split.md` | `simple-path.md`'s \"Write the split\" (full-path's \"Write the split\" borrows it) |\n| diagnosis.md's five headings, the `no change` adversary rule and its two exceptions | `## diagnosis.md` | `investigation-path.md`, where it writes diagnosis.md |\n| evidence/ file name and the counter allocated per dispatch before a batch | `reports/ ... evidence/` list | `investigation-path.md` Phase 1 |\n| A preference-sweep entry and a per-question entry: shape and example | `### A preference-sweep entry` | `autonomy-contract.md`'s \"The preference sweep\" (the older three-write sweep stays in record-format.md as an older-record section, read on demand) |\n| The `decision` forms, `pending` as the only placeholder, the by-hand fallback (`date -u`, `Written by hand`) | `## decisions.md` | `record-commands.md` |\n| Write paths as literals; JSON values carry their own quotes; one part of a list or object with append/delete/remove, never `run set`; never `run set escalations`; write after every transition, never batched | top of file, Authority rule | `record-commands.md` (the script also refuses `escalations` and the round stamps) |\n| A reconciliation after a kill can move a state either way (`--reconcile`); never move a deliverable out of `work-complete` on git evidence alone, only on the principal's word | `### State transitions` | `resume.md` (and full-path's \"Resume after a kill\" points there) |\n| An escalation moves `run_state` to `blocked`, and its answer moves it back to `active` or `delivered` | `### run_state transitions` | `autonomy-contract.md`, where it escalates |\n| handover.md's nine headings | `## handover.md and window/` | `crew:delivered-window`'s \"The hand-over\" (the project lead reads it at the hand-over; `park.md` and `skills/review/SKILL.md` point there) |\n| What a delivered-window round still owes | `### What a delivered-window round still owes` | stays in record-format.md: a window case, read on demand by name |\n\nThe package for prose (P2) checks this list against `record-format.md` as it moves the rules. It adds any judgment rule that the list missed, and it names each addition in its report.\n\n## The crew-record.py contract\n\nP1 produces this contract. P2 consumes it. Keep every name exact.\n\n- Refusal: exit 2, nothing written, one line on stderr that names the valid values (or the valid command). The `--if` no-match stays exit 3.\n- Field names. `run set|append|delete|remove <dotted>`: the first part of the path must be a known `run` field: run_state, kind, path, dispatch_modes, pr, session_ids, review_rounds, review_pending, unreviewed_heads, review_results, review_session_ids, review_sessions, repo, rounds, watch, deploy, window, checkout, worktree_base, principal, orchestrator, park, parks, created_at, delivered_at, completed_at, spend, escalations, compactions, steps_skipped, steps_substituted, plan_review, standing_instructions, substitutions_requested, instruments_used. `escalations` (any form) is refused and the message names `escalation add`, `escalation answer` and `escalation <index> set`. A write to `rounds.<id>.opened_at`, `.go_ahead_at` or `.replied_at` is refused and the message names `round open`, `round go-ahead` and `round replied`.\n  `deliverable add` keys and `deliverable <id> set <field>`: id, branch, base, state, state_changed_at, pr_url, checkout_branch, checkout_restored, results. `deliverable <id> set state` is refused and names `deliverable <id> state`.\n  `package add` keys and `package <id> set <field>`: id, deliverable, territory, state, state_changed_at, band, file_set, interface_contract, acceptance_criterion, base, fix_rounds_used, nudges_used, ic_name, round, pushed_at, plan_path, report_path. `package <id> set state` is refused and names `package <id> state`.\n  `escalation <index> set <field>`: draft, draft_changed.\n- Values. run_state: active, blocked, delivered, interrupted, complete. kind: review. path: change, investigation. dispatch_modes.<id>: teammate, subagent. Deliverable state: pending, in-flight, pr-opened, work-complete, under-review, abandoned. Package state: pending, in-flight, integrated, abandoned. band: standard, deep (as now). A value that is not JSON exits 2 (today `set` raises a traceback).\n- Defaults. `deliverable add` and `package add` with no `state` write `pending`. `package add` also fills, when absent: fix_rounds_used 0, nudges_used 0, ic_name null, base null, plan_path `plans/<id>.md`, report_path `reports/<id>.md`. `package add` with no `id` exits 2.\n- Transitions, checked on `run state`, `run set run_state`, `deliver`, `ship`, `deliverable <id> state`, `package <id> state` and `integrate`. A write that keeps the same state alwa",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 3
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/delivered-window/references/ledger.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/references/council.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/investigation-path.md",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/references/park.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-commands.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 23
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/review-runner.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/skeptical-review.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/substitution.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 12
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/review/SKILL.md",
+        "hunks": 7
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "crew-record.py gains new validation, state-transition enforcement and a --reconcile flag that can refuse existing writes, and many instruction files that agents act on were moved and rewritten.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "other",
+        "test",
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-record.py: transition tables (RUN_NEXT, DELIVERABLE_NEXT, PACKAGE_NEXT) against real flows (interrupted, blocked, delivered, review runs)",
+        "crew-record.py: check_run_path and RUN_FIELDS allowlist; any run field a caller writes that is missing from the list now fails with exit 2",
+        "crew-record.py: the deliver command's order of checks and the reuse of the `before` variable",
+        "crew-record.py: check_run_field after in-memory mutation, and the PATHS constant it uses (confirm it is defined)",
+        "crew-record.py: take_reconcile argument parsing and the init case",
+        "crew-record.py: the integrate and deliver transitions that other scripts call (crew-step.py, window-watch.py, review-run.py, plan-review.py, hooks)",
+        "skills/project-lead/references/record-commands.md and the rules moved out of record-format.md (resume.md, simple-path.md, investigation-path.md, autonomy-contract.md); check that no rule was lost",
+        "skills/delivered-window/SKILL.md: the hand-over headings and the removed lines about run.window fields",
+        "test-crew-record.py and test-window-watch.sh: the rewrite of seeded fields to RUN_FIELDS names"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "Behaviour change: field-name, value and transition validation, defaults for package add and deliverable add, --reconcile, and unknown ids that name the ids held. It can break callers."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "Seeded fields rewritten to allowed names, and a large set of new refusal and transition checks."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "Seeds the old draft-pr-opened state directly into state.json because the script now refuses to write it."
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "The parallel-writer test now uses review_results so the field passes the allowlist."
+        },
+        {
+          "file": "skills/project-lead/references/record-commands.md",
+          "note": "New file: the project lead's read of the record, replacing record-format.md in the required reading."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Removed prose, mostly moved to the step files, plus a deliverable pending to under-review diagram fix and the new refusal notes."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Now owns the split.md format and rules, moved from record-format.md."
+        },
+        {
+          "file": "skills/project-lead/references/investigation-path.md",
+          "note": "Now owns the diagnosis.md headings and the evidence counter, moved from record-format.md."
+        },
+        {
+          "file": "skills/project-lead/references/resume.md",
+          "note": "Now owns the run_state move out of interrupted, the reconcile rule and the work-complete rule."
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "Now owns the sweep entry; the escalation write instructions changed to crew-record.py commands."
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "Now owns the nine handover headings; reflowed text with some lines removed."
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Required reading switched to record-commands.md; an instruments rule added."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New §15.187 entry and pointer updates."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Docs updates to the file index."
+        },
+        {
+          "file": "skills/review/SKILL.md",
+          "note": "Pointers redirected to record-commands.md."
+        },
+        {
+          "file": "skills/delivered-window/references/ledger.md",
+          "note": "Pointer updates and a reworded run_state rule."
+        },
+        {
+          "file": "skills/delivered-window/references/patch-mode.md",
+          "note": "Pointer updates."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Pointer updates."
+        },
+        {
+          "file": "skills/project-lead/references/park.md",
+          "note": "Pointer updates."
+        },
+        {
+          "file": "skills/project-lead/references/plan-review.md",
+          "note": "Pointer updates."
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "Pointer updates."
+        },
+        {
+          "file": "skills/project-lead/references/council.md",
+          "note": "Pointer update."
+        },
+        {
+          "file": "skills/project-lead/references/review-runner.md",
+          "note": "Pointer updates."
+        },
+        {
+          "file": "skills/project-lead/references/skeptical-review.md",
+          "note": "Pointer updates."
+        },
+        {
+          "file": "skills/project-lead/references/substitution.md",
+          "note": "Pointer updates."
+        }
+      ],
+      "summary": "The change adds validation to crew-record.py. It checks field names, values and state transitions, adds a --reconcile flag, fills defaults for package add and deliverable add, and refuses bad writes with exit 2. It adds record-commands.md as the project lead's short read of the record, and moves judgment rules out of record-format.md into the step files that use them. Tests are updated for the stricter script, and the plugin version is bumped."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: crew-record.py gains new validation, state-transition enforcement and a --reconcile flag that can refuse existing writes, and many instruction files that agents act on were moved and rewritten.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-record.py",
+            "start_line": 331,
+            "end_line": 331,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "check_run_field uses PATHS, which is defined far below at line 516, apart from the new block of value lists (RUN_STATES, KINDS, DISPATCH_MODES) that the docstring says are the lists the script checks.",
+            "evidence": "        check_value(\"path\", value, PATHS)",
+            "suggested_fix": "Move PATHS into the block with RUN_STATES and KINDS.",
+            "explanation": "The new code puts every checked value list in one block, but PATHS stays defined elsewhere, so that block no longer holds all of them.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5598,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 90354,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0090474,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 507,
+              "cacheReadInputTokens": 100148,
+              "cacheCreationInputTokens": 100519,
+              "webSearchRequests": 0,
+              "costUSD": 0.8343376,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 75,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.843385
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-record.py",
+            "start_line": 244,
+            "end_line": 250,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "`ship` is now refused when `run_state` is `blocked` or `interrupted`. A window session can reach either state, and it then has no way to write the ship word except `--reconcile`, which `ship` does not take.",
+            "evidence": "    \"blocked\": (\"active\", \"delivered\", \"interrupted\"),\n    \"delivered\": (\"blocked\", \"complete\"),\n    \"interrupted\": (\"active\", \"blocked\", \"delivered\"),",
+            "suggested_fix": "Either let `blocked` (and `interrupted` when every deliverable is terminal) go to `complete`, or make the window's ship step first move the run back to `delivered` and say so in the docs.",
+            "explanation": "An escalation raised in the window moves the run `delivered → blocked`, and the hook can then mark it `interrupted`. If a `merged` or `deployed` event arrives before the answer, the window session's `crew-record.py ship` exits 2. Before this change that write succeeded.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 92606,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 90362,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0090492,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 44,
+              "outputTokens": 9115,
+              "cacheReadInputTokens": 2475335,
+              "cacheCreationInputTokens": 132026,
+              "webSearchRequests": 0,
+              "costUSD": 1.733751,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 5336,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.7428002000000002
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10037,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 90346,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.009047600000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 924,
+              "cacheReadInputTokens": 200679,
+              "cacheCreationInputTokens": 101135,
+              "webSearchRequests": 0,
+              "costUSD": 0.8677278,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 361,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.8767754
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/delivered-window/SKILL.md",
+            "start_line": 267,
+            "end_line": 274,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The diff removes the instruction to write the head sha to `run.window.own.pushes` before a review-run change-request push.",
+            "evidence": "run, the push is `git push origin crew/pr-<n>:<headRefName>`. After a push",
+            "suggested_fix": "Restore: 'Before the push, write the head sha to `run.window.own.pushes`, as \"What the watcher sends you\" says.'",
+            "explanation": "The deleted sentence told a window session to record its own push first so the watcher starts no session for it. Patch-mode.md and review/SKILL.md still say it, but a change-request push on a review run now has no such instruction. A prior rule appears lost in the prose condensing.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 24112,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 120101,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.060093,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 2003,
+              "cacheReadInputTokens": 528277,
+              "cacheCreationInputTokens": 135020,
+              "webSearchRequests": 0,
+              "costUSD": 0.6129577,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1066,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.6730507
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3796,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 90356,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.009046600000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 261,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 97285,
+              "webSearchRequests": 0,
+              "costUSD": 0.7841197999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 34,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.7931663999999999
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-record.py",
+            "start_line": 921,
+            "end_line": 937,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new run_state check inside `deliver` has no test. Nothing checks that `deliver` is refused when the run is `complete`, or that it passes from `blocked` or `interrupted`.",
+            "evidence": "check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False)",
+            "suggested_fix": "Add a case: `deliver` on a `complete` run exits 2, naming `complete` and `none`, and writes nothing.",
+            "explanation": "The deliver tests exercise only the deliverable-state refusal and the happy path, so a break in the run-level check would go unnoticed.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/test-crew-record.py",
+            "start_line": 1,
+            "end_line": 12,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The `pending → under-review` transition is a deliberate table change (the `/crew:review` flow), but no test drives it from `pending`. The review-run tests seed `d2` as `in-flight`.",
+            "evidence": "rec(\"deliverable\", \"add\", '{\"id\": \"d2\", \"state\": \"in-flight\"}')",
+            "suggested_fix": "Add a case: `deliver <id> under-review --review-head <sha>` on a `pending` deliverable of a review run exits 0.",
+            "explanation": "The `/crew:review` path that adds a deliverable and delivers it from `pending` is untested, so removing that arrow would not fail any test.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 11705,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 90348,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0090468,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1067,
+              "cacheReadInputTokens": 104174,
+              "cacheCreationInputTokens": 98396,
+              "webSearchRequests": 0,
+              "costUSD": 0.41467940000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 309,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.42372620000000005
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "start_line": 331,
+          "end_line": 331,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "check_run_field uses PATHS, which is defined far below at line 516, apart from the new block of value lists (RUN_STATES, KINDS, DISPATCH_MODES) that the docstring says are the lists the script checks.",
+          "evidence": "        check_value(\"path\", value, PATHS)",
+          "suggested_fix": "Move PATHS into the block with RUN_STATES and KINDS.",
+          "explanation": "The new code puts every checked value list in one block, but PATHS stays defined elsewhere, so that block no longer holds all of them.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check_value(\"path\", value, PATHS)",
+            "PATHS = (\"change\", \"investigation\")"
+          ],
+          "rationale": "PATHS is defined at line 516, apart from the new block of value lists. The code works, since the name resolves at call time. It is a minor organization issue.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "        check_value(\"path\", value, PATHS)",
+            "PATHS = (\"change\", \"investigation\")",
+            "# The names and values that a write may use. `record-format.md` describes each\n# one; these lists are the ones the script checks."
+          ],
+          "rationale": "The new check_run_field at line 331 uses PATHS, which is defined at line 516. That is outside the new block, whose comment presents it as the lists the script checks. The code still works at runtime, so this is only a small organisation issue that is cheap to fix.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "        check_value(\"path\", value, PATHS)",
+            "PATHS = (\"change\", \"investigation\")",
+            "# The names and values that a write may use. `record-format.md` describes each\n# one; these lists are the ones the script checks."
+          ],
+          "rationale": "The new check_run_field at line 331 uses PATHS, which is defined at line 516. That is outside the new block, whose comment presents it as the lists the script checks. The code still works at runtime, so this is only a small organisation issue that is cheap to fix.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "start_line": 921,
+          "end_line": 937,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new run_state check inside `deliver` has no test. Nothing checks that `deliver` is refused when the run is `complete`, or that it passes from `blocked` or `interrupted`.",
+          "evidence": "check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False)",
+          "suggested_fix": "Add a case: `deliver` on a `complete` run exits 2, naming `complete` and `none`, and writes nothing.",
+          "explanation": "The deliver tests exercise only the deliverable-state refusal and the happy path, so a break in the run-level check would go unnoticed.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False)"
+          ],
+          "rationale": "The `deliver` tests cover only deliverable-state refusals and happy paths with the run `active` or `delivered`. The grep and the read of the test file found no case where `deliver` runs on a `complete`, `blocked` or `interrupted` run. The run-state check in `deliver` is new in this change and is untested.",
+          "score": 82,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False)",
+            "refused_naming(\"deliver from pending to pr-opened\", PENDING_NEXT, \"deliver\", \"d1\", \"pr-opened\", d=RT)",
+            "passes(\"deliver in-flight to pr-opened\", \"deliver\", \"d1\", \"pr-opened\", d=RT)",
+            "refused_naming(\"run state active on a complete run\", [\"complete\", \"none\"], \"run\", \"state\", \"active\", d=RC)"
+          ],
+          "rationale": "The deliver tests in test-crew-record.py only check refusals of the deliverable's own state and successful runs from an active run. No test calls `deliver` on a `complete` run, or from `blocked` or `interrupted`, so the new run-level check this change adds to `deliver` has no test.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False)",
+            "refused_naming(\"deliver from pending to pr-opened\", PENDING_NEXT, \"deliver\", \"d1\", \"pr-opened\", d=RT)",
+            "passes(\"deliver in-flight to pr-opened\", \"deliver\", \"d1\", \"pr-opened\", d=RT)",
+            "refused_naming(\"run state active on a complete run\", [\"complete\", \"none\"], \"run\", \"state\", \"active\", d=RC)"
+          ],
+          "rationale": "The deliver tests in test-crew-record.py only check refusals of the deliverable's own state and successful runs from an active run. No test calls `deliver` on a `complete` run, or from `blocked` or `interrupted`, so the new run-level check this change adds to `deliver` has no test.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "start_line": 1,
+          "end_line": 12,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The `pending → under-review` transition is a deliberate table change (the `/crew:review` flow), but no test drives it from `pending`. The review-run tests seed `d2` as `in-flight`.",
+          "evidence": "rec(\"deliverable\", \"add\", '{\"id\": \"d2\", \"state\": \"in-flight\"}')",
+          "suggested_fix": "Add a case: `deliver <id> under-review --review-head <sha>` on a `pending` deliverable of a review run exits 0.",
+          "explanation": "The `/crew:review` path that adds a deliverable and delivers it from `pending` is untested, so removing that arrow would not fail any test.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "PENDING_NEXT = [\"pending\", \"in-flight, under-review, abandoned\"]",
+            "refused_naming(\"deliver from pending to pr-opened\", PENDING_NEXT, \"deliver\", \"d1\", \"pr-opened\", d=RT)"
+          ],
+          "rationale": "No test drives pending→under-review to success, but the refusal tests assert the message lists \"in-flight, under-review, abandoned\" as the valid next states. Removing that arrow from the table would change the message and fail those checks, so \"would not fail any test\" is false.",
+          "score": 25,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "PENDING_NEXT = [\"pending\", \"in-flight, under-review, abandoned\"]",
+            "refused_naming(\"deliver from pending to pr-opened\", PENDING_NEXT, \"deliver\", \"d1\", \"pr-opened\", d=RT)"
+          ],
+          "rationale": "No test drives pending→under-review to success, but the refusal tests assert the message lists \"in-flight, under-review, abandoned\" as the valid next states. Removing that arrow from the table would change the message and fail those checks, so \"would not fail any test\" is false.",
+          "score": 25,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/SKILL.md",
+          "start_line": 267,
+          "end_line": 274,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The diff removes the instruction to write the head sha to `run.window.own.pushes` before a review-run change-request push.",
+          "evidence": "run, the push is `git push origin crew/pr-<n>:<headRefName>`. After a push",
+          "suggested_fix": "Restore: 'Before the push, write the head sha to `run.window.own.pushes`, as \"What the watcher sends you\" says.'",
+          "explanation": "The deleted sentence told a window session to record its own push first so the watcher starts no session for it. Patch-mode.md and review/SKILL.md still say it, but a change-request push on a review run now has no such instruction. A prior rule appears lost in the prose condensing.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Your own push and flip.** Before you push, write the head sha to\n`run.window.own.pushes`."
+          ],
+          "rationale": "The sentence was removed from step 5, but the general rule in \"What the watcher sends you\" still says \"Before you push, write the head sha to `run.window.own.pushes`\" and applies to every push. The cut only removes a repeat, so the rule is not lost.",
+          "score": 30,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Your own push and flip.** Before you push, write the head sha to\n`run.window.own.pushes`. Before you flip the PR to ready, write\n`run.window.own.ready`. Use `crew-record.py <record-dir> run set`. The watcher\nthen drops the echo of your own act.",
+            "run, the push is `git push origin crew/pr-<n>:<headRefName>`. After a push",
+            "word runs the same way: rebase the branch, write `run.window.own.pushes`\nfirst, push, and write a `decision` entry."
+          ],
+          "rationale": "The diff does delete that sentence, but it only repeated a general rule. \"What the watcher sends you\" still tells every window session to write the head sha to `run.window.own.pushes` before any push, so the rule still covers a change-request push on a review run.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Your own push and flip.** Before you push, write the head sha to\n`run.window.own.pushes`. Before you flip the PR to ready, write\n`run.window.own.ready`. Use `crew-record.py <record-dir> run set`. The watcher\nthen drops the echo of your own act.",
+            "run, the push is `git push origin crew/pr-<n>:<headRefName>`. After a push",
+            "word runs the same way: rebase the branch, write `run.window.own.pushes`\nfirst, push, and write a `decision` entry."
+          ],
+          "rationale": "The diff does delete that sentence, but it only repeated a general rule. \"What the watcher sends you\" still tells every window session to write the head sha to `run.window.own.pushes` before any push, so the rule still covers a change-request push on a review run.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "start_line": 244,
+          "end_line": 250,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "`ship` is now refused when `run_state` is `blocked` or `interrupted`. A window session can reach either state, and it then has no way to write the ship word except `--reconcile`, which `ship` does not take.",
+          "evidence": "    \"blocked\": (\"active\", \"delivered\", \"interrupted\"),\n    \"delivered\": (\"blocked\", \"complete\"),\n    \"interrupted\": (\"active\", \"blocked\", \"delivered\"),",
+          "suggested_fix": "Either let `blocked` (and `interrupted` when every deliverable is terminal) go to `complete`, or make the window's ship step first move the run back to `delivered` and say so in the docs.",
+          "explanation": "An escalation raised in the window moves the run `delivered → blocked`, and the hook can then mark it `interrupted`. If a `merged` or `deployed` event arrives before the answer, the window session's `crew-record.py ship` exits 2. Before this change that write succeeded.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": (\"active\", \"delivered\", \"interrupted\"),",
+            "\"interrupted\": (\"active\", \"blocked\", \"delivered\"),",
+            "check_move(\"run_state\", before or \"active\", \"complete\", RUN_NEXT, False)"
+          ],
+          "rationale": "`ship` now calls `check_move` to `complete` with no reconcile option. `RUN_NEXT` lets only `delivered` reach `complete`, so `ship` from `blocked` or `interrupted` exits 2. This matches the spec's transition table, so it was a deliberate choice. A window session that escalates (`delivered` to `blocked`) and then gets a merge event can hit the refusal, and the author may not have thought about that.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": (\"active\", \"delivered\", \"interrupted\"),",
+            "\"interrupted\": (\"active\", \"blocked\", \"delivered\"),",
+            "check_move(\"run_state\", before or \"active\", \"complete\", RUN_NEXT, False)",
+            "session stays alive to wait. The run is `blocked` until the answer.",
+            "1. `crew-record.py ship`. It sets `run_state: complete` and stamps",
+            "LIVE_STATES = (\"active\", \"blocked\")"
+          ],
+          "rationale": "In RUN_NEXT, only `delivered` can go to `complete`. A window's gated ask leaves the run `blocked`, and the hook can then mark it `interrupted`. If a ship word such as `merged` or `deployed` arrives before the answer, `ship` now exits 2, and the window docs give no step to move the run back to `delivered` first. Before this change, `ship` checked nothing. The path is unusual, and a person can recover with `run state delivered`, so this is a suggestion, not a blocker.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": (\"active\", \"delivered\", \"interrupted\"),",
+            "\"interrupted\": (\"active\", \"blocked\", \"delivered\"),",
+            "check_move(\"run_state\", before or \"active\", \"complete\", RUN_NEXT, False)",
+            "session stays alive to wait. The run is `blocked` until the answer.",
+            "1. `crew-record.py ship`. It sets `run_state: complete` and stamps",
+            "LIVE_STATES = (\"active\", \"blocked\")"
+          ],
+          "rationale": "In RUN_NEXT, only `delivered` can go to `complete`. A window's gated ask leaves the run `blocked`, and the hook can then mark it `interrupted`. If a ship word such as `merged` or `deployed` arrives before the answer, `ship` now exits 2, and the window docs give no step to move the run back to `delivered` first. Before this change, `ship` checked nothing. The path is unusual, and a person can recover with `run state delivered`, so this is a suggestion, not a blocker.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/scripts/crew-record.py",
+        "start_line": 921,
+        "end_line": 937,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The new run_state check inside `deliver` has no test. Nothing checks that `deliver` is refused when the run is `complete`, or that it passes from `blocked` or `interrupted`.",
+        "evidence": "check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False)",
+        "suggested_fix": "Add a case: `deliver` on a `complete` run exits 2, naming `complete` and `none`, and writes nothing.",
+        "explanation": "The deliver tests exercise only the deliverable-state refusal and the happy path, so a break in the run-level check would go unnoticed.",
+        "needs_context": false,
+        "fingerprint": "815ab5288763aeb5",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False)",
+            "refused_naming(\"deliver from pending to pr-opened\", PENDING_NEXT, \"deliver\", \"d1\", \"pr-opened\", d=RT)",
+            "passes(\"deliver in-flight to pr-opened\", \"deliver\", \"d1\", \"pr-opened\", d=RT)",
+            "refused_naming(\"run state active on a complete run\", [\"complete\", \"none\"], \"run\", \"state\", \"active\", d=RC)"
+          ],
+          "rationale": "The deliver tests in test-crew-record.py only check refusals of the deliverable's own state and successful runs from an active run. No test calls `deliver` on a `complete` run, or from `blocked` or `interrupted`, so the new run-level check this change adds to `deliver` has no test.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "arm_review(run, flag(rest, \"--review-head\")) elif kind == \"deliver\": refuse_flags(\"deliver\", rest, (\"--published\", \"--past-cap\", \"--no-review\")) dl = find(state.get(\"deliverables\", []), arg(rest, 0), \"deliverable\") new = arg(rest, 1) check_value(\"deliverable state\", new, DELIVERABLE_STATES) check_move(f\"deliverable {rest[0]}\", dl.get(\"state\") or \"pending\", new, DELIVERABLE_NEXT, False) before = run.get(\"run_state\") check_move(\"run_state\", before or \"active\", \"delivered\", RUN_NEXT, False) dl[\"state\"] = new dl[\"state_changed_at\"] = now() url = flag(rest, \"--pr-url\") if url: dl[\"pr_url\"] = url arm_review(run, flag(rest, \"--review-head\")) run[\"run_state\"] = \"delivered\" stamp_on_transition(run, before)",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-record.py",
+        "start_line": 244,
+        "end_line": 250,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "`ship` is now refused when `run_state` is `blocked` or `interrupted`. A window session can reach either state, and it then has no way to write the ship word except `--reconcile`, which `ship` does not take.",
+        "evidence": "    \"blocked\": (\"active\", \"delivered\", \"interrupted\"),\n    \"delivered\": (\"blocked\", \"complete\"),\n    \"interrupted\": (\"active\", \"blocked\", \"delivered\"),",
+        "suggested_fix": "Either let `blocked` (and `interrupted` when every deliverable is terminal) go to `complete`, or make the window's ship step first move the run back to `delivered` and say so in the docs.",
+        "explanation": "An escalation raised in the window moves the run `delivered → blocked`, and the hook can then mark it `interrupted`. If a `merged` or `deployed` event arrives before the answer, the window session's `crew-record.py ship` exits 2. Before this change that write succeeded.",
+        "needs_context": true,
+        "fingerprint": "425d494aba605210",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"blocked\": (\"active\", \"delivered\", \"interrupted\"),",
+            "\"interrupted\": (\"active\", \"blocked\", \"delivered\"),",
+            "check_move(\"run_state\", before or \"active\", \"complete\", RUN_NEXT, False)",
+            "session stays alive to wait. The run is `blocked` until the answer.",
+            "1. `crew-record.py ship`. It sets `run_state: complete` and stamps",
+            "LIVE_STATES = (\"active\", \"blocked\")"
+          ],
+          "rationale": "In RUN_NEXT, only `delivered` can go to `complete`. A window's gated ask leaves the run `blocked`, and the hook can then mark it `interrupted`. If a ship word such as `merged` or `deployed` arrives before the answer, `ship` now exits 2, and the window docs give no step to move the run back to `delivered` first. Before this change, `ship` checked nothing. The path is unusual, and a person can recover with `run state delivered`, so this is a suggestion, not a blocker.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "\"interrupted\": (\"active\", \"blocked\", \"delivered\"), \"complete\": (), } DELIVERABLE_NEXT = { \"pending\": (\"in-flight\", \"under-review\", \"abandoned\"), \"in-flight\": (\"pr-opened\", \"work-complete\", \"under-review\", \"abandoned\"), \"pr-opened\": (),",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-record.py",
+        "start_line": 331,
+        "end_line": 331,
+        "category": "convention",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "check_run_field uses PATHS, which is defined far below at line 516, apart from the new block of value lists (RUN_STATES, KINDS, DISPATCH_MODES) that the docstring says are the lists the script checks.",
+        "evidence": "        check_value(\"path\", value, PATHS)",
+        "suggested_fix": "Move PATHS into the block with RUN_STATES and KINDS.",
+        "explanation": "The new code puts every checked value list in one block, but PATHS stays defined elsewhere, so that block no longer holds all of them.",
+        "needs_context": false,
+        "fingerprint": "49385a8e01348e50",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "        check_value(\"path\", value, PATHS)",
+            "PATHS = (\"change\", \"investigation\")",
+            "# The names and values that a write may use. `record-format.md` describes each\n# one; these lists are the ones the script checks."
+          ],
+          "rationale": "The new check_run_field at line 331 uses PATHS, which is defined at line 516. That is outside the new block, whose comment presents it as the lists the script checks. The code still works at runtime, so this is only a small organisation issue that is cheap to fix.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "check_value(\"path\", value, PATHS)",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6161126003,
+      "review_url": "https://github.com/jerridan/crew/pull/251#pullrequestreview-6161126003",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "815ab5288763aeb5",
+          "comment_id": 4777789507
+        },
+        {
+          "fingerprint": "425d494aba605210",
+          "comment_id": 4777789515
+        },
+        {
+          "fingerprint": "49385a8e01348e50",
+          "comment_id": 4777789526
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 143881873142
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 15163,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 82226,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0082341,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 2016,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 83000,
+            "webSearchRequests": 0,
+            "costUSD": 0.35216400000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.36039810000000005
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3796,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 90356,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.009046600000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 261,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 97285,
+            "webSearchRequests": 0,
+            "costUSD": 0.7841197999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 34,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.7931663999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5598,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 90354,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0090474,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 507,
+            "cacheReadInputTokens": 100148,
+            "cacheCreationInputTokens": 100519,
+            "webSearchRequests": 0,
+            "costUSD": 0.8343376,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 75,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.843385
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10037,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 90346,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.009047600000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 924,
+            "cacheReadInputTokens": 200679,
+            "cacheCreationInputTokens": 101135,
+            "webSearchRequests": 0,
+            "costUSD": 0.8677278,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 361,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.8767754
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4769,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 31416,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0031511,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 466,
+            "cacheReadInputTokens": 35291,
+            "cacheCreationInputTokens": 35499,
+            "webSearchRequests": 0,
+            "costUSD": 0.1501931,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15334419999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11705,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 90348,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0090468,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1067,
+            "cacheReadInputTokens": 104174,
+            "cacheCreationInputTokens": 98396,
+            "webSearchRequests": 0,
+            "costUSD": 0.41467940000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 309,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.42372620000000005
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6404,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 660,
+            "cacheReadInputTokens": 35295,
+            "cacheCreationInputTokens": 35583,
+            "webSearchRequests": 0,
+            "costUSD": 0.304939,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 121,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 31424,
+            "outputTokens": 383,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033339,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 365,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3082729
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5497,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 41576,
+            "outputTokens": 373,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0043441,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 349,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 605,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 41084,
+            "webSearchRequests": 0,
+            "costUSD": 0.1708267,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 228,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1751708
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 24112,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 120101,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.060093,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 2003,
+            "cacheReadInputTokens": 528277,
+            "cacheCreationInputTokens": 135020,
+            "webSearchRequests": 0,
+            "costUSD": 0.6129577,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1066,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6730507
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10952,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 30171,
+            "outputTokens": 267,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0031506,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 244,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1008,
+            "cacheReadInputTokens": 74945,
+            "cacheCreationInputTokens": 34396,
+            "webSearchRequests": 0,
+            "costUSD": 0.15517050000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 115,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15832110000000002
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4512,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 31014,
+            "outputTokens": 276,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0032394000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 251,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 494,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 30522,
+            "webSearchRequests": 0,
+            "costUSD": 0.1274687,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 178,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1307081
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8266,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 31024,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0031138999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 917,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 30528,
+            "webSearchRequests": 0,
+            "costUSD": 0.2634454,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 464,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2665593
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11467,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 30195,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0030315,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1277,
+            "cacheReadInputTokens": 116102,
+            "cacheCreationInputTokens": 37744,
+            "webSearchRequests": 0,
+            "costUSD": 0.3507444,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 298,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3537759
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 92606,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 90362,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0090492,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 44,
+            "outputTokens": 9115,
+            "cacheReadInputTokens": 2475335,
+            "cacheCreationInputTokens": 132026,
+            "webSearchRequests": 0,
+            "costUSD": 1.733751,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 5336,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.7428002000000002
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7918,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32588,
+            "outputTokens": 436,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0034768,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 413,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 820,
+            "cacheReadInputTokens": 40830,
+            "cacheCreationInputTokens": 33145,
+            "webSearchRequests": 0,
+            "costUSD": 0.144871,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 227,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1483478
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 18859,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32594,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0032714,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 2032,
+            "cacheReadInputTokens": 202468,
+            "cacheCreationInputTokens": 38053,
+            "webSearchRequests": 0,
+            "costUSD": 0.3856056,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 555,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.388877
+      }
+    ],
+    "total_cost_usd": 7.7966790999999995,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 53,
+      "gather": 1487,
+      "triage": 16360,
+      "find_verify": 121790,
+      "merge": 10
+    },
+    "errors": []
+  }
+}

@@ -7,7 +7,7 @@ word. A name in quotes below without a file is a section of `SKILL.md`.
 
 CI, a bot, Codex, the principal reading the diff, the items the watch
 reports, or `reviews/skeptical-r<n>.md` itself. This is **patch mode**. A
-finding is not new work, so it takes no spec, no critic and no reviewer of
+finding is not new work, so it takes no spec, no plan review and no reviewer of
 its own, and one round carries every finding the source sent.
 
 In a `run.kind: review` run, only the assist round that `/crew:review`'s

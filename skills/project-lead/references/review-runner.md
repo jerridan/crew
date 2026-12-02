@@ -255,9 +255,8 @@ renders both files again. That launch is not the failure path's retry. A
 resume that exits 0 and fails a check takes the failure path, and its retry
 launches fresh because the retired resume attempt fails the third condition.
 
-This rule is for a review run's skeptical review alone. A spec critic,
-replaced or not, and every in-process critic, start fresh each round
-(design §15.108).
+This rule is for a review run's skeptical review alone. The plan review of a
+goal run starts a fresh process in each round (design §15.108).
 
 ### Record the review's session id
 

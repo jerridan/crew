@@ -73,6 +73,10 @@ Before you write any code, write your implementation plan to
 `<record-root>/plans/<id>.md` — this is your `plan_path`, and `<id>` is your
 package's id.
 
+**Open the plan with its approach**: what the change does and where it lands
+in the codebase. For a bug fix, name the cause that the change removes. The
+plan review checks the approach first.
+
 **Your brief carries one line, `Plan stop: on` or `Plan stop: off`.** An
 absent line means `off`.
 
@@ -97,9 +101,15 @@ When the record write is denied, open your final message with `Plans written:
 denied`, then put each plan whole under its package id. The project lead
 transcribes them.
 
-Then wait for the message `Start <package id>`. It can carry plan review
-findings on your plans, each with the project lead's label. Act on each one
-before you write code:
+Then wait for a message from the project lead. **`Revise <package id>` or
+`Write <package id>`** means that a plan of yours goes to a second review.
+`Revise` carries plan review findings: revise that plan as the `blocking` rule
+below says. `Write` names a plan that you did not write: write it. Write no
+code. Then make your final message `Plans written: <absolute paths>` again,
+and wait.
+
+**`Start <package id>`** can carry plan review findings on your plans, each
+with the project lead's label. Act on each one before you write code:
 
 - **`blocking`**: revise that plan. Append `## Revised after the plan review`
   to `plans/<id>.md`, and name each finding and what changed. When that write
@@ -122,9 +132,8 @@ shows the plan wrong. Before you write code, append `## Changed at start` to
 contract's `produces` is not yours to make. Ask the project lead, as
 "Questions" below says.
 
-**A package with no plan on disk at its start**, because the stop ended
-before you wrote it: write its plan first, with no stop, then start the
-work.
+**A package with no plan on disk at its start**, in a brief with `Plan stop:
+off`: write its plan first, then start the work.
 
 ## Write the failing test first
 

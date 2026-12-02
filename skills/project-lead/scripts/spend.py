@@ -14,7 +14,8 @@ deliverable's PR from GitHub and stores them as `deliverables[].results`
 
 **The run's own sessions are the window.** `run.session_ids` in `state.json`
 names them, and `run.review_session_ids` names each headless skeptical review
-the run started (`review-run.py` writes the ids).
+the run started (`review-run.py` writes the ids), and each plan review that a
+Claude reviewer ran (`plan-review.py` writes those ids).
 `run.park.waiter` and each `run.parks[].waiter` name the waiter session of a
 park (`park.md`). `run.window.session` and each `run.window.sessions[]` name
 a window session (`crew:delivered-window`).
@@ -56,7 +57,8 @@ session that ran from that directory, the run's own or not. The start time is
 `run.created_at`, which `crew-record.py init` writes; files last modified
 before it are skipped. That count has no role split and no per-session split.
 
-**Codex is priced apart.** The tokens are `run.plan_review.tokens` and the
+**Codex is priced apart.** The tokens are `run.plan_review.tokens`, the Codex
+tokens of every plan review attempt, and the
 `usage.tokens` of each `run.steps_substituted` entry whose `replacement` names
 Codex and whose `usage` has no `usd`. The price is the `## Codex price`
 section of the machine file, `~/.claude/crew/config.md`: one number, US dollars

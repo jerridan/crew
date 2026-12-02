@@ -227,14 +227,17 @@ one interruption; a run built in the wrong direction costs a day.
    is `go-ahead (round <round-id>[, <round-id>])`, one entry per wake that
    names each gated round. `crew:delivered-window`'s "The go-ahead
    gate" owns which rounds take it and what the ask holds.
-9. The plan review cannot run: the Codex CLI is absent, the account is logged
-   out, the quota is used, the call times out or the call fails
+9. The plan review cannot run: the reviewer that the `Plan reviewer` setting
+   names is absent, the account is logged out, the quota is used, the call
+   times out, the call fails or the setting cannot run
    (`plan-review.md`'s "When the review cannot run"). The principal chose that
    reviewer, and no other reviewer takes its place. The ask says that the plan
-   review could not run, the cause and the evidence lines that `plan-review.py`
-   printed, and it offers two answers: "try again", or a word to go on with no
-   plan review. The ICs stay stopped after their plans until the answer lands.
-   Only the principal's word skips the review, and you never decide a skip.
+   review could not run, the reviewer, the cause and the evidence lines that
+   `plan-review.py` printed, and it offers three answers: "try again", another
+   reviewer for this run, or a word to go on with no plan review. The ICs stay
+   stopped after their plans until the answer lands. The same trigger holds for
+   a plan that no review read after round 2 (`plan-review.md`'s "The owed
+   plans"). Only the principal's word answers, and you never decide a skip.
 
 Do everything that does not depend on the answer first, then ask once. Batch
 what you can into one interruption.

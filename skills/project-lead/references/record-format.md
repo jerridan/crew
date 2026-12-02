@@ -54,7 +54,7 @@ python3 <skill-dir>/scripts/crew-record.py <record-dir> run remove <dotted.field
 python3 <skill-dir>/scripts/crew-record.py <record-dir> escalation add "<trigger>" "<question>"
 python3 <skill-dir>/scripts/crew-record.py <record-dir> escalation answer <index> "<answer>"
 python3 <skill-dir>/scripts/crew-record.py <record-dir> integrate <package-id> [--review-head <sha>] [--published]
-python3 <skill-dir>/scripts/crew-record.py <record-dir> deliver <deliverable-id> draft-pr-opened --pr-url <url> [--review-head <sha>]
+python3 <skill-dir>/scripts/crew-record.py <record-dir> deliver <deliverable-id> pr-opened --pr-url <url> [--review-head <sha>]
 python3 <skill-dir>/scripts/crew-record.py <record-dir> ship
 python3 <skill-dir>/scripts/crew-record.py <record-dir> decision <route> "<title>" --answer "<text>" --citation "<text>" --confidence <high|medium|low> [--line "<Key>: <text>"]...
 python3 <skill-dir>/scripts/crew-record.py <record-dir> decision <route> "<title>" --pending [--line "<Key>: <text>"]...
@@ -526,9 +526,9 @@ One entry per deliverable (design §5):
 | `id` | referenced by each package's `deliverable` field |
 | `branch` | the deliverable branch every package's IC branches from (design §9.3). Always `crew/<goal-slug>/<deliverable-id>`, except on an `under-review` deliverable. The slug carries the run's random suffix, which is what keeps two runs in one repo from generating the same branch name — deliverable ids restart at 1 every run (design §15.34). `null` on an investigation run that ends in a report: nothing is edited, so no branch is created (design §9.5). |
 | `base` | the commit sha at the deliverable branch's head when it was created — the `<base>` in `git -C <wt> log <base>..HEAD` (design §10.1). `null` when `branch` is `null`. |
-| `state` | one of `pending`, `in-flight`, `draft-pr-opened`, `work-complete`, `under-review`, `abandoned`. `draft-pr-opened`, `work-complete` and `under-review` are a deliverable's own terminal states, not `integrated` — design §9.3 and §11 stop at opening a PR, so no crew state ever means a deliverable reached `main`. The state stays `draft-pr-opened` whether the PR opened ready or as a draft, and after it leaves draft (design §15.99, §15.176). `work-complete` means the work is complete and trusted but no PR was opened; `abandoned` means the work is not trusted. `under-review` is written only by a review run, for the one deliverable that is the colleague's PR. Its `branch` is the PR's head ref, its `pr_url` is the PR, and its `base` is the merge base. |
+| `state` | one of `pending`, `in-flight`, `pr-opened`, `work-complete`, `under-review`, `abandoned`. `pr-opened`, `work-complete` and `under-review` are a deliverable's own terminal states, not `integrated` — design §9.3 and §11 stop at opening a PR, so no crew state ever means a deliverable reached `main`. The state stays `pr-opened` whether the PR opened ready or as a draft, and after it leaves draft (design §15.99, §15.176, §15.178). A record from before design §15.178 holds `draft-pr-opened` for the same state, and every script reads it as `pr-opened`. `work-complete` means the work is complete and trusted but no PR was opened; `abandoned` means the work is not trusted. `under-review` is written only by a review run, for the one deliverable that is the colleague's PR. Its `branch` is the PR's head ref, its `pr_url` is the PR, and its `base` is the merge base. |
 | `state_changed_at` | ISO-8601 UTC timestamp of this deliverable's last `state` transition |
-| `pr_url` | the PR opened in `draft-pr-opened` (design §9.3); `null` until then. Stays `null` in `work-complete`. There, the `branch` name is what the principal gets instead — or, for an investigation run that ends in a report and not a change, `diagnosis.md` (design §9.5). |
+| `pr_url` | the PR opened in `pr-opened` (design §9.3); `null` until then. Stays `null` in `work-complete`. There, the `branch` name is what the principal gets instead — or, for an investigation run that ends in a report and not a change, `diagnosis.md` (design §9.5). |
 | `checkout_branch` | the branch the checkout was on before the run switched it, so the run can put it back. Both paths switch it and both write this field: `simple-path.md`'s "Create the branch" on the simple path, `full-path.md`'s "Create the branch and the worktrees" on the full path. `base` holds the sha at the deliverable branch's head, which is not the same thing. `null` for a detached head, and `null` on an investigation run that ends in a report, which never switches the checkout (design §15.54, §9.5). Also `null` on a review run, which never switches the main working tree (`review-runner.md`, "Never review in the run's own checkout"). |
 | `results` | the two result counts of this deliverable's PR, read from GitHub by `scripts/spend.py --write --results` at the close of the run (`crew:delivered-window`'s close). `{read_at, pr_url, pr_state, ready_at, review_comments, commits_after_ready, commits_after_ready_method, pushes_after_ready, force_pushes_after_ready}`. `pr_state` is `merged`, `closed` or `open`. `ready_at` is the time of the first `ready_for_review` event, or the PR's creation time when it was never a draft, or `null` when it never left draft. `review_comments` is `{total, inline, reviews, conversation}`: the inline review comments, the reviews with a body and the conversation comments that a person wrote. A bot's comment and a comment that carries crew's `<!-- pr-review:` marker do not count. `commits_after_ready` is the count of the PR's commits pushed after `ready_at`, or `null` with no `ready_at`. `commits_after_ready_method` says where the count came from: `push`, the repo activity API's pushes to the head ref, or `committer_date`, the commits' committer dates when that API gives no push, which is an estimate. `pushes_after_ready` and `force_pushes_after_ready` are the pushes and the force pushes after `ready_at` on the `push` method, and `null` on the other. Absent on a deliverable with no PR, on a review run, and on a record from before design §15.171. |
 | `checkout_restored` | `null` until the run ends. `true` when the run switched the checkout back to `checkout_branch`, as `simple-path.md`'s "End the run" says. Otherwise one sentence naming why it did not — a dirty tree, or a principal who keeps the deliverable branch. Stays `null` when `checkout_branch` is `null`: there was nothing to restore. |
@@ -576,12 +576,12 @@ pending ──▶ in-flight ──▶ integrated   (terminal)
   transition (design §10). Correcting integrated work never revises the same
   record — it creates a new package in `pending`.
 
-A deliverable follows the same shape, with `draft-pr-opened`,
+A deliverable follows the same shape, with `pr-opened`,
 `work-complete` and, on a review run, `under-review` in place of
 `integrated`:
 
 ```
-                        ┌──▶ draft-pr-opened   (terminal)
+                        ┌──▶ pr-opened         (terminal)
                         │
 pending ──▶ in-flight ──┼──▶ work-complete     (terminal)
    │            │       │
@@ -594,7 +594,7 @@ pending ──▶ in-flight ──┼──▶ work-complete     (terminal)
 - `pending → in-flight`: the project lead dispatches the deliverable's first
   package. On the investigation path a diagnosis deliverable has no package,
   so the first evidence dispatch moves it (design §9.5).
-- `in-flight → draft-pr-opened`: every package integrates and the project lead
+- `in-flight → pr-opened`: every package integrates and the project lead
   opens the PR (design §9.3).
 - `in-flight → work-complete`: every package passed the project lead's own
   verification, and the push or the PR was impossible or refused
@@ -610,7 +610,7 @@ pending ──▶ in-flight ──┼──▶ work-complete     (terminal)
 - `pending → abandoned` or `in-flight → abandoned`: a re-plan drops the
   deliverable (design §10).
 
-`draft-pr-opened`, `work-complete`, `under-review`, and `abandoned` are all
+`pr-opened`, `work-complete`, `under-review`, and `abandoned` are all
 terminal. None
 has an outgoing transition (design §10).
 
@@ -618,11 +618,11 @@ These arrows are **transitions**: one-way project lead decisions. A
 **reconciliation** is different — after a crash, design §10.1 rewrites
 `state.json` to match git, and that correction may move a wrongly recorded
 value in either direction, including out of a mistaken `integrated` or
-`draft-pr-opened`.
+`pr-opened`.
 
 **`work-complete` is the exception, because git cannot prove it.** Every other
 terminal state has evidence outside the record: `integrated` has a merge,
-`draft-pr-opened` has a `pr_url`. A `work-complete` deliverable looks exactly
+`pr-opened` has a `pr_url`. A `work-complete` deliverable looks exactly
 like an `in-flight` one that died just before "End the run" — commits on a branch,
 a clean tree, no PR. A resume that reconciles from git alone would re-enter
 "End the run" and open the very PR the principal refused.
@@ -1267,9 +1267,9 @@ Every name this file defines, with what consumes it.
 - `id` (deliverable) — consumer: `packages[].deliverable` cross-reference; `reviews/<deliverable-id>-*` filenames
 - `branch` (deliverable) — consumer: stage 5 (merge target, design §9.3)
 - `base` — consumer: stage 5 (recovery, `git log <base>..HEAD`, design §10.1)
-- `state` (deliverable) — consumer: stage 5 (integration and re-plan, design §9.3, §10); shares `pending`/`in-flight`/`abandoned` with a package's `state`. `integrated` is a package's alone; `draft-pr-opened` and `work-complete` are a deliverable's alone
+- `state` (deliverable) — consumer: stage 5 (integration and re-plan, design §9.3, §10); shares `pending`/`in-flight`/`abandoned` with a package's `state`. `integrated` is a package's alone; `pr-opened` and `work-complete` are a deliverable's alone
 - `state_changed_at` (deliverable) — consumer: a human auditing the record's timeline; stage 6
-- `pr_url` — consumer: stage 4 (PR opened in `draft-pr-opened`, design §9.3); Task 11
+- `pr_url` — consumer: stage 4 (PR opened in `pr-opened`, design §9.3); Task 11
 - `checkout_branch` — consumer: stage 4 (`simple-path.md`'s "End the run" switches the checkout back to it, design §15.54)
 - `checkout_restored` — consumer: a human, or a next session, asking why the checkout is on the deliverable branch (design §15.54)
 
@@ -1293,12 +1293,12 @@ Every name this file defines, with what consumes it.
 - `pushed_at` — consumer: this file's "What a delivered-window round still owes" (a package that still owes a publication)
 
 **`state.json` state values** (shared by `packages[].state` and
-`deliverables[].state`, except `integrated`, `draft-pr-opened`, and
+`deliverables[].state`, except `integrated`, `pr-opened`, and
 `work-complete`)
 - `pending` — consumer: stage 4/5 (project lead loop dispatches from this state)
 - `in-flight` — consumer: stage 5 (project lead loop, idle check)
 - `integrated` (package only) — consumer: stage 5 (integration step, design §9.3); design §10 (re-plan rule)
-- `draft-pr-opened` (deliverable only) — consumer: stage 4 (project lead opens the PR, design §9.3); Task 11 (PR body)
+- `pr-opened` (deliverable only) — consumer: stage 4 (project lead opens the PR, design §9.3); Task 11 (PR body)
 - `work-complete` (deliverable only) — consumer: stage 4 (`simple-path.md`'s "End the run"); stage 5 (`full-path.md`'s "Open the PR"); the investigation path's report ending (design §9.5)
 - `abandoned` — consumer: design §10 (re-plan and breaker outcome); stage 5
 

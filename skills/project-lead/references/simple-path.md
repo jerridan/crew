@@ -292,7 +292,7 @@ hand-over` with `--body` and `--title`, or with `--local`
 for a branch that no PR carries (`crew-step.md` owns the command line and the
 steps). The PR opens ready for review. With the line `PR: draft` in
 `charter.md`, it opens as a draft, and the principal marks it ready. The call
-records `pr_url` and sets the deliverable `draft-pr-opened` and `run_state:
+records `pr_url` and sets the deliverable `pr-opened` and `run_state:
 delivered`, in one write. It also starts the watcher, which queues every PR
 event and starts a window session for each burst. A human merges the PR. The call also prices the run (`autonomy-contract.md`),
 and it prints the processes the run left listening. Stop each one that is

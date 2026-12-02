@@ -258,7 +258,7 @@ path the run took: an IC makes the edit, and you verify it yourself (design
 4. **Run `simple-path.md`'s "Dispatch the IC" through "Integrate"** on that
    package. Every rule of those sections holds, including the package's own
    `base` and the deliverable's terminal state: one with a PR stays
-   `draft-pr-opened`, and a `work-complete` one stays `work-complete`.
+   `pr-opened`, and a `work-complete` one stays `work-complete`.
    "Integrate" runs in full, with one substitution. **Its last act is
    `crew-record.py integrate <package-id>`**, run after every integration
    edit, after the preference write-back commit, after the status sweep, after

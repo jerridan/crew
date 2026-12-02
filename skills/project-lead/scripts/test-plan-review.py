@@ -71,6 +71,12 @@ if mode == "quota":
         sys.stderr.write("line %%d\n" %% i)
     sys.stderr.write("You have hit your usage limit.\n")
     sys.exit(1)
+if mode == "echo":
+    sys.stderr.write(prompt + "\npanic: something else broke\n")
+    sys.exit(3)
+if mode == "long":
+    sys.stderr.write("x" * 1000 + " END\n")
+    sys.exit(1)
 if mode == "failed":
     sys.stderr.write("panic: the runner broke\n")
     sys.exit(3)
@@ -97,7 +103,7 @@ class Ctx:
 
 def planning_obj():
     return {"status": "planning", "outcome": None, "reason": None, "at": None, "started_at": None, "attempts": 0,
-            "blocked_at": None, "evidence": None, "decided_by": None,
+            "try_launches": 0, "tokens_prior": 0, "blocked_at": None, "evidence": None, "decided_by": None,
             "labels": {"blocking": 0, "suggestion": 0, "nit": 0, "unsure": 0, "don't post": 0, "not real": 0},
             "accepted": 0, "recommendations": 0, "tokens": None}
 
@@ -179,9 +185,9 @@ check("absent: no decisions entry, and nothing was built", TITLE not in decision
       and rv(c, "plan-review-r1-instructions.md") is None)
 rc = go(c, "started")
 check("a blocked record refuses the started command", rc == 2 and pr_of(c)["status"] == "blocked")
-rc = go(c, "skip", "--evidence", "x")
+rc = go(c, "skip")
 check("skip fails with no principal word, and the record stays blocked",
-      rc == 2 and pr_of(c)["status"] == "blocked" and pr_of(c)["outcome"] is None and TITLE not in decisions(c))
+      rc == 2 and "--principal-word" in c.out and pr_of(c)["status"] == "blocked" and pr_of(c)["outcome"] is None and TITLE not in decisions(c))
 rc = go(c, "skip", "--principal-word", "   ")
 check("skip fails with a blank principal word", rc == 2 and pr_of(c)["outcome"] is None)
 rc = go(c, "skip", "--principal-word", "Go on with no plan review.")
@@ -205,7 +211,7 @@ check("login check that hangs: no check runs, and the review runs",
       rc == 0 and "status: RAN" in c.out and launches(c) == 1 and not os.path.exists(c.stub + ".login")
       and time.time() - t0 < 30 and pr_of(c)["outcome"] is None and pr_of(c)["reason"] is None)
 
-# a logged-out account: the review call fails, and the project lead states the reason
+# a logged-out account: the review call fails, and the script blocks with the cause from the stderr
 c = seed()
 rc = go(c, "run", *PLANS, mode="loggedout")
 check("logged out: the review call exits 1, and the script blocks with the cause and the stderr lines",
@@ -327,6 +333,78 @@ check("a failed cd writes exit 1 and a distinct stderr line, and blocks with cau
       and pr_of(c)["status"] == "blocked" and pr_of(c)["reason"] == "failed"
       and "cd to the checkout failed" in pr_of(c)["evidence"])
 
+# a second skip on a record that the principal already skipped writes the entry again and keeps the record
+c = seed()
+go(c, "run", *PLANS, path=EMPTY)
+go(c, "skip", "--principal-word", "Go on.")
+rc = go(c, "skip", "--principal-word", "Go on, again.")
+check("a second skip on a record that the principal skipped exits 0 and keeps the record",
+      rc == 0 and pr_of(c)["outcome"] == "skipped" and pr_of(c)["decided_by"] == "principal")
+
+# a retry after a block with a cause other than not logged in, and the tokens of every attempt
+c = seed()
+go(c, "run", *PLANS, mode="quota")
+rc = go(c, "run", *PLANS)
+check("try again after a quota block runs the review, retires the files by attempt, and adds the tokens",
+      rc == 0 and "status: RAN" in c.out and pr_of(c)["reason"] is None and launches(c) == 2
+      and rv(c, "plan-review-r1-result-attempt1.stderr") is not None
+      and pr_of(c)["tokens_prior"] == 99 and pr_of(c)["tokens"] == 99 + 1234)
+
+# two retries keep the files of every attempt
+c = seed()
+go(c, "run", *PLANS, mode="failed")
+go(c, "run", *PLANS, mode="failed")
+go(c, "run", *PLANS, mode="quota")
+check("two retries: the files of attempt 1 and attempt 2 both stay, with their own text",
+      rv(c, "plan-review-r1-result-attempt1.stderr") is not None and rv(c, "plan-review-r1-result-attempt2.stderr") is not None
+      and "panic" in rv(c, "plan-review-r1-result-attempt1.stderr") and "panic" in rv(c, "plan-review-r1-result-attempt2.stderr")
+      and pr_of(c)["attempts"] == 3 and pr_of(c)["status"] == "blocked")
+
+# a death during a retry still gets its one rerun
+c = seed()
+go(c, "run", *PLANS, mode="failed")
+go(c, "run", *PLANS, mode="failed")
+st = json.load(open(os.path.join(c.rec, "state.json")))
+st["run"]["plan_review"].update(status="reviewing")
+json.dump(st, open(os.path.join(c.rec, "state.json"), "w"))
+os.remove(os.path.join(c.rec, "reviews", "plan-review-r1-result.exit"))
+n0 = launches(c)
+rc = go(c, "run", *PLANS)
+check("a session that died during a retry gets one rerun, though attempts is 2",
+      rc == 0 and launches(c) == n0 + 1 and pr_of(c)["attempts"] == 3 and pr_of(c)["try_launches"] == 2)
+st = json.load(open(os.path.join(c.rec, "state.json")))
+st["run"]["plan_review"].update(status="reviewing")
+json.dump(st, open(os.path.join(c.rec, "state.json"), "w"))
+os.remove(os.path.join(c.rec, "reviews", "plan-review-r1-result.exit"))
+rc = go(c, "run", *PLANS)
+check("a second death in the same try blocks with cause failed", rc == 22 and pr_of(c)["reason"] == "failed")
+
+# a retry stops a run script of the blocked attempt that still runs
+c = seed()
+go(c, "run", *PLANS, mode="failed")
+live_sh = os.path.join(c.rec, "reviews", "plan-review-r1-run.sh")
+open(live_sh, "w").write("sleep 30\n")
+proc = subprocess.Popen(["sh", live_sh])
+time.sleep(0.5)
+rc = go(c, "run", *PLANS)
+time.sleep(0.5)
+check("a retry stops a live run script of the blocked attempt, then runs once", proc.poll() is not None
+      and rc == 0 and launches(c) == 2)
+proc.kill()
+
+# the evidence keeps the end of a long line, within 600 characters
+c = seed()
+rc = go(c, "run", *PLANS, mode="long")
+check("the evidence is cut to the last 600 characters", rc == 22 and len(pr_of(c)["evidence"]) <= 600
+      and pr_of(c)["evidence"].endswith("END"))
+
+# a plan that names a usage limit does not make a quota block when the failure is another one
+c = seed()
+open(os.path.join(c.rec, "plans", "p1.md"), "a").write("The plan handles a usage limit and a rate limit.\nnot logged in\n")
+rc = go(c, "run", *PLANS, mode="echo")
+check("an echoed plan with the words usage limit and a failure of another kind blocks as failed, not quota",
+      rc == 22 and pr_of(c)["reason"] == "failed" and "usage limit" in c.out)
+
 # ---- decide -----------------------------------------------------------------
 
 c = seed()
@@ -377,7 +455,7 @@ check("resume: no exit file and no live script retires the attempt and reruns on
       and rv(c, "plan-review-r1-result-attempt1.txt") == "partial\n"
       and rv(c, "plan-review-r1-result-attempt1.stderr") == "err\n" and rv(c, "plan-review-r1-attempt1.md") == "half\n"
       and "CHARTER BODY" in (rv(c, "plan-review-r1-instructions.md") or ""))
-two = dict(reviewing, attempts=2)
+two = dict(reviewing, attempts=2, try_launches=2)
 c = seed(status="reviewing", pr=two)
 rc = go(c, "run", *PLANS)
 check("resume: a second attempt that died is blocked as failed, with no launch",
@@ -402,8 +480,11 @@ live = os.path.join(c.rec, "reviews", "plan-review-r1-run.sh")
 open(live, "w").write("sleep 20\n")
 proc = subprocess.Popen(["sh", live])
 rc = go(c, "run", *PLANS, "--wall-clock=-60")
+time.sleep(0.5)
+stopped = proc.poll() is not None
 proc.kill()
 proc.wait()
+check("resume: a block of a live script stops it", stopped)
 check("resume: a live run script that leaves no exit file is blocked with cause timeout, with no launch",
       rc == 22 and launches(c) == 0 and pr_of(c)["reason"] == "timeout" and pr_of(c)["status"] == "blocked"
       and pr_of(c)["outcome"] is None and "no exit file" in pr_of(c)["evidence"])

@@ -67,11 +67,8 @@ RUBRIC = HERE.parent.parent / "review" / "references" / "severity-rubric.md"
 RECORD = HERE / "crew-record.py"
 TITLE = "Plan review: which findings does the run act on?"
 LABELS = ("blocking", "suggestion", "nit", "unsure", "don't post", "not real")
-RETIRE = [("plan-review-r1.md", "plan-review-r1-attempt1.md"),
-          ("plan-review-r1-instructions.md", "plan-review-r1-instructions-attempt1.md"),
-          ("plan-review-r1-result.txt", "plan-review-r1-result-attempt1.txt"),
-          ("plan-review-r1-result.stderr", "plan-review-r1-result-attempt1.stderr"),
-          ("plan-review-r1-result.exit", "plan-review-r1-result-attempt1.exit")]
+RETIRE = ["plan-review-r1.md", "plan-review-r1-instructions.md", "plan-review-r1-result.txt",
+          "plan-review-r1-result.stderr", "plan-review-r1-result.exit"]
 VERDICT = re.compile(r"^Verdict: (plans sound|plan revision needed)$")
 COUNT = re.compile(r"^Blocking count: \d+$")
 
@@ -103,7 +100,7 @@ def read_text(path):
 
 def initial():
     return {"status": "planning", "outcome": None, "reason": None, "at": None, "started_at": None, "attempts": 0,
-            "blocked_at": None, "evidence": None, "decided_by": None,
+            "try_launches": 0, "tokens_prior": 0, "blocked_at": None, "evidence": None, "decided_by": None,
             "labels": {k: 0 for k in LABELS}, "accepted": 0, "recommendations": 0, "tokens": None}
 
 
@@ -163,8 +160,13 @@ def block(rv, cause, evidence, o=None, tail=()):
                     "Evidence: %s" % (cause, one_line(evidence, 300))] + list(tail) + ["status: BLOCKED"])
 
 
-def cause_of(tail):
-    text = " ".join(tail).lower()
+def cause_of(lines, rv):
+    # The runner echoes the prompt to stderr. A line of the prompt can hold
+    # "usage limit" and say nothing about this failure, so the match skips
+    # every line that the instructions file holds.
+    prompt = {x.strip() for x in (read_text(rv.f("-instructions.md")) or "").split("\n")}
+    own = [x for x in lines if x.strip() and x.strip() not in prompt][-20:]
+    text = " ".join(own).lower()
     if re.search(r"usage limit|rate limit", text):
         return "quota"
     if "not logged in" in text:
@@ -247,7 +249,8 @@ echo $? > "$r-result.exit"
 def launch(rv, o, checkout):
     build_instructions(rv)
     write_script(rv, checkout)
-    o.update(status="reviewing", at=now(), attempts=int(o.get("attempts") or 0) + 1)
+    o.update(status="reviewing", at=now(), attempts=int(o.get("attempts") or 0) + 1,
+             try_launches=int(o.get("try_launches", o.get("attempts")) or 0) + 1)
     rv.write(o)
     subprocess.run(["sh", str(rv.f("-run.sh"))], stdout=subprocess.DEVNULL)
 
@@ -274,11 +277,40 @@ def wait_for_exit(rv):
         time.sleep(rv.args.poll)
 
 
-def retire(rv):
-    for old, new in RETIRE:
+def stop_script(rv):
+    # Stop a run script that still runs, and its child, so that no second
+    # script writes the result files of the next attempt.
+    r = subprocess.run(["pgrep", "-f", str(rv.f("-run.sh"))], capture_output=True, text=True)
+    pids = r.stdout.split() if r.returncode == 0 else []
+    for pid in pids:
+        subprocess.run(["pkill", "-P", pid], capture_output=True)
+        subprocess.run(["kill", pid], capture_output=True)
+    time.sleep(0.3)
+    for pid in pids:
+        subprocess.run(["pkill", "-9", "-P", pid], capture_output=True)
+        subprocess.run(["kill", "-9", pid], capture_output=True)
+
+
+def retire(rv, o):
+    # The files of attempt N get the suffix `-attemptN`, so no later retire
+    # overwrites an earlier one. The tokens of the retired attempt stay in
+    # `tokens_prior`.
+    n = max(int(o.get("attempts") or 0), 1)
+    prior = int(o.get("tokens_prior") or 0)
+    for old in RETIRE:
         src = rv.reviews / old
         if src.exists():
-            src.rename(rv.reviews / new)
+            if old.endswith("-result.stderr"):
+                prior += token_count(rv) or 0
+            stem, ext = os.path.splitext(old)
+            src.rename(rv.reviews / ("%s-attempt%d%s" % (stem, n, ext)))
+    o["tokens_prior"] = prior
+
+
+def total_tokens(rv, o):
+    now_count = token_count(rv)
+    prior = int(o.get("tokens_prior") or 0)
+    return None if now_count is None and not prior else prior + (now_count or 0)
 
 
 def pair_at_end(text):
@@ -298,9 +330,11 @@ def cmd_run(rv):
         if o["status"] == "blocked":
             if o.get("outcome") is not None:
                 raise Stop(2, ["The principal decided to skip this review. Give the start word with no findings."])
-            retire(rv)
+            if live(rv):
+                stop_script(rv)
+            retire(rv, o)
             say("retry: the blocked attempt is retired and the review runs again.")
-            o.update(reason=None, blocked_at=None, evidence=None, decided_by=None)
+            o.update(reason=None, blocked_at=None, evidence=None, decided_by=None, try_launches=0)
         skip_checks(rv, o)
         launch(rv, o, checkout)
         launched = True
@@ -310,27 +344,30 @@ def cmd_run(rv):
                 say("wait: plan-review-r1-run.sh still runs, so the script waits for its exit file")
                 wait_for_exit(rv)
             if not rv.f("-result.exit").exists() and not live(rv):
-                if int(o.get("attempts") or 0) >= 2:
-                    block(rv, "failed", "a second attempt of the run script died with the session", o)
-                retire(rv)
+                if int(o.get("try_launches", o.get("attempts")) or 0) >= 2:
+                    block(rv, "failed", "the run script died with the session twice since the last start or "
+                                        "try again", o)
+                retire(rv, o)
                 say("retry: the run script died with the session. The attempt is retired and the review runs once more.")
                 skip_checks(rv, o)
                 launch(rv, o, checkout)
                 launched = True
             elif not rv.f("-result.exit").exists():
+                stop_script(rv)
                 block(rv, "timeout", "the live run script left no exit file", o)
     code_text = read_text(rv.f("-result.exit")) or ""
     code = int(code_text.strip()) if code_text.strip().lstrip("-").isdigit() else None
     o = rv.obj()
-    o["tokens"] = token_count(rv)
+    o["tokens"] = total_tokens(rv, o)
     if code == 124:
         block(rv, "timeout", "result.exit holds 124: not done at the wall clock", o)
     if code == 1 and CD_FAILED in (read_text(rv.f("-result.stderr")) or ""):
         block(rv, "failed", CD_FAILED + ": " + str(checkout), o)
     if code != 0:
-        tail = (read_text(rv.f("-result.stderr")) or "").rstrip("\n").split("\n")[-20:]
+        lines_all = (read_text(rv.f("-result.stderr")) or "").rstrip("\n").split("\n")
+        tail = lines_all[-20:]
         evidence = " ".join(" ".join(tail).split())[-600:] or "the runner exited %s with no stderr" % code
-        block(rv, cause_of(tail), evidence, o, tail)
+        block(rv, cause_of(lines_all, rv), evidence, o, tail)
     result = read_text(rv.f("-result.txt")) or ""
     if not pair_at_end(result):
         block(rv, "failed", "result.txt ends with no Verdict and Blocking count pair", o)

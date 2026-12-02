@@ -11056,6 +11056,15 @@ Deliberately different:
     apart from them. An old record with `outcome: skipped` and no
     `decided_by` stays readable. Only the seeded tests ran this change, and no
     crew run has used it. The plan review part of #212 stays for its own stage.
+    The review bot of PR 243 found nine points, and all are fixed. Each retired
+    file now gets the suffix `-attempt<n>`, so a second retry keeps the files
+    of the first. `try_launches` counts the launches since the last start or
+    "try again", and the resume rerun reads it, so a death during a retry gets
+    its one rerun. `tokens_prior` keeps the tokens of the retired attempts, so
+    `tokens` and the Codex cost hold every attempt. A "try again" and a block
+    with cause `timeout` stop a run script that still runs, and its child. The
+    cause match skips each stderr line that the instructions file holds, so an
+    echoed plan that names a usage limit does not make a `quota` block.
 
 184. **The board pane opens by itself — 2026-12-02, `hooks/orch-board.tsx`,
     jerridan/crew#244.** A person had to type `/orch-board` at the start of

@@ -124,8 +124,10 @@ in this order:
    integer on the line after the last line of `-result.stderr` that is exactly
    `tokens used`. The runner echoes the whole prompt to `-result.stderr`, and
    the prompt holds that phrase too, so the script reads only the last exact
-   match. An empty read means `tokens: null`. The script writes it in the
-   record ("The record" point 4).
+   match. An empty read means no count. The script adds the count to
+   `tokens_prior`, the sum of the retired attempts, and writes the sum in
+   `tokens` ("The record" point 4). A "try again" so keeps the tokens of the
+   blocked attempt.
 7. **The transcription.** It copies `-result.txt` to
    `<record-dir>/reviews/plan-review-r1.md`, from its `Plans reviewed: <n>`
    line to the end, with `Source: codex output` as the second line. The
@@ -158,10 +160,14 @@ state and names one cause:
 | `timeout` | `-result.exit` holds 124, or a live run script left no exit file |
 | `quota` | `-result.exit` is non-zero, and the last 20 lines of `-result.stderr` name a usage limit or a rate limit |
 | `not logged in` | `-result.exit` is non-zero, and those lines say the account is not logged in |
-| `failed` | any other non-zero exit, a `-result.txt` with no verdict pair, a failed `cd`, or a second attempt that died ("Resume in the planning step") |
+| `failed` | any other non-zero exit, a `-result.txt` with no verdict pair, a failed `cd`, or a second death of the run script in one try ("Resume in the planning step") |
 
-The script picks the cause. The words below carry the stderr lines, so the
-principal reads the real error whatever label the script chose.
+The script picks the cause. The runner echoes the prompt to `-result.stderr`,
+so the match skips each line that the instructions file holds, and the cause
+is `failed` when no other line matches. The words below carry the stderr
+lines, so the principal reads the real error whatever label the script chose.
+A block with cause `timeout` from a live run script stops that script and its
+child.
 
 **The script writes the blocked state and exits 22.** It never writes a
 `decisions.md` entry and never gives a start word. Then you do three things:
@@ -175,8 +181,10 @@ principal reads the real error whatever label the script chose.
 3. **Wait** for the principal.
 
 **"Try again" runs the review again.** Run the same `run` command. The script
-retires the files of the blocked attempt, clears the blocked fields and
-launches the review. It can block again.
+stops a run script of the blocked attempt that still runs, retires the files
+of that attempt, clears the blocked fields and launches the review. It can
+block again. Each retired file gets the suffix `-attempt<n>` for the attempt
+that made it, so no retry overwrites an earlier one.
 
 **Only the principal's own word skips the review.** When the principal says to
 go on with no plan review, run:
@@ -279,12 +287,14 @@ plan_review`. It writes at these points:
 
 1. **At the first planning dispatch**, you run `plan-review.py <record-dir>
    planning`: `status: planning`, `outcome: null`, `reason: null`, `at: null`,
-   `started_at: null`, `attempts: 0`, every `labels` count 0, `accepted: 0`,
+   `started_at: null`, `attempts: 0`, `try_launches: 0`, `tokens_prior: 0`,
+   every `labels` count 0, `accepted: 0`,
    `recommendations: 0`, `tokens: null`.
 2. **At a block before the launch** (`absent`), `run` writes `status:
    blocked`, the `reason`, the `evidence` and `blocked_at`.
 3. **Just before the launch**, `run` writes `status: reviewing`, `at` the launch
-   time, and `attempts` plus 1.
+   time, and `attempts` plus 1 and `try_launches` plus 1. A "try again" sets
+   `try_launches` to 0 first.
 4. **After the run exits**, `run` writes the `tokens` count. On a block it
    writes `status: blocked`, the cause in `reason`, the `evidence` and
    `blocked_at`. A run from the blocked state clears them and launches again.
@@ -356,17 +366,17 @@ that matches:
    runs, it waits for the exit file. If none runs, the script died with the
    session. The script retires each file of the attempt that exists:
 
-   | File | Retired name |
+   | File | Retired name, for attempt `n` |
    |---|---|
-   | `plan-review-r1.md` | `plan-review-r1-attempt1.md` |
-   | `plan-review-r1-instructions.md` | `plan-review-r1-instructions-attempt1.md` |
-   | `plan-review-r1-result.txt` | `plan-review-r1-result-attempt1.txt` |
-   | `plan-review-r1-result.stderr` | `plan-review-r1-result-attempt1.stderr` |
-   | `plan-review-r1-result.exit` | `plan-review-r1-result-attempt1.exit` |
+   | `plan-review-r1.md` | `plan-review-r1-attempt<n>.md` |
+   | `plan-review-r1-instructions.md` | `plan-review-r1-instructions-attempt<n>.md` |
+   | `plan-review-r1-result.txt` | `plan-review-r1-result-attempt<n>.txt` |
+   | `plan-review-r1-result.stderr` | `plan-review-r1-result-attempt<n>.stderr` |
+   | `plan-review-r1-result.exit` | `plan-review-r1-result-attempt<n>.exit` |
 
-   With `attempts` at 1, it builds the instructions file again, writes
+   With `try_launches` at 1, it builds the instructions file again, writes
    `plan-review-r1-run.sh` again, and runs the script once more. The run script
-   is not retired. With `attempts` at 2, it blocks with cause `failed`. This
+   is not retired. With `try_launches` at 2, it blocks with cause `failed`. A "try again" starts `try_launches` again at 0, so a death during a retry gets its one rerun. This
    rerun is not a second review, because no review finished.
 4. **`status` is `planning`.** A split-pane IC can still run, so check first,
    as `full-path.md`'s "Resume after a kill" says. A territory with every plan

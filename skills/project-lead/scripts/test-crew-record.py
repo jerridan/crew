@@ -417,6 +417,50 @@ try:
     check("the moves wrote their states", load(RT)["run"]["run_state"] == "complete"
           and load(RT)["deliverables"][0]["state"] == "pr-opened" and load(RT)["packages"][0]["state"] == "integrated")
 
+    # `ship` and `run state complete` pass from a delivered run, also when an
+    # escalation made it `blocked` or a crash made it `interrupted`.
+    def moved_run(name, *states):
+        d = os.path.join(T, name)
+        passes(name + " init", "init", "g", "g-slug", "s1", d=d)
+        passes(name + " deliverable d1", "deliverable", "add", '{"id": "d1", "state": "in-flight"}', d=d)
+        passes(name + " deliverable d2", "deliverable", "add", '{"id": "d2", "state": "in-flight"}', d=d)
+        passes(name + " deliver", "deliver", "d1", "pr-opened", d=d)
+        for new in states:
+            passes(name + " run state " + new, "run", "state", new, d=d)
+        return d
+
+    NOT_DELIVERED = ["blocked goes to active, delivered, interrupted"]
+    for state_name in ("blocked", "interrupted"):
+        d = moved_run("ship-" + state_name, "blocked", *(["interrupted"] if state_name == "interrupted" else []))
+        passes("ship from " + state_name + " with delivered_at set", "ship", d=d)
+        check("ship from " + state_name + " wrote complete",
+              load(d)["run"]["run_state"] == "complete" and load(d)["run"].get("completed_at"))
+        d = moved_run("state-" + state_name, "blocked", *(["interrupted"] if state_name == "interrupted" else []))
+        passes("run state complete from " + state_name + " with delivered_at set", "run", "state", "complete", d=d)
+        d = moved_run("set-" + state_name, "blocked", *(["interrupted"] if state_name == "interrupted" else []))
+        passes("run set run_state complete from " + state_name + " with delivered_at set",
+               "run", "set", "run_state", '"complete"', d=d)
+
+    d = os.path.join(T, "ship-undelivered")
+    passes("ship-undelivered init", "init", "g", "g-slug", "s1", d=d)
+    passes("ship-undelivered blocked", "run", "state", "blocked", d=d)
+    refused_naming("ship from blocked with no delivered_at", NOT_DELIVERED, "ship", d=d)
+    refused_naming("run state complete from blocked with no delivered_at", NOT_DELIVERED,
+                   "run", "state", "complete", d=d)
+    passes("ship-undelivered interrupted", "run", "state", "interrupted", d=d)
+    refused_naming("ship from interrupted with no delivered_at", ["interrupted goes to active, blocked, delivered"],
+                   "ship", d=d)
+
+    # `deliver` checks the run state too.
+    d = moved_run("deliver-complete", "complete")
+    refused_naming("deliver on a complete run", ["complete goes to none"], "deliver", "d2", "pr-opened", d=d)
+    d = moved_run("deliver-blocked", "blocked")
+    passes("deliver from blocked", "deliver", "d2", "pr-opened", d=d)
+    check("deliver from blocked wrote delivered", load(d)["run"]["run_state"] == "delivered")
+    d = moved_run("deliver-interrupted", "blocked", "interrupted")
+    passes("deliver from interrupted", "deliver", "d2", "pr-opened", d=d)
+    check("deliver from interrupted wrote delivered", load(d)["run"]["run_state"] == "delivered")
+
     # --reconcile skips the transition check, not the value check.
     passes("run state --reconcile out of complete", "run", "state", "active", "--reconcile", d=RT)
     passes("run set run_state --reconcile active to complete", "run", "set", "run_state", '"complete"', "--reconcile",

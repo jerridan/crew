@@ -276,7 +276,7 @@ def cause_of(lines, rv):
     text = " ".join(own).lower()
     if re.search(r"usage limit|rate limit", text):
         return "quota"
-    if "not logged in" in text or "/login" in text or "invalid api key" in text:
+    if re.search(r"not logged in|invalid api key|please run /login\b", text):
         return "not logged in"
     return "failed"
 
@@ -333,6 +333,7 @@ def build_instructions(rv, o):
     if rv.round == 2:
         out += ROUND_LINE
     o["missing"] = missing
+    o["plans"] = given
     rv.reviews.mkdir(parents=True, exist_ok=True)
     rv.f("-instructions.md").write_text(out, encoding="utf-8")
 
@@ -344,8 +345,14 @@ def runner_command(reviewer, checkout, sid):
     q = shlex.quote
     tail = '< "$r-instructions.md" > "$r-result.txt" 2> "$r-result.stderr" &'
     if reviewer["runner"] == "claude":
-        return ("claude -p --model %s --effort %s --session-id %s --allowedTools Read,Grep,Glob "
-                "--disallowedTools Bash,Edit,Write,NotebookEdit --output-format text %s"
+        # The reviewer reads plan text that is not trusted. `--tools` makes the
+        # three read tools the only built-in tools, `--strict-mcp-config` with
+        # no `--mcp-config` loads no MCP server, `--setting-sources ''` loads
+        # no settings file, so no allow rule, hook or plugin of the machine
+        # applies, and `dontAsk` denies what is not approved in advance.
+        return ("claude -p --model %s --effort %s --session-id %s --tools Read,Grep,Glob "
+                "--allowedTools Read,Grep,Glob --strict-mcp-config --setting-sources '' --disable-slash-commands "
+                "--permission-mode dontAsk --output-format text %s"
                 % (q(reviewer["model"]), q(reviewer["effort"]), q(sid), tail))
     return ("codex exec --sandbox read-only -m %s -c model_reasoning_effort=%s -C %s - %s"
             % (q(reviewer["model"]), q(reviewer["effort"]), q(str(checkout)), tail))
@@ -610,6 +617,48 @@ def cmd_skip(rv):
     raise Stop(2, ["skip needs a blocked review, or plans owed a review after round 2, and the status is %s." % status])
 
 
+def round_plans(rv, o):
+    """The package ids that this round read. An older record names none: then
+    the package ids of `state.json`."""
+    plans = o.get("plans")
+    if isinstance(plans, list) and plans:
+        return [str(x) for x in plans]
+    return [str(p.get("id")) for p in rv.state().get("packages") or [] if isinstance(p, dict) and p.get("id")]
+
+
+def owed_ids(rv, o):
+    """The plans that the reviewer stopped on, and each `--owe`, as known ids.
+
+    The ids of a `Review stopped:` line are free model output, so each loses
+    its backticks, quotes, brackets and end punctuation first. An `--owe` id
+    must name a plan of the round. A stopped id that still names no plan stops
+    `decide` with no write, unless `--owe` names the plans that the reviewer
+    stopped on: then the project lead has said which plans they are. So no
+    plan loses its review, and the run is never stuck.
+    """
+    plans = round_plans(rv, o)
+    owe = list(rv.args.owe or [])
+    bad = [x for x in owe if plans and x not in plans]
+    if bad:
+        raise Stop(2, ["--owe %s names no plan of this round (%s)." % (", ".join(bad), ", ".join(plans))])
+    found, unknown = set(), []
+    if rv.round == 1:
+        for m in STOPPED.finditer(read_text(rv.f(".md")) or ""):
+            for raw in re.split(r"[,\s]+", m.group(1)):
+                pid = raw.strip("`'\"*_()[]<>.,;:!?")
+                if not pid:
+                    continue
+                if not plans or pid in plans:
+                    found.add(pid)
+                else:
+                    unknown.append(raw)
+    if unknown and not owe:
+        raise Stop(2, ["The report has `Review stopped:` %s, which names no plan of this round (%s). Nothing is "
+                       "written. Read the report, then run `decide` again with --owe <id> for each plan that the "
+                       "reviewer stopped on." % (", ".join(unknown), ", ".join(plans))])
+    return found | set(owe)
+
+
 FINDING = re.compile(r"^Finding: F\d+ (.+?) \(reviewer: ([^,)]*), tag: ([a-z-]+)\)")
 
 
@@ -636,6 +685,7 @@ def cmd_decide(rv):
     o = rv.obj()
     if o is None or o.get("status") not in ("reviewing", "decided"):
         raise Stop(2, ["run.plan_review.status is %s, and decide needs reviewing." % (o or {}).get("status")])
+    stopped_and_owe = owed_ids(rv, o)
     title = TITLES[rv.round]
     if o["status"] == "decided" and rv.has_entry(title):
         raise Stop(2, ["Round %d is already decided." % rv.round])
@@ -652,10 +702,7 @@ def cmd_decide(rv):
         for key in ("findings_by_tag", "accepted_by_tag"):
             for tag, n in part[key].items():
                 total[key][tag] = total[key].get(tag, 0) + n
-    owed = set(o.get("missing") or []) | set(rv.args.owe or [])
-    if rv.round == 1:
-        for m in STOPPED.finditer(read_text(rv.f(".md")) or ""):
-            owed |= {x for x in re.split(r"[,\s]+", m.group(1)) if x}
+    owed = set(o.get("missing") or []) | owed_ids(rv, o)
     o.update(total, outcome="ran", status="decided", rounds=rounds, owed=sorted(owed))
     rv.write(o)
     rv.decision(title, "%d of %d findings sent to the ICs" % (accepted, len(findings)),

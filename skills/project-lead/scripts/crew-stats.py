@@ -189,7 +189,8 @@ REVIEW_KINDS = [
     ("split critic", re.compile(r"-split-critic-r\d+\.md$")),
     ("deliverable review", re.compile(r"-deliverable-review\.md$")),
     ("skeptical review", re.compile(r"^skeptical-r\d+\.md$")),
-    # `plan-review.md`: one report, `plan-review-r1.md`. Anchored, so no companion
+    # `plan-review.md`: one report per round, `plan-review-r1.md`, and
+    # `plan-review-r2.md` when round 2 ran. Anchored, so no companion
     # file (`-instructions.md`, `-run.sh`, `-result.*`) can match it.
     ("plan review", re.compile(r"^plan-review-r\d+\.md$")),
 ]
@@ -220,9 +221,10 @@ DRAFT_REVIEW = re.compile(r"^github-r\d+\.md$")
 
 # Each review names its own two verdict strings. The first of each pair
 # accepts the artifact and the second sends it back for a fix (the spec
-# and split critics run one round, so a second verdict starts no new round;
+# and split critics ran one round, so a second verdict started no new round;
 # older records may hold rounds 2 and 3, which are counted too)
-# (`agents/spec-critic.md`, `split-critic.md`, the removed `goal-check.md`,
+# (the deleted `agents/spec-critic.md` and `split-critic.md`, which older
+# records still hold reports of (§15.185), the removed `goal-check.md`,
 # `references/skeptical-review.md`,
 # and the two retired reviewers). A verdict outside these gets a skip line: it
 # is a drifted string, not a clean review, and counting it as clean would
@@ -520,7 +522,10 @@ def read_plan_review(name: str, run: dict, skips: list) -> dict | None:
         "accepted_by_tag": ({str(k): count_of(n) for k, n in accepted_by_tag.items()}
                             if tagged and isinstance(accepted_by_tag, dict) else {}),
         "outcome": outcome,
-        "blocked": value.get("status") == "blocked" and outcome is None,
+        # A block waits for the principal: in round 1 with no outcome, and in
+        # round 2 with the `ran` outcome of round 1. A skip by the principal
+        # ends the wait.
+        "blocked": value.get("status") == "blocked" and outcome in (None, "ran"),
         "by_principal": value.get("decided_by") == "principal",
         "reason": reason if isinstance(reason, str) and reason else "unknown",
         "labels": {label: count_of(value["labels"].get(label)) for label in PLAN_LABELS},

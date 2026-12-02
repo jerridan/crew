@@ -156,7 +156,7 @@ mkrec() {
   mkdir -p "$STUB_DIR/$1"
   R="$RECS/$1"
   rec "$R" init "goal $1" "$1" "sid-$1" > /dev/null
-  rec "$R" deliverable add '{"id":"deliverable-1","state":"draft-pr-opened","pr_url":"https://github.com/o/r/pull/7"}' > /dev/null
+  rec "$R" deliverable add '{"id":"deliverable-1","state":"pr-opened","pr_url":"https://github.com/o/r/pull/7"}' > /dev/null
   rec "$R" run set repo "\"$REPO\"" > /dev/null
   rec "$R" run state delivered > /dev/null
   echo "charter text" > "$R/charter.md"

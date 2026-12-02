@@ -770,7 +770,7 @@ check("R15 gh saw the title and the body file, and no --draft",
       and gh[0][gh[0].index("--body-file") + 1] == bodyfile
       and gh[0][gh[0].index("--head") + 1] == DEL_BRANCH)
 check("R15 state.json holds pr_url and run_state delivered, and no review_pending",
-      dl.get("pr_url") == PR_URL and dl.get("state") == "draft-pr-opened"
+      dl.get("pr_url") == PR_URL and dl.get("state") == "pr-opened"
       and st["run"].get("run_state") == "delivered" and "review_pending" not in st["run"]
       and "unreviewed_heads" not in st["run"])
 orch = log_calls(d, "orch")
@@ -803,6 +803,12 @@ rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--titl
                   STUB_WW_OUT="already running")
 check("watch: a rerun on a live watcher is ok watch: already running, exit 0",
       rc == 0 and "ok watch: already running" in lines(out) and len(log_calls(d, "window-watch")) == 3)
+# An old record holds `draft-pr-opened`: a rerun reads it as the same state.
+rec_call(rec, "deliverable", "deliverable-1", "state", "draft-pr-opened")
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "My title", log=d)
+check("an old record with draft-pr-opened reads as delivered, and the rerun writes no state",
+      rc == 0 and "ok deliver: already done" in lines(out) and len(creates(d)) == 1
+      and deliverable(rec).get("state") == "draft-pr-opened")
 
 d, repo, bare, rec, bodyfile = seed_handover("h2", remote=False, orchestrator=False)
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--local", log=d)
@@ -901,7 +907,7 @@ check("an unknown subcommand is a usage error", rc == 2 and script_exists())
 # cleanup on a delivered record: removal order, refusal, ownership, restore.
 d, repo, bare, rec, bodyfile = seed_handover("c1", orchestrator=False)
 head = g(repo, "rev-parse", "HEAD")
-rec_call(rec, "deliver", "deliverable-1", "draft-pr-opened", "--pr-url", PR_URL)
+rec_call(rec, "deliver", "deliverable-1", "pr-opened", "--pr-url", PR_URL)
 wts = os.path.join(rec, "worktrees")
 dwt, a_wt, b_wt, stray = (os.path.join(wts, x) for x in ("deliverable-1", "alpha", "beta", "stray"))
 g(repo, "worktree", "add", "-q", dwt, "-b", "crew/%s/held" % SLUG)
@@ -929,7 +935,7 @@ targets = [lines(out)[i] for i in order]
 check("R17 IC worktrees go first and the deliverable checkout last",
       len(targets) == 3 and dwt in targets[-1])
 check("PR3 cleanup leaves the deliverable state unchanged",
-      deliverable(rec).get("state") == "draft-pr-opened"
+      deliverable(rec).get("state") == "pr-opened"
       and deliverable(rec).get("state_changed_at") == dl_before.get("state_changed_at"))
 check("PR3 cleanup runs spend and restores the checkout",
       log_calls(d, "spend") != [] and deliverable(rec).get("checkout_restored") is True
@@ -1024,7 +1030,7 @@ rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--titl
 check("the rerun reuses the open PR and calls gh pr create no second time",
       rc == 0 and ("ok pr: already open " + PR_URL) in lines(out) and len(creates(d)) == 1)
 check("the rerun delivers with the open PR's url",
-      deliverable(rec).get("state") == "draft-pr-opened" and deliverable(rec).get("pr_url") == PR_URL)
+      deliverable(rec).get("state") == "pr-opened" and deliverable(rec).get("pr_url") == PR_URL)
 
 # Item 6: a criterion that edits a tracked file at the red commit.
 d, repo, rec, base = seed_verify("rd1")

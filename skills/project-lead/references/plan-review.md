@@ -18,7 +18,8 @@ word ends the wait.
 
 The reviewer is one line, `<runner> <model> [<effort>]`. `<runner>` is `codex`
 (`codex exec`, with a read-only sandbox) or `claude` (`claude -p`, with the
-tools `Read`, `Grep` and `Glob` only). With no effort, `codex` takes `medium`
+tools `Read`, `Grep` and `Glob` only, no MCP server, no settings file and no
+slash command, so no allow rule of the machine reaches it). With no effort, `codex` takes `medium`
 and `claude` takes `high`. The script reads the line from the first source that
 has one:
 
@@ -302,7 +303,10 @@ citation the report path and the confidence `high`.
 **`owed` is what the script found.** In round 1 it holds each plan with a
 `Review stopped:` line in the report, each missing plan, and each `--owe <id>`
 that you add. Add one with `--owe` when the reviewer cut a plan short with no
-such line. In round 2 it holds each owed plan that was still missing.
+such line. The script cleans each id of a `Review stopped:` line, such as
+`` `p1`. ``. When an id still names no plan of the round, `decide` writes
+nothing and says so: run it again with one `--owe` for each plan that the
+reviewer stopped on. An `--owe` id that names no plan exits 2. In round 2 it holds each owed plan that was still missing.
 
 After a skip by the principal, the entry has the title of round 1 and the
 answer `skipped by the principal: <cause>`. The citation is the principal's

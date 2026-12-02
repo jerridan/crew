@@ -11165,15 +11165,24 @@ Deliberately different:
       writes `owed`, `started` refuses while a plan is owed, and the IC of an
       owed plan gets `Revise <id>` or `Write <id>` in place of the start word.
       Round 2 reads only the owed plans, once, and answers every question. No
-      round 3 runs. A plan still missing after round 2 needs the principal's
+      round 3 runs. `decide` cleans each `Review stopped:` id of backticks and
+      punctuation and checks it against the plans of the round. An id that
+      still names no plan stops `decide` with no write, until `--owe` names
+      the plans that the reviewer stopped on. A block in round 2 keeps
+      `outcome: ran`, and `crew-stats.py` counts it as blocked too. A plan still missing after round 2 needs the principal's
       word (`skip`).
     - **The reviewer is a setting.** `Plan reviewer: <codex|claude> <model>
       [<effort>]`, from the charter line, then the repo file, then the machine
       file, then the line `Default plan reviewer: codex gpt-6.1-terra medium`
       in `plan-review.md`. The script holds no model name. On 2026-12-01
       `codex debug models` gave `gpt-6.1-terra` as the latest Terra, and no
-      `gpt-6.2-terra` exists. A Claude reviewer runs `claude -p` with `Read`,
-      `Grep` and `Glob` only, and its session id goes to
+      `gpt-6.2-terra` exists. A Claude reviewer reads plan text that is not
+      trusted, so `claude -p` runs with `--tools Read,Grep,Glob`,
+      `--strict-mcp-config` and no MCP config, `--setting-sources ''`,
+      `--disable-slash-commands` and `--permission-mode dontAsk`: no MCP
+      tool, settings allow rule, hook or plugin reaches it. One probe with
+      `haiku` listed `Glob`, `Grep` and `Read` as its only tools and read a
+      file with them. Its session id goes to
       `run.review_session_ids`, so `spend.py` prices it as a reviewer.
       `tokens` holds the Codex tokens of every attempt, so a Codex block
       followed by a Claude review keeps them. The report's `Source:` line
@@ -11218,5 +11227,6 @@ Deliberately different:
       findings per review. A file-set collision that the reviewer misses is
       found at the merge.
     - **Unexercised.** No crew run has used any of it. The Claude runner ran
-      only against a stub `claude`: its `--allowedTools` read-only use and
-      its error lines for a logged-out account are not verified live.
+      a whole review only against a stub `claude`, and its error lines for a
+      logged-out account are not verified live. The `not logged in` match
+      takes `please run /login`, not any `/login`.

@@ -11030,7 +11030,7 @@ Deliberately different:
     and the call did not fail, the mod opens the pane for that name. The
     platform has no event that knows the record name before `init` (a skill
     event fires before any name exists), and the `init` call carries the name
-    in its `--orch` flag, so this hook is the way that costs no model turn. SKILL.md "The board"
+    in its `--orch` flag, so this hook is the way that costs no model turn. The hook reads the command as shell words, not with one regex. It opens the pane from a timer, so the call's result returns first. A `--orch` value that is not a plain name (`$CREW_ORCH`, for one) falls back to the record directory that `init` prints, then to `$CREW_ORCH`, then to a toast. SKILL.md "The board"
     owns the rule, and `resume-and-close.md` points at it. The open code is
     one function that `/orch-board`, the tool and the hook share. A second
     open calls `$.ui.open` again with the same pane id and sets the newest

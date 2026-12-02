@@ -3,7 +3,7 @@
 
 usage: python3 skills/project-lead/scripts/test-plan-review.py
 
-It builds a temporary record root, puts stub `codex` and `timeout` commands
+It builds a temporary record root, puts a stub `codex` command
 first on PATH, runs `plan-review.py` against seeded records, and checks the
 record, the files and the output. The last line is `N of M checks passed`.
 The exit code is 0 only when N equals M.
@@ -46,19 +46,23 @@ def write_exec(path, text):
 
 STUBS = os.path.join(T, "stubs")
 os.makedirs(STUBS)
-write_exec(os.path.join(STUBS, "timeout"), '#!/bin/sh\necho "$@" >> "$STUB_STATE.timeout"\nshift\nexec "$@"\n')
 CODEX = r'''#!%s
 import json, os, sys, time
 a = sys.argv[1:]
 state = os.environ["STUB_STATE"]
 mode = os.environ.get("PR_MODE", "ok")
 if a[:2] == ["login", "status"]:
-    sys.exit(1 if os.environ.get("PR_NOT_LOGGED") else 0)
+    open(state + ".login", "a").write("called\n")
+    time.sleep(60)
+    sys.exit(1)
 prompt = sys.stdin.read()
 n = int(open(state + ".launch").read()) if os.path.exists(state + ".launch") else 0
 open(state + ".launch", "w").write(str(n + 1))
 st = json.load(open(os.path.join(os.environ["STUB_REC"], "state.json")))["run"].get("plan_review")
 open(state + ".log", "a").write(json.dumps({"args": a, "plan_review": st, "prompt_len": len(prompt), "cwd": os.getcwd()}) + "\n")
+if mode == "loggedout":
+    sys.stderr.write("Not logged in. Run `codex login` first.\n")
+    sys.exit(1)
 sys.stderr.write("OpenAI Codex\nuser\nplease mention tokens used\ntokens used\n99\n")
 if mode == "hang":
     time.sleep(30)
@@ -78,13 +82,6 @@ sys.stdout.write("preface line\nsecond preface\nPlans reviewed: 2\n\n### F1. A\n
                  "Findings: 1 blocking\nVerdict: plan revision needed\nBlocking count: 1\n")
 ''' % sys.executable
 write_exec(os.path.join(STUBS, "codex"), CODEX)
-NOTOOL = os.path.join(T, "notool")
-os.makedirs(NOTOOL)
-for name in ("sh", "date", "sleep", "rm", "pkill", "pgrep", "kill", "cat", "env"):
-    found = shutil.which(name)
-    if found:
-        os.symlink(found, os.path.join(NOTOOL, name))
-os.symlink(os.path.join(STUBS, "codex"), os.path.join(NOTOOL, "codex"))
 EMPTY = os.path.join(T, "empty")
 os.makedirs(EMPTY)
 
@@ -150,11 +147,9 @@ def launches(c):
     return int(open(p).read()) if os.path.exists(p) else 0
 
 
-def go(c, *args, mode="ok", path=None, not_logged=False, base=("--poll", "1")):
+def go(c, *args, mode="ok", path=None, base=("--poll", "1")):
     env = dict(os.environ, PATH=path or (STUBS + ":" + os.environ["PATH"]), PR_MODE=mode, STUB_STATE=c.stub,
                STUB_REC=c.rec)
-    if not_logged:
-        env["PR_NOT_LOGGED"] = "1"
     p = subprocess.run([PY, SCRIPT, c.rec, *args, *base], capture_output=True, text=True, env=env)
     c.out = p.stdout + p.stderr
     return p.returncode
@@ -174,12 +169,25 @@ check("absent: the record says skipped, absent, attempts 0, status unchanged",
 check("absent: the skip decision entry names the reason", TITLE in decisions(c) and "skipped: absent" in decisions(c))
 check("absent: nothing was built", rv(c, "plan-review-r1-instructions.md") is None)
 
+# `codex login status` hangs on one machine while `codex exec` works (design §15.181):
+# the script never runs it, so the review runs and the record has no skip.
 c = seed()
-rc = go(c, "run", *PLANS, not_logged=True)
-check("not logged in: skipped before the launch", rc == 20 and pr_of(c)["reason"] == "not logged in"
-      and launches(c) == 0 and rv(c, "plan-review-r1-instructions.md") is None)
-check("not logged in: the check ran under timeout 15", "15 codex login status" in (rd(c.stub + ".timeout") or ""))
-check("not logged in: the decision entry has the evidence", "skipped: not logged in" in decisions(c))
+t0 = time.time()
+rc = go(c, "run", *PLANS)
+check("login check that hangs: no check runs, and the review runs",
+      rc == 0 and "status: RAN" in c.out and launches(c) == 1 and not os.path.exists(c.stub + ".login")
+      and time.time() - t0 < 30 and pr_of(c)["outcome"] is None and pr_of(c)["reason"] is None)
+
+# a logged-out account: the review call fails, and the project lead states the reason
+c = seed()
+rc = go(c, "run", *PLANS, mode="loggedout")
+check("logged out: the review call exits 1, and the script asks the project lead to decide",
+      rc == 21 and "QUOTA CHECK" in c.out and "Not logged in" in c.out and "not logged in" in c.out
+      and pr_of(c)["outcome"] is None and pr_of(c)["reason"] is None and not os.path.exists(c.stub + ".login"))
+rc = go(c, "skip", "--reason", "not logged in", "--evidence", "Not logged in. Run `codex login` first.")
+check("logged out: skip --reason \"not logged in\" writes that reason and the entry",
+      rc == 0 and pr_of(c)["outcome"] == "skipped" and pr_of(c)["reason"] == "not logged in"
+      and "skipped: not logged in" in decisions(c))
 
 # ---- a review that ran ------------------------------------------------------
 
@@ -230,16 +238,6 @@ check("a checkout and a record path with a space: the run script quotes both and
       rc == 0 and "status: RAN" in c.out and launches(c) == 1
       and json.loads(open(c.stub + ".log").readline())["cwd"].endswith("check out")
       and (rv(c, "plan-review-r1-result.exit") or "").strip() == "0")
-
-# the skip checks with no timeout tool
-c = seed()
-rc = go(c, "run", *PLANS, path=NOTOOL)
-check("no timeout tool: the login check runs bare and the review runs",
-      rc == 0 and "status: RAN" in c.out and not os.path.exists(c.stub + ".timeout"))
-c = seed()
-rc = go(c, "run", *PLANS, path=NOTOOL, not_logged=True)
-check("no timeout tool: a failed login check still skips as not logged in",
-      rc == 20 and pr_of(c)["reason"] == "not logged in" and launches(c) == 0)
 
 # a result with no Plans reviewed line
 c = seed()

@@ -82,7 +82,7 @@ carries the output. On the normal path this call and the `decide` call below
 are the only calls from the inputs to the recorded result. The script does,
 in this order:
 
-1. **The two skip checks** ("When the review is skipped").
+1. **The skip check** ("When the review is skipped").
 2. **The instructions file**,
    `<record-dir>/reviews/plan-review-r1-instructions.md`, built from files and
    never retyped. It holds, in this order:
@@ -142,30 +142,25 @@ A command with a missing or wrong argument exits 2 and says why.
 
 ## When the review is skipped
 
-The script runs these two checks before it writes anything:
-
-```
-command -v codex
-timeout 15 codex login status
-```
-
-`substitution.md`'s "Running it" names the `timeout` tool: `timeout` or
-`gtimeout`. With neither, the script runs `codex login status` with no limit. **The script never reads a credential file.** `codex login
-status` is the only login check.
+The script runs one check before it writes anything: `command -v codex`.
+**The script runs no login check and never reads a credential file.**
+`codex login status` can hang with no output on a machine where `codex exec`
+works, and a hang is not a logged-out account. The review call reports a
+logged-out account itself, through a non-zero exit and a line on its stderr.
 
 | Reason | When | Who decides |
 |---|---|---|
 | `absent` | `command -v codex` prints nothing | the script |
-| `not logged in` | `codex login status` exits non-zero | the script |
 | `timeout` | `-result.exit` holds 124 | the script |
 | `quota` | `-result.exit` is non-zero, and the last lines of `-result.stderr` name a usage limit or a rate limit | you |
+| `not logged in` | `-result.exit` is non-zero, and the last lines of `-result.stderr` say the account is not logged in | you |
 | `failed` | any other non-zero exit, a `-result.txt` with no verdict pair, or a second attempt that died ("Resume in the planning step") | the script, except a non-zero exit |
 
 **For a non-zero exit that is not 124, you decide.** No file holds a list of
 strings, so you read the 20 lines that the script printed. Then run:
 
 ```
-python3 <skill-dir>/scripts/plan-review.py <record-dir> skip --reason quota --evidence "<the stderr line>"
+python3 <skill-dir>/scripts/plan-review.py <record-dir> skip --reason quota|"not logged in" --evidence "<the stderr line>"
 ```
 
 With `--reason failed`, the evidence is the exit status or the line that shows
@@ -264,7 +259,7 @@ plan_review`. It writes at these points:
    planning`: `status: planning`, `outcome: null`, `reason: null`, `at: null`,
    `started_at: null`, `attempts: 0`, every `labels` count 0, `accepted: 0`,
    `recommendations: 0`, `tokens: null`.
-2. **At a skip before the launch** (`absent` or `not logged in`), `run` writes
+2. **At a skip before the launch** (`absent`), `run` writes
    `outcome: skipped` and the `reason`.
 3. **Just before the launch**, `run` writes `status: reviewing`, `at` the launch
    time, and `attempts` plus 1.

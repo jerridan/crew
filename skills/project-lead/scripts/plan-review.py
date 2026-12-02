@@ -3,7 +3,7 @@
 
 usage:
   plan-review.py <record-dir> run --plan <id>:<territory>:<k>/<m> [--plan ...]
-  plan-review.py <record-dir> skip --reason quota|failed --evidence "<text>"
+  plan-review.py <record-dir> skip --reason quota|failed|"not logged in" --evidence "<text>"
   plan-review.py <record-dir> decide --finding "<line>" [--finding ...] [--refactor "<line>" ...]
   plan-review.py <record-dir> planning
   plan-review.py <record-dir> off
@@ -12,7 +12,7 @@ usage:
 `skills/project-lead/references/plan-review.md` owns how the project lead uses
 this script and what it does on each output prefix and exit status.
 
-`run` does the two skip checks, builds the instructions file from files, writes
+`run` does the skip check, builds the instructions file from files, writes
 `status: reviewing` just before the launch, runs the Codex runner under a wall
 clock, reads the exit, the verdict pair and the token count, transcribes the
 report, and writes the skip record of a skip it decides itself. `--plan` is
@@ -25,7 +25,7 @@ resume of "Resume in the planning step", case 3.
 `recommendations`, and then the `decisions.md` entry. Each `--finding` line has
 the form `Finding: F<k> <label> (reviewer: <label>) — sent to <ic> | declined:
 <reason>`. Each `--refactor` line starts `Refactor:`. `skip` writes the skip
-record and the skip entry for a `quota` or `failed` skip that the project lead
+record and the skip entry for a `quota`, `failed` or `not logged in` skip that the project lead
 judged. `planning`, `off` and `started` write points 1 and 5 of "The record",
 and `Plan review: off`, each as the whole object.
 
@@ -34,7 +34,7 @@ Exit status, and the line that starts the output:
                           `skip` command also exits 0
   20  `SKIPPED:`          `run` wrote the skip record and the entry
   21  `QUOTA CHECK:`      the runner exited non-zero: read the stderr lines,
-                          then run `skip --reason quota|failed`
+                          then run `skip --reason quota|failed|"not logged in"`
   2   usage error or a record that is in the wrong state
   14  `RECORD ERROR:`     a `crew-record.py` call failed
 
@@ -156,27 +156,12 @@ def skip(rv, reason, evidence, o=None, code=20):
                     "status: SKIPPED"])
 
 
-def timeout_tool():
-    for name in ("timeout", "gtimeout"):
-        if shutil.which(name):
-            return name
-    return None
-
-
 def skip_checks(rv, o):
+    # No login check. `codex login status` can hang on a machine where
+    # `codex exec` works (design §15.181), so the review call reports a
+    # logged-out account itself, through its exit status and its stderr.
     if not shutil.which("codex"):
         skip(rv, "absent", "command -v codex printed nothing", o)
-    tool = timeout_tool()
-    cmd = ["codex", "login", "status"]
-    if tool:
-        cmd = [tool, "15"] + cmd
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        code, text = r.returncode, r.stderr or r.stdout
-    except OSError as e:
-        code, text = 1, str(e)
-    if code != 0:
-        skip(rv, "not logged in", "`%s` exited %d: %s" % (" ".join(cmd), code, one_line(text, 200)), o)
 
 
 def standing_text(rv):
@@ -324,7 +309,8 @@ def cmd_run(rv):
         rv.write(o)
         tail = (read_text(rv.f("-result.stderr")) or "").rstrip("\n").split("\n")[-20:]
         raise Stop(21, ["QUOTA CHECK: the runner exited %s. Read the last 20 lines of the stderr. When they name a "
-                        "usage limit or a rate limit, run `skip --reason quota`. Otherwise run `skip --reason failed`."
+                        "usage limit or a rate limit, run `skip --reason quota`. When they say the account is not logged in, run "
+                        "`skip --reason \"not logged in\"`. Otherwise run `skip --reason failed`."
                         % code] + tail + ["status: QUOTA-CHECK"])
     result = read_text(rv.f("-result.txt")) or ""
     if not pair_at_end(result):
@@ -345,8 +331,8 @@ def cmd_run(rv):
 
 
 def cmd_skip(rv):
-    if rv.args.reason not in ("quota", "failed"):
-        raise Stop(2, ["skip needs --reason quota or --reason failed"])
+    if rv.args.reason not in ("quota", "failed", "not logged in"):
+        raise Stop(2, ["skip needs --reason quota, --reason failed or --reason \"not logged in\""])
     if not rv.args.evidence:
         raise Stop(2, ["skip needs --evidence"])
     o = need_status(rv, ("planning", "reviewing"))

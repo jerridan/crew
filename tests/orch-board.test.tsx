@@ -5,7 +5,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { clampTop, lastStart } from '../hooks/orch-board.js'
+import { clampTop, lastStart, startOf } from '../hooks/orch-board.js'
 import FIXTURE from './fixtures/board-json'
 import FIXTURE_TEXT from './fixtures/board-text'
 
@@ -1233,7 +1233,7 @@ test('244 the open tool opens the pane for the name in the call', async ($, on) 
   const result = await callTool($, OPEN_TOOL, { name: 'x' })
   expect(w.opens).toHaveLength(1)
   expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'x', 'board', '--json']])
-  expect(JSON.stringify(result)).toContain('x')
+  expect(result).toEqual({ result: { text: 'Board pane opened for x.' }, text: 'Board pane opened for x.' })
 })
 
 test('244 the open tool with no name uses CREW_ORCH', async ($, on) => {
@@ -1260,68 +1260,184 @@ test('244 in a session that draws no pane the open tool says so in one line and 
   const w = world(on, [board()])
   w.placed.value = false
   const result = (await callTool($, OPEN_TOOL, { name: 'x' })) as Json
-  expect(result.deny).toBeUndefined()
-  const text = String(result.text ?? JSON.stringify(result.result))
-  expect(text).toMatch(/no surface draws panes/i)
-  expect(text.trim().split('\n')).toHaveLength(1)
+  expect(result).toEqual({
+    result: { text: 'No surface draws panes here.' },
+    text: 'No surface draws panes here.',
+  })
 })
 
 test('244 the close tool closes the pane', async ($, on) => {
   const w = world(on, [board()])
   await callTool($, OPEN_TOOL, { name: 'x' })
-  await $.tool.call({ tool: CLOSE_TOOL } as never)
+  const result = await $.tool.call({ tool: CLOSE_TOOL } as never)
+  expect(result).toEqual({ result: { text: 'Board pane closed.' }, text: 'Board pane closed.' })
   expect(w.closes).toHaveLength(1)
   expect((w.closes[0] as { id: string }).id).toBe(PANE_ID)
 })
 
 const bash = ($: Json, command: string) => $.tool.call({ tool: 'Bash', command } as never)
-const ranOk = (on: On) => on('tool.call', () => ({ result: { stdout: '', stderr: '' }, text: 'ok' }) as never)
+const ranOk = (on: On, text = 'ok') => on('tool.call', () => ({ result: { stdout: text, stderr: '' }, text }) as never)
+
+// The open runs from a timer, so the Bash result comes back first.
+const settle = async (w: World, ok: () => boolean) => {
+  await w.clock.advance(10)
+  await until(ok)
+}
+const settled = async (w: World) => w.clock.advance(10)
 
 test('244 a Bash call of crew-orch.py init opens the pane for its --orch name', async ($, on) => {
   const w = world(on, [board()])
   ranOk(on)
   await start($)
   await bash($, 'python3 /p/skills/orchestrator/scripts/crew-orch.py --orch fleet init --title "t"')
-  expect(w.opens).toHaveLength(1)
+  await settle(w, () => w.opens.length === 1)
   expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'fleet', 'board', '--json']])
 })
 
-test('244 a Bash call of crew-orch.py resume opens the pane, and resume --read-only does not', async ($, on) => {
+test('244 a Bash call of crew-orch.py resume opens the pane', async ($, on) => {
+  const w = world(on, [board()])
+  ranOk(on)
+  await start($)
+  await bash($, 'crew-orch.py --orch fleet resume')
+  await settle(w, () => w.opens.length === 1)
+})
+
+test('244 resume --read-only opens nothing', async ($, on) => {
   const w = world(on, [board()])
   ranOk(on)
   await start($)
   await bash($, 'crew-orch.py --orch fleet resume --read-only')
+  await settled(w)
   expect(w.opens).toHaveLength(0)
-  await bash($, 'crew-orch.py --orch fleet resume')
-  expect(w.opens).toHaveLength(1)
 })
 
-test('244 other Bash calls, and a failed init, open no pane', async ($, on) => {
+test('244 a call of another crew-orch.py command and a call of another program open nothing', async ($, on) => {
   const w = world(on, [board()])
-  on('tool.call', (_, e) =>
-    ({ result: {}, text: 'x', isError: String((e as { command?: string }).command).includes('fail') }) as never)
+  ranOk(on)
   await start($)
   await bash($, 'crew-orch.py --orch fleet board')
   await bash($, 'ls')
-  await bash($, 'crew-orch.py --orch fleet init fail')
+  await bash($, 'crew-orch.py --orch resume-work wait')
+  await bash($, 'crew-orch.py --orch init-two board')
+  await settled(w)
   expect(w.opens).toHaveLength(0)
 })
 
-test('244 an init with no --orch uses CREW_ORCH, and with neither opens nothing', async ($, on) => {
-  const w = world(on, [board()], { env: { CREW_ORCH: 'z' } })
-  ranOk(on)
+test('244 a failed init (isError) opens nothing', async ($, on) => {
+  const w = world(on, [board()])
+  on('tool.call', () => ({ result: {}, text: 'x', isError: true }) as never)
   await start($)
-  await bash($, 'crew-orch.py init')
-  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'z', 'board', '--json']])
+  await bash($, 'crew-orch.py --orch fleet init')
+  await settled(w)
+  expect(w.opens).toHaveLength(0)
 })
 
-test('244 a pane that cannot draw fails no Bash call', async ($, on) => {
+test('244 a denied Bash call opens nothing and keeps its deny', async ($, on) => {
+  const w = world(on, [board()])
+  on('tool.call', () => ({ deny: 'not allowed' }) as never)
+  await start($)
+  const result = (await bash($, 'crew-orch.py --orch fleet init')) as Json
+  await settled(w)
+  expect(result.deny).toBe('not allowed')
+  expect(w.opens).toHaveLength(0)
+})
+
+test('244 the Bash result returns before the board command ends', async ($, on) => {
+  const g = gate()
+  const w = world(on, [board()], { hold: () => g.promise })
+  ranOk(on)
+  await start($)
+  const result = (await bash($, 'crew-orch.py --orch fleet init')) as Json
+  expect(result.result).toEqual({ stdout: 'ok', stderr: '' })
+  await w.clock.advance(10)
+  await until(() => w.board.length === 1)
+  g.open()
+})
+
+test('244 a failed open fails no Bash call', async ($, on) => {
   const w = world(on, [board()])
   w.placed.value = false
   ranOk(on)
   await start($)
   const result = (await bash($, 'crew-orch.py --orch fleet init')) as Json
+  await settled(w)
   expect(result.deny).toBeUndefined()
+  expect(result.result).toEqual({ stdout: 'ok', stderr: '' })
+})
+
+test('244 an init with no --orch uses CREW_ORCH', async ($, on) => {
+  const w = world(on, [board()], { env: { CREW_ORCH: 'z' } })
+  ranOk(on)
+  await start($)
+  await bash($, 'crew-orch.py init')
+  await settle(w, () => w.board.length === 1)
+  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'z', 'board', '--json']])
+})
+
+test('244 an init with no --orch and no CREW_ORCH opens nothing and says so in one line', async ($, on) => {
+  const w = world(on, [board()])
+  ranOk(on)
+  await start($)
+  await bash($, 'crew-orch.py init')
+  await settle(w, () => w.toasts.length === 1)
+  expect(w.opens).toHaveLength(0)
+  expect(w.board).toHaveLength(0)
+  expect(w.toasts[0]).not.toContain('\n')
+})
+
+test('244 a --orch value the hook cannot resolve takes the name init prints', async ($, on) => {
+  const w = world(on, [board()], { env: { CREW_ORCH: 'other' } })
+  ranOk(on, '/home/u/.claude/crew/orchestrators/real\n')
+  await start($)
+  await bash($, 'crew-orch.py --orch "$NAME" init')
+  await settle(w, () => w.board.length === 1)
+  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'real', 'board', '--json']])
+})
+
+test('244 an unresolved --orch value with no printed name takes CREW_ORCH', async ($, on) => {
+  const w = world(on, [board()], { env: { CREW_ORCH: 'other' } })
+  ranOk(on, '')
+  await start($)
+  await bash($, 'crew-orch.py --orch "$CREW_ORCH" resume')
+  await settle(w, () => w.board.length === 1)
+  expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'other', 'board', '--json']])
+})
+
+test('244 an unresolved --orch value, no printed name and no CREW_ORCH opens nothing and says so', async ($, on) => {
+  const w = world(on, [board()])
+  ranOk(on, '')
+  await start($)
+  await bash($, 'crew-orch.py --orch $NAME resume')
+  await settle(w, () => w.toasts.length === 1)
+  expect(w.opens).toHaveLength(0)
+  expect(w.board).toHaveLength(0)
+})
+
+test('244 startOf reads the forms of a start command', () => {
+  const fleet = (sub: string) => ({ sub, name: 'fleet' })
+  const cases: [string, ReturnType<typeof startOf>][] = [
+    ['crew-orch.py --orch fleet init', fleet('init')],
+    ['crew-orch.py --orch "fleet" init', fleet('init')],
+    ["crew-orch.py --orch 'fleet' resume", fleet('resume')],
+    ['crew-orch.py --orch=fleet init', fleet('init')],
+    ['crew-orch.py --orch="fleet" resume', fleet('resume')],
+    ['cd /x && python3 /p/skills/orchestrator/scripts/crew-orch.py --orch fleet init', fleet('init')],
+    ['crew-orch.py --orch fleet init; echo done', fleet('init')],
+    ['crew-orch.py --verbose --orch fleet init --title t', fleet('init')],
+    ['crew-orch.py --orch fleet --verbose resume', fleet('resume')],
+    ['/abs/path/crew-orch.py --orch fleet resume', fleet('resume')],
+    ['crew-orch.py init', { sub: 'init', name: null }],
+    ['crew-orch.py --orch "$CREW_ORCH" init', { sub: 'init', name: null }],
+    ['crew-orch.py --orch $NAME resume', { sub: 'resume', name: null }],
+    ['crew-orch.py --orch fleet resume --read-only', null],
+    ['crew-orch.py --orch resume-work wait', null],
+    ['crew-orch.py --orch init-two board', null],
+    ['crew-orch.py --orch fleet board', null],
+    ['crew-orch.py --orch fleet send init', null],
+    ['echo crew-orch.py init', null],
+    ['ls', null],
+  ]
+  for (const [command, want] of cases) expect(startOf(command), command).toEqual(want)
 })
 
 test('244 /orch-board still opens the pane', async ($, on) => {

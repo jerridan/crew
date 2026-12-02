@@ -89,6 +89,11 @@ seed("blocked-run", {"plan_review": {"status": "blocked", "outcome": None, "reas
                                       "blocked_at": "2026-12-02T00:00:00Z", "evidence": "usage limit",
                                       "labels": {k: 0 for k in LABELS}, "accepted": 0,
                                       "recommendations": 0, "tokens": 200}})
+# A block in round 2 keeps `outcome: ran` from round 1: it still waits for the principal.
+seed("blocked-r2-run", {"plan_review": {"status": "blocked", "outcome": "ran", "round": 2, "reason": "quota",
+                                        "attempts": 2, "labels": {k: 0 for k in LABELS}, "accepted": 0,
+                                        "recommendations": 0, "tokens": None, "findings_by_tag": {},
+                                        "accepted_by_tag": {}}})
 seed("principal-run", {"plan_review": {"status": "started", "outcome": "skipped", "reason": "not logged in",
                                        "decided_by": "principal", "attempts": 1,
                                        "labels": {k: 0 for k in LABELS}, "accepted": 0,
@@ -497,7 +502,7 @@ def main():
         check("plan_reviews has exactly the contract keys",
               sorted(pr) == ["accepted", "accepted_by_tag", "blocked", "findings_by_tag", "labels", "outcomes",
                              "principal_skips_by_reason", "recommendations", "skips_by_reason", "tokens", "untagged"])
-        check("outcomes are ran 2, skipped 1, off 0", pr.get("outcomes") == {"ran": 2, "skipped": 1, "off": 0})
+        check("outcomes are ran 3, skipped 1, off 0", pr.get("outcomes") == {"ran": 3, "skipped": 1, "off": 0})
         check("findings by tag sum the tagged records, the tag none included",
               pr.get("findings_by_tag") == {"approach": 2, "design": 1, "none": 1}
               and pr.get("accepted_by_tag") == {"approach": 1})
@@ -509,7 +514,7 @@ def main():
         check("the critic report of an older record still parses as its review kind",
               recs["old-critic-run"]["reviews"]["spec critic"] == 1)
         check("skips by reason is timeout 1", pr.get("skips_by_reason") == {"timeout": 1})
-        check("a blocked review counts in blocked, in no outcome", pr.get("blocked") == 1)
+        check("a blocked review counts in blocked, a round 2 block too", pr.get("blocked") == 2)
         check("a skip by the principal counts apart, by reason, and not in the skipped outcome",
               pr.get("principal_skips_by_reason") == {"not logged in": 1})
         check("labels sum the seeded counts",

@@ -89,6 +89,12 @@ if mode == "stopped":
                      "Review stopped: p1\n\nFindings: 1 blocking, 0 suggestion, 0 nit, 0 unsure\n"
                      "Verdict: plan revision needed\nBlocking count: 1\n")
     sys.exit(0)
+if mode in ("stoppedpunct", "stoppedunknown"):
+    line = "Review stopped: `p1`." if mode == "stoppedpunct" else "Review stopped: plan-one"
+    sys.stdout.write("Plans reviewed: 2\n\n### F1. Wrong path\nSeverity: blocking\nPlan: p1\nTag: approach\n\n"
+                     + line + "\n\nFindings: 1 blocking, 0 suggestion, 0 nit, 0 unsure\n"
+                     "Verdict: plan revision needed\nBlocking count: 1\n")
+    sys.exit(0)
 if mode == "noverdict":
     sys.stdout.write("preface\nPlans reviewed: 1\nSource: nothing\nno verdict here\n")
     sys.exit(0)
@@ -107,6 +113,9 @@ open(state + ".claude", "w").write(str(n + 1))
 open(state + ".clog", "a").write(json.dumps({"args": a, "prompt_len": len(prompt), "cwd": os.getcwd()}) + "\n")
 if mode == "loggedout":
     sys.stdout.write("Invalid API key · Please run /login\n")
+    sys.exit(1)
+if mode == "url":
+    sys.stdout.write("error: GET https://example.com/api/login failed with 500\n")
     sys.exit(1)
 sys.stdout.write("Plans reviewed: 1\n\n### F1. B\nSeverity: nit\n\nFindings: 0 blocking, 0 suggestion, 1 nit, 0 unsure\n"
                  "Verdict: plans sound\nBlocking count: 0\n")
@@ -602,6 +611,11 @@ check("the charter line wins: claude runs with its model, effort high, a session
                                            "source": "charter"}
       and launches(c) == 0 and args[:1] == ["-p"] and "--session-id" in args and "Read,Grep,Glob" in args
       and "charter-model" in args and (clog(c) or [{}])[0].get("cwd", "").endswith("checkout"))
+check("claude: the session has the read tools only, no MCP server, no settings file and no slash command",
+      all(x in sh_of(c) for x in ("--tools Read,Grep,Glob", "--strict-mcp-config", "--setting-sources ''",
+                                  "--disable-slash-commands", "--permission-mode dontAsk"))
+      and "--tools" in args and args[args.index("--tools") + 1] == "Read,Grep,Glob"
+      and "--setting-sources" in args and args[args.index("--setting-sources") + 1] == "")
 sid = args[args.index("--session-id") + 1] if "--session-id" in args else None
 check("claude: the session id is in run.review_session_ids, and tokens stays null",
       bool(sid) and state_of(c).get("review_session_ids") == [sid] and pr_of(c)["tokens"] is None)
@@ -616,6 +630,10 @@ c = seed(charter="Plan reviewer: claude m1\n")
 rc = go(c, "run", *PLANS, cmode="loggedout")
 check("a claude reviewer that is logged out blocks with cause not logged in, and the error line reaches the principal",
       rc == 22 and pr_of(c)["reason"] == "not logged in" and "/login" in c.out)
+c = seed(charter="Plan reviewer: claude m1\n")
+rc = go(c, "run", *PLANS, cmode="url")
+check("an error line with a URL that ends in /login is no logged-out account: cause failed",
+      rc == 22 and pr_of(c)["reason"] == "failed")
 for text in ("## Plan reviewer\nbard some-model\n", "## Plan reviewer\ncodex bad;model\n", "## Plan reviewer\ncodex\n"):
     c = seed(repo=text)
     rc = go(c, "run", *PLANS)
@@ -745,6 +763,25 @@ rc = go(c, "skip", "--principal-word", "Start p3 with no review.")
 check("the principal's skip of an owed plan clears it and keeps the words",
       rc == 0 and pr_of(c)["owed"] == [] and pr_of(c)["history"][-1]["event"] == "skip"
       and pr_of(c)["history"][-1]["words"] == "Start p3 with no review." and go(c, "started") == 0)
+
+# The ids of `Review stopped:` lines are free model output.
+c = seed()
+go(c, "run", *PLANS, mode="stoppedpunct")
+rc = go(c, "decide", "--finding", "Finding: F1 blocking (reviewer: blocking, tag: approach) — sent to ic-t1")
+check("a stopped id in backticks with a full stop is cleaned and matches its plan",
+      rc == 0 and pr_of(c)["owed"] == ["p1", "p3"])
+c = seed()
+go(c, "run", *PLANS, mode="stoppedunknown")
+F1 = "Finding: F1 blocking (reviewer: blocking, tag: approach) — sent to ic-t1"
+rc = go(c, "decide", "--finding", F1)
+check("a stopped id that matches no plan: decide refuses, names the id and the plans, and writes nothing",
+      rc == 2 and "plan-one" in c.out and "--owe" in c.out and pr_of(c)["outcome"] is None
+      and pr_of(c)["status"] == "reviewing" and TITLE not in decisions(c))
+rc = go(c, "decide", "--finding", F1, "--owe", "zz")
+check("decide refuses an --owe id that matches no plan", rc == 2 and pr_of(c)["outcome"] is None)
+rc = go(c, "decide", "--finding", F1, "--owe", "p1")
+check("with --owe for the plan the reviewer meant, decide runs, and the plan and the missing plan are owed",
+      rc == 0 and pr_of(c)["owed"] == ["p1", "p3"] and pr_of(c)["status"] == "decided")
 
 shutil.rmtree(T, ignore_errors=True)
 print("%d of %d checks passed" % (passed, total))

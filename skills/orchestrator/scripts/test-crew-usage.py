@@ -514,8 +514,9 @@ def t_r3():
     check("R3 a no-figures start does not turn the slow-down off", r.returncode == 20)
     seed(five=96, five_resets=NOW - 20, updated=NOW - 1000)
     r = run(["refresh"], STUB_MODE="nofigures")
-    check("R3 no figures with only a window that has reset records no plan limits",
-          r.returncode == 0 and load().get("plan_limits") is False)
+    check("R3 no figures with only a window that has reset keeps the window and records no plan limits",
+          r.returncode == 1 and load().get("plan_limits") is True
+          and load()["five_hour"]["used_pct"] == 96)
 
     seed(five=60, updated=NOW - 1000)
     run(["refresh"], STUB_MODE="figures", STUB_PCT=60)
@@ -642,8 +643,9 @@ def t_r5():
           and b"no figures" in r2.stderr)
     seed(five=96, five_resets=NOW - 20, updated=NOW - 100, seven=40)
     d = json.loads(run(["show", "--json"]).stdout)
-    check("R5 show after the window reset: used_pct 0, full_at null, reset true, resets_at kept",
-          d["five_hour"]["used_pct"] == 0 and d["five_hour"]["full_at"] is None
+    check("R5 show after the window reset: no level, full_at null, reset true, resets_at kept",
+          d["five_hour"]["used_pct"] is None and d["five_hour"]["known"] is False
+          and d["five_hour"]["last_pct"] == 96 and d["five_hour"]["full_at"] is None
           and d["five_hour"]["reset"] is True and d["five_hour"]["resets_at"] == NOW - 20)
     seed(five=50)
     d = json.loads(run(["show", "--json"]).stdout)
@@ -669,7 +671,7 @@ def t_r6_line():
     r = run(["check"], STUB_MODE="fail")
     line = r.stdout.decode().strip()
     check("R6 the check line starts with the level, then the figure, sample time and source",
-          line == "stopped five_hour=96%% sampled=%s source=seed" % iso_t(NOW - 10)
+          line == "stopped five_hour=96%% sampled=%s age=10s source=seed" % iso_t(NOW - 10)
           and r.returncode == 20)
     seed(five=None, plan=False, checked=NOW - 5)
     line = run(["check"], STUB_MODE="fail").stdout.decode().strip()
@@ -699,8 +701,8 @@ def t_r6():
           level(five=50, first=(NOW - 3610, 35))[0] == "normal")
     check("R6 samples less than 10 minutes apart: the forecast is not used",
           level(five=50, updated=NOW - 10, first=(NOW - 310, 0))[0] == "normal")
-    check("R6 a sample after the reset is normal",
-          level(five=99, five_resets=NOW - 20, updated=NOW - 100)[0] == "normal")
+    check("R6 a figure of a window that reset, with no reading after it, is unknown with exit 30",
+          level(five=99, five_resets=NOW - 20, updated=NOW - 100) == ("unknown", 30))
     check("R6 no plan limits is normal",
           level(five=None, plan=False, checked=NOW - 5) == ("normal", 0))
     _, rcn = level(five=20, first=flat)
@@ -779,8 +781,9 @@ def t_r7():
         f.write(str(R + 30))
     time.sleep(1.5)
     lines = stop(p)
-    check("R7 a reset prints one line, with the level after it",
-          len(lines) == 1 and "reset" in lines[0].lower() and "level=normal" in lines[0])
+    check("R7 a reset with no reading after it prints one line with the level unknown",
+          len(lines) == 1 and "reset" in lines[0].lower() and "level=unknown" in lines[0]
+          and "five_hour=none" in lines[0])
 
     # a new window in the file, with the clock before the old reset
     seed(five=96, first=(NOW - 3610, 96))
@@ -836,6 +839,66 @@ def t_r7():
 # ---------------------------------------------------------------- R8 wait
 
 
+def t_r9_stale():
+    """A stored figure with a reset time in the past and no reading after it (issue 241)."""
+    # The 2026-12-02 case: the window reset 6 hours ago, the last reading is 22 hours old.
+    seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200, seven=45)
+    j = json.loads(run(["show", "--json"], STUB_MODE="fail").stdout)
+    f = j["five_hour"]
+    check("R9 show --json gives a window with a past reset no used_pct, with its last figure and age",
+          f["used_pct"] is None and f["known"] is False and f["last_pct"] == 15
+          and f["age"] == 79200 and f["sampled_at"] == NOW - 79200)
+    out = run(["show"], STUB_MODE="fail").stdout.decode()
+    check("R9 plain show says unknown, with the age, and never prints 0% for the window",
+          "five_hour: unknown" in out and "age 22h" in out and "0% used" not in out
+          and "no level" in out and "settings" in out)
+    r = run(["check"], STUB_MODE="fail")
+    line = r.stdout.decode().strip()
+    check("R9 check says unknown with exit 30 and no five_hour= word",
+          line.startswith("unknown ") and r.returncode == 30 and " five_hour=" not in line
+          and "last_five_hour=15%" in line and "age=22h" in line)
+    seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200)
+    r = run(["check"], STUB_MODE="nofigures")
+    check("R9 a fresh reading with no figures after a reset keeps the stored window and the level stays unknown",
+          r.stdout.decode().startswith("unknown ") and r.returncode == 30
+          and load().get("plan_limits") is True)
+    # The seven-day figure goes unknown on its own reset.
+    seed(five=15, five_resets=NOW + 600, updated=NOW - 100, seven=45)
+    d = load()
+    d["seven_day"]["resets_at"] = NOW - 5
+    with open(USAGE, "w") as fh:
+        json.dump(d, fh)
+    j = json.loads(run(["show", "--json"]).stdout)
+    check("R9 a seven-day window that reset is unknown too, and the five-hour figure stays a level",
+          j["seven_day"]["used_pct"] is None and j["five_hour"]["used_pct"] == 15)
+    # A new reading makes the figure current again.
+    seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200)
+    run(["record"], sample(8, five_resets=NOW + 3600, sid="live"))
+    r = run(["check"], STUB_MODE="fail")
+    check("R9 a reading in the new window makes the level known again",
+          r.stdout.decode().startswith("normal five_hour=8%") and r.returncode == 0)
+    j = json.loads(run(["show", "--json"]).stdout)
+    check("R9 the age of a window moves only when a reading replaces its figure (the seed has no seven-day time)",
+          j["five_hour"]["age"] == 0 and j["seven_day"]["age"] is None)
+    # show --fresh takes a fresh reading of a stale file; plain show does not.
+    seed(five=15, five_resets=NOW + 600, updated=NOW - 1000)
+    run(["show"], STUB_MODE="figures", STUB_PCT=30, STUB_RESETS=NOW + 600)
+    n_plain = calls()
+    run(["show", "--fresh"], STUB_MODE="figures", STUB_PCT=30, STUB_RESETS=NOW + 600)
+    check("R9 plain show starts no claude and show --fresh takes one reading",
+          n_plain == 0 and calls() == 1 and load()["five_hour"]["used_pct"] == 30)
+    # watch --until stopped says so once when the level goes unknown.
+    seed(five=15, five_resets=NOW - 21600, updated=NOW - 79200)
+    p = subprocess.Popen([PY, SCRIPT, "watch", "--until", "stopped", "--interval", "0.2"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                         env=env(STUB_MODE="fail"))
+    time.sleep(1.2)
+    alive_after = p.poll() is None
+    lines = stop(p)
+    check("R9 watch --until stopped prints one line for an unknown level and does not exit",
+          len(lines) == 1 and "level=unknown" in lines[0] and alive_after)
+
+
 def t_r8_wait():
     with open(NOWFILE, "w") as f:
         f.write(str(NOW))
@@ -879,7 +942,7 @@ def main():
     base = after = None
     try:
         for fn in (t_r1_merge, t_r1_no_ratelimits, t_r1_flag_cleared, t_r1_fields,
-                   t_r1_idle_repeat, t_r1_concurrent, t_r2, t_r3, t_r4, t_r5, t_r6_line, t_r6, t_r7, t_r8_wait):
+                   t_r1_idle_repeat, t_r1_concurrent, t_r2, t_r3, t_r4, t_r5, t_r6_line, t_r6, t_r7, t_r8_wait, t_r9_stale):
             try:
                 res = fn()
                 if fn is t_r2:

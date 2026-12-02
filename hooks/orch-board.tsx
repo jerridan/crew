@@ -367,6 +367,44 @@ const scrollBy = (load: Load, word: string) => {
   else load.top = win.start > 0 ? pageUp(shown.n, shown.rows, win.start) : 0
 }
 
+// Open the pane for a name: the typed one, else $CREW_ORCH. A second call
+// keeps the one pane and moves it to the newest name. The text is one line,
+// for the command's reply and for the tool's result.
+const openBoard = async ($: Engine, load: Load, typed: string) => {
+  const name = typed.trim() || (await $.env.get('CREW_ORCH'))?.trim() || null
+  await update($, view, current => ({
+    ...current,
+    name,
+    board: name === current.name ? current.board : null,
+    error: null,
+    line: name ? null : MISSING,
+    // The first read after the pane opens toasts nothing.
+    primed: false,
+  }))
+  const placed = await $.ui.open({
+    id: PANE,
+    title: name ? `Board: ${name}` : 'Board',
+    focus: true,
+  })
+  if (name) {
+    await refresh($)
+    ensureTimer($, load)
+  }
+  if (!placed.isPlaced) return placed.reason || 'The board pane did not open.'
+  return name ? `Board pane opened for ${name}.` : MISSING
+}
+
+// The record name of a Bash command that starts or resumes an orchestrator
+// record, or null for any other command. `resume --read-only` is the hook's
+// own read, so it starts nothing.
+export const startOf = (command: string): { name: string | null } | null => {
+  const call = /crew-orch\.py((?:\s+--[^\s]+(?:\s+(?!init\b|resume\b)[^\s-][^\s]*)?)*)\s+(init|resume)\b([^\n;&|]*)/.exec(command)
+  if (!call) return null
+  if (call[2] === 'resume' && /--read-only/.test(call[3] ?? '')) return null
+  const flag = /--orch(?:=|\s+)(['"]?)([^\s'"]+)\1/.exec(call[1] ?? '')
+  return { name: flag?.[2] ?? null }
+}
+
 // ---------------------------------------------------------------- register
 
 export const register: Register = on => {
@@ -379,32 +417,65 @@ export const register: Register = on => {
       description: "Open the orchestrator's board in a pane",
       argumentHint: '[orchestrator name]',
     })
+    await $.tool.register({
+      name: 'open_orch_board',
+      description:
+        "Open the orchestrator's board in a pane beside the chat, or point the open pane at another record. " +
+        'Call it whenever the principal asks to see, show, open or bring up the board, in any words. ' +
+        'It is the same as the /orch-board command, which only a person can type. ' +
+        'name is the orchestrator record name. Leave it out to use $CREW_ORCH. ' +
+        'A second call leaves one pane, on the newest name. ' +
+        'In a session that cannot draw a pane it returns one line that says so, and nothing fails.',
+      inputSchema: {
+        type: 'object',
+        properties: { name: { type: 'string', description: 'The orchestrator record name. Optional.' } },
+      },
+      isDeferred: false,
+      isConcurrencySafe: true,
+      title: 'Open the orchestrator board',
+    })
+    await $.tool.register({
+      name: 'close_orch_board',
+      description: "Close the orchestrator's board pane. Call it when the principal asks to close or hide the board.",
+      inputSchema: { type: 'object', properties: {} },
+      isDeferred: false,
+      isConcurrencySafe: true,
+      title: 'Close the orchestrator board',
+    })
     return next(e)
   })
 
-  on('command.run', { command: 'orch-board' }, async ($, e) => {
-    const typed = e.args.trim()
-    const name = typed || (await $.env.get('CREW_ORCH'))?.trim() || null
-    await update($, view, current => ({
-      ...current,
-      name,
-      board: name === current.name ? current.board : null,
-      error: null,
-      line: name ? null : MISSING,
-      // The first read after the pane opens toasts nothing.
-      primed: false,
-    }))
-    const placed = await $.ui.open({
-      id: PANE,
-      title: name ? `Board: ${name}` : 'Board',
-      focus: true,
-    })
-    if (name) {
-      await refresh($)
-      ensureTimer($, load)
+  on('command.run', { command: 'orch-board' }, async ($, e) => ({
+    text: await openBoard($, load, e.args),
+  }))
+
+  // The model's way to the pane. A tool call is answered here, so the pane
+  // opens with no slash command. The orchestrator calls it when the principal
+  // asks for the board, in any words.
+  on('tool.call', { tool: 'mcp__crew__open_orch_board' }, async ($, e) => {
+    const name = (e as { name?: unknown }).name
+    const text = await openBoard($, load, typeof name === 'string' ? name : '')
+    return { result: { text }, text } as never
+  })
+  on('tool.call', { tool: 'mcp__crew__close_orch_board' }, async $ => {
+    await $.ui.close({ id: PANE })
+    const text = 'Board pane closed.'
+    return { result: { text }, text } as never
+  })
+
+  // The board opens by itself when `crew-orch.py init` or `resume` of an
+  // orchestrator ends well. The hook costs no model turn. A failure to open
+  // the pane never fails the call.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const result = await next(e)
+    try {
+      const asked = startOf(String((e as { command?: unknown }).command ?? ''))
+      const failed = 'deny' in result && result.deny !== undefined ? true : Boolean((result as { isError?: boolean }).isError)
+      if (asked && !failed) await openBoard($, load, asked.name ?? '')
+    } catch {
+      // No pane, no failure.
     }
-    if (!placed.isPlaced) return { text: placed.reason || 'The board pane did not open.' }
-    return { text: name ? `Board pane opened for ${name}.` : MISSING }
+    return result
   })
 
   // The pane draws its own window, so a wheel tick or a page key moves it

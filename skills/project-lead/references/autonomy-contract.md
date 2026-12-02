@@ -68,7 +68,7 @@ this file asks for with `crew-record.py`'s `decision`, in the form
 |---|---|---|
 | precedent | Anything an instruction or the repo already settles | An explicit instruction wins over repo precedent, however common that precedent is. Then a prior decision from this run. Then the repo. |
 | council | Judgment on a data model, a public interface, a service boundary, or a cross-cutting pattern, **that the repo does not already settle** and that is hard to reverse | Convene a council: `council.md`. Answer inline **only** if you can cite why every alternative is implausible, and write that answer as a `precedent` entry. |
-| preference | What the principal wants, where evidence cannot decide | Resolve from `CLAUDE.md`, `.claude/rules/`, or a prior decision. Otherwise decide it by the reversible rule in "The preference sweep", or escalate. Never debate a preference. |
+| preference | What the principal wants, where evidence cannot decide | Resolve from `CLAUDE.md`, `.claude/rules/`, or a prior decision. Otherwise decide it on your recommendation, as "The preference sweep" says. Never escalate a preference, and never debate one. |
 
 Answer a question inline only when you can cite why every alternative is
 implausible. Confidence with no citation is not confidence.
@@ -76,8 +76,8 @@ implausible. Confidence with no citation is not confidence.
 The preference route exists because precedent always names a winner, and
 precedent is the wrong guide when the point is to change something
 deliberately. Debating a preference question turns "I do not know what you
-want" into "we established you want X", buried in a record instead of raised
-as a question.
+want" into "we established you want X", buried in a record. So you decide it
+openly, and the PR body shows the choice to the principal.
 
 **Split precedent.** When two patterns exist and no instruction covers the
 choice, do not pick the more common one. If new files use one pattern and old
@@ -91,8 +91,7 @@ the pattern, a `deprecated` marker, a migration document, a codemod.
 
 Between the spec and the split, read `charter.md` and `spec.md` again. List
 every open question in them that turns on what the principal wants. Decide
-each one the reversible rule below allows, and escalate the rest as one
-batch.
+each one on your recommendation. Ask the principal none of them.
 
 **A preference question is one the repo cannot answer.** No instruction, no
 prior decision from this run and no precedent decides it.
@@ -110,82 +109,74 @@ like it answers them:
 Everything else the repo settles is a precedent question, however long the
 answer takes to find.
 
-**Decide a reversible question on your recommendation.** A preference
-question qualifies when all three of these hold:
+**Decide each preference question on your recommendation.** Everything on
+the deliverable branch can change until the merge, so the principal can
+reverse a choice at PR review. A choice that acts outside the deliverable
+branch is not a preference question: it is trigger 2. Log each choice with
+one `decision preference` call and `--line "Reversible: yes, decided on
+recommendation"` (`record-format.md`). Write the options, your choice and
+the reason in the entry. For a split precedent, write each pattern with its
+usage count, an example `path:line`, and whether the split tracks age. The
+rule holds for a preference question found later in the run too.
 
-1. The charter does not settle it.
-2. You hold a recommendation at medium confidence or higher.
-3. The choice is reversible before the hand-over: no file is deleted, no
-   public interface is renamed, and no data is migrated.
-
-Decide it on your recommendation. Log it with one `decision preference` call
-and `--line "Reversible: yes, decided on recommendation"`
-(`record-format.md`). The hand-over message lists every decision taken this
-way, so the principal can reverse one before the merge. A question that fails
-any condition escalates, so the batch holds only those questions. The rule
-holds for a preference question found later in the run too.
-
-Ask one block per question:
+**List every choice for the principal.** The PR body lists each one under
+`## Choices to check`, and the closing report lists them too
+(`simple-path.md`'s "End the run"). Each item holds:
 
 ```
 <the question, in one line>
 Options: <each option, and what the run commits to under it>
-My recommendation: <which, and why>
-Record it? <the rule, in the words you would commit>
+Chosen: <which, and why>
+Rule to record: <the rule, in the words you would commit, or "none">
 ```
 
-The `Record it?` line asks for permission to write the answer into the target
-repo, so the next run finds it as precedent. Quote the rule you would commit,
-word for word — approval of a filename is not approval of wording. Record the
-answer as precedent, below, owns what happens next.
+The `Rule to record` line proposes a rule for the target repo's instruction
+files, so the next run finds the answer as precedent. Quote the rule word for
+word. Write no rule for a choice that the principal did not approve
+("Record the answer as precedent", below). **Check the wording against
+`writing-standard.md`'s checklist before you write it.** An answer that
+cannot pass it as one rule is a package, not one rule.
 
-**Check the wording against `writing-standard.md`'s checklist before you ask.**
-An answer that cannot pass it as one rule is a package, and the split is still
-ahead of you here. Nothing can add a package at integration.
+**Run `crew-step.py launch-check` here, every time** (`crew-step.md`). It
+runs two of `full-path.md`'s "Check the launch conditions": "A worktree base
+is reachable" and "This run can push and open a PR", which the trigger text
+below calls launch check 3. Answer the `ask collect` line it prints, and
+escalate a collect hit. The call escalates nothing itself. A failed check is
+trigger 3, does not depend on an answer, and cannot be fixed mid-run. Every
+path needs both: every path cuts a review worktree under the base, and every
+path pushes. The teams-flag check stays where it is — it only matters once
+the goal has been sent to the full path, so that rule runs it, not the sweep.
 
-Use the competing-patterns form under How to escalate instead for a question
-about two patterns already in the repo. That form's `usages` and `Age:` lines
-have nothing to say about any other kind of question.
+**A failed launch check comes before the preference rule.** The sweep never
+decides one, even when its answer looks like a preference. Check 3's failure
+offers the three ends `simple-path.md`'s "End the run" names. Write it with
+`escalation add` using the trigger text `launch check 3: no remote` — a fixed
+phrase, so "End the run" can find this entry among any others trigger 3
+wrote. It reads the answer instead of asking again: one answer, recorded
+once, settles both ends of the run. An older record can hold the text
+`launch check 3 (trigger 6): no remote`, and `crew-step.py` finds it too.
 
-**Run `crew-step.py launch-check` here, every time, and put a failure in the
-same batch** (`crew-step.md`). It runs two of `full-path.md`'s "Check the
-launch conditions": "A worktree base is reachable" and "This run can push and
-open a PR", which the trigger text below calls launch check 3. Answer the
-`ask collect` line it prints, and escalate a collect hit. The call escalates
-nothing itself. Each is trigger 6, does not depend on an answer, and cannot be
-fixed mid-run. Every path needs both: every path cuts a review worktree under
-the base, and every path pushes. The teams-flag check stays where it is — it
-only matters once the goal has been sent to the full path, so that rule runs
-it, not the sweep. A run that asks the
-preference questions first and fails a launch check afterwards has
-interrupted the principal twice.
-
-Check 3's failure is a preference question, not a plain block: offer the
-three ends `simple-path.md`'s "End the run" names. Write it with
-`escalation add` using the trigger text `launch check 3 (trigger 6): no
-remote` — a fixed phrase, so "End the run" can find this entry among any
-others trigger 6 wrote. It reads the answer instead of asking again: one
-answer, recorded once, settles both ends of the run.
-
-Send the batch the way the goal arrived (Reach the principal, above). A
-principal that sent the goal by message answers by message; one that typed it
-answers in the session. Write each question with `crew-record.py escalation add`
-(`record-format.md`) — never `run set`, which replaces the whole list — and
-set `run_state: blocked`. Then wait — and when the batch went by message, wait
-by **ending your turn**. A message reaches an idle session as a new turn; a
-project lead that sits inside its own turn may never see the answer (design
-§15.72i). `park.md` says when to park the session instead of waiting in
-place. Never start the split under an assumption: the split is what the
-answers shape, and every later moment costs a fix round.
+Send the launch check asks as one batch, the way the goal arrived (Reach the
+principal, above). A principal that sent the goal by message answers by
+message; one that typed it answers in the session. Write each question with
+`crew-record.py escalation add` (`record-format.md`) — never `run set`,
+which replaces the whole list — and set `run_state: blocked`. Then wait —
+and when the batch went by message, wait by **ending your turn**. A message
+reaches an idle session as a new turn; a project lead that sits inside its
+own turn may never see the answer (design §15.72i). `park.md` says when to
+park the session instead of waiting in place. Never start the split under an
+assumption.
 
 An unanswered batch never becomes an assumption. A session that dies holding
 one is marked `interrupted`, and `--resume` reopens the run `blocked` on the
-same entries (`record-format.md`). Nothing else expires it.
+same entries (`record-format.md`). Nothing else expires it. An older record
+can also hold preference questions that its sweep asked before design
+§15.186. Wait for their answers the same way.
 
-A run whose sweep finds no preference question, or decides every one,
-escalates nothing and goes straight to the split. Record the sweep in
-`decisions.md` either way, so an audit can tell "none found" from "never
-looked". `record-format.md` owns that entry.
+A run whose launch checks pass escalates nothing at the sweep and goes
+straight to the split. Record the sweep in `decisions.md` on every run, so an
+audit can tell "none found" from "never looked". `record-format.md` owns that
+entry.
 
 ## Council
 
@@ -194,10 +185,10 @@ adjudication and its entry. Read it when a council starts.
 
 ## Escalation triggers
 
-Stop and ask the principal on any of these. **This list is a floor, not a
-ceiling.** Ask whenever being wrong would take the run off the rails, and
-record that the ask was your judgment rather than a trigger. A question costs
-one interruption; a run built in the wrong direction costs a day.
+Stop and ask the principal only on these. Decide every other question
+yourself: record it in `decisions.md`, and list each preference choice and
+each close council in the PR body (`simple-path.md`'s "End the run"). The
+principal reads every choice there and can change it before the merge.
 
 1. No falsifiable acceptance criterion can be written for the goal. Abort
    before you do any work. On the investigation path it fires later, from
@@ -205,29 +196,23 @@ one interruption; a run built in the wrong direction costs a day.
    reproduction (design §9.5). Abort there on that one pass: leave the
    diagnosis deliverable in the state it reached, and change nothing in the
    repo.
-2. A preference question that no instruction resolves and the reversible
-   rule in "The preference sweep" does not decide. The sweep above collects
-   these before the split. One found later still stops the run.
-3. Removed. A question that no one can settle goes to the project lead's
-   decision, as `council.md` says.
-4. Any action outside the deliverable branch: the main branch, production,
+2. Any action outside the deliverable branch: the main branch, production,
    or credentials. A merge the principal asked for is the answer, not the
    trigger: `crew:delivered-window`'s "A merge request" runs it.
-5. Removed. After the second fix round, the project lead fixes the package or
-   hands over with the failure named, as the path file says.
-6. One of the three launch checks in `full-path.md`'s "Check the launch
+3. One of the three launch checks in `full-path.md`'s "Check the launch
    conditions" fails: the goal needs the full path and agent teams are off,
    or — on any goal — no worktree base is reachable or the checkout has no
    remote to push to. None can be fixed mid-run.
-7. The goal needs more than one **deliverable**. `full-path.md` runs one
+4. The goal needs more than one **deliverable**. `full-path.md` runs one
    deliverable's packages; nothing loops over deliverables or reads
    `split.md`'s `Depends on` yet. Say which deliverables you would cut it
    into, and ask whether to run the first alone.
-8. A round of the delivered window takes the go-ahead gate. The trigger text
-   is `go-ahead (round <round-id>[, <round-id>])`, one entry per wake that
-   names each gated round. `crew:delivered-window`'s "The go-ahead
-   gate" owns which rounds take it and what the ask holds.
-9. The plan review cannot run: the reviewer that the `Plan reviewer` setting
+5. A round of the delivered window takes the go-ahead gate. It fires only
+   when the gate is on. The trigger text is `go-ahead (round <round-id>[,
+   <round-id>])`, one entry per wake that names each gated round.
+   `crew:delivered-window`'s "The go-ahead gate" owns when the gate is on,
+   which rounds take it and what the ask holds.
+6. The plan review cannot run: the reviewer that the `Plan reviewer` setting
    names is absent, the account is logged out, the quota is used, the call
    times out, the call fails or the setting cannot run
    (`plan-review.md`'s "When the review cannot run"). The principal chose that
@@ -239,12 +224,15 @@ one interruption; a run built in the wrong direction costs a day.
    a plan that no review read after round 2 (`plan-review.md`'s "The owed
    plans"). Only the principal's word answers, and you never decide a skip.
 
+An older record can name a trigger by its number from before design §15.186.
+Read its trigger text, not its number.
+
 Do everything that does not depend on the answer first, then ask once. Batch
 what you can into one interruption.
 
 ## How to escalate
 
-**Check three sources first, before every escalation except triggers 8 and 9.**
+**Check three sources first, before every escalation except triggers 5 and 6.**
 Look for the answer in the charter text, in the standing instructions
 (`SKILL.md`'s "Standing instructions"), and in the sibling records,
 whatever their `run_state`. `SKILL.md`'s "Take the goal" says which records
@@ -274,22 +262,10 @@ holds a terminal state (`record-format.md`'s transitions table).
 for every trigger above, not only the sweep. An escalation that reaches the
 record and no reader stalls the run.
 
-Make the ask productive. Name the options with evidence, name your
-recommendation, and offer to record the answer as an instruction:
+Make the ask productive. Name the options with evidence, and name your
+recommendation.
 
-```
-Two patterns exist for <job> and no instruction covers it:
-
-A. <pattern> — <N> usages, e.g. <path:line>
-B. <pattern> — <M> usages, e.g. <path:line>
-Age: <does the split track age, or not>
-My recommendation: <which, and why>
-
-Which should this repo use? Want me to record the answer in <CLAUDE.md or
-the right .claude/rules/ file> so the question does not come back?
-```
-
-**Propose the instruction text. Never write it without explicit approval.**
+**Propose instruction text. Never write it without explicit approval.**
 An instruction is configuration, and changing it is the principal's
 decision, not a side effect of a run.
 
@@ -297,16 +273,20 @@ decision, not a side effect of a run.
 
 An answer that stays in the record settles the question for this run alone.
 The next run on the same repo finds no precedent and asks it again. So every
-preference answer the principal approves becomes **one rule in the target
-repo's own instruction files**, on the deliverable branch.
+rule the principal approves becomes **one rule in the target repo's own
+instruction files**, on the deliverable branch. A choice you decided on your
+recommendation is not approved: write no rule for it. Its `Rule to record`
+line in the PR body is the offer.
 
-**You write it yourself, at integration** — "Integrate" in `simple-path.md`
-or in `full-path.md` — beside the other shared-file edits you make there.
-Dispatch nothing for it, for two reasons. A repo's instruction files are
-shared files, and you own every shared file; an IC that edits a root
-`CLAUDE.md` from its worktree collides with every other package. You also
-hold the answer already, so a dispatch would re-send the contract, the brief
-and the checklist to deliver one line.
+**Before the hand-over, you write it yourself, at integration** — "Integrate"
+in `simple-path.md` or in `full-path.md` — beside the other shared-file edits
+you make there. This happens only for an approved answer that the record
+already holds, such as the answer to an older record's sweep. Dispatch
+nothing for it, for two reasons. A repo's instruction files are shared files,
+and you own every shared file; an IC that edits a root `CLAUDE.md` from its
+worktree collides with every other package. You also hold the answer
+already, so a dispatch would re-send the contract, the brief and the
+checklist to deliver one line.
 
 Write the wording the principal approved, and **commit it in that step**. An
 uncommitted rule reaches no reviewer and no PR: the stale-status sweep and the
@@ -317,20 +297,23 @@ container for a rule about the code: a rule every session in the repo needs
 goes in the root `CLAUDE.md`, and a rule that covers one area of the repo
 goes in a `.claude/rules/` file scoped to that path. A fact about running
 crew in this repo goes in `.claude/crew.md`, under its section in
-`SKILL.md`'s "Standing instructions". You ran that checklist at the
-sweep, on the wording you proposed. Run its container check again now, since
-the repo may have changed under you, and **name the file you wrote the rule
-into on the sweep entry's `Answer:` line**, with a second `decision update`
+`SKILL.md`'s "Standing instructions". You ran that checklist on the wording
+you proposed. Run its container check again now, since the repo may have
+changed under you, and **name the file you wrote the rule into on the sweep
+entry's `Answer:` line**, with a second `decision update`
 (`record-format.md`).
 
 `crew:ic-instructions` owns the answer that cannot pass the checklist as one
-rule. That is a package, so it goes in the split — which is why the sweep,
-not this step, judges the fit.
+rule. That is a package, so it goes in the split.
 
 Write nothing when the principal refuses, or answers the question and not the
-`Record it?` line. Record the refusal in the sweep entry instead, with the
-same `decision update` (`record-format.md`), so an audit can tell a refusal
-from a step you skipped.
+rule. Record the refusal in the sweep entry instead, with the same `decision
+update` (`record-format.md`), so an audit can tell a refusal from a step you
+skipped.
+
+**After the hand-over, an approval is a change request.** When the principal
+approves a `Rule to record` line of the PR body, `crew:delivered-window`
+sorts the message as a change request: one package that writes the rule.
 
 **A corrected repo fact gets the same offer.** At the hand-over and in the
 delivered window, the principal can correct you on a fact about this repo:

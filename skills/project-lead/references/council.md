@@ -21,7 +21,8 @@ A council is not for these:
 - **A question the repo settles.** Route it to `precedent` and record the
   citation. An instruction, a prior decision from this run, or repo precedent
   each end the question.
-- **A preference question.** It goes to the sweep in `autonomy-contract.md`.
+- **A preference question.** It goes to the sweep in `autonomy-contract.md`,
+  which decides it on your recommendation.
   Never debate what the principal wants.
 - **A choice that is easy to reverse.** Decide it, and make it a fix round
   later if it was wrong.
@@ -58,8 +59,9 @@ a council.
 
 When you can settle the question neither way, you decide anyway. Pick the
 answer you can defend best, and say in the entry that the case was close. Never
-stop the run for it. List the choice in the PR body. `decisions.md` goes into
-the body (`simple-path.md`'s "End the run"), so the entry shows the choice.
+stop the run for it. List the choice in the PR body's `## Choices to check`
+(`simple-path.md`'s "End the run"). `decisions.md` goes into the body too, so
+the entry shows the whole case.
 
 ## How to adjudicate
 

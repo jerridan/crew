@@ -98,8 +98,10 @@ says.
    exists and is terminal, and every accepted line in its ledger is
    complete.** An accepted line that names no package is complete when it
    carries the finding's label and its comment text, as in a review run's
-   ledger. Only a round the gate covers carries the field, and
-   `crew:delivered-window`'s "The go-ahead gate" says which rounds those are.
+   ledger. Only a round opened with `--gated` carries the field. The stored
+   field decides here, never the gate rule of today: a round that an older
+   run opened gated still waits for its go-ahead when the gate is now off
+   (`crew:delivered-window`'s "The go-ahead gate").
    Find the escalation whose trigger names the round, such as `go-ahead
    (round pr-comments-r1)`:
    - **None.** The kill came before the ask. Send the gate report now, with

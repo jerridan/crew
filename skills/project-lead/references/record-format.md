@@ -142,9 +142,14 @@ each on its own, anywhere in the file:
   (`simple-path.md`'s "End the run"), and the ship word closes it when the
   merge did not (`crew:delivered-window`'s "The word that the work
   shipped").
+- `Gate: on` — a goal run's charter. The go-ahead gate is on: a round of
+  the delivered window can wait for the principal's go-ahead before its push
+  and its replies (`crew:delivered-window`'s "The go-ahead gate"). With no
+  `Gate:` line, a goal run's gate is off.
 - `Gate: off` — no round of the delivered window waits for the principal's
-  go-ahead before its push and its replies (`crew:delivered-window`'s "The
-  go-ahead gate"). It holds on a review run too.
+  go-ahead before its push and its replies. On a goal run it states the
+  default. On a review run it turns off the gate, which is on there with no
+  line.
 - `Assist: on` — a review run's charter only. Crew fixes the blocking
   findings itself and pushes to the PR branch (`crew:delivered-window`'s
   "Findings from a review").
@@ -163,10 +168,10 @@ each on its own, anywhere in the file:
   line" says what the project lead does with it.
 
 `SKILL.md`'s "Take the goal" writes each `Issue:` line, and it writes
-`PR: draft` and `Gate: off` when the
+`PR: draft`, `Gate: on` and `Gate: off` when the
 principal asks for them in the goal or at launch, and "Standing
-instructions" writes them for a `PR readiness: draft` or `Go-ahead: off`
-section.
+instructions" writes them for a `PR readiness: draft`, `Go-ahead: on` or
+`Go-ahead: off` section.
 
 ## `diagnosis.md`
 
@@ -179,12 +184,16 @@ absent from every other run. Five headings, in this order:
 - `## Evidence` — one line per finding, each naming the `evidence/` file that
   holds it and the repo path or command that produced it. A finding with no
   path is a memory, not evidence.
-- `## Root cause` — one paragraph, with the citation that proves it.
+- `## Root cause` — one paragraph, with the citation that proves it. When
+  no root cause can be defended, it starts with `Not known.` and says what
+  the evidence shows and what is not known (`investigation-path.md`'s "A
+  diagnosis with no root cause").
 - `## Ruled out` — one line per rejected hypothesis, each with the evidence
   that rejected it. A later run reads this as precedent (design §6.2), so an
   empty entry costs the next run those tests.
 - `## Outcome` — `fix`, with one line naming the change to make, or
-  `no change`, with the reason. Nothing here names a deliverable: the fix's
+  `no change`, with the reason. The reason `no root cause found` marks a
+  diagnosis with no root cause. Nothing here names a deliverable: the fix's
   deliverable does not exist when this file is written. `no change` is what
   ends the run at `work-complete`.
 
@@ -192,7 +201,9 @@ An `Outcome: no change` needs the adversary review design §9.5 requires:
 `reviews/diagnosis-adversary.md`, the case one `crew:council-advocate` made
 against the root cause. The project lead copies that case into the file — an
 advocate writes no file (`agents/council-advocate.md`). An `Outcome: fix`
-needs none, because the fix package's own acceptance test covers it.
+needs none, because the fix package's own acceptance test covers it. A `no
+root cause found` diagnosis after a third return to Phase 1 needs none
+either: it holds no root cause to argue against.
 
 ## `reports/`, `plans/`, `diffs/`, `evidence/`, and `reviews/`
 
@@ -800,7 +811,7 @@ transcript, and `crew-stats.py` then closes the window at `completed_at`
 
 | Field | Meaning |
 |---|---|
-| `trigger` | which design §6 trigger fired |
+| `trigger` | which design §6 trigger fired, as its trigger text. An older record can name a trigger by its number from before design §15.186; read the text, not the number |
 | `question` | what the project lead asked |
 | `asked_at` | ISO-8601 UTC timestamp |
 | `answer` | `null` until the human responds; a non-`null` value flips `run_state` from `blocked` back to the state it left, `active` or `delivered`. Three strings mark a go-ahead no principal saw: `"Gate: off"`; `"auto: findings answered"` for a later skeptical round on a review run that posted with no wait, as `crew:delivered-window`'s "The go-ahead gate" says; and `"auto: no findings"` for a skeptical round on a review run that takes no gate (`crew:delivered-window`'s "The go-ahead gate"). `crew-stats.py` counts none of the three as an escalation, and counts the second and the third as auto posts. |
@@ -849,10 +860,10 @@ One run, two packages, in different states:
     },
     "escalations": [
       {
-        "trigger": "preference question with no instruction",
-        "question": "Should log level names be lowercase or SCREAMING_CASE?",
+        "trigger": "launch check 3: no remote",
+        "question": "The checkout has no remote. Keep the work local, add a remote, or stop?",
         "asked_at": "2026-08-24T15:02:00Z",
-        "answer": "lowercase, to match the existing config file's convention"
+        "answer": "Keep the work local"
       }
     ]
   },
@@ -1045,8 +1056,8 @@ given, `Confidence`, every other `--line` in the order given, then
 field or the wrong route. Correct the call and run it again.
 
 - **One call** writes an entry that is complete when you write it.
-- **`--pending`, then `decision update`,** writes a council entry and a sweep
-  entry. `Timestamp:` is the time of the first write, and it proves that the
+- **`--pending`, then `decision update`,** writes a council entry, and the sweep
+  entry of an older record. `Timestamp:` is the time of the first write, and it proves that the
   routing came first. `update` rewrites the most recent entry with that
   title. It keeps `Timestamp:`, and writes `Updated:` from the clock as the
   last line. Each later update writes `Updated:` again. It keeps every other
@@ -1093,22 +1104,41 @@ differently, as history.
 ### A preference-sweep entry
 
 `autonomy-contract.md`'s sweep writes one entry before the split, on every
-run, including a run that found nothing. **A sweep that escalates nothing is
-one call**, with `--answer none`.
-
-**A sweep that escalated writes its entry three times:**
-
-1. **Before the ask**, `--pending` with the `Questions:` line. This proves
-   that the routing came first.
-2. **At the principal's reply**, `decision update`. The one `Answer:` line
-   gives one numbered answer per question, so `decisions.md` holds what was
-   decided and not only that something was asked.
-3. **At integration**, a second `decision update`, which adds where each
-   answer was written back. The file name lands then, because that is when
-   the rule is written and the container check can move it.
+run, including a run that found nothing. **The sweep's entry is one call.**
+Its `--answer` names the title of each question the sweep decided, or
+`none`:
 
 ```
-python3 <skill-dir>/scripts/crew-record.py <record-dir> decision preference "Preference sweep: what does the principal want that the repo cannot say?" --pending --line "Questions: 1. Does each book get its own route? 2. Is the old URL kept?"
+python3 <skill-dir>/scripts/crew-record.py <record-dir> decision preference "Preference sweep: what does the principal want that the repo cannot say?" --answer "Decided on recommendation: Which label does the new menu entry use?" --citation "charter.md and spec.md." --confidence high
+```
+
+`Citation:` names the files the sweep read.
+
+**Each question the sweep decides gets an entry of its own**
+(`autonomy-contract.md`'s "The preference sweep"). It is one call, with
+`--line "Reversible: yes, decided on recommendation"`. `Answer:` holds the
+choice and the options, and `Citation:` the reason:
+
+```markdown
+## Which label does the new menu entry use?
+Route: preference
+Answer: "Export as CSV". Options: "Export as CSV" or "Download CSV".
+Citation: charter.md is silent on the label. src/menu.ts:40-52 holds the neighbours, and both say "Export as".
+Confidence: medium
+Reversible: yes, decided on recommendation
+Timestamp: 2026-08-24T14:30:00Z
+```
+
+**An older record can hold a sweep that escalated.** Before design §15.186 a
+sweep asked the principal, and wrote its entry three times: `--pending` with
+a `Questions:` line before the ask, a `decision update` with one numbered
+answer per question at the reply, and a second `decision update` at
+integration that added where each answer was written back. Each escalated
+question also got its own `escalations` entry. A resumed older run that holds
+such an entry with no answer waits for it, and finishes those writes as
+below:
+
+```
 python3 <skill-dir>/scripts/crew-record.py <record-dir> decision update "Preference sweep: what does the principal want that the repo cannot say?" --answer "1. Yes, one route per book. 2. No." --citation "charter.md and spec.md hold no other open question that an instruction, a prior decision or repo precedent settles." --confidence high
 ```
 
@@ -1125,31 +1155,10 @@ Timestamp: 2026-08-24T14:32:00Z
 Updated: 2026-08-24T16:05:00Z
 ```
 
-`Citation:` names the files the sweep read. `Questions:` is the sweep's own
-line, and it holds every question the sweep escalated, in the order it asked
-them. An entry with `Answer: none` needs no `Questions:` line. Each escalated
-question also gets its own `escalations` entry, written with `escalation add`
-above, so one batch reads as one interruption in `state.json` too.
-
 **Each answer ends with where it was written back**: the target repo file
 that now carries it as a rule, or `not recorded` when the principal refused
 (`autonomy-contract.md`). That lets an audit tell a refusal from a step the
 run skipped.
-
-**A question the sweep decides on a recommendation gets an entry of its
-own**, not a place in `Questions:` (`autonomy-contract.md`'s "The preference
-sweep"). It is one call, with `--line "Reversible: yes, decided on
-recommendation"`:
-
-```markdown
-## Which label does the new menu entry use?
-Route: preference
-Answer: "Export as CSV", the wording of the two menu entries beside it.
-Citation: charter.md is silent on the label. src/menu.ts:40-52 holds the neighbours.
-Confidence: medium
-Reversible: yes, decided on recommendation
-Timestamp: 2026-08-24T14:30:00Z
-```
 
 ### A council entry
 
@@ -1187,7 +1196,7 @@ Every name this file defines, with what consumes it.
 - `reviews/` — writer: the skeptical reviewer, at the path its instructions name (`review-output.md`), and `scripts/plan-review.py` for the plan review; the project lead transcribes a report whose write was denied, and writes the report itself for a substituted step (`substitution.md`). Consumer: the adjudication; `scripts/crew-stats.py`
 - `charter.md` `Favour:` line — consumer: `full-path.md`'s "Write the split" (split shape)
 - `charter.md` `Instruments:` line — consumer: design §6.4 (what the project lead may dispatch)
-- `charter.md` `Gate: off` line — writer: the principal, or `SKILL.md`'s "Take the goal" when the principal asks, or its "Standing instructions" for a `Go-ahead: off` section. Consumer: `crew:delivered-window`'s "The go-ahead gate"
+- `charter.md` `Gate: on` and `Gate: off` lines — writer: the principal, or `SKILL.md`'s "Take the goal" when the principal asks, or its "Standing instructions" for a `Go-ahead` section. Consumer: `crew:delivered-window`'s "The go-ahead gate"
 - `charter.md` `Issue:` line — writer: `SKILL.md`'s "Take the goal". Consumer: `simple-path.md`'s "End the run" (the `Closes` line in the PR body); `crew:delivered-window`'s "The word that the work shipped" (the close after the merge)
 - `charter.md` `Assist: on` line — writer: the principal, or `/crew:review` when the principal asks. Consumer: `crew:delivered-window`'s "Findings from a review"
 - `run.checkout` — writer: the project lead, at `simple-path.md`'s "Create the branch". Consumer: every later git command of the run, and a human asking which tree the work happened in (design §15.90)

@@ -13,7 +13,7 @@ for every goal, at the preference sweep, before either path is chosen —
 
 This file runs **one** deliverable. Deliverables run sequentially and `split.md`
 carries `Depends on` to order them, but no loop reads it yet, so a goal needing
-two deliverables is escalation trigger 7, not a bigger split.
+two deliverables is escalation trigger 4, not a bigger split.
 
 ## What changes
 
@@ -430,8 +430,9 @@ Commit them to that IC's branch, or surface them. The call removes only
 worktrees this run created, proven by `worktrees.json` — a path pattern is not
 ownership (design §13.1).
 
-The work ends here, and your closing report says so. It lists every
-decision taken on a recommendation, as `simple-path.md`'s "End the run" says.
+The work ends here, and your closing report says so. It lists every item
+of the PR body's `## Choices to check`, as `simple-path.md`'s "End the run"
+says.
 Send it to the principal the way the goal arrived (`autonomy-contract.md`).
 A pane is not a report when nobody is watching it. Then end your turn at the skill `crew:delivered-window`'s "The hand-over",
 which "End the run" invoked. A window session owns the rest on every path. A

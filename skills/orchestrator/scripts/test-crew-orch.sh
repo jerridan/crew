@@ -2522,6 +2522,8 @@ before=$(cat "$CREW_RECORD_ROOT/orchestrators/srr/orchestrator.json")
 expect_exit 1 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
 one_line_err
 grep -q "ga-b" "$TMP/err" || fail "the item is not named: $(cat "$TMP/err")"
+grep -q "PR #953" "$TMP/err" || fail "the PR number is not named: $(cat "$TMP/err")"
+! grep -q "{" "$TMP/err" || fail "the message holds a brace: $(cat "$TMP/err")"
 [ "$before" = "$(cat "$CREW_RECORD_ROOT/orchestrators/srr/orchestrator.json")" ] || fail "the record changed"
 pass
 

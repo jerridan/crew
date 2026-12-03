@@ -39,6 +39,7 @@ Commands:
   handoff clear <item>
   send <item> (--text <t> | --file <p>) [--from <name>]
   launch <item> [--model <m>] [--group <g>] [--terminal <t>] [--principal <name>] [--goal-file <p>] [--wait-seconds <n>]
+  slices <item> <goal-record-dir>
   close-item <item> [--continue] [--stop-processes] [--from <name>]
   digest <item> [--diff-file <p>]
   resume [--read-only]
@@ -980,10 +981,11 @@ EVENT_CAP = 50
 SKILLS_DIR = Path(__file__).resolve().parents[2]
 
 
-def sh(argv: list, timeout: int = 120):
+def sh(argv: list, timeout: int = 120, cwd=None):
     """Run a program. Return (returncode, stdout, stderr). A missing program is code 127."""
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=cwd,
+                              stdin=subprocess.DEVNULL)
     except FileNotFoundError:
         return 127, "", f"{argv[0]} is not installed"
     except subprocess.TimeoutExpired:
@@ -1184,6 +1186,131 @@ def unfinished_before(state: dict, item: dict) -> list:
     return [state["items"][i] for i in earlier if i in state["items"] and not finished(state["items"][i])]
 
 
+def stack_chain(state: dict, item: dict) -> list:
+    """The slice items of the item's stack, bottom to top, or [] when the item is in no stack.
+
+    `slice.stacks_on` names the item below. The item above is the one whose
+    `slice.stacks_on` names this one: a stack is one line of slices.
+    """
+    items = state["items"]
+    if not item.get("slice"):
+        return []
+    chain, cur = [item], item
+    while (cur.get("slice") or {}).get("stacks_on") in items:
+        cur = items[cur["slice"]["stacks_on"]]
+        chain.insert(0, cur)
+    cur = item
+    while True:
+        above = [i for i in items.values() if (i.get("slice") or {}).get("stacks_on") == cur["id"]]
+        if not above:
+            break
+        cur = above[0]
+        chain.append(cur)
+    return chain if len(chain) > 1 else []
+
+
+def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, pending, tag: str = ""):
+    """Checks 2 to 9 of `merge` on one item, after its refresh.
+
+    Return `(head, repo_info)`, or None after `pending` queued the merge. Each
+    refusal raises `Code`. `tag` is `<item>: ` for an item below the named one
+    in a stack, so the refusal names it.
+    """
+    item_id = item["id"]
+    repo, number = item["repo"], item["pr"]["number"]
+    value = item["merge"]
+    if value in UNRECOVERABLE:
+        raise Code(3, f"merge record: {tag}merge value is '{value}'")
+    ready = item.get("ready")
+    if ready is None and (item.get("subagent") or {}).get("ready"):
+        line = item["subagent"]["ready"]
+        ready = {"sha": ready_sha(line), "line": line} if ready_sha(line) else None
+    info = gh_data(["pr", "view", str(number), "--repo", repo, "--json",
+                    "headRefOid,reviews,comments,author,reviewDecision,state"], f"pr view {number}")
+    head = (info.get("headRefOid") or "").lower()
+    if ready is not None and not (head and head.startswith(ready["sha"])):
+        raise Code(4, f"merge ready: {tag}the ready line is for {ready['sha']}, the head is {head[:12] or 'unknown'}")
+    if value == "ci pending" or value.startswith("in queue"):
+        return pending(tag + value)
+    if ready is None:
+        return pending(tag + "no ready line for the head yet")
+    if value.startswith("waits on") or value == "needs review":
+        # The group order holds before the approval and the Merge section.
+        mine = pr_files(repo, number)
+        late = []
+        for other in unfinished_before(state, item):
+            if other.get("pr") and mine & pr_files(other["repo"], other["pr"]["number"]):
+                late.append(other["id"])
+        if late:
+            raise Code(8, f"merge order: {tag}{', '.join(late)} merges first and shares a file")
+        if value.startswith("waits on"):
+            raise Code(3, f"merge record: {tag}merge value is '{value}'")
+    owner, name = repo.split("/", 1)
+    data = gh_data(["api", "graphql", "-f", f"query={THREADS_QUERY}", "-f", f"owner={owner}",
+                    "-f", f"repo={name}", "-F", f"n={number}"], f"review threads {number}")
+    try:
+        nodes = data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+    except (KeyError, TypeError):
+        raise Code(10, f"merge gh: review threads {number}: bad output")
+    open_threads = sum(1 for n in nodes if not n.get("isResolved"))
+    if open_threads:
+        raise Code(5, f"merge threads: {tag}{open_threads} unresolved review thread(s)")
+    findings = finding_lines(info)
+    if findings and not findings_answered:
+        for line in findings:
+            print(f"{tag}{line}" if tag else line)
+        print(f"ready: {tag}{ready['line']}")
+        raise Code(6, f"merge findings: {tag}{len(findings)} finding(s) outside a thread; compare them with the "
+                      f"ready line, then run again with --findings-answered")
+    repo_info = gh_data(["repo", "view", repo, "--json",
+                         "defaultBranchRef,rebaseMergeAllowed,squashMergeAllowed,mergeCommitAllowed"], "repo view")
+    section = merge_section(repo, (repo_info.get("defaultBranchRef") or {}).get("name"))
+    if value == "needs review" and section is None:
+        raise Code(7, f"merge approval: {tag}the PR needs a review and no Merge section replaces it")
+    if section is not None:
+        print("merge-section: the Merge section of the standing instructions takes over; no method ran")
+        print(section)
+        raise Code(9, f"merge merge-section: {tag}a Merge section replaces the method")
+    return head, repo_info
+
+
+def stack_merge(rec: Record, state: dict, item: dict, chain: list, method: str, head: str, sender) -> None:
+    """Merge the stack up to `item` through `gh stack merge <stack number>`, then finalize each item.
+
+    The stack is the one GitHub holds for the item's PR. Its members, bottom to
+    top, must be the PRs of the slice items, and the item must be its top,
+    because a stack number merges the whole stack. A bare PR number never
+    reaches `gh stack merge`: the command reads a bare number first as a stack
+    number.
+    """
+    item_id, repo, number = item["id"], item["repo"], item["pr"]["number"]
+    found = gh_data(["api", f"repos/{repo}/stacks?pull_request={number}"], f"stacks of PR {number}")
+    if not isinstance(found, list) or len(found) != 1 or not isinstance(found[0], dict):
+        raise Code(10, f"merge gh: PR {number} is in {len(found) if isinstance(found, list) else 'no'} stack(s) "
+                       f"on GitHub; a stack merge needs one")
+    stack = found[0]
+    snum = stack.get("number")
+    members = [p.get("number") for p in stack.get("pull_requests") or [] if isinstance(p, dict)]
+    want_prs = [i["pr"]["number"] for i in chain if i.get("pr")]
+    if not isinstance(snum, int) or snum <= 0:
+        raise Code(10, f"merge gh: the stack of PR {number} has no stack number")
+    if members != want_prs:
+        raise Code(10, f"merge gh: stack #{snum} holds PRs {', '.join(str(m) for m in members)}; the slice items "
+                       f"hold {', '.join(str(m) for m in want_prs)}")
+    if members[-1] != number:
+        top = next(i["id"] for i in chain if i.get("pr") and i["pr"]["number"] == members[-1])
+        raise Code(8, f"merge order: {item_id} is not the top of stack #{snum}; merge {top}, which merges the "
+                      f"stack up to it")
+    rc, _, err = sh(["gh", "stack", "merge", str(snum), "--yes", f"--{method}"], timeout=GH_TIMEOUT * 10,
+                    cwd=checkout_path(repo))
+    if rc != 0:
+        raise Code(10, f"merge gh: stack merge #{snum}: {last_line(err, f'exit {rc}')}")
+    print(f"merge: {item_id} stack {method} {head[:12]}")
+    for member in chain[: chain.index(item) + 1]:
+        if not landed(rec.read()["items"][member["id"]]):
+            finalize(rec, member["id"], sender)
+
+
 def cmd_merge(rec: Record, args: list) -> None:
     form = 'merge <item> [--ready "<line>"] [--when-green] [--findings-answered] [--from <name>]'
     pos, opts = take_options(args, {"ready": True, "when-green": False, "findings-answered": False,
@@ -1209,9 +1336,8 @@ def cmd_merge(rec: Record, args: list) -> None:
     cmd_refresh(rec, [item_id])
     state = rec.read()
     item = state["items"][item_id]
-    repo, number = item["repo"], item["pr"]["number"]
-    value = item["merge"]
     when_green = bool(opts.get("when-green"))
+    answered = bool(opts.get("findings-answered"))
 
     def pending(why: str):
         if not when_green:
@@ -1226,66 +1352,41 @@ def cmd_merge(rec: Record, args: list) -> None:
 
         rec.mutate(queue)
         print(f"queued: {item_id} ({why})")
+        return None
 
     sender = opts.get("from") or current_session_name()
-    if value == "merged":
+    if item["merge"] == "merged":
         finalize(rec, item_id, sender)
         return
-    if value in UNRECOVERABLE:
-        raise Code(3, f"merge record: merge value is '{value}'")
-    ready = item.get("ready")
-    if ready is None and (item.get("subagent") or {}).get("ready"):
-        line = item["subagent"]["ready"]
-        ready = {"sha": ready_sha(line), "line": line} if ready_sha(line) else None
-    info = gh_data(["pr", "view", str(number), "--repo", repo, "--json",
-                    "headRefOid,reviews,comments,author,reviewDecision,state"], f"pr view {number}")
-    head = (info.get("headRefOid") or "").lower()
-    if ready is not None and not (head and head.startswith(ready["sha"])):
-        raise Code(4, f"merge ready: the ready line is for {ready['sha']}, the head is {head[:12] or 'unknown'}")
-    if value == "ci pending" or value.startswith("in queue"):
-        return pending(value)
-    if ready is None:
-        return pending("no ready line for the head yet")
-    if value.startswith("waits on") or value == "needs review":
-        # The group order holds before the approval and the Merge section.
-        mine = pr_files(repo, number)
-        late = []
-        for other in unfinished_before(state, item):
-            if other.get("pr") and mine & pr_files(other["repo"], other["pr"]["number"]):
-                late.append(other["id"])
-        if late:
-            raise Code(8, f"merge order: {', '.join(late)} merges first and shares a file")
-        if value.startswith("waits on"):
-            raise Code(3, f"merge record: merge value is '{value}'")
-    owner, name = repo.split("/", 1)
-    data = gh_data(["api", "graphql", "-f", f"query={THREADS_QUERY}", "-f", f"owner={owner}",
-                    "-f", f"repo={name}", "-F", f"n={number}"], f"review threads {number}")
-    try:
-        nodes = data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
-    except (KeyError, TypeError):
-        raise Code(10, f"merge gh: review threads {number}: bad output")
-    open_threads = sum(1 for n in nodes if not n.get("isResolved"))
-    if open_threads:
-        raise Code(5, f"merge threads: {open_threads} unresolved review thread(s)")
-    findings = finding_lines(info)
-    if findings and not opts.get("findings-answered"):
-        for line in findings:
-            print(line)
-        print(f"ready: {ready['line']}")
-        raise Code(6, f"merge findings: {len(findings)} finding(s) outside a thread; compare them with the ready "
-                      f"line, then run again with --findings-answered")
-    repo_info = gh_data(["repo", "view", repo, "--json",
-                         "defaultBranchRef,rebaseMergeAllowed,squashMergeAllowed,mergeCommitAllowed"], "repo view")
-    section = merge_section(repo, (repo_info.get("defaultBranchRef") or {}).get("name"))
-    if value == "needs review" and section is None:
-        raise Code(7, "merge approval: the PR needs a review and no Merge section replaces it")
-    if section is not None:
-        print("merge-section: the Merge section of the standing instructions takes over; no method ran")
-        print(section)
-        raise Code(9, "merge merge-section: a Merge section replaces the method")
+    chain = stack_chain(state, item)
+    # A stack merges bottom first in one operation: every item below that is
+    # not merged takes every check of this command before the merge.
+    lowers = chain[: chain.index(item)] if chain else []
+    for low in lowers:
+        if low.get("pr"):
+            cmd_refresh(rec, [low["id"]])
+    state = rec.read()
+    lowers = [state["items"][low["id"]] for low in lowers]
+    for low in lowers:
+        if landed(low):
+            continue
+        if not low.get("pr") or (low.get("ready") is None and not (low.get("subagent") or {}).get("ready")):
+            raise Code(8, f"merge order: {low['id']} is neither merged nor ready; a stack merges bottom first")
+    for low in lowers:
+        if not landed(low) and merge_checks(rec, state, low, answered, pending, f"{low['id']}: ") is None:
+            return
+    checked = merge_checks(rec, state, state["items"][item_id], answered, pending)
+    if checked is None:
+        return
+    head, repo_info = checked
+    repo, number = item["repo"], item["pr"]["number"]
     method = next((m for m, key in MERGE_METHODS if repo_info.get(key)), None)
     if method is None:
         raise Code(10, f"merge gh: {repo} allows no merge method")
+    if chain:
+        stack_merge(rec, rec.read(), state["items"][item_id], [state["items"][i["id"]] for i in chain], method,
+                    head, sender)
+        return
     out, err = run_gh(["pr", "merge", str(number), "--repo", repo, f"--{method}", "--match-head-commit", head])
     if err:
         raise Code(10, f"merge gh: pr merge {number}: {err}")
@@ -1491,6 +1592,12 @@ def cmd_launch(rec: Record, args: list) -> None:
     item = get_item(state, pos[0])
     if item.get("subagent") or item.get("launch"):
         raise Fail(f"item '{pos[0]}' is a subagent item or already has a launch")
+    slice_ = item.get("slice")
+    if slice_ and slice_.get("stacks_on"):
+        lower = state["items"].get(slice_["stacks_on"]) or {}
+        if not lower.get("pr"):
+            raise Code(3, f"launch stack: {slice_['stacks_on']} has no PR yet; an upper slice starts after the slice "
+                          f"below opened its PR")
     pace = state["pace"]
     if pace["mode"] != "normal":
         raise Code(3, f"launch refused: pace mode is {pace['mode']}")
@@ -1516,6 +1623,12 @@ def cmd_launch(rec: Record, args: list) -> None:
         argv += ["--group", opts["group"]]
     if "terminal" in opts:
         argv += ["--terminal", opts["terminal"]]
+    if slice_:
+        # A slice session starts on its own slice record, so its first prompt is the resume.
+        prompt = rec.dir / "launch" / f"{item['id']}.prompt"
+        prompt.parent.mkdir(parents=True, exist_ok=True)
+        prompt.write_text(f"/crew:project-lead --resume {slice_['record']}", encoding="utf-8")
+        argv += ["--prompt-file", str(prompt)]
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
     if rc != 0:
         raise Fail(f"launcher.py start exited {rc}: {last_line(err, 'no message')}")
@@ -1546,6 +1659,57 @@ def cmd_launch(rec: Record, args: list) -> None:
                   f"the tab {started.get('tab')} can wait on the trust dialog")
             return
         time.sleep(min(0.5, max(0.05, deadline - time.monotonic())))
+
+
+def cmd_slices(rec: Record, args: list) -> None:
+    """Add one item per slice of a goal record: `<item>-<slice id>`, with its record and the item below."""
+    form = "slices <item> <goal-record-dir>"
+    pos, _ = take_options(args, {})
+    want(pos, 2, 2, form)
+    goal_id, gdir = pos
+    try:
+        gstate = json.loads((Path(gdir) / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise Fail(f"cannot read the goal record {gdir}: {exc}")
+    slices = (gstate.get("run") or {}).get("slices") if isinstance(gstate, dict) else None
+    if not isinstance(slices, list) or not slices:
+        raise Fail(f"the goal record {gdir} has no run.slices")
+    rows = []
+    for entry in slices:
+        sid = f"{goal_id}-{entry.get('id')}"
+        if not ID_RE.fullmatch(sid) or sid in RESERVED_IDS:
+            raise Usage(f"slice item id '{sid}' does not match [a-z0-9][a-z0-9_-]{{0,31}}: 32 characters at most")
+        under = f"{goal_id}-{entry['stacks_on']}" if entry.get("stacks_on") else None
+        rows.append((sid, entry.get("id"), {"record": entry.get("record"), "goal": goal_id, "stacks_on": under}))
+    lines = []
+
+    def change(state):
+        goal = get_item(state, goal_id)
+        lines.clear()
+        for sid, slice_id, slice_ in rows:
+            text = f"{sid} {slice_['record']} stacks on {slice_['stacks_on'] or 'the default branch'}"
+            have = state["items"].get(sid)
+            if have is not None:
+                if (have.get("slice") or {}).get("record") != slice_["record"]:
+                    raise Fail(f"item '{sid}' exists and is not the slice item of {slice_['record']}")
+                lines.append(text + " (already)")
+                continue
+            state["counters"]["item"] += 1
+            stamp = now_iso()
+            state["items"][sid] = {
+                "id": sid, "n": state["counters"]["item"], "title": f"{goal['title']}: slice {slice_id}",
+                "repo": goal["repo"], "group": goal.get("group"), "ticket": goal.get("ticket"), "pr": None,
+                "stage": "queued", "detail": None, "stage_at": stamp,
+                "doing": None, "doing_at": None, "github": None,
+                "merge": "no PR", "waits_on": [], "launch": {}, "subagent": None, "told": [], "created_at": stamp,
+                "slice": slice_,
+            }
+            lines.append(text)
+        add_event(state, goal_id, f"slices: {len(rows)} slice items")
+
+    rec.mutate(change)
+    for line in lines:
+        print(line)
 
 
 def session_files() -> list:
@@ -2632,7 +2796,7 @@ COMMANDS = {
     "ask": cmd_ask, "inbox": cmd_inbox, "route": cmd_route, "answer": cmd_answer, "dismiss": cmd_dismiss,
     "plan": cmd_plan, "told": cmd_told, "pace": cmd_pace, "refresh": cmd_refresh, "board": cmd_board,
     "show": cmd_show, "close": cmd_close, "merge": cmd_merge, "finalize": cmd_finalize,
-    "handoff": cmd_handoff, "send": cmd_send, "launch": cmd_launch,
+    "handoff": cmd_handoff, "send": cmd_send, "launch": cmd_launch, "slices": cmd_slices,
     "close-item": cmd_close_item, "digest": cmd_digest, "resume": cmd_resume,
     "wait": cmd_wait,
 }

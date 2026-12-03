@@ -566,6 +566,20 @@ TMUX=/tmp/t,1,0 run start --name set-3 --model m --principal p --checkout "$CO" 
 settings_is 'a file path value is read and merged' \
   '{"permissions": {"allow": ["Bash(ls)"]}, "remoteControlAtStartup": false}'
 
+# -- --prompt-file: the first prompt of a slice session (jerridan/crew#205) --
+reset_stub
+printf '%s' "/crew:project-lead --resume goal-q-s2 'x' \$HOME" > "$T/first-prompt.txt"
+TMUX=/tmp/t,1,0 run start --name pf-1 --model m --principal p --checkout "$CO" --prompt-file "$T/first-prompt.txt"
+check 'start with --prompt-file exits 0' $([ "$rc" = 0 ]; echo $?)
+sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
+check 'start with --prompt-file gives claude the file text as its last argument, quotes intact, and no wait prompt' \
+  $([ "$(tail -n 1 "$STUB_DIR/claude-args" 2>/dev/null)" = "/crew:project-lead --resume goal-q-s2 'x' \$HOME" ] \
+    && ! grep -sq 'You are an implementer session' "$STUB_DIR/claude-args"; echo $?)
+reset_stub
+TMUX=/tmp/t,1,0 run start --name pf-2 --model m --principal p --checkout "$CO" --prompt-file "$T/no-such-prompt.txt"
+check 'start with a --prompt-file that is no file exits 2 and makes no worktree' \
+  $([ "$rc" = 2 ] && [ ! -d "$CO/.claude/worktrees/pf-2" ]; echo $?)
+
 # -- an existing worktree or branch (exit 5) -------------------------------
 reset_stub
 : > "$STUB_DIR/tmux.log"

@@ -65,7 +65,7 @@ the work of its step passed.
 |---|---|
 | `launch-check` | the path of the base that passed |
 | `branch` | `<deliverable-id> <branch>` |
-| `verify` | `<package-id> pass` or `<package-id> fail`. Then `, no suite` when no suite ran, and then `, pattern <regex>: <n> hits` with `--pattern` |
+| `verify` | `<package-id> pass` or `<package-id> fail`. Then `, no suite` when no suite ran, and then `, pattern <regex>: <n> hits` with `--pattern`, with `not run` in place of the count when no diff ran |
 | `hand-over` | `<deliverable-id> <pr-url>`, or `<deliverable-id> local`. It writes no separate `cleanup` entry |
 | `cleanup` | `<deliverable-id>` |
 | `park` | the `--reason` value |

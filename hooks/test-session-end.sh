@@ -118,6 +118,42 @@ end sess-failed || fail "exit non-zero"
 [ "$(field failed)" = interrupted ] || fail "run_state is $(field failed)"
 pass
 
+# A goal split into slices (jerridan/crew#205): the goal record and its slice
+# records keep the rules of any record. One session ran the goal and both
+# slices: the slice that handed over stays delivered, the live ones go
+# interrupted. A delivered goal record stays delivered. A slice record that
+# names no session (the orchestrator case) stays as it was.
+# slices <goal slug>: the slice list a, then b on a, written with slice add.
+slices() {
+  python3 "$RECORD_PY" "$CREW_RECORD_ROOT/$1" slice add "{\"id\": \"a\", \"record\": \"$1-a\", \"reason\": \"r\", \"stacks_on\": null, \"package\": {\"id\": \"p-a\"}}" \
+    --then slice add "{\"id\": \"b\", \"record\": \"$1-b\", \"reason\": \"r\", \"stacks_on\": \"a\", \"package\": {\"id\": \"p-b\"}}" \
+    >/dev/null || fail "slice add in $1"
+}
+seed goal-s sess-slices active
+slices goal-s
+seed goal-s-a sess-slices delivered goal '"goal-s"' slice '"a"'
+seed goal-s-b sess-slices active goal '"goal-s"' slice '"b"'
+seed goal-d sess-goal-del delivered
+slices goal-d
+seed goal-o-a sess-orch-goal active goal '"goal-o"' slice '"a"' session_ids '[]'
+
+STEP="slices: the session of a goal and its slices ends: live records go interrupted, a delivered slice stays"
+end sess-slices || fail "exit non-zero"
+[ "$(field goal-s)" = interrupted ] || fail "goal record run_state is $(field goal-s)"
+[ "$(field goal-s-b)" = interrupted ] || fail "live slice run_state is $(field goal-s-b)"
+[ "$(field goal-s-a)" = delivered ] || fail "delivered slice run_state is $(field goal-s-a)"
+pass
+
+STEP="slices: a delivered goal record stays delivered"
+end sess-goal-del || fail "exit non-zero"
+[ "$(field goal-d)" = delivered ] || fail "run_state is $(field goal-d)"
+pass
+
+STEP="slices: a slice record that names no session stays active when the goal session ends"
+end sess-orch-goal || fail "exit non-zero"
+[ "$(field goal-o-a)" = active ] || fail "run_state is $(field goal-o-a)"
+pass
+
 STEP="bad stdin exits 0"
 printf 'not json' | python3 "$HOOK" || fail "exit non-zero"
 pass

@@ -40,7 +40,10 @@ usage:
   crew-record.py <record-dir> round go-ahead <round-id>
   crew-record.py <record-dir> ship
   crew-record.py <record-dir> step <path|launch-check|sweep|branch|verify|hand-over|cleanup|park|unpark> [--detail "<one line>"]
-  crew-record.py <record-dir> step plan --detail <simple|full>
+  crew-record.py <record-dir> step <slices|restack> [--detail "<one line>"]
+  crew-record.py <record-dir> step plan --detail <simple|slices>
+  crew-record.py <goal-record-dir> slice add <json-object> [--below <slice-id>]
+  crew-record.py <goal-record-dir> slice reconcile
 
 `--then` joins commands into one call. Each `<command>` is one of the forms
 above without `<record-dir>`. The call takes one lock and loads state.json
@@ -62,9 +65,33 @@ command. No argument may be the word `--then`.
 `record-format.md`'s `steps` row owns the entry and which commands may write
 the list. A `run.steps` that is not a list exits 2 and writes nothing.
 `step plan` records the shape of the split, and its `--detail` must be
-`simple` or `full`: with no detail or another one it exits 2 and writes
-nothing, also inside a `--then` call. The plan phase writes it in the same
-`--then` call as the `package add` commands of its split.
+`simple` or `slices`: with no detail or another one it exits 2 and writes
+nothing, also inside a `--then` call. An older record can hold the shape
+`full`; this script reads no step, so every other write on such a record
+works as before, but a new `step plan --detail full` exits 2. The plan phase
+writes the step in the same `--then` call as the `package add` commands of
+its split, or the `slice add` commands of its slice list.
+
+`slice add` appends one entry to the goal record's `run.slices`, the slice
+list. The entry is a JSON object with exactly the keys `id`, `record`,
+`reason`, `stacks_on` and `package`. `id` is a non-empty name with no `/`,
+no `..` and no space, and no entry of the list holds it. `record` is
+`<goal_slug>-<id>`. `reason` is one non-empty line. `stacks_on` is `null` or
+the id of an earlier entry that no other entry stacks on, because a stack is
+one line. `package` is a JSON object that `package add` takes. A missing or
+unknown key, or a bad value, exits 2 and names the key. `--below <slice-id>`
+inserts the entry just before that slice and sets that slice's `stacks_on` to
+the new id, in the same write: the slice of an accepted refactor-first
+finding, at the bottom of a stack. The target must stack on nothing, and the
+new entry's `stacks_on` must be `null`. `run set|append|delete|remove
+slices` exits 2: use `slice add`.
+`slice reconcile` runs on a goal record. Under the goal record's lock it
+reads the `state.json` of each slice record, `<parent of the goal
+record>/<record>`, and writes nothing there. When every slice record holds
+at least one deliverable and each of its deliverables is `pr-opened` or
+`work-complete`, it sets the goal record's `run_state` to `delivered`, with
+the transition check, and prints `delivered`. Otherwise it prints `<k> of <n>
+slices handed over` and changes nothing. A record with no `run.slices` exits 2.
 
 `package add` and `package <id> set band` accept the band `standard` or `deep`
 only; an older record keeps a `light` band and a `band_history` list, which
@@ -252,9 +279,11 @@ RUN_FIELDS = (
     "deploy", "window", "checkout", "worktree_base", "principal", "orchestrator", "park", "parks", "created_at",
     "delivered_at", "completed_at", "spend", "escalations", "compactions", "steps_skipped", "steps_substituted",
     "plan_review", "standing_instructions", "substitutions_requested", "instruments_used", "steps",
+    "slices", "goal", "slice", "gh_stack",
 )
 DELIVERABLE_FIELDS = (
     "id", "branch", "base", "state", "state_changed_at", "pr_url", "checkout_branch", "checkout_restored", "results",
+    "pr_base",
 )
 PACKAGE_FIELDS = (
     "id", "deliverable", "territory", "state", "state_changed_at", "band", "file_set", "interface_contract",
@@ -314,8 +343,13 @@ PACKAGE_NEXT = {
 OLD_STATES = {"draft-pr-opened": "pr-opened"}
 ROUND_STAMPS = ("opened_at", "go_ahead_at", "replied_at")
 # The names of the step log (`run.steps`). Only the `step` command writes it.
-STEP_NAMES = ("path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark", "plan")
-PLAN_SHAPES = ("simple", "full")
+STEP_NAMES = ("path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark", "plan",
+              "slices", "restack")
+# `full` is the shape of an older record: it is read, and a new write is refused.
+PLAN_SHAPES = ("simple", "slices")
+SLICE_KEYS = ("id", "record", "reason", "stacks_on", "package")
+# The states of a deliverable that a hand-over leaves; `draft-pr-opened` is an older record's.
+HANDED_OVER = ("pr-opened", "work-complete", "draft-pr-opened")
 RECONCILE_COMMANDS = "run state, run set run_state, deliverable <id> state or package <id> state"
 
 
@@ -360,6 +394,8 @@ def check_run_path(verb: str, dotted: str) -> None:
     top = parts[0]
     if top == "steps":
         die(f'run {verb} steps is refused: use step <name> [--detail "<text>"]')
+    if top == "slices":
+        die(f"run {verb} slices is refused: use slice add")
     if top == "escalations":
         die(f"run {verb} escalations is refused: use escalation add, escalation answer or escalation <index> set")
     if top not in RUN_FIELDS:
@@ -748,6 +784,100 @@ def decision(rest: list[str], existing_lines) -> list[str]:
     return existing + ([""] if existing else []) + entry
 
 
+def check_package(what: str, entry) -> None:
+    """The checks of `package add`, on a package that a slice carries."""
+    if not isinstance(entry, dict):
+        die(f"{what} takes a JSON object as its package: got {json.dumps(entry)}")
+    if "id" not in entry:
+        die(f"{what}: the package needs an id")
+    check_keys(f"{what}: a package", entry, PACKAGE_FIELDS)
+    if "band" in entry:
+        check_band(entry["band"])
+
+
+def slice_add(state: dict, run: dict, rest: list[str]) -> None:
+    """`slice add <json> [--below <slice-id>]`: one entry of the slice list, checked."""
+    below = None
+    if "--below" in rest:
+        at = rest.index("--below")
+        if at + 1 >= len(rest):
+            die("--below needs a slice id")
+        below = rest[at + 1]
+        rest = rest[:at] + rest[at + 2:]
+    if len(rest) != 2:
+        die("usage: slice add <json-object> [--below <slice-id>]")
+    entry = json_object("slice add", rest[1])
+    for key in SLICE_KEYS:
+        if key not in entry:
+            die(f"slice add needs the field {key}: a slice holds {', '.join(SLICE_KEYS)}")
+    check_keys("a slice", entry, SLICE_KEYS)
+    slices = run.get("slices")
+    if slices is None:
+        slices = []
+    if not isinstance(slices, list):
+        die("run.slices is not a list: the slice list cannot take an entry")
+    held = [s.get("id") for s in slices if isinstance(s, dict)]
+    sid = entry["id"]
+    if not isinstance(sid, str) or not sid or "/" in sid or ".." in sid or any(c.isspace() for c in sid):
+        die(f"slice add: id must be a non-empty name with no /, no .. and no space: got {json.dumps(sid)}")
+    if sid in held:
+        die(f"slice add: id {sid} is refused: the list holds it already ({', '.join(held)})")
+    want = f"{state.get('goal_slug')}-{sid}"
+    if entry["record"] != want:
+        die(f"slice add: record must be {want}, the goal slug and the id: got {json.dumps(entry['record'])}")
+    reason = entry["reason"]
+    if not isinstance(reason, str) or not reason.strip() or "\n" in reason or "\r" in reason:
+        die("slice add: reason must be one non-empty line")
+    under = entry["stacks_on"]
+    if under is not None:
+        if under not in held:
+            die(f"slice add: stacks_on {json.dumps(under)} names no earlier slice: the list holds "
+                f"{', '.join(held) or 'none'}")
+        uppers = [s.get("id") for s in slices if isinstance(s, dict) and s.get("stacks_on") == under]
+        if uppers:
+            die(f"slice add: stacks_on {under} is refused: slice {uppers[0]} already stacks on {under}, "
+                f"and a stack is one line")
+    check_package("slice add", entry["package"])
+    if below is None:
+        slices.append(entry)
+    else:
+        if below not in held:
+            die(f"slice add --below {below} names no slice: the list holds {', '.join(held) or 'none'}")
+        target = slices[held.index(below)]
+        if target.get("stacks_on") is not None:
+            die(f"slice add --below {below} is refused: {below} stacks on {target['stacks_on']}, and a "
+                f"refactor slice goes at the bottom of a stack")
+        if under is not None:
+            die(f"slice add --below needs stacks_on null: got {json.dumps(under)}")
+        target["stacks_on"] = sid
+        slices.insert(held.index(below), entry)
+    run["slices"] = slices
+
+
+def slice_reconcile(record: Path, run: dict) -> str:
+    """`slice reconcile`: the goal goes `delivered` once every slice record handed over."""
+    slices = run.get("slices")
+    if not isinstance(slices, list) or not slices:
+        die("slice reconcile needs a goal record: this record has no run.slices")
+    done = 0
+    for entry in slices:
+        path = record.parent / str(entry.get("record")) / "state.json"
+        try:
+            other = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        dls = [d for d in other.get("deliverables") or [] if isinstance(d, dict)]
+        if dls and all(d.get("state") in HANDED_OVER for d in dls):
+            done += 1
+    if done < len(slices):
+        return f"{done} of {len(slices)} slices handed over"
+    before = run.get("run_state")
+    check_move("run_state", before or "active", "delivered", run_next(run), False)
+    run["run_state"] = "delivered"
+    stamp_on_transition(run, before)
+    return "delivered"
+
+
 def step_cmd(run: dict, rest: list[str]) -> None:
     """Append one entry to `run.steps`: `{step, at, detail}`, `at` from the clock."""
     name = arg(rest, 0)
@@ -903,6 +1033,9 @@ def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
     if kind == "decision":
         call.decision_lines = decision(rest, call.existing_decisions)
         return "ok"
+
+    if "--below" in rest and not (kind == "slice" and rest[:1] == ["add"]):
+        die("--below goes with slice add only")
 
     state = call.load()
     run = state.setdefault("run", {})
@@ -1065,6 +1198,13 @@ def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
         round_cmd(run, rest)
     elif kind == "step":
         step_cmd(run, rest)
+    elif kind == "slice":
+        if arg(rest, 0) == "add":
+            slice_add(state, run, rest)
+        elif rest[0] == "reconcile" and len(rest) == 1:
+            return slice_reconcile(call.record, run)
+        else:
+            usage()
     elif kind == "ship":
         before = run.get("run_state")
         check_move("run_state", before or "active", "complete", run_next(run), False)

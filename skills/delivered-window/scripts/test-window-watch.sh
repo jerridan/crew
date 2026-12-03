@@ -563,6 +563,20 @@ chk 'say --item finds the record by run.orchestrator and writes one inbox line' 
 ww say --item orch1/none --from orch "x"
 chk 'say --item with no matching record exits 1' "$rc" 1
 
+# ---- a slice record: the restack line of cleanup on the slice below starts a session (jerridan/crew#205)
+mkrec upslice
+rec "$RECS/upslice" run set goal '"goal-x"' > /dev/null
+rec "$RECS/upslice" run set slice '"s2"' > /dev/null
+ww start "$RECS/upslice" --poll 1 --quiet 2 --cap 5
+LINE='restack deliverable-1 crew/goal-x-s1/d1 0123456789abcdef0123456789abcdef01234567'
+ww say "$RECS/upslice" --from goal-x-s1 "$LINE"
+chk 'slice: say takes the restack line of the slice below' "$rc" 0
+waitfor 12 "[ \"\$(nwin upslice)\" -ge 1 ]"
+chk 'slice: the restack line starts one window session of the upper record' "$(nwin upslice)" 1
+chk 'slice: the session event holds the line and the lower record as its sender' \
+  "$(python3 -c 'import json,sys; e=json.loads(open(sys.argv[1]).readline()); print(e["source"], e["from"], e["line"])' "$RECS/upslice/window/events-1.jsonl")" "inbox goal-x-s1 $LINE"
+ww stop "$RECS/upslice" --force
+
 # ---- usage errors
 ww bogus
 chk 'an unknown subcommand exits 2' "$rc" 2

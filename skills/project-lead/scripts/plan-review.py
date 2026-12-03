@@ -27,6 +27,12 @@ writes `status: blocked` with the cause (`absent`, `not logged in`, `quota`,
 `run` needs `--principal-word`: it is the principal's "try again", and with
 `--reviewer` the principal's word to use another reviewer for this run.
 
+In a slice record (`run.goal` and `run.slice`, jerridan/crew#205), the
+instructions add one block after `split.md`, `source="slice list"`: one line
+per slice of the goal record, `<id>: <reason>; stacks on <id>` or `stacks on
+the default branch`, and each plan block names its slice. A record with no
+`run.goal` builds the same file as before.
+
 Round 1 reads every plan that exists. `decide` writes `owed`: each plan that
 the reviewer cut short (`Review stopped: <id>`), each missing plan, and each
 `--owe`. From `decided` with plans owed, `run` is round 2: it reads only the
@@ -303,10 +309,25 @@ def standing_text(rv):
     return out
 
 
+def goal_slices(rec, run):
+    """The slice list of the goal record of a slice record, or [] when it cannot be read."""
+    try:
+        goal = json.loads((rec.parent / run["goal"] / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    slices = (goal.get("run") or {}).get("slices")
+    return [e for e in slices if isinstance(e, dict)] if isinstance(slices, list) else []
+
+
+def slice_line(entry):
+    under = entry.get("stacks_on")
+    return "%s: %s; stacks on %s\n" % (entry.get("id"), entry.get("reason"), under or "the default branch")
+
+
 def build_instructions(rv, o):
-    def blk(path, attrs):
+    def blk(path, attrs, text=None):
         ident = secrets.token_hex(8)
-        text = read_text(path) or ""
+        text = read_text(path) or "" if text is None else text
         return "<data-%s %s>\n%s%s\n</data-%s>\n\n" % (ident, attrs, text, "" if text.endswith("\n") else "\n", ident)
 
     parts = [read_text(REFS / "plan-reviewer.md"), read_text(REFS / "review-output.md"), read_text(RUBRIC)]
@@ -316,6 +337,11 @@ def build_instructions(rv, o):
         out += blk(rv.rec / (name + ".md"), 'source="%s.md"' % name)
     if (rv.rec / "diagnosis.md").exists():
         out += blk(rv.rec / "diagnosis.md", 'source="diagnosis.md"')
+    run = rv.state().get("run") or {}
+    slice_attr = ""
+    if run.get("goal") and run.get("slice"):
+        slice_attr = ' slice="%s"' % run["slice"]
+        out += blk(None, 'source="slice list"', "".join(slice_line(e) for e in goal_slices(rv.rec, run)))
     missing, given = [], []
     for spec in rv.args.plan:
         pid, territory, order = (spec.split(":") + ["", ""])[:3]
@@ -325,7 +351,8 @@ def build_instructions(rv, o):
         if not path.exists():
             missing.append(pid)
             continue
-        out += blk(path, 'source="plans/%s.md" package="%s" territory="%s" order="%s of %s"' % (pid, pid, territory, k, m))
+        out += blk(path, 'source="plans/%s.md" package="%s" territory="%s" order="%s of %s"%s'
+                   % (pid, pid, territory, k, m, slice_attr))
     if rv.round == 2:
         missing += [x for x in o.get("owed") or [] if x not in given]
     if missing:

@@ -154,6 +154,17 @@ goal-run PRs with no results. `--json` carries them as `usd_total`,
 `cost_by_role`, `shared_sessions`, `unmeasured`, `codex`, `results`, `paths`
 and `missing`.
 
+**A goal split into slices reports as one goal** (jerridan/crew#205). A goal
+record holds `run.slices`, and each slice record, beside it under the same
+parent, holds `run.goal`. Each record keeps its own row in the Runs table. The
+"Goals with slices" table then gives one row per goal record with
+`run.slices`: its slices, the slice records found, its PRs (each deliverable
+with a `pr_url` in the goal record and its slice records), its cost (the sum
+of the attributed figures of those records, so a session that they share
+counts once) and its cost per PR. `--json` carries it as `goals`. "Paths" and
+the missing `path` count leave out a slice record, so a goal counts as one
+goal run. A record with no `run.slices` and no `run.goal` reads as before.
+
 An older or partial record never stops the script. A missing field is skipped,
 the record is still counted, and one line names what was skipped.
 
@@ -1119,10 +1130,15 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
     path = run.get("path") if run.get("path") in PATHS else None
     results, lacking = read_results(state, kind != "review")
     codex = spend.codex(run, price)
+    slices = run.get("slices")
     return {
         "run": record.name,
         "kind": kind,
         "path": path,
+        "goal": run.get("goal") if isinstance(run.get("goal"), str) else None,
+        "slices": len(slices) if isinstance(slices, list) else None,
+        "prs": len([d for d in as_list(state.get("deliverables"))
+                    if isinstance(d, dict) and isinstance(d.get("pr_url"), str)]),
         "roots": sorted(sid for sid, _ in spend.run_roots(run)),
         "figure": priced,
         "codex": {"tokens": codex["tokens"], "usd": codex["usd"]},
@@ -1322,6 +1338,28 @@ def attribute(records: list[dict], shared: dict) -> tuple[list, list]:
     return rows, sorted(unmeasured, key=lambda x: x["run"])
 
 
+def goals_of(records: list[dict], dirs: list[Path]) -> list[dict]:
+    """One row per goal record with `run.slices`, with its slice records beside it.
+
+    A slice record belongs to the goal record `<its parent>/<run.goal>`. The
+    cost is the sum of the attributed figures, so a session that the records
+    share counts once, as in every other total.
+    """
+    rows = []
+    for r, d in zip(records, dirs):
+        if not r.get("slices"):
+            continue
+        members = [m for m, md in zip(records, dirs) if m.get("goal") and md.parent / m["goal"] == d]
+        group = [r] + members
+        measured = [m["usd_attributed"] for m in group if m["usd_attributed"] is not None]
+        usd = sum(measured) if measured else None
+        prs = sum(m["prs"] for m in group)
+        rows.append({"goal": r["run"], "slices": r["slices"], "records": len(members), "prs": prs, "usd": usd,
+                     "usd_per_pr": usd / prs if usd is not None and prs else None,
+                     "unmeasured_records": len(group) - len(measured)})
+    return rows
+
+
 def cost_totals(records: list[dict], price: tuple) -> dict:
     """The deduplicated totals: dollars, the cost by role, the gaps, the paths, Codex and the results."""
     measured = [r for r in records if r["usd_attributed"] is not None]
@@ -1330,7 +1368,8 @@ def cost_totals(records: list[dict], price: tuple) -> dict:
     for r in with_roles:
         for role, usd in r["cost_by_role"].items():
             by_role[role] = by_role.get(role, 0.0) + usd
-    goal = [r for r in records if r["kind"] != "review"]
+    # A slice record is part of its goal: the goal record counts as the one goal run.
+    goal = [r for r in records if r["kind"] != "review" and r.get("goal") is None]
     codex_runs = [r for r in records if r["codex"]["tokens"]]
     codex_usd = [r["codex"]["usd"] for r in codex_runs if r["codex"]["usd"] is not None]
     results = [r["results"] for r in records if r["results"]]
@@ -1408,6 +1447,13 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     print(table(["run", "kind", "path", "pkgs", "fixes", "decis", "councils", "advers", "escal", "auto",
                  "compact", "reviews", "untouched", "usd"],
                 rows))
+
+    goals = totals.get("goals") or []
+    if goals:
+        print("\nGoals with slices (the goal record and its slice records; each shared session counts once)\n")
+        rows = [[g["goal"], g["slices"], g["records"], g["prs"], money(g["usd"]), money(g["usd_per_pr"])]
+                for g in goals]
+        print(table(["goal", "slices", "records", "prs", "usd", "usd per PR"], rows))
 
     # The project lead's seat against every other role, over the runs whose
     # figure has a role split: a stored total from before the split, or a
@@ -1762,7 +1808,7 @@ def main(argv: list[str]) -> None:
     shared = shared_figures(loaded, live, skips)
     price = spend.codex_price()
 
-    records = []
+    records, dirs = [], []
     for record, state in loaded:
         run = state.get("run")
         stored_repo = state.get("repo") or (run.get("repo") if isinstance(run, dict) else None)
@@ -1775,12 +1821,14 @@ def main(argv: list[str]) -> None:
             skips.append(f"{record.name}: unreadable record — {type(err).__name__}: {err}")
             continue
         records.append(read)
+        dirs.append(record)
 
     if not records:
         sys.exit(f"no records under {root}")
 
     shared_rows, unmeasured = attribute(records, shared)
     totals = cost_totals(records, price)
+    totals["goals"] = goals_of(records, dirs)
     for r in records:
         del r["figure"]
     if args.json:

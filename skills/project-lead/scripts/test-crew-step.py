@@ -102,6 +102,12 @@ code = int(os.environ.get("STUB_GH_EXIT", "0"))
 if code:
     sys.stderr.write("gh: stub error\\n")
     sys.exit(code)
+if sys.argv[1:3] == ["stack", "--version"]:
+    if os.environ.get("STUB_GH_NO_STACK"):
+        sys.stderr.write('unknown command "stack" for "gh"\\n')
+        sys.exit(1)
+    print("gh stack version 0.3.0")
+    sys.exit(0)
 if sys.argv[1:3] == ["pr", "list"]:
     open_url = os.environ.get("STUB_GH_OPEN")
     print(json.dumps([{"url": open_url}] if open_url else []))
@@ -347,6 +353,22 @@ check("R1 default prints one record line, for the one crew-record.py call",
       and has(out, "ok record: run set worktree_base") and not has(out, "ok record: decision"))
 check("R2 default base prints no ask collect line", not has(out, "ask collect:"))
 check("R3 default writes no escalation", not st["run"].get("escalations"))
+
+check("gh-stack: launch-check prints the version of gh stack", "ok gh-stack: 0.3.0" in lines(out))
+check("gh-stack: launch-check records the result in run.gh_stack, in its one record call",
+      (st["run"].get("gh_stack") or {}).get("ok") is True and st["run"]["gh_stack"].get("detail") == "0.3.0"
+      and has(out, "ok record: run set worktree_base, run set gh_stack, step launch-check"))
+
+d, repo, _ = make_repo("l1b")
+rec = make_record(d, repo)
+rc, out, _ = step("launch-check", rec, STUB_GH_NO_STACK="1")
+st = state(rec)
+asks = [x for x in lines(out) if x.startswith("ask gh-stack:")]
+check("gh-stack: no gh stack prints one ask gh-stack line that names the install command",
+      len(asks) == 1 and "gh extension install github/gh-stack" in asks[0] and not has(out, "ok gh-stack:"))
+check("gh-stack: no gh stack keeps exit 0, because checks 1 and 2 passed", rc == 0 and not has(out, "FAIL"))
+check("gh-stack: no gh stack is recorded with ok false",
+      (st["run"].get("gh_stack") or {}).get("ok") is False and one_entry(rec, "launch-check", rec))
 
 d, repo, _ = make_repo("l2")
 rec = make_record(d, repo)
@@ -1673,21 +1695,643 @@ for reason in ("usage", "pause", "question"):
     check("drill %s: every seeded fact is unchanged on disk" % reason, snapshot(rec) == seeded)
 
 
+# --- slices: spec R12 to R18, the three runs of "Done when" -----------------
+#
+# A second stub `gh`, in its own bin directory, answers `gh stack` and keeps
+# its PRs and stacks in one JSON file (STUB_GHS). It runs the real git for a
+# rebase, an abort and a push, so the remote shows the result.
+
+BIN_STACK = os.path.join(T, "bin-stack")
+os.makedirs(BIN_STACK)
+stub(os.path.join(BIN_STACK, "gh"), r'''import json, os, subprocess, sys
+args = sys.argv[1:]
+with open(os.path.join(os.environ["STUB_LOG"], "gh.log"), "a") as f:
+    f.write(json.dumps(args) + "\n")
+git_bin = os.environ["STUB_REAL_GIT"]
+path = os.environ["STUB_GHS"]
+try:
+    with open(path) as f:
+        db = json.load(f)
+except (OSError, ValueError):
+    db = {"next": 1, "prs": {}, "stacks": [], "links": [], "saved": None}
+def save():
+    with open(path, "w") as f:
+        json.dump(db, f)
+def git(*a):
+    return subprocess.run([git_bin] + list(a), capture_output=True, text=True)
+def current():
+    return git("branch", "--show-current").stdout.strip()
+def stack_of(branch):
+    for s in db["stacks"]:
+        if branch in s["branches"]:
+            return s
+    return None
+def by_url(url):
+    for b, p in db["prs"].items():
+        if p["url"] == url:
+            return b, p
+    return None, None
+def opt(name):
+    return args[args.index(name) + 1] if name in args else None
+def done(code=0, text=None, err=None):
+    save()
+    if text is not None:
+        print(text)
+    if err is not None:
+        sys.stderr.write(err + "\n")
+    sys.exit(code)
+if args[:1] == ["stack"]:
+    sub = args[1] if len(args) > 1 else ""
+    if sub in ("--version", "-v"):
+        done(text="gh stack version 0.3.0")
+    if sub == "init":
+        names = [a for a in args[2:] if not a.startswith("--") and a != opt("--base")]
+        for b in names:
+            if stack_of(b):
+                done(5, err='branch "%s" already exists in a stack' % b)
+        for b in names:
+            if git("rev-parse", "--verify", "--quiet", "refs/heads/" + b).returncode != 0:
+                git("branch", b)
+        db["stacks"].append({"trunk": opt("--base") or "main", "branches": names})
+        if current() != names[-1]:
+            git("switch", "-q", names[-1])
+        done(text="Adopted %d branches" % len(names))
+    if sub == "add":
+        cur, s = current(), stack_of(current())
+        if not s or s["branches"][-1] != cur:
+            done(1, err="the current branch is not the top of a stack")
+        b = args[2]
+        if git("rev-parse", "--verify", "--quiet", "refs/heads/" + b).returncode != 0:
+            git("branch", b)
+        s["branches"].append(b)
+        git("switch", "-q", b)
+        done(text='Adopted existing branch "%s" into the stack' % b)
+    if sub == "view":
+        cur = current()
+        s = stack_of(cur)
+        if not s:
+            done(1, err='current branch "%s" is not part of a stack' % cur)
+        done(text=json.dumps({"trunk": s["trunk"], "currentBranch": cur, "branches": [
+            {"name": b, "head": git("rev-parse", b).stdout.strip(), "isMerged":
+             db["prs"].get(b, {}).get("state") == "MERGED"} for b in s["branches"]]}))
+    if sub == "unstack":
+        s = stack_of(current())
+        if s:
+            db["stacks"].remove(s)
+        done(text="unstacked")
+    if sub == "rebase" and "--abort" in args:
+        saved = db.get("saved")
+        if git("rev-parse", "--verify", "--quiet", "REBASE_HEAD").returncode == 0 or os.path.isdir(
+                git("rev-parse", "--git-path", "rebase-merge").stdout.strip()):
+            git("rebase", "--abort")
+        if saved:
+            for b, sha in saved["heads"].items():
+                if b == current():
+                    git("reset", "-q", "--hard", sha)
+                else:
+                    git("branch", "-f", b, sha)
+            git("switch", "-q", saved["branch"])
+        db["saved"] = None
+        done(text="Rebase aborted and branches restored")
+    if sub == "rebase":
+        cur = current()
+        s = stack_of(cur)
+        if not s:
+            done(1, err="not in a stack")
+        bs = s["branches"]
+        top = bs.index(cur) if "--downstack" in args else len(bs) - 1
+        db["saved"] = {"branch": cur, "heads": {b: git("rev-parse", b).stdout.strip() for b in bs}}
+        save()
+        below = None
+        for i in range(0, top + 1):
+            b = bs[i]
+            if db["prs"].get(b, {}).get("state") == "MERGED":
+                below = b
+                continue
+            if i == 0 or (below is not None and bs[i - 1] == below):
+                if "--no-trunk" in args:
+                    continue
+                onto = s["trunk"]
+                r = git("rebase", "-q", "--onto", onto, below, b) if below else git("rebase", "-q", onto, b)
+            else:
+                r = git("rebase", "-q", bs[i - 1], b)
+            if r.returncode != 0:
+                done(3, err="conflict rebasing %s\n%s" % (b, r.stdout + r.stderr))
+        git("switch", "-q", cur)
+        db["saved"] = None
+        done(text="rebased")
+    if sub == "push":
+        s = stack_of(current())
+        remote = opt("--remote") or "origin"
+        for b in s["branches"]:
+            git("push", "-q", "--force-with-lease", remote, b)
+        done(text="pushed")
+    if sub == "link":
+        if os.environ.get("STUB_GH_LINK_EXIT", "0") != "0":
+            done(int(os.environ["STUB_GH_LINK_EXIT"]), err="link refused by stub")
+        db["links"].append([a for a in args[2:] if not a.startswith("--")])
+        done(text="linked")
+    if sub == "merge":
+        done(text="merged")
+    done(1, err="stub gh stack: unknown " + sub)
+if args[:2] == ["pr", "create"]:
+    head = opt("--head")
+    n = db["next"]
+    db["next"] = n + 1
+    url = "https://github.com/o/r/pull/%d" % n
+    db["prs"][head] = {"number": n, "url": url, "base": opt("--base") or "main", "state": "OPEN"}
+    done(text="Creating pull request\n" + url)
+if args[:2] == ["pr", "list"]:
+    p = db["prs"].get(opt("--head"))
+    done(text=json.dumps([{"url": p["url"]}] if p and p["state"] == "OPEN" else []))
+if args[:2] == ["pr", "view"]:
+    b, p = by_url(args[2])
+    if not p:
+        done(1, err="no PR " + args[2])
+    done(text=json.dumps({"state": p["state"], "baseRefName": p["base"], "number": p["number"],
+                          "headRefName": b, "url": p["url"]}))
+if args[:2] == ["pr", "edit"]:
+    b, p = by_url(args[2])
+    if p and "--base" in args:
+        p["base"] = opt("--base")
+    done(text=p["url"] if p else "")
+done(text="")
+''')
+
+STACK_PATH = BIN_STACK + os.pathsep + ENV.get("PATH", "")
+
+
+def stack_step(*args, d, **extra):
+    """crew-step.py with the stack-aware stub gh first on PATH."""
+    return step(*args, log=d, PATH=STACK_PATH, STUB_GHS=os.path.join(d, "ghs.json"), **extra)
+
+
+def ghs(d):
+    path = os.path.join(d, "ghs.json")
+    if not os.path.exists(path):
+        return {"prs": {}, "stacks": [], "links": []}
+    with open(path) as f:
+        return json.load(f)
+
+
+def slice_pkg(pid, path):
+    return {"id": pid, "deliverable": "d1", "band": "standard", "file_set": [path],
+            "acceptance_criterion": "test -f " + path}
+
+
+def seed_goal(name, goal_slug, slices):
+    """A repo with a remote, and a goal record under <d>/root with these slices.
+
+    `slices` is a list of (slice id, stacks_on, file path). Each slice record is
+    <d>/root/<goal_slug>-<slice id>. The calls run the real crew-record.py.
+    """
+    d, repo, bare = make_repo(name)
+    root = os.path.join(d, "root")
+    goal = os.path.join(root, goal_slug)
+    rec_call(goal, "init", "the goal", goal_slug, SESSION, "--path", "change")
+    rec_call(goal, "run", "set", "repo", json.dumps(repo))
+    write(os.path.join(goal, "charter.md"), "Goal: the goal\n")
+    for name_ in ("scout.md", "spec.md", "split.md"):
+        write(os.path.join(goal, name_), "# %s\n" % name_)
+    args = []
+    for sid, under, path in slices:
+        entry = {"id": sid, "record": "%s-%s" % (goal_slug, sid), "reason": "slice " + sid,
+                 "stacks_on": under, "package": slice_pkg("p-" + sid, path)}
+        args += ["slice", "add", json.dumps(entry), "--then"]
+    rec_call(goal, *(args + ["step", "plan", "--detail", "slices"]))
+    return d, repo, bare, goal
+
+
+def slice_dir(goal, sid):
+    return os.path.join(os.path.dirname(goal), "%s-%s" % (os.path.basename(goal), sid))
+
+
+def slice_branch(goal, sid):
+    return "crew/%s-%s/d1" % (os.path.basename(goal), sid)
+
+
+def build_slice(d, repo, goal, sid, path, text):
+    """branch, one commit, handover.md and hand-over for one slice. Return the outputs."""
+    rec = slice_dir(goal, sid)
+    rc_b, out_b, _ = stack_step("branch", rec, "d1", d=d)
+    if rc_b == 0:
+        # The project lead sets the deliverable in-flight at the IC dispatch.
+        rec_call(rec, "deliverable", "d1", "state", "in-flight")
+    commit(repo, path, text, "slice " + sid)
+    write(os.path.join(rec, "handover.md"), "## Findings not on GitHub\n\nnone\n")
+    body = os.path.join(d, "body-%s.md" % sid)
+    write(body, "Body of %s.\n" % sid)
+    rc_h, out_h, _ = stack_step("hand-over", rec, "d1", "--body", body, "--title", "Slice " + sid, d=d)
+    return rc_b, out_b, rc_h, out_h
+
+
+def run_case(label, fn):
+    """Run one case. An exception is one failed check that names it, not a crash of the test."""
+    try:
+        fn()
+    except BaseException as exc:  # noqa: BLE001  a seed failure raises SystemExit
+        check("%s (the case stopped: %s: %s)" % (label, type(exc).__name__, str(exc)[:200]), False)
+
+
+def case_parallel():
+    d, repo, bare, goal = seed_goal("sl-par", "goal-par", [("s1", None, "a.txt"), ("s2", None, "b.txt")])
+    main_head = g(repo, "rev-parse", "main")
+    rc, out, _ = stack_step("slices", goal, d=d)
+    s1, s2 = slice_dir(goal, "s1"), slice_dir(goal, "s2")
+    check("Done when: two parallel PRs — slices creates one slice record per slice",
+          rc == 0 and os.path.isfile(os.path.join(s1, "state.json")) and os.path.isfile(os.path.join(s2, "state.json")))
+    st1 = state(s1)
+    check("Done when: two parallel PRs — a slice record links to its goal and holds its package and a plan step simple",
+          st1["run"].get("goal") == "goal-par" and st1["run"].get("slice") == "s1"
+          and st1["run"].get("repo") == repo and [p["id"] for p in st1["packages"]] == ["p-s1"]
+          and [x.get("detail") for x in st1["run"]["steps"] if x["step"] == "plan"] == ["simple"])
+    check("Done when: two parallel PRs — the slice charter names the slice and the goal record",
+          "goal-par" in (raw(os.path.join(s1, "charter.md")) or b"").decode()
+          and "s1" in (raw(os.path.join(s1, "charter.md")) or b"").decode().splitlines()[-1])
+    check("Done when: two parallel PRs — slices writes its step entry in the goal record",
+          len(entries_of(goal, "slices")) == 1)
+    rc_b1, _, rc_h1, _ = build_slice(d, repo, goal, "s1", "a.txt", "a\n")
+    check("Done when: two parallel PRs — the goal is not delivered after the first hand-over",
+          rc_h1 == 0 and state(goal)["run"].get("run_state") != "delivered")
+    rc_b2, _, rc_h2, _ = build_slice(d, repo, goal, "s2", "b.txt", "b\n")
+    b1, b2 = slice_branch(goal, "s1"), slice_branch(goal, "s2")
+    check("Done when: two parallel PRs — each branch starts from the default branch",
+          rc_b1 == 0 and rc_b2 == 0 and deliverable(s1, "d1").get("base") == main_head
+          and deliverable(s2, "d1").get("base") == main_head
+          and g(repo, "merge-base", b1, b2) == main_head)
+    made = creates(d)
+    check("Done when: two parallel PRs — each hand-over opens a PR on the default branch",
+          rc_h1 == 0 and rc_h2 == 0 and len(made) == 2 and all("--base" not in c for c in made)
+          and ghs(d)["prs"].get(b1, {}).get("base") == "main" and ghs(d)["prs"].get(b2, {}).get("base") == "main")
+    check("Done when: two parallel PRs — each slice deliverable has pr_base null",
+          deliverable(s1, "d1").get("pr_base", "absent") is None and deliverable(s2, "d1").get("pr_base", "absent") is None)
+    check("Done when: two parallel PRs — the goal record is delivered after the last hand-over",
+          state(goal)["run"].get("run_state") == "delivered")
+    check("Done when: two parallel PRs — no gh stack call ran for two parallel slices",
+          not [c for c in log_calls(d, "gh") if c[:1] == ["stack"] and c[1:2] != ["--version"]])
+
+
+STACK_STATE = {}
+
+
+def case_stack():
+    d, repo, bare, goal = seed_goal("sl-stk", "goal-stk", [("s1", None, "a.txt"), ("s2", "s1", "b.txt")])
+    rc, out, _ = stack_step("slices", goal, d=d)
+    s1, s2 = slice_dir(goal, "s1"), slice_dir(goal, "s2")
+    b1, b2 = slice_branch(goal, "s1"), slice_branch(goal, "s2")
+    rc_b1, _, rc_h1, _ = build_slice(d, repo, goal, "s1", "a.txt", "a\n")
+    low_head = g(repo, "rev-parse", b1)
+    rc_b2, out_b2, rc_h2, out_h2 = build_slice(d, repo, goal, "s2", "b.txt", "b\n")
+    check("Done when: one stack of two PRs — the upper branch starts at the head of the lower branch",
+          rc_b2 == 0 and deliverable(s2, "d1").get("base") == low_head
+          and g(repo, "rev-parse", b2 + "~1") == low_head)
+    check("Done when: one stack of two PRs — the upper deliverable's pr_base is the lower branch",
+          deliverable(s2, "d1").get("pr_base") == b1)
+    check("Done when: one stack of two PRs — branch registers both branches in one gh stack, bottom to top",
+          any(c[:2] == ["stack", "init"] and c[-2:] == [b1, b2] for c in log_calls(d, "gh"))
+          and any(s["branches"] == [b1, b2] for s in ghs(d)["stacks"]))
+    upper = [c for c in creates(d) if c[c.index("--head") + 1] == b2]
+    check("Done when: one stack of two PRs — the upper PR's base is the lower branch",
+          rc_h2 == 0 and len(upper) == 1 and "--base" in upper[0] and upper[0][upper[0].index("--base") + 1] == b1)
+    url1, url2 = deliverable(s1, "d1").get("pr_url"), deliverable(s2, "d1").get("pr_url")
+    check("Done when: one stack of two PRs — gh stack link links the two PRs, bottom to top",
+          bool(url1) and bool(url2) and [url1, url2] in ghs(d)["links"])
+    check("Done when: one stack of two PRs — the goal record is delivered after the last hand-over",
+          state(goal)["run"].get("run_state") == "delivered")
+    STACK_STATE.update(d=d, repo=repo, bare=bare, goal=goal)
+
+
+def case_patch_round():
+    d, repo, bare, goal = (STACK_STATE[k] for k in ("d", "repo", "bare", "goal"))
+    s1, s2 = slice_dir(goal, "s1"), slice_dir(goal, "s2")
+    b1, b2 = slice_branch(goal, "s1"), slice_branch(goal, "s2")
+    # The round on the bottom PR: get the branch back, one commit, the push, then cleanup.
+    rc, out, _ = stack_step("branch", s1, "d1", d=d)
+    fix = commit(repo, "a.txt", "a fixed\n", "the round on the bottom PR")
+    g(repo, "push", "-q", "origin", b1)
+    rc, out, _ = stack_step("cleanup", s1, "d1", d=d)
+    says = [c for c in log_calls(d, "window-watch") if c[:1] == ["say"]]
+    check("Done when: a patch round on the bottom PR — cleanup on the lower record wakes the upper record",
+          rc == 0 and len(says) == 1 and says[0][1] == s2 and "--from" in says[0]
+          and says[0][-1] == "restack d1 %s %s" % (b1, fix))
+    # The upper record's window session: get the branch back, then restack.
+    rc, out, _ = stack_step("branch", s2, "d1", d=d)
+    rc, out, err = stack_step("restack", s2, "d1", d=d)
+    head = g(repo, "rev-parse", b2)
+    check("Done when: a patch round on the bottom PR — restack exits 0 and rebases through gh stack",
+          rc == 0 and any(c[:2] == ["stack", "rebase"] and "--abort" not in c for c in log_calls(d, "gh")))
+    check("Done when: a patch round on the bottom PR — the upper branch holds the lower round's commit",
+          subprocess.run([REAL_GIT, "-C", repo, "merge-base", "--is-ancestor", fix, b2], env=ENV).returncode == 0)
+    check("Done when: a patch round on the bottom PR — the remote upper branch is the rebased head",
+          g(bare, "rev-parse", b2) == head)
+    check("Done when: a patch round on the bottom PR — the new head is in the upper record's own run.window.own.pushes",
+          head in (((state(s2)["run"].get("window") or {}).get("own") or {}).get("pushes") or [])
+          and head not in str(state(s1)["run"].get("window")))
+    check("Done when: a patch round on the bottom PR — restack writes its step entry",
+          len(entries_of(s2, "restack")) == 1)
+
+
+def case_old_full_record():
+    """An older record: a plan step full and two packages on one deliverable still run."""
+    d, repo, _ = make_repo("sl-old")
+    rec = make_record(d, repo, packages=PKGS)
+    path = os.path.join(rec, "state.json")
+    st = state(rec)
+    st["run"]["steps"] = [{"step": "plan", "at": "2026-11-01T00:00:00Z", "detail": "full"}]
+    write(path, json.dumps(st))
+    rc, out, _ = step("branch", rec, "deliverable-1", *TERR)
+    check("old record: a plan step full with two packages on one deliverable still cuts its territories",
+          rc == 0 and os.path.isdir(os.path.join(rec, "worktrees", "alpha"))
+          and os.path.isdir(os.path.join(rec, "worktrees", "beta")))
+    wa = os.path.join(rec, "worktrees", "alpha")
+    pk = package(rec, "p1")
+    rec_call(rec, "package", "p1", "set", "base", json.dumps(g(wa, "rev-parse", "HEAD")))
+    commit(wa, "src/a.py", "a\n", "alpha work")
+    rc, out, _ = step("verify", rec, "p1", "--ic-branch", "--no-suite")
+    check("old record: verify --ic-branch still passes on it", rc == 0 and has(out, "ok ic-branch:"))
+    check("old record: its plan step full is kept", [x.get("detail") for x in state(rec)["run"]["steps"]
+                                                      if x["step"] == "plan"] == ["full"] and pk is not None)
+
+
+run_case("Done when: two parallel PRs", case_parallel)
+run_case("Done when: one stack of two PRs", case_stack)
+if STACK_STATE:
+    run_case("Done when: a patch round on the bottom PR", case_patch_round)
+else:
+    check("Done when: a patch round on the bottom PR (no stack to round on)", False)
+run_case("old record: a plan step full", case_old_full_record)
+
+
+
+
+# --- slices: the slice records, the three-slice restack (F1), the goal reconcile (F2),
+# --- a refactor slice below (F4), a failed link (F5), a conflict and a merged slice below
+
+def case_slices_records():
+    d, repo, bare, goal = seed_goal("sl-rec", "goal-rec", [("s1", None, "a.txt"), ("s2", "s1", "b.txt")])
+    rec_call(goal, "run", "set", "orchestrator", json.dumps({"name": "orch-x", "item": "item-4"}))
+    rec_call(goal, "run", "set", "principal", json.dumps("orch-x"))
+    fallback = os.path.join(repo, ".claude", "worktrees", "crew", "goal-rec")
+    rec_call(goal, "run", "set", "worktree_base", json.dumps(fallback))
+    os.remove(os.path.join(goal, "scout.md"))
+    rc, out, _ = stack_step("slices", goal, d=d)
+    s1 = slice_dir(goal, "s1")
+    st = state(s1)
+    check("slices: with an orchestrator, each slice record gets the item <goal item>-<slice id>",
+          rc == 0 and st["run"].get("orchestrator") == {"name": "orch-x", "item": "item-4-s1"})
+    check("slices: with an orchestrator, a slice record names no session of the goal record",
+          st["run"].get("session_ids") == [])
+    check("slices: run.principal and run.path come from the goal record",
+          st["run"].get("principal") == "orch-x" and st["run"].get("path") == "change")
+    check("slices: a fallback worktree base gives each slice a base of its own",
+          st["run"].get("worktree_base") == os.path.join(repo, ".claude", "worktrees", "crew", "goal-rec-s1")
+          and state(slice_dir(goal, "s2"))["run"].get("worktree_base")
+          == os.path.join(repo, ".claude", "worktrees", "crew", "goal-rec-s2"))
+    check("slices: a plan file the goal record lacks is named and not made",
+          "ok copy: scout.md absent in the goal record" in lines(out)
+          and not os.path.exists(os.path.join(s1, "scout.md")) and os.path.isfile(os.path.join(s1, "spec.md")))
+    before = raw(os.path.join(s1, "state.json"))
+    rc, out, _ = stack_step("slices", goal, d=d)
+    check("slices: a rerun creates nothing twice and writes no second step entry",
+          rc == 0 and "ok slice: s1: already done" in lines(out) and raw(os.path.join(s1, "state.json")) == before
+          and len(entries_of(goal, "slices")) == 1)
+    # A partial run: one slice record is gone; the rerun makes it again.
+    shutil.rmtree(slice_dir(goal, "s2"))
+    rc, out, _ = stack_step("slices", goal, d=d)
+    check("slices: a rerun finishes a partial run",
+          rc == 0 and os.path.isfile(os.path.join(slice_dir(goal, "s2"), "state.json")))
+    rc, out, _ = stack_step("slices", s1, d=d)
+    check("slices: a record with no run.slices is a usage error", rc == 2)
+    other = slice_dir(goal, "s2")
+    st2 = state(other)
+    st2["run"]["slice"] = "zz"
+    write(os.path.join(other, "state.json"), json.dumps(st2))
+    rc, out, _ = stack_step("slices", goal, d=d)
+    check("slices: a directory that holds another record is FAIL exists, exit 1", rc == 1 and has(out, "FAIL exists:"))
+
+
+def case_three_slices():
+    """F1: a restack touches only its own slice, pushes only its own branch, and wakes the next one."""
+    d, repo, bare, goal = seed_goal("sl-three", "goal-thr",
+                                    [("s1", None, "a.txt"), ("s2", "s1", "b.txt"), ("s3", "s2", "c.txt")])
+    stack_step("slices", goal, d=d)
+    for sid, path in (("s1", "a.txt"), ("s2", "b.txt"), ("s3", "c.txt")):
+        rc_b, out_b, rc_h, out_h = build_slice(d, repo, goal, sid, path, sid + "\n")
+    b1, b2, b3 = (slice_branch(goal, x) for x in ("s1", "s2", "s3"))
+    s1, s2, s3 = (slice_dir(goal, x) for x in ("s1", "s2", "s3"))
+    check("F1 three slices: the third branch joins the one stack with gh stack add",
+          any(st["branches"] == [b1, b2, b3] for st in ghs(d)["stacks"])
+          and any(c[:2] == ["stack", "add"] and c[2] == b3 for c in log_calls(d, "gh")))
+    stack_step("branch", s1, "d1", d=d)
+    fix = commit(repo, "a.txt", "a fixed\n", "the round on the bottom PR")
+    g(repo, "push", "-q", "origin", b1)
+    stack_step("cleanup", s1, "d1", d=d)
+    top_before = g(repo, "rev-parse", b3)
+    remote_top_before = g(bare, "rev-parse", b3)
+    stack_step("branch", s2, "d1", d=d)
+    n_gh = len(log_calls(d, "gh"))
+    rc, out, _ = stack_step("restack", s2, "d1", d=d)
+    mid = g(repo, "rev-parse", b2)
+    calls = log_calls(d, "gh")[n_gh:]
+    check("F1 the middle restack rebases with --downstack --no-trunk and never with gh stack push",
+          rc == 0 and ["stack", "rebase", "--downstack", "--no-trunk"] in calls
+          and not any(c[:2] == ["stack", "push"] for c in calls))
+    check("F1 the middle restack leaves the top branch as it was, here and on the remote",
+          g(repo, "rev-parse", b3) == top_before and g(bare, "rev-parse", b3) == remote_top_before)
+    check("F1 the middle restack pushes the middle branch, which holds the bottom fix",
+          g(bare, "rev-parse", b2) == mid
+          and subprocess.run([REAL_GIT, "-C", repo, "merge-base", "--is-ancestor", fix, b2], env=ENV).returncode == 0)
+    own = lambda r: ((state(r)["run"].get("window") or {}).get("own") or {}).get("pushes") or []
+    check("F1 the middle head is in the middle record's own pushes and not in the top record's",
+          mid in own(s2) and mid not in own(s3))
+    says = [c for c in log_calls(d, "window-watch") if c[:1] == ["say"]]
+    check("F1 the middle restack wakes the top slice with the middle's new head",
+          says[-1][1] == s3 and says[-1][-1] == "restack d1 %s %s" % (b2, mid))
+    stack_step("branch", s3, "d1", d=d)
+    rc, out, _ = stack_step("restack", s3, "d1", d=d)
+    top = g(repo, "rev-parse", b3)
+    check("F1 the top restack pushes the top branch on the middle's new head",
+          rc == 0 and g(bare, "rev-parse", b3) == top and g(repo, "rev-parse", b3 + "~1") == mid)
+    check("F1 the top head is in the top record's own pushes only", top in own(s3) and top not in own(s2))
+    rc, out, _ = stack_step("restack", s3, "d1", d=d)
+    check("restack: a rerun with nothing to do is already done", rc == 0 and "ok push: already done" in lines(out))
+
+
+def case_reconcile_order():
+    """F2: the later of two hand-overs always sees both slices handed over."""
+    d, repo, bare, goal = seed_goal("sl-rcn", "goal-rcn", [("s1", None, "a.txt"), ("s2", None, "b.txt")])
+    stack_step("slices", goal, d=d)
+    s1, s2 = slice_dir(goal, "s1"), slice_dir(goal, "s2")
+    # Slice 1 wrote its deliver, but its reconcile has not run yet; then slice 2 hands over whole.
+    for sid in ("s1", "s2"):
+        rec = slice_dir(goal, sid)
+        stack_step("branch", rec, "d1", d=d)
+        rec_call(rec, "deliverable", "d1", "state", "in-flight")
+        commit(repo, sid + ".txt", sid + "\n", "slice " + sid)
+        g(repo, "switch", "-q", "main")
+    rec_call(s1, "deliver", "d1", "pr-opened", "--pr-url", "https://github.com/o/r/pull/90")
+    g(repo, "switch", "-q", slice_branch(goal, "s2"))
+    write(os.path.join(s2, "handover.md"), "none\n")
+    write(os.path.join(d, "b.md"), "body\n")
+    rc, out, _ = stack_step("hand-over", s2, "d1", "--body", os.path.join(d, "b.md"), "--title", "t", d=d)
+    check("F2 a hand-over after the other slice's deliver write leaves the goal delivered",
+          rc == 0 and "ok goal: delivered, every slice handed over" in lines(out)
+          and state(goal)["run"].get("run_state") == "delivered")
+    d, repo, bare, goal = seed_goal("sl-rcn2", "goal-rcm", [("s1", None, "a.txt"), ("s2", None, "b.txt")])
+    stack_step("slices", goal, d=d)
+    rc_b, out_b, rc_h, out_h = build_slice(d, repo, goal, "s2", "b.txt", "b\n")
+    check("F2 the first hand-over reads the other slice as not handed over",
+          "ok goal: 1 of 2 slices handed over" in lines(out_h) and state(goal)["run"].get("run_state") == "active")
+    rc_b, out_b, rc_h, out_h = build_slice(d, repo, goal, "s1", "a.txt", "a\n")
+    check("F2 the later hand-over sees both and writes the goal delivered",
+          rc_h == 0 and state(goal)["run"].get("run_state") == "delivered")
+
+
+def case_refactor_below():
+    """F4: a refactor slice inserted below a slice that has a branch with no commit."""
+    d, repo, bare, goal = seed_goal("sl-ref", "goal-ref", [("s1", None, "a.txt"), ("s2", None, "b.txt")])
+    stack_step("slices", goal, d=d)
+    s2 = slice_dir(goal, "s2")
+    stack_step("branch", s2, "d1", d=d)
+    rec_call(s2, "package", "p-s2", "set", "base", json.dumps(g(repo, "rev-parse", "HEAD")))
+    g(repo, "switch", "-q", "main")
+    entry = {"id": "r", "record": "goal-ref-r", "reason": "refactor first", "stacks_on": None,
+             "package": slice_pkg("p-r", "r.txt")}
+    rec_call(goal, "slice", "add", json.dumps(entry), "--below", "s2")
+    rc, out, _ = stack_step("slices", goal, d=d)
+    check("F4 slices again makes the refactor slice's record and says the slice above waits",
+          rc == 0 and os.path.isfile(os.path.join(slice_dir(goal, "r"), "state.json"))
+          and "ok stacks: s2 waits for r" in lines(out))
+    build_slice(d, repo, goal, "r", "r.txt", "r\n")
+    rb = slice_branch(goal, "r")
+    rc, out, _ = stack_step("branch", s2, "d1", d=d)
+    dl = deliverable(s2, "d1")
+    check("F4 branch cuts the slice again on the refactor slice's branch",
+          rc == 0 and has(out, "ok stacks:") and g(repo, "rev-parse", slice_branch(goal, "s2")) == g(repo, "rev-parse", rb)
+          and dl.get("pr_base") == rb and dl.get("base") == g(repo, "rev-parse", rb)
+          and package(s2, "p-s2").get("base") == g(repo, "rev-parse", rb))
+    check("F4 the slice is registered on the refactor slice in one stack",
+          any(st["branches"] == [rb, slice_branch(goal, "s2")] for st in ghs(d)["stacks"]))
+    # A slice with a commit cannot move.
+    d, repo, bare, goal = seed_goal("sl-ref2", "goal-reg", [("s1", None, "a.txt"), ("s2", None, "b.txt")])
+    stack_step("slices", goal, d=d)
+    s2 = slice_dir(goal, "s2")
+    stack_step("branch", s2, "d1", d=d)
+    commit(repo, "b.txt", "work\n", "work on s2")
+    g(repo, "switch", "-q", "main")
+    rec_call(goal, "slice", "add", json.dumps(dict(entry, record="goal-reg-r")), "--below", "s2")
+    rc, out, _ = stack_step("slices", goal, d=d)
+    check("F4 slices refuses to move a slice whose branch holds a commit", rc == 1 and has(out, "FAIL stacks: s2"))
+    build_slice(d, repo, goal, "r", "r.txt", "r\n")
+    head = g(repo, "rev-parse", slice_branch(goal, "s2"))
+    rc, out, _ = stack_step("branch", s2, "d1", d=d)
+    check("F4 branch refuses too and leaves the branch as it was",
+          rc == 1 and has(out, "FAIL stacks:") and g(repo, "rev-parse", slice_branch(goal, "s2")) == head)
+
+
+def case_link_fails():
+    """F5: a failed gh stack link stops the hand-over; a rerun retries only the link."""
+    d, repo, bare, goal = seed_goal("sl-lnk", "goal-lnk", [("s1", None, "a.txt"), ("s2", "s1", "b.txt")])
+    stack_step("slices", goal, d=d)
+    build_slice(d, repo, goal, "s1", "a.txt", "a\n")
+    s2 = slice_dir(goal, "s2")
+    stack_step("branch", s2, "d1", d=d)
+    rec_call(s2, "deliverable", "d1", "state", "in-flight")
+    commit(repo, "b.txt", "b\n", "slice s2")
+    write(os.path.join(s2, "handover.md"), "none\n")
+    write(os.path.join(d, "b.md"), "body\n")
+    n_ww = len(log_calls(d, "window-watch"))
+    rc, out, _ = stack_step("hand-over", s2, "d1", "--body", os.path.join(d, "b.md"), "--title", "t", d=d,
+                            STUB_GH_LINK_EXIT="1")
+    dl = deliverable(s2, "d1")
+    check("F5 a failed link is FAIL link, exit 1", rc == 1 and has(out, "FAIL link:"))
+    check("F5 a failed link records the PR URL and leaves the deliverable not pr-opened",
+          bool(dl.get("pr_url")) and dl.get("state") == "in-flight")
+    check("F5 a failed link writes no goal state, starts no watcher and runs no cleanup",
+          state(goal)["run"].get("run_state") == "active" and len(log_calls(d, "window-watch")) == n_ww
+          and not has(out, "ok spend:"))
+    n_create = len(creates(d))
+    rc, out, _ = stack_step("hand-over", s2, "d1", "--body", os.path.join(d, "b.md"), "--title", "t", d=d)
+    check("F5 a rerun finds the open PR, links it and hands over",
+          rc == 0 and has(out, "ok pr: already open") and has(out, "ok link:") and len(creates(d)) == n_create
+          and deliverable(s2, "d1").get("state") == "pr-opened"
+          and state(goal)["run"].get("run_state") == "delivered")
+
+
+def case_conflict_and_merged():
+    d, repo, bare, goal = seed_goal("sl-cfl", "goal-cfl", [("s1", None, "a.txt"), ("s2", "s1", "b.txt")])
+    stack_step("slices", goal, d=d)
+    build_slice(d, repo, goal, "s1", "a.txt", "a\n")
+    build_slice(d, repo, goal, "s2", "b.txt", "b\n")
+    s1, s2 = slice_dir(goal, "s1"), slice_dir(goal, "s2")
+    b1, b2 = slice_branch(goal, "s1"), slice_branch(goal, "s2")
+    stack_step("branch", s1, "d1", d=d)
+    commit(repo, "b.txt", "the lower side\n", "a change of b.txt on the lower branch")
+    g(repo, "push", "-q", "origin", b1)
+    stack_step("cleanup", s1, "d1", d=d)
+    stack_step("branch", s2, "d1", d=d)
+    heads = (g(repo, "rev-parse", b1), g(repo, "rev-parse", b2), g(bare, "rev-parse", b2))
+    rc, out, _ = stack_step("restack", s2, "d1", d=d)
+    fails = [x for x in lines(out) if x.startswith("FAIL restack:")]
+    check("restack: a conflict prints FAIL restack and exits 1", rc == 1 and len(fails) == 1 and "conflict" in fails[0])
+    check("restack: a conflict aborts through gh stack and leaves every branch as it was",
+          ["stack", "rebase", "--abort"] in log_calls(d, "gh")
+          and (g(repo, "rev-parse", b1), g(repo, "rev-parse", b2), g(bare, "rev-parse", b2)) == heads
+          and not os.path.exists(os.path.join(repo, ".git", "rebase-merge"))
+          and g(repo, "branch", "--show-current") == b2)
+    check("restack: a conflict writes no push and a step entry that says so",
+          heads[1] not in str(state(s2)["run"].get("window")) and one_entry(s2, "restack", "d1 conflict"))
+    # The slice below merged: restack goes onto the trunk, and the PR base becomes main.
+    d, repo, bare, goal = seed_goal("sl-mrg", "goal-mrg", [("s1", None, "a.txt"), ("s2", "s1", "b.txt")])
+    stack_step("slices", goal, d=d)
+    build_slice(d, repo, goal, "s1", "a.txt", "a\n")
+    build_slice(d, repo, goal, "s2", "b.txt", "b\n")
+    s2 = slice_dir(goal, "s2")
+    b1 = slice_branch(goal, "s1")
+    db = ghs(d)
+    db["prs"][b1]["state"] = "MERGED"
+    write(os.path.join(d, "ghs.json"), json.dumps(db))
+    g(repo, "switch", "-q", "main")
+    g(repo, "merge", "-q", "--ff-only", b1)
+    g(repo, "push", "-q", "origin", "main")
+    stack_step("branch", s2, "d1", d=d)
+    n_gh = len(log_calls(d, "gh"))
+    rc, out, _ = stack_step("restack", s2, "d1", d=d)
+    calls = log_calls(d, "gh")[n_gh:]
+    url2 = deliverable(s2, "d1").get("pr_url")
+    check("restack: after the PR below merged, it rebases with the trunk and sets the PR base to main",
+          rc == 0 and ["stack", "rebase", "--downstack"] in calls and ["pr", "edit", url2, "--base", "main"] in calls
+          and ghs(d)["prs"][slice_branch(goal, "s2")]["base"] == "main")
+    check("restack: after the PR below merged, pr_base is null", deliverable(s2, "d1").get("pr_base", "x") is None)
+
+
+run_case("slices: the slice records", case_slices_records)
+run_case("F1 three slices", case_three_slices)
+run_case("F2 the goal reconcile", case_reconcile_order)
+run_case("F4 a refactor slice below", case_refactor_below)
+run_case("F5 a failed link", case_link_fails)
+run_case("restack: a conflict, and a merged slice below", case_conflict_and_merged)
+
+
 # --- greps of the script: R17, R19, R20 ------------------------------------
 
 text = (raw(SRC) or b"").decode()
 src_lines = text.splitlines()
-force = [x for x in src_lines if "--force" in x]
+force = [x for x in src_lines if "--force" in x and "--force-with-lease" not in x]
 check("R17 --force appears only on the probe line", bool(force) and all("probe" in x for x in force))
+lease = [x for x in src_lines if "--force-with-lease" in x]
+check("restack: --force-with-lease appears only on the push of a restack, with the branch and its old remote head",
+      len(lease) == 1 and "remote_old" in lease[0])
 check("R19 no Skill call in the script", bool(text) and "Skill" not in text)
 check("no test switch CREW_PARK_TEST_FAIL in the script", bool(text) and "CREW_PARK_TEST_FAIL" not in text)
 check("R19 no open() of the body file", bool(text) and not any("open(" in x and "body" in x for x in src_lines))
 write_open = re.compile(r"""open\([^)]*["'][wax]b?\+?["']""")
 writes = [x for x in src_lines if write_open.search(x) or ".write_text(" in x or ".write_bytes(" in x]
-# The files the script writes itself: worktrees.json, the verify patch file, and the
-# park's prompt file and log (park/prompt-<n>.md, park/park.log).
-check("R20 every write-mode open() names worktrees, the verify patch or a park file",
-      bool(text) and all("worktrees" in x or "patch" in x or "park" in x for x in writes))
+# The files the script writes itself: worktrees.json, the verify patch file, the
+# park's prompt file and log (park/prompt-<n>.md, park/park.log), and the plan
+# files that `slices` copies into a slice record.
+check("R20 every write-mode open() names worktrees, the verify patch, a park file or a slice copy",
+      bool(text) and all("worktrees" in x or "patch" in x or "park" in x or "slice" in x for x in writes))
 check("R20 no state.json line writes the file",
       bool(text) and not any("state.json" in x and (write_open.search(x) or ".write(" in x or "write_json" in x) for x in src_lines))
 base_ref = None
@@ -1706,7 +2350,10 @@ else:
                          capture_output=True, text=True)
     usage = re.compile(r"^  crew-record\.py <record-dir> .*$", re.M)
     # The goal check cut the `--no-review` and `--past-cap` forms: no step calls them.
-    cut = ("--no-review accepted-round", "arm-review --head <sha> [--past-cap]")
+    # The plan shape `full` is refused for a new write (spec R12 of jerridan/crew#205): the
+    # usage line that named it now names `simple|slices`.
+    cut = ("--no-review accepted-round", "arm-review --head <sha> [--past-cap]",
+           "step plan --detail <simple|full>")
     old_lines = [x for x in (usage.findall(old.stdout) if old.returncode == 0 else [])
                  if not any(c in x for c in cut)]
     new_lines = usage.findall((raw(REAL_RECORD) or b"").decode())

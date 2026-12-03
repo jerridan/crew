@@ -43,6 +43,9 @@ CODEX_LEAD = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 RES_LEAD = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 PLAN_LEAD = "f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0"
 PLAN_MATE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+SL_LEAD = "d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1"
+SL_WA = "d2d2d2d2-d2d2-42d2-82d2-d2d2d2d2d2d2"
+SL_WB = "d3d3d3d3-d3d3-43d3-83d3-d3d3d3d3d3d3"
 
 HOME = os.path.join(T, "home")
 PROJ = os.path.join(HOME, ".claude", "projects", "-x-checkout")
@@ -423,6 +426,31 @@ try:
     r = spend(rv, "--write", "--results")
     check("a review run reads no results", r.returncode == 0 and gh_calls() == []
           and "not read on a review run" in r.stdout and "results" not in read_state(rv)["deliverables"][0])
+
+    # --- a goal split into slices: one goal, each shared session once --------
+    transcript(SL_LEAD, "claude-haiku-4", 200000, "m-sl-lead")
+    transcript(SL_WA, "claude-haiku-4", 400000, "m-sl-wa")
+    transcript(SL_WB, "claude-haiku-4", 600000, "m-sl-wb")
+    slices = [{"id": x, "record": "goal-s-" + x, "reason": "r", "stacks_on": None, "package": {"id": "p-" + x}}
+              for x in ("a", "b", "c")]
+    goal_rec = record("goal-s", {"session_ids": [SL_LEAD], "slices": slices})
+    for x, w in (("a", SL_WA), ("b", SL_WB)):
+        record("goal-s-" + x, {"session_ids": [SL_LEAD], "goal": "goal-s", "slice": x,
+                               "window": {"sessions": [{"session_id": w}]}},
+               [{"id": "d1", "state": "pr-opened", "pr_url": "https://github.com/o/r/pull/%s" % x}])
+    r = spend(goal_rec, "--write")
+    goal_lines = [x for x in r.stdout.splitlines() if x.startswith("goal:")]
+    check("slices: spend.py on a goal record prints its slices, records and PRs",
+          r.returncode == 0 and "goal: 3 slices, 2 slice records, 2 PRs" in goal_lines)
+    check("slices: the goal cost counts the shared project lead session once, with the cost per PR",
+          "goal: $6.00 with each shared session counted once, $3.00 per PR" in goal_lines)
+    check("slices: a slice with no record yet gets its own line", "goal: slice c has no record yet" in goal_lines)
+    stored = read_state(goal_rec)["run"]["spend"]["transcript"]
+    check("slices: --write stores only the goal record's own sessions",
+          abs(stored.get("usd_list_price", 0) - 1.0) < 0.01)
+    r = spend(main_rec)
+    check("slices: a record with no run.slices prints no goal line",
+          r.returncode == 0 and not [x for x in r.stdout.splitlines() if x.startswith("goal:")])
 
     # --- the plan phase role ---------------------------------------------------
     pp = record("plan-phase", {"session_ids": [PLAN_LEAD]})

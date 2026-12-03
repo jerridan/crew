@@ -9,6 +9,8 @@ usage:
   crew-step.py hand-over <record-dir> <deliverable-id> --body <file> --title <t>
   crew-step.py hand-over <record-dir> <deliverable-id> --local
   crew-step.py cleanup <record-dir> <deliverable-id>
+  crew-step.py slices <goal-record-dir>
+  crew-step.py restack <record-dir> <deliverable-id>
   crew-step.py park <record-dir> --reason usage|pause|question --next "<text>" [--until <epoch>] [--by <name>] [--delay <seconds>]
   crew-step.py unpark <record-dir> [--by "<text>"]
 
@@ -23,7 +25,8 @@ Record writes. Every write to the record's state goes through
 does. `crew-orch.py`, `launcher.py` and `crew-usage.py` run from
 `../../orchestrator/scripts/`. This script writes one record file itself:
 `worktrees.json`. A park writes its prompt file and its log in
-`<record-dir>/park/`. It decides nothing that the project
+`<record-dir>/park/`. `slices` copies the plan files of a goal record into
+each slice record. It decides nothing that the project
 lead judges: it reads no PR body, writes no `decisions.md` entry, and
 escalates nothing.
 
@@ -31,6 +34,13 @@ The step log. Each subcommand but `park-helper` appends one entry to
 `run.steps` with `crew-record.py step`. `crew-step.md`'s "The step entry" owns
 which call carries each entry and its `detail`. A newline in a detail is
 written as the two characters `\\n`, because a detail is one line.
+
+Slices. A goal record with `run.slices` has one slice record per slice,
+`<parent of the goal record>/<goal-slug>-<slice-id>`, which holds `run.goal`
+and `run.slice`. A slice record's session writes one thing into the goal
+record: `crew-record.py slice reconcile` at the hand-over. It reads the goal
+record and the record of the slice below, and writes neither. Every `gh
+stack` call is a non-interactive form with its stdin closed.
 
 Python 3 standard library only.
 """
@@ -40,6 +50,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -106,6 +117,15 @@ def run(cmd, cwd=None):
         return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     except OSError as exc:
         return subprocess.CompletedProcess(cmd, 127, "", str(exc))
+
+
+def gh(args, cwd):
+    """One `gh` call with its stdin closed, so no form can open a prompt or an editor."""
+    try:
+        return subprocess.run(["gh"] + list(args), cwd=cwd, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL)
+    except OSError as exc:
+        return subprocess.CompletedProcess(["gh"] + list(args), 127, "", str(exc))
 
 
 def git(where, *args):
@@ -288,6 +308,184 @@ def want(positional, count, form):
     return positional
 
 
+# --- slices: the goal record and the slice below --------------------------
+
+def goal_of(rec, run_state):
+    """(goal record dir, its state, this slice's entry) for a slice record, else None."""
+    goal, sid = run_state.get("goal"), run_state.get("slice")
+    if not goal or not sid:
+        return None
+    gdir = os.path.join(os.path.dirname(os.path.abspath(rec)), goal)
+    try:
+        gstate = load_state(gdir)
+    except (Usage, OSError, ValueError):
+        raise Usage("the goal record %s of this slice cannot be read" % gdir)
+    entry = find((gstate.get("run") or {}).get("slices"), sid)
+    if not entry:
+        raise Usage("the goal record %s has no slice %s" % (gdir, sid))
+    return gdir, gstate, entry
+
+
+def slice_record(gdir, entry):
+    """(dir, state or None) of the slice record of one slice-list entry."""
+    sdir = os.path.join(os.path.dirname(gdir), entry.get("record") or "")
+    try:
+        return sdir, load_state(sdir)
+    except (Usage, OSError, ValueError):
+        return sdir, None
+
+
+def one_deliverable(st):
+    dls = [d for d in (st or {}).get("deliverables") or [] if isinstance(d, dict)]
+    return dls[0] if len(dls) == 1 else None
+
+
+def below_of(rec, run_state):
+    """The slice below this one: (slice id, record dir, its deliverable or None), or None."""
+    found = goal_of(rec, run_state)
+    if not found:
+        return None
+    gdir, gstate, entry = found
+    under = entry.get("stacks_on")
+    if not under:
+        return None
+    lower = find(gstate["run"].get("slices"), under)
+    ldir, lstate = slice_record(gdir, lower)
+    return under, ldir, one_deliverable(lstate), bool(lower.get("stacks_on"))
+
+
+def remote_of(checkout):
+    remotes = git(checkout, "remote").stdout.split()
+    return "origin" if "origin" in remotes else (remotes[0] if len(remotes) == 1 else None)
+
+
+def trunk_of(checkout, remote):
+    """The default branch: the short name of <remote>/HEAD, or None."""
+    if not remote:
+        return None
+    head = git(checkout, "rev-parse", "--abbrev-ref", remote + "/HEAD")
+    name = head.stdout.strip()
+    if head.returncode != 0 or not name.startswith(remote + "/"):
+        return None
+    return name[len(remote) + 1:]
+
+
+def stack_branches(checkout):
+    """The branches, bottom to top, of the local gh stack of the checked-out branch, or None."""
+    view = gh(["stack", "view", "--json"], checkout)
+    if view.returncode != 0:
+        return None
+    try:
+        return [b.get("name") for b in json.loads(view.stdout).get("branches") or []]
+    except (ValueError, AttributeError):
+        return None
+
+
+def register_stack(out, checkout, lower, name, lower_stacks):
+    """Register `lower` and `name` in one local gh stack, bottom to top. Return True on a pass.
+
+    `name` is checked out in `checkout`. A stack that holds `name` in another
+    place loses its local tracking first, so a slice cut again on a new slice
+    below registers again.
+    """
+    held = stack_branches(checkout)
+    if held and lower in held and name in held and held.index(name) == held.index(lower) + 1:
+        out.ok("stack", "already done")
+        return True
+    if held and name in held:
+        dropped = gh(["stack", "unstack", "--local"], checkout)
+        if dropped.returncode != 0:
+            out.fail("stack", "unstack --local: %s" % err(dropped))
+            return False
+    remote = remote_of(checkout)
+    trunk = trunk_of(checkout, remote)
+    if not trunk:
+        out.fail("stack", "no %s/HEAD names the trunk" % (remote or "remote"))
+        return False
+    if lower_stacks:
+        # The slice below is already the top of a stack: add this branch on top of it.
+        switched = git(checkout, "switch", "-q", lower)
+        if switched.returncode != 0:
+            out.fail("stack", "switch to %s: %s" % (lower, err(switched)))
+            return False
+        made = gh(["stack", "add", name], checkout)
+        if made.returncode != 0:
+            git(checkout, "switch", "-q", name)
+            out.fail("stack", "gh stack add %s: %s" % (name, err(made)))
+            return False
+        out.ok("stack", "gh stack add %s, on %s" % (name, lower))
+        return True
+    made = gh(["stack", "init", "--base", trunk, lower, name], checkout)
+    if made.returncode != 0:
+        out.fail("stack", "gh stack init: %s" % err(made))
+        return False
+    if git(checkout, "branch", "--show-current").stdout.strip() != name:
+        git(checkout, "switch", "-q", name)
+    out.ok("stack", "gh stack init --base %s %s %s" % (trunk, lower, name))
+    return True
+
+
+def inbox_holds(rec, text):
+    """True when the watcher inbox of a record holds this line word for word. A read only."""
+    try:
+        with open(os.path.join(rec, "window", "inbox.jsonl"), encoding="utf-8") as handle:
+            for raw in handle:
+                try:
+                    if json.loads(raw).get("line") == text:
+                        return True
+                except ValueError:
+                    continue
+    except OSError:
+        return False
+    return False
+
+
+def say_up(out, rec, state):
+    """Wake the window session of each slice that stacks on this one and has an open PR."""
+    run_state = state.get("run", {})
+    found = goal_of(rec, run_state)
+    if not found:
+        return
+    gdir, gstate, entry = found
+    uppers = [e for e in gstate["run"].get("slices") or [] if e.get("stacks_on") == entry.get("id")]
+    if not uppers:
+        out.ok("say", "skipped, no slice stacks on this one")
+        return
+    dl = one_deliverable(state) or {}
+    repo = run_state.get("repo")
+    head = git(repo, "rev-parse", dl.get("branch") or "HEAD")
+    if head.returncode != 0:
+        out.fail("say", "rev-parse %s: %s" % (dl.get("branch"), err(head)))
+        return
+    for up in uppers:
+        udir, ustate = slice_record(gdir, up)
+        udl = one_deliverable(ustate)
+        if not udl or not udl.get("pr_url"):
+            out.ok("say", "skipped, %s has no open PR" % up.get("id"))
+            continue
+        viewed = gh(["pr", "view", udl["pr_url"], "--json", "state"], repo)
+        try:
+            pr_state = json.loads(viewed.stdout).get("state") if viewed.returncode == 0 else None
+        except ValueError:
+            pr_state = None
+        if viewed.returncode != 0:
+            out.fail("say", "gh pr view %s: %s" % (udl["pr_url"], err(viewed)))
+            continue
+        if pr_state != "OPEN":
+            out.ok("say", "skipped, %s has no open PR" % up.get("id"))
+            continue
+        text = "restack %s %s %s" % (udl.get("id"), dl.get("branch"), head.stdout.strip())
+        if inbox_holds(udir, text):
+            out.ok("say", "%s: already said" % up.get("id"))
+            continue
+        said = run([sys.executable, WINDOW_WATCH, "say", os.path.abspath(udir), "--from",
+                    str(state.get("goal_slug")), text])
+        if said.returncode == 0:
+            out.ok("say", "%s %s" % (up.get("id"), text))
+        else:
+            out.fail("say", "%s: %s" % (up.get("id"), err(said)))
+
+
 # --- launch-check -----------------------------------------------------------
 
 def probe(repo, base, log):
@@ -345,12 +543,30 @@ def cmd_launch_check(argv):
         out.ok("remote", ", ".join(names))
     else:
         out.fail("remote", "no remote")
+    # gh stack: read on every run, and never a failure. Only a slice list that
+    # holds a stack needs it, and the project lead decides that.
+    version = gh(["stack", "--version"], repo)
+    first = (version.stdout or "").strip().splitlines()
+    if version.returncode == 0 and first:
+        words = first[0].split()
+        detail = words[words.index("version") + 1] if "version" in words[:-1] else first[0]
+        out.ok("gh-stack", detail)
+        stack_value = {"ok": True, "detail": detail, "at": utc_now()}
+    else:
+        detail = err(version)
+        out.line("ask gh-stack: gh stack is not installed (%s). A slice list with a stack needs it: install it "
+                 "with gh extension install github/gh-stack, or split with no stack." % detail)
+        stack_value = {"ok": False, "detail": detail, "at": utc_now()}
+    stack_args = ["run", "set", "gh_stack", json.dumps(stack_value)]
     if chosen:
-        args, label = ["run", "set", "worktree_base", json.dumps(chosen)], "run set worktree_base"
+        args, label = ["run", "set", "worktree_base", json.dumps(chosen), "--then"] + stack_args, \
+            "run set worktree_base, run set gh_stack"
         # The step entry rides in the same write, once the base and the remote passed.
         if not out.failed:
             args, label = args + ["--then"] + step_args("launch-check", chosen), label + ", step launch-check"
         record_step(out, rec, label, args)
+    else:
+        record_step(out, rec, "run set gh_stack", stack_args)
     if chosen == fallback:
         out.line("ask collect: does the repo's test command collect files under %s? "
                  "Answer it, and escalate on a collect hit." % os.path.join(repo, ".claude"))
@@ -386,6 +602,22 @@ def cmd_branch(argv):
     sid = session_id(run_state)
     out = Out()
 
+    # A slice record: the slice below, when this slice stacks on one.
+    is_slice = goal_of(rec, run_state) is not None
+    below = below_of(rec, run_state) if is_slice else None
+    lower_branch = None
+    if below:
+        if territories:
+            raise Usage("a slice that stacks on another takes no --territory")
+        if opts.get("--start-point"):
+            raise Usage("a slice that stacks on another starts at the branch below: --start-point is refused")
+        lower_id, _, lower_dl, _ = below
+        lower_branch = (lower_dl or {}).get("branch")
+        if not lower_branch or not branch_exists(repo, lower_branch):
+            out.fail("below", "the slice %s has no branch yet: run it first" % lower_id)
+            return out.finish()
+        out.ok("below", "%s, the branch of slice %s" % (lower_branch, lower_id))
+
     name = opts.get("--branch") or (dl.get("branch") if dl else None) or "crew/%s/%s" % (slug, did)
     current_r = git(repo, "branch", "--show-current")
     if current_r.returncode != 0:
@@ -410,7 +642,7 @@ def cmd_branch(argv):
     deliverable_path = os.path.join(worktree_base, "worktrees", did)
     start_point = None
     if held:
-        start_point = opts.get("--start-point")
+        start_point = opts.get("--start-point") or lower_branch
         if not start_point:
             origin = git(repo, "rev-parse", "--abbrev-ref", "origin/HEAD")
             if origin.returncode == 0 and origin.stdout.strip():
@@ -460,6 +692,8 @@ def cmd_branch(argv):
             return True
         entry = {"id": did, "branch": name, "base": base, "state": "pending", "pr_url": None,
                  "checkout_branch": checkout_branch, "checkout_restored": None}
+        if is_slice:
+            entry["pr_base"] = lower_branch
         return record_step(out, rec, "deliverable add", ["deliverable", "add", json.dumps(entry)])
 
     def set_checkout(path):
@@ -488,7 +722,7 @@ def cmd_branch(argv):
             out.ok("worktree", did)
     else:
         checkout = repo
-        head = git(repo, "rev-parse", "HEAD")
+        head = git(repo, "rev-parse", lower_branch or "HEAD")
         if head.returncode != 0:
             out.fail("switch", err(head))
             return out.finish()
@@ -499,12 +733,20 @@ def cmd_branch(argv):
         else:
             if branch_exists(repo, name):
                 switched = git(repo, "switch", name)
+            elif lower_branch:
+                switched = git(repo, "switch", "-c", name, lower_branch)
             else:
                 switched = git(repo, "switch", "-c", name)
             if switched.returncode != 0:
                 out.fail("switch", err(switched))
                 return out.finish()
             out.ok("switch", name)
+
+    if is_slice and dl and dl.get("pr_base") != lower_branch:
+        if not recut(out, rec, state, dl, checkout, name, lower_branch):
+            return out.finish()
+    if lower_branch and not register_stack(out, checkout, lower_branch, name, below[3]):
+        return out.finish()
 
     due = []
     for tslug, ic in territories:
@@ -540,6 +782,42 @@ def cmd_branch(argv):
     record_step(out, rec, ", ".join(labels + ["step branch"]),
                 args + step_args("branch", "%s %s" % (did, name)))
     return out.finish()
+
+
+def recut(out, rec, state, dl, checkout, name, lower_branch):
+    """Cut a slice's branch again on the branch now below it, when it holds no work yet.
+
+    The slice list changed under this slice (an accepted refactor-first
+    finding put a new slice below it). With a PR or a commit past its base,
+    the branch cannot move, and nothing changes.
+    """
+    did, old_base = dl.get("id"), dl.get("base")
+    if dl.get("pr_url"):
+        out.fail("stacks", "%s has a PR, and cannot move onto %s" % (did, lower_branch or "the default branch"))
+        return False
+    ahead = git(checkout, "rev-list", "--count", "%s..%s" % (old_base, name))
+    if ahead.returncode != 0 or ahead.stdout.strip() != "0":
+        out.fail("stacks", "%s has commits past its base, and cannot move onto %s"
+                 % (did, lower_branch or "the default branch"))
+        return False
+    start = lower_branch or trunk_of(checkout, remote_of(checkout))
+    if not start:
+        out.fail("stacks", "no branch to cut %s from" % name)
+        return False
+    moved = git(checkout, "switch", "-q", "-C", name, start)
+    if moved.returncode != 0:
+        out.fail("stacks", "switch -C %s %s: %s" % (name, start, err(moved)))
+        return False
+    new_base = git(checkout, "rev-parse", "HEAD").stdout.strip()
+    args = ["deliverable", did, "set", "base", json.dumps(new_base), "--then",
+            "deliverable", did, "set", "pr_base", json.dumps(lower_branch)]
+    for pkg in state.get("packages") or []:
+        if pkg.get("deliverable") == did and pkg.get("base") == old_base:
+            args += ["--then", "package", pkg.get("id"), "set", "base", json.dumps(new_base)]
+    if not record_step(out, rec, "deliverable %s set base and pr_base" % did, args):
+        return False
+    out.ok("stacks", "%s cut again on %s" % (name, start))
+    return True
 
 
 # --- verify -----------------------------------------------------------------
@@ -848,8 +1126,10 @@ def cmd_hand_over(argv):
                 out.ok("pr", "already open " + url)
             else:
                 draft = ["--draft"] if charter_wants_draft(rec) else []
+                base = ["--base", dl["pr_base"]] if dl.get("pr_base") else []
                 created = run(["gh", "pr", "create"] + draft + ["--title", opts["--title"],
-                               "--body-file", os.path.abspath(opts["--body"]), "--head", branch], cwd=checkout)
+                               "--body-file", os.path.abspath(opts["--body"]), "--head", branch] + base,
+                              cwd=checkout)
                 urls = [line.strip() for line in created.stdout.splitlines() if line.strip().startswith("http")]
                 if created.returncode != 0 or not urls:
                     out.fail("pr", err(created))
@@ -857,12 +1137,26 @@ def cmd_hand_over(argv):
                     return out.finish()
                 url = urls[-1]
                 out.ok("pr", url)
+            if dl.get("pr_base") and not link(out, rec, run_state, dl, url, checkout):
+                return out.finish()
         if local:
             args = ["deliver", did, "work-complete"]
         else:
             args = ["deliver", did, "pr-opened", "--pr-url", url]
         if not record_step(out, rec, args[2], args, step="deliver"):
             return out.finish()
+
+    # The goal record goes delivered when every slice record has handed over.
+    # The reconcile reads every slice record under the goal record's lock,
+    # after this record's own deliver write.
+    found = goal_of(rec, run_state)
+    if found:
+        done = record(found[0], "slice", "reconcile")
+        if done.returncode == 0:
+            text = done.stdout.strip()
+            out.ok("goal", "delivered, every slice handed over" if text == "delivered" else text)
+        else:
+            out.fail("goal", err(done))
 
     orch = run_state.get("orchestrator")
     if orch and url:
@@ -899,6 +1193,30 @@ def cmd_hand_over(argv):
         else:
             out.ok("watch", "started")
     return out.finish()
+
+
+def link(out, rec, run_state, dl, url, checkout):
+    """Record the PR URL, then link the PR into a stack on GitHub with the PR below.
+
+    The link is required: `gh stack merge` cannot merge a PR outside the
+    stack. A failed link leaves the PR open, its URL recorded and the
+    deliverable not `pr-opened`, so a rerun retries only the link.
+    """
+    did = dl.get("id")
+    if dl.get("pr_url") != url and not record_step(
+            out, rec, "deliverable %s set pr_url" % did, ["deliverable", did, "set", "pr_url", json.dumps(url)]):
+        return False
+    below = below_of(rec, run_state)
+    lower_url = ((below or (None, None, None, None))[2] or {}).get("pr_url")
+    if not lower_url:
+        out.fail("link", "the slice below has no PR")
+        return False
+    linked = gh(["stack", "link", lower_url, url], checkout)
+    if linked.returncode != 0:
+        out.fail("link", "gh stack link %s %s: %s" % (lower_url, url, err(linked)))
+        return False
+    out.ok("link", "%s on %s" % (url, lower_url))
+    return True
 
 
 def cmd_cleanup(argv):
@@ -964,6 +1282,8 @@ def cleanup(out, rec, did, then=None):
             else:
                 out.fail("worktree-remove", "%s: %s" % (path, err(removed)))
 
+    say_up(out, rec, state)
+
     target = dl.get("checkout_branch")
     if not target:
         out.ok("restore", "no checkout_branch")
@@ -994,6 +1314,219 @@ def cleanup(out, rec, did, then=None):
         out.fail("restore", sentence)
         return False
     return restore("switched to %s" % target, "true")
+
+
+# --- slices and restack -----------------------------------------------------
+
+SLICE_COPIES = ("charter.md", "scout.md", "spec.md", "split.md", "decisions.md")
+
+
+def copy_slice_file(src, dst, extra=None):
+    """Copy one plan file into a slice record by a temporary file and one rename."""
+    slice_copy = "%s.%d.tmp" % (dst, os.getpid())
+    shutil.copyfile(src, slice_copy)
+    if extra:
+        with open(slice_copy, "a", encoding="utf-8") as slice_file:
+            slice_file.write(extra)
+    os.replace(slice_copy, dst)
+
+
+def cmd_slices(argv):
+    positional, _ = parse(argv, (), ())
+    (gdir,) = want(positional, 1, "slices <goal-record-dir>")
+    gdir = os.path.abspath(gdir)
+    gstate = load_state(gdir)
+    grun = gstate.get("run", {})
+    slices = grun.get("slices")
+    if not isinstance(slices, list) or not slices:
+        raise Usage("the record %s has no run.slices: it is not a goal record with slices" % gdir)
+    slug = gstate.get("goal_slug")
+    parent = os.path.dirname(gdir)
+    orch = grun.get("orchestrator")
+    base = grun.get("worktree_base")
+    out = Out()
+    for entry in slices:
+        sid, sdir = entry.get("id"), os.path.join(parent, entry.get("record") or "")
+        check_id(entry.get("record"), "slice record")
+        state_path = os.path.join(sdir, "state.json")
+        if os.path.isfile(state_path):
+            have = load_state(sdir).get("run", {})
+            if have.get("goal") != slug or have.get("slice") != sid:
+                out.fail("exists", "%s holds another record" % sdir)
+                continue
+            # A slice already made: the slice below it can have changed (a slice added below it).
+            dl = one_deliverable(load_state(sdir))
+            lower = find(slices, entry.get("stacks_on")) if entry.get("stacks_on") else None
+            want_base = None
+            if lower:
+                _, lstate = slice_record(gdir, lower)
+                want_base = (one_deliverable(lstate) or {}).get("branch") or "crew/%s/%s" % (
+                    lower.get("record"), (lower.get("package") or {}).get("deliverable"))
+            if dl and dl.get("pr_base") != want_base:
+                repo = have.get("repo")
+                ahead = git(repo, "rev-list", "--count", "%s..%s" % (dl.get("base"), dl.get("branch")))
+                if dl.get("pr_url") or ahead.returncode != 0 or ahead.stdout.strip() != "0":
+                    out.fail("stacks", "%s has a PR or commits, and cannot move onto %s"
+                             % (sid, entry.get("stacks_on") or "the default branch"))
+                    continue
+                out.ok("stacks", "%s waits for %s" % (sid, entry.get("stacks_on")))
+            out.ok("slice", "%s: already done" % sid)
+            continue
+        os.makedirs(sdir, exist_ok=True)
+        for name in SLICE_COPIES:
+            src, dst = os.path.join(gdir, name), os.path.join(sdir, name)
+            if os.path.exists(dst):
+                continue
+            if not os.path.isfile(src):
+                out.ok("copy", "%s absent in the goal record" % name)
+                continue
+            extra = "\nSlice: %s of the goal record %s.\n" % (sid, slug) if name == "charter.md" else None
+            copy_slice_file(src, dst, extra)
+        sess = session_id(grun) or "none"
+        args = ["init", "%s (slice %s)" % (gstate.get("goal") or slug, sid), entry["record"], sess]
+        if grun.get("path"):
+            args += ["--path", grun["path"]]
+        sets = [("goal", slug), ("slice", sid)]
+        for key in ("repo", "standing_instructions", "principal"):
+            if key in grun:
+                sets.append((key, grun[key]))
+        if orch:
+            # The goal session ends after its report: its id must not mark this record interrupted.
+            sets.append(("session_ids", []))
+            sets.append(("orchestrator", dict(orch, item="%s-%s" % (orch.get("item"), sid))))
+        if base and os.path.realpath(base) != os.path.realpath(gdir):
+            # Two slices never share <base>/worktrees/<deliverable-id>.
+            sets.append(("worktree_base", os.path.join(os.path.dirname(base), entry["record"])))
+        for key, value in sets:
+            args += ["--then", "run", "set", key, json.dumps(value)]
+        args += ["--then", "package", "add", json.dumps(entry.get("package")),
+                 "--then", "step", "plan", "--detail", "simple"]
+        if record_step(out, sdir, "slice %s" % sid, args, step="record"):
+            out.ok("slice", "%s %s" % (sid, sdir))
+    if not out.failed:
+        if any(x.get("step") == "slices" for x in grun.get("steps") or []):
+            out.ok("record", "step slices: already done")
+        else:
+            record_step(out, gdir, "step slices", step_args("slices", "%d slice records" % len(slices)))
+    return out.finish()
+
+
+def cmd_restack(argv):
+    positional, _ = parse(argv, (), ())
+    rec, did = want(positional, 2, "restack <record-dir> <deliverable-id>")
+    check_id(did, "deliverable id")
+    state = load_state(rec)
+    run_state = state.get("run", {})
+    dl = find(state.get("deliverables"), did)
+    if not dl:
+        raise Usage("no deliverable %s in the record" % did)
+    below = below_of(rec, run_state)
+    if not below:
+        raise Usage("the record %s is no slice that stacks on another slice" % rec)
+    lower_id, ldir, lower_dl, _ = below
+    if not dl.get("pr_base") and not lower_dl:
+        raise Usage("the deliverable %s has no pr_base and the slice below has no deliverable" % did)
+    checkout = run_state.get("checkout") or run_state.get("repo")
+    branch = dl.get("branch")
+    out = Out()
+
+    current = git(checkout, "branch", "--show-current").stdout.strip()
+    if current != branch:
+        out.fail("branch", "%s is not checked out in %s: get the branch back first" % (branch, checkout))
+        return out.finish()
+    if [x for x in git(checkout, "status", "--porcelain", "--untracked-files=no").stdout.splitlines() if x]:
+        out.fail("branch", "dirty tree in %s" % checkout)
+        return out.finish()
+    out.ok("branch", "%s in %s" % (branch, checkout))
+
+    lower_branch = (lower_dl or {}).get("branch") or dl.get("pr_base")
+    remote = remote_of(checkout)
+    trunk = trunk_of(checkout, remote)
+    if not remote or not trunk:
+        out.fail("below", "no remote, or no %s/HEAD names the trunk" % (remote or "remote"))
+        return out.finish()
+    merged = False
+    if (lower_dl or {}).get("pr_url"):
+        viewed = gh(["pr", "view", lower_dl["pr_url"], "--json", "state"], checkout)
+        if viewed.returncode != 0:
+            out.fail("below", "gh pr view %s: %s" % (lower_dl["pr_url"], err(viewed)))
+            return out.finish()
+        try:
+            merged = json.loads(viewed.stdout).get("state") == "MERGED"
+        except ValueError:
+            out.fail("below", "gh pr view %s printed no JSON" % lower_dl["pr_url"])
+            return out.finish()
+    target = trunk if merged else lower_branch
+    out.ok("below", "%s merged, onto %s" % (lower_branch, trunk) if merged else "%s, slice %s" % (lower_branch, lower_id))
+    if not register_stack(out, checkout, lower_branch, branch, below[3]):
+        return out.finish()
+
+    git(checkout, "fetch", "-q", remote, branch)
+    remote_old = git(checkout, "rev-parse", "--verify", "--quiet", "%s/%s" % (remote, branch)).stdout.strip()
+    old_head = git(checkout, "rev-parse", branch).stdout.strip()
+    old_lower = git(checkout, "rev-parse", lower_branch).stdout.strip()
+    # Only this slice and the layers below it: never a branch above this one.
+    rebase = ["stack", "rebase", "--downstack"] + ([] if merged else ["--no-trunk"])
+    rebased = gh(rebase, checkout)
+    if rebased.returncode != 0:
+        aborted = gh(["stack", "rebase", "--abort"], checkout)
+        heads = (git(checkout, "rev-parse", branch).stdout.strip(), git(checkout, "rev-parse", lower_branch).stdout.strip())
+        open_rebase = any(os.path.exists(git(checkout, "rev-parse", "--git-path", d).stdout.strip())
+                          for d in ("rebase-merge", "rebase-apply"))
+        if aborted.returncode != 0 or heads != (old_head, old_lower) or open_rebase:
+            out.fail("restack", "conflict, %s onto %s, and the abort did not restore every branch: %s"
+                     % (branch, target, err(aborted) if aborted.returncode != 0 else "check the heads"))
+        else:
+            out.fail("restack", "conflict, %s onto %s; the rebase is aborted and every branch is as it was"
+                     % (branch, target))
+        out.add("rebase", (rebased.stdout or "") + (rebased.stderr or ""))
+        record_step(out, rec, "step restack", step_args("restack", "%s conflict" % did))
+        return out.finish()
+    new_head = git(checkout, "rev-parse", branch).stdout.strip()
+    out.ok("rebase", "already on %s" % target if new_head == old_head else "%s onto %s, %s" % (branch, target, new_head[:12]))
+
+    if new_head == remote_old:
+        out.ok("push", "already done")
+    else:
+        window = run_state.get("window") or {}
+        pushes = (window.get("own") or {}).get("pushes") if isinstance(window.get("own"), dict) else None
+        if isinstance(pushes, list) and new_head in pushes:
+            out.ok("record", "run.window.own.pushes holds %s: already done" % new_head[:12])
+        elif isinstance(window.get("own"), dict):
+            if not record_step(out, rec, "run append window.own.pushes",
+                               ["run", "append", "window.own.pushes", json.dumps(new_head)]):
+                return out.finish()
+        elif not record_step(out, rec, "run set window.own.pushes",
+                             ["run", "set", "window.own.pushes", json.dumps([new_head])]):
+            return out.finish()
+        pushed = git(checkout, "push", "-q", "--force-with-lease=%s:%s" % (branch, remote_old), remote, branch)
+        if pushed.returncode != 0:
+            out.fail("push", err(pushed))
+            return out.finish()
+        out.ok("push", "%s to %s" % (branch, remote))
+
+    if merged:
+        url = dl.get("pr_url")
+        if url:
+            viewed = gh(["pr", "view", url, "--json", "baseRefName"], checkout)
+            try:
+                now_base = json.loads(viewed.stdout).get("baseRefName") if viewed.returncode == 0 else None
+            except ValueError:
+                now_base = None
+            if now_base != trunk:
+                edited = gh(["pr", "edit", url, "--base", trunk], checkout)
+                if edited.returncode != 0:
+                    out.fail("base", "gh pr edit %s --base %s: %s" % (url, trunk, err(edited)))
+                    return out.finish()
+            out.ok("base", "%s on %s" % (url, trunk))
+        if dl.get("pr_base") is not None and not record_step(
+                out, rec, "deliverable %s set pr_base null" % did, ["deliverable", did, "set", "pr_base", "null"]):
+            return out.finish()
+
+    say_up(out, rec, load_state(rec))
+    if not out.failed:
+        record_step(out, rec, "step restack", step_args("restack", "%s %s onto %s" % (did, new_head[:12], target)))
+    return out.finish()
 
 
 # --- park and unpark --------------------------------------------------------
@@ -1412,6 +1945,8 @@ COMMANDS = {
     "verify": cmd_verify,
     "hand-over": cmd_hand_over,
     "cleanup": cmd_cleanup,
+    "slices": cmd_slices,
+    "restack": cmd_restack,
     "park": cmd_park,
     "park-helper": cmd_park_helper,
     "unpark": cmd_unpark,

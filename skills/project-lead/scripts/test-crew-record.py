@@ -540,22 +540,24 @@ try:
     RPL = os.path.join(T, "steps-plan")
     passes("init for the plan step", "init", "g", "g-slug", "s1", d=RPL)
     passes("step plan --detail simple", "step", "plan", "--detail", "simple", d=RPL)
-    passes("step plan --detail full", "step", "plan", "--detail", "full", d=RPL)
+    passes("step plan --detail slices", "step", "plan", "--detail", "slices", d=RPL)
     check("both plan steps are in run.steps with their detail",
-          [(s["step"], s["detail"]) for s in load(RPL)["run"]["steps"]] == [("plan", "simple"), ("plan", "full")])
-    refused_naming("step plan with no detail", ["simple", "full"], "step", "plan", d=RPL)
-    refused_naming("step plan with another detail", ["simple", "full"], "step", "plan", "--detail", "other", d=RPL)
+          [(s["step"], s["detail"]) for s in load(RPL)["run"]["steps"]] == [("plan", "simple"), ("plan", "slices")])
+    refused_naming("step plan --detail full, a shape no new run takes", ["simple", "slices"],
+                   "step", "plan", "--detail", "full", d=RPL)
+    refused_naming("step plan with no detail", ["simple", "slices"], "step", "plan", d=RPL)
+    refused_naming("step plan with another detail", ["simple", "slices"], "step", "plan", "--detail", "other", d=RPL)
     RPT = os.path.join(T, "steps-plan-then")
     passes("init for the plan --then call", "init", "g", "g-slug", "s1", d=RPT)
     result = at(RPT, "package", "add", '{"id": "p1"}', "--then", "package", "add", '{"id": "p2"}',
-                "--then", "step", "plan", "--detail", "full")
+                "--then", "step", "plan", "--detail", "simple")
     st = load(RPT)
     check("a --then call of two package add and step plan writes all three",
           result.returncode == 0 and [p["id"] for p in st["packages"]] == ["p1", "p2"]
-          and [(s["step"], s["detail"]) for s in st["run"]["steps"]] == [("plan", "full")])
+          and [(s["step"], s["detail"]) for s in st["run"]["steps"]] == [("plan", "simple")])
     RPB = os.path.join(T, "steps-plan-bad")
     passes("init for the bad plan --then call", "init", "g", "g-slug", "s1", d=RPB)
-    refused_naming("a --then call with a bad plan detail", ["simple", "full"],
+    refused_naming("a --then call with a bad plan detail", ["simple", "slices"],
                    "package", "add", '{"id": "p1"}', "--then", "package", "add", '{"id": "p2"}',
                    "--then", "step", "plan", "--detail", "big", d=RPB)
     check("that call wrote no package", not load(RPB).get("packages"))
@@ -672,6 +674,133 @@ try:
     check("a crash between the two writes leaves no sweep entry without its decision entry",
           not swept or "## Crash" in dec)
     check("a crash between the two writes leaves the decision entry, written first", "## Crash" in dec)
+
+
+    # --- slices: run.slices, slice add, slice add --below, slice reconcile (spec R12, R13) ---
+    RG = os.path.join(T, "goal-x")
+    passes("slices setup init", "init", "g", "goal-x", "s1", "--path", "change", d=RG)
+
+    def pkg(pid):
+        return {"id": pid, "deliverable": "d1", "band": "standard", "file_set": ["a.py"]}
+
+    def entry(sid, under=None, **over):
+        e = {"id": sid, "record": "goal-x-" + sid, "reason": "the reason of " + sid, "stacks_on": under,
+             "package": pkg("p-" + sid)}
+        e.update(over)
+        return json.dumps(e)
+
+    result = at(RG, "slice", "add", entry("a"), "--then", "slice", "add", entry("b", "a"),
+                "--then", "step", "plan", "--detail", "slices")
+    st = load(RG)
+    check("slice add twice and step plan slices write in one call",
+          result.returncode == 0 and [x["id"] for x in st["run"].get("slices") or []] == ["a", "b"]
+          and [(x["step"], x["detail"]) for x in st["run"]["steps"] if x["step"] == "plan"] == [("plan", "slices")])
+    check("slice add keeps the entry as given",
+          (st["run"].get("slices") or [])[1:2] == [json.loads(entry("b", "a"))])
+    check("slice add writes no package into the goal record", not st.get("packages"))
+    FIELDS = ["id", "record", "reason", "stacks_on", "package"]
+    refused_naming("slice add with no stacks_on", ["stacks_on"], "slice", "add",
+                   json.dumps({k: v for k, v in json.loads(entry("c")).items() if k != "stacks_on"}), d=RG)
+    refused_naming("slice add with no package", ["package"], "slice", "add",
+                   json.dumps({k: v for k, v in json.loads(entry("c")).items() if k != "package"}), d=RG)
+    refused_naming("slice add with an unknown field", ["colour"], "slice", "add", entry("c", colour="red"), d=RG)
+    refused_naming("slice add with an id the list holds", ["id", "a"], "slice", "add", entry("a"), d=RG)
+    refused_naming("slice add with a / in the id", ["id"], "slice", "add",
+                   entry("c/d", record="goal-x-c/d"), d=RG)
+    refused_naming("slice add with a record that is not <goal-slug>-<id>", ["record", "goal-x-c"],
+                   "slice", "add", entry("c", record="other-c"), d=RG)
+    refused_naming("slice add with an empty reason", ["reason"], "slice", "add", entry("c", reason=""), d=RG)
+    refused_naming("slice add with a two-line reason", ["reason"], "slice", "add", entry("c", reason="a\nb"), d=RG)
+    refused_naming("slice add that stacks on a slice the list lacks", ["stacks_on", "zz"],
+                   "slice", "add", entry("c", "zz"), d=RG)
+    refused_naming("slice add that stacks on a slice that already has an upper slice", ["stacks_on", "a", "b"],
+                   "slice", "add", entry("c", "a"), d=RG)
+    refused_naming("slice add with a package with no id", ["package", "id"], "slice", "add",
+                   entry("c", package={"deliverable": "d1"}), d=RG)
+    refused_naming("slice add with a package with an unknown field", ["package", "colour"], "slice", "add",
+                   entry("c", package={"id": "p-c", "colour": "red"}), d=RG)
+    refused_naming("slice add with a package with a bad band", ["band", "standard", "deep"], "slice", "add",
+                   entry("c", package={"id": "p-c", "band": "light"}), d=RG)
+    refused_naming("slice add that is not an object", ["object"], "slice", "add", "[1]", d=RG)
+    refused_naming("a --then call with a bad slice and step plan", ["record"],
+                   "slice", "add", entry("c", record="x"), "--then", "step", "plan", "--detail", "slices", d=RG)
+    for verb, extra in (("set", ["[]"]), ("append", ["{}"]), ("delete", []), ("remove", ["{}"])):
+        refused_naming("run %s slices" % verb, ["slice add"], "run", verb, "slices", *extra, d=RG)
+
+    # --below: a refactor slice goes at the bottom of a stack, in one write.
+    result = at(RG, "slice", "add", entry("r"), "--below", "a")
+    sl = load(RG)["run"].get("slices") or []
+    check("slice add --below puts the new slice before the target and stacks the target on it",
+          result.returncode == 0 and [x["id"] for x in sl] == ["r", "a", "b"]
+          and [x["stacks_on"] for x in sl] == [None, "r", "a"])
+    refused_naming("slice add --below a slice that stacks on another", ["--below", "b", "a"],
+                   "slice", "add", entry("q"), "--below", "b", d=RG)
+    refused_naming("slice add --below a slice the list lacks", ["--below", "zz"],
+                   "slice", "add", entry("q"), "--below", "zz", d=RG)
+    refused_naming("slice add --below with a stacks_on of its own", ["stacks_on", "null"],
+                   "slice", "add", entry("q", "b"), "--below", "r", d=RG)
+    refused_naming("--below on another command", ["--below"], "run", "set", "repo", '"x"', "--below", "a", d=RG)
+
+    # The other new fields and step names.
+    passes("run set goal", "run", "set", "goal", '"goal-x"', d=RG)
+    passes("run set slice", "run", "set", "slice", '"a"', d=RG)
+    passes("run set gh_stack", "run", "set", "gh_stack", '{"ok": true, "detail": "0.3.0", "at": "x"}', d=RG)
+    passes("deliverable add with pr_base", "deliverable", "add",
+           '{"id": "d1", "branch": "crew/x/d1", "pr_base": "crew/y/d1"}', d=RG)
+    passes("step slices", "step", "slices", "--detail", "3 slice records", d=RG)
+    passes("step restack", "step", "restack", "--detail", "d1 abc onto main", d=RG)
+
+    # slice reconcile: the goal goes delivered once every slice record handed over.
+    RR = os.path.join(T, "rec-root")
+    GR = os.path.join(RR, "goal-y")
+    passes("reconcile setup init", "init", "g", "goal-y", "s1", "--path", "change", d=GR)
+    passes("reconcile setup slices", "slice", "add", json.dumps(
+        {"id": "a", "record": "goal-y-a", "reason": "r", "stacks_on": None, "package": pkg("p-a")}),
+        "--then", "slice", "add", json.dumps(
+        {"id": "b", "record": "goal-y-b", "reason": "r", "stacks_on": None, "package": pkg("p-b")}), d=GR)
+    for sid in ("a", "b"):
+        sd = os.path.join(RR, "goal-y-" + sid)
+        passes("reconcile setup slice " + sid, "init", "g", "goal-y-" + sid, "s1", "--then", "run", "set", "goal",
+               '"goal-y"', "--then", "run", "set", "slice", '"%s"' % sid, "--then", "deliverable", "add",
+               '{"id": "d1", "branch": "b-%s", "state": "in-flight"}' % sid, d=sd)
+    result = at(GR, "slice", "reconcile")
+    check("slice reconcile with no slice handed over prints 0 of 2 and leaves the goal active",
+          result.returncode == 0 and "0 of 2" in result.stdout and load(GR)["run"]["run_state"] == "active")
+    passes("slice a delivers", "deliver", "d1", "pr-opened", "--pr-url", "https://x/pull/1",
+           d=os.path.join(RR, "goal-y-a"))
+    result = at(GR, "slice", "reconcile")
+    check("slice reconcile with one of two prints 1 of 2", result.returncode == 0 and "1 of 2" in result.stdout
+          and load(GR)["run"]["run_state"] == "active")
+    passes("slice b delivers", "deliver", "d1", "pr-opened", "--pr-url", "https://x/pull/2",
+           d=os.path.join(RR, "goal-y-b"))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        both = list(pool.map(lambda _: at(GR, "slice", "reconcile"), range(2)))
+    st = load(GR)
+    check("two slice reconcile calls at the same time leave the goal delivered",
+          all(r.returncode == 0 for r in both) and st["run"]["run_state"] == "delivered"
+          and bool(st["run"].get("delivered_at")))
+    result = at(GR, "slice", "reconcile")
+    check("a rerun of slice reconcile on a delivered goal prints delivered",
+          result.returncode == 0 and "delivered" in result.stdout)
+    refused_naming("slice reconcile on a record with no slices", ["run.slices"], "slice", "reconcile",
+                   d=os.path.join(RR, "goal-y-a"))
+
+    # An older record: a plan step full and two packages on one deliverable still take every write.
+    RO = os.path.join(T, "old-full")
+    passes("old record init", "init", "g", "old", "s1", d=RO)
+    passes("old record packages", "package", "add", '{"id": "p1", "deliverable": "d1", "territory": "t1"}',
+           "--then", "package", "add", '{"id": "p2", "deliverable": "d1", "territory": "t2"}',
+           "--then", "deliverable", "add", '{"id": "d1", "branch": "b", "state": "in-flight"}', d=RO)
+    st = load(RO)
+    st["run"]["steps"] = [{"step": "plan", "at": "2026-11-01T00:00:00Z", "detail": "full"}]
+    with open(os.path.join(RO, "state.json"), "w", encoding="utf-8") as handle:
+        json.dump(st, handle)
+    passes("old record: package state in-flight", "package", "p1", "state", "in-flight", d=RO)
+    passes("old record: integrate", "integrate", "p1", d=RO)
+    passes("old record: step verify", "step", "verify", "--detail", "p2 pass", d=RO)
+    passes("old record: deliver", "deliver", "d1", "pr-opened", "--pr-url", "https://x/pull/3", d=RO)
+    check("old record: its plan step full is kept",
+          [x["detail"] for x in load(RO)["run"]["steps"] if x["step"] == "plan"] == ["full"])
 
     # The docstring states the checks.
     helptext = subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True).stdout

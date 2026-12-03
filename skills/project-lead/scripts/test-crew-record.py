@@ -611,6 +611,44 @@ try:
     refused_naming("--reconcile in a call with another command", REC_CMDS,
                    "package", "p2", "state", "in-flight", "--then", "step", "sweep", "--reconcile", d=RS)
 
+    # A run.steps that is not a list: step exits 2 and writes nothing.
+    RL = os.path.join(T, "steps-not-list")
+    passes("steps-not-list setup init", "init", "g", "g-slug", "s1", d=RL)
+    st = load(RL)
+    st["run"]["steps"] = {"step": "sweep"}
+    with open(os.path.join(RL, "state.json"), "w", encoding="utf-8") as handle:
+        json.dump(st, handle)
+    refused_naming("step on a run.steps that is not a list", ["run.steps"], "step", "sweep", d=RL)
+
+    # A crash between the two writes of a call: decisions.md goes first, so a
+    # step entry never exists without the decision entry of its call.
+    RC = os.path.join(T, "steps-crash")
+    passes("steps-crash setup init", "init", "g", "g-slug", "s1", d=RC)
+    crash = (
+        "import importlib.util, os, sys\n"
+        "spec = importlib.util.spec_from_file_location('crew_record', sys.argv[1])\n"
+        "m = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(m)\n"
+        "real, calls = os.replace, []\n"
+        "def replace(src, dst):\n"
+        "    calls.append(dst)\n"
+        "    if len(calls) == 2:\n"
+        "        raise OSError('crash between the two writes')\n"
+        "    real(src, dst)\n"
+        "m.os.replace = replace\n"
+        "m.main(sys.argv[2:])\n"
+    )
+    result = subprocess.run([sys.executable, "-c", crash, SCRIPT, RC, "decision", "precedent", "Crash",
+                             "--answer", "a", "--citation", "c", "--confidence", "high", "--then", "step", "sweep"],
+                            capture_output=True, text=True)
+    dec_path = os.path.join(RC, "decisions.md")
+    dec = open(dec_path, encoding="utf-8").read() if os.path.exists(dec_path) else ""
+    swept = [s for s in load(RC)["run"].get("steps") or [] if s.get("step") == "sweep"]
+    check("a crash between the two writes of a call exits non-zero", result.returncode != 0)
+    check("a crash between the two writes leaves no sweep entry without its decision entry",
+          not swept or "## Crash" in dec)
+    check("a crash between the two writes leaves the decision entry, written first", "## Crash" in dec)
+
     # The docstring states the checks.
     helptext = subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True).stdout
     check("--help names --then and the step command",

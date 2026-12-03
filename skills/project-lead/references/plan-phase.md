@@ -129,9 +129,9 @@ Where that section says to send an ask and wait, take "A question" below.
 | More than one package, or work long enough to need steering | `full` |
 
 A one-line change is one package, shape `simple`. This section writes nothing
-to the record: the `plan` step of the split's mirror call records the shape.
-Choose it again on every entry, then go on to "Write the split". The project lead session reads it to
-pick the path file.
+to the record. The `plan` step of the split's mirror call records the shape,
+and the project lead session reads that step to pick the path file. So every
+entry of the plan phase comes through this section before "Write the split".
 
 **A `full` shape with one package takes a `decision precedent` entry**, with
 the reason in `Citation:`.

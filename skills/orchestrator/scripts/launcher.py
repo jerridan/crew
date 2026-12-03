@@ -6,7 +6,7 @@ usage:
                     [--settings <file-or-json>] --principal <name>
                     [--repo <owner/repo>] [--checkout <path>]
                     [--group <name>] [--group-color <#rrggbb>]
-                    [--terminal iterm2|tmux|herdr]
+                    [--terminal iterm2|tmux|herdr] [--prompt-file <file>]
   launcher.py resume --name <session-name> --worktree <path>
                      [--session-id <id>] [--model <model>]
                      [--settings <file-or-json>] [--repo <owner/repo>]
@@ -90,7 +90,7 @@ START_USAGE = (
     "usage: launcher.py start --name <session-name> [--model <model>] "
     "[--settings <file-or-json>] --principal <name> "
     "[--repo <owner/repo>] [--checkout <path>] "
-    "[--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr]"
+    "[--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr] [--prompt-file <file>]"
 )
 RESUME_USAGE = (
     "usage: launcher.py resume --name <session-name> --worktree <path> "
@@ -361,6 +361,7 @@ def parse(argv):
     s.add_argument("--group")
     s.add_argument("--group-color")
     s.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
+    s.add_argument("--prompt-file")
     r = sub.add_parser("resume", add_help=False)
     r.usage_line = RESUME_USAGE
     r.add_argument("--name", required=True)
@@ -424,6 +425,10 @@ def check_start(a):
 
     if not a.repo and not a.checkout:
         bad("give --repo or --checkout")
+    if a.prompt_file is not None:
+        a.prompt_file = os.path.abspath(os.path.expanduser(a.prompt_file))
+        if not os.path.isfile(a.prompt_file):
+            bad("--prompt-file %s is not a file" % a.prompt_file)
     check_common(a, bad)
 
 
@@ -804,7 +809,10 @@ def claude_program():
     return os.environ.get("CREW_LAUNCHER_CLAUDE") or "claude"
 
 
-def launch_command(worktree, name, session_id, model, settings, principal):
+def launch_command(worktree, name, session_id, model, settings, principal, prompt_file=None):
+    """The first prompt is the wait prompt, or the text of --prompt-file (a slice session's resume)."""
+    if prompt_file:
+        return window_command(worktree, name, session_id, model, settings, prompt_file)
     return "cd %s && exec %s --name %s --session-id %s --model %s --settings %s %s" % (
         shlex.quote(worktree),
         shlex.quote(claude_program()),
@@ -1090,7 +1098,7 @@ def start(a):
         rc, out, _ = run(["git", "-C", worktree, "config", "--get", "remote.origin.url"])
         repo = repo_from_url(out) if rc == 0 else None
     session_id = str(uuid.uuid4())
-    command = launch_command(worktree, a.name, session_id, a.model, a.settings_json, a.principal)
+    command = launch_command(worktree, a.name, session_id, a.model, a.settings_json, a.principal, a.prompt_file)
     open_tab(a, terminal, command, worktree, repo, branch, base, session_id, target, wait)
     return OK
 

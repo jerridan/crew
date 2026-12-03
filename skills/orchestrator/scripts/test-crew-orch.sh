@@ -85,6 +85,15 @@ elif [ "\$1" = api ] && [ "\$2" = graphql ]; then
        [ -f "\$f" ] || { echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'; exit 0; } ;;
     *) f="\$D/queue-\$n.json" ;;
   esac
+elif [ "\$1" = api ] && case "\$2" in repos/*/stacks*) true ;; *) false ;; esac; then
+  f="\$D/stacks-\${2##*pull_request=}.json"
+elif [ "\$1" = stack ] && [ "\$2" = merge ]; then
+  [ ! -f "\$D/merge-fails" ] || { echo "merge refused by stub" >&2; exit 1; }
+  echo "cwd \$(pwd -P)" >>"\$D/calls.log"
+  for n in \$(cat "\$D/stack-\$3.txt"); do
+    python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); d["state"] = "MERGED"; json.dump(d, open(sys.argv[1], "w"))' "\$D/pr-\$n.json"
+  done
+  exit 0
 elif [ "\$1" = api ]; then
   f="\$D/contents.json"
 elif [ "\$1" = issue ] && [ "\$2" = view ]; then
@@ -2252,6 +2261,216 @@ grep -q '^wake send w2: ' "$TMP/out" || fail "no handoff wake: $(cat "$TMP/out")
 flip_pr 987 'd["state"] = "MERGED"'
 expect_exit 0 nosession wait --from boss --interval 0.05 --polls 3
 grep -q -- '--item pch/w3 --from boss ' "$TMP/watch.log" || fail "no word from boss: $(cat "$TMP/watch.log")"
+pass
+
+# ---------------------------------------------------------------- slices (jerridan/crew#205)
+# A goal record with a stack of two slices, an orchestrator of its own, a
+# launcher stub that keeps the prompt file, and a checkout for `gh stack merge`.
+mkdir -p "$TMP/sco"
+git -C "$TMP/sco" init -q . || fail "git init sco"
+REALSCO=$(cd "$TMP/sco" && pwd -P)
+printf '## Checkouts\n\n- owner/sl: %s\n' "$TMP/sco" >"$TMP/slc-config.md"
+cat >"$TMP/bin/slcstub" <<EOF
+#!/usr/bin/env bash
+echo "\$*" >>"$TMP/slc-launch.log"
+if [ "\$1" = start ]; then
+  name=""; pf=""
+  while [ \$# -gt 0 ]; do
+    [ "\$1" = --name ] && name="\$2"
+    [ "\$1" = --prompt-file ] && pf="\$2"
+    shift
+  done
+  [ -n "\$pf" ] && cp "\$pf" "$TMP/slc-prompt-\$name.txt"
+  echo "{\"sessionId\": \"i-\$name\", \"name\": \"\$name\"}" >"$TMP/sessions/\$name.json"
+  echo "{\"session_name\": \"\$name\", \"repo\": \"owner/sl\", \"worktree\": \"$REALSCO/.claude/worktrees/\$name\", \"branch\": \"worktree-\$name\", \"base\": \"origin/main\", \"model\": \"sonnet\", \"terminal\": \"tmux\", \"tab\": \"tmux:%8\", \"tab_group\": \"lg\", \"session_id\": \"uuid-\$name\"}"
+fi
+EOF
+chmod +x "$TMP/bin/slcstub"
+: >"$TMP/slc-launch.log"
+sorch() {
+  CLAUDE_CODE_SESSION_ID=orchsess CREW_SESSIONS_DIR="$TMP/sessions" CREW_ORCH_LAUNCHER="$TMP/bin/slcstub" \
+    CREW_USAGE_CMD="$TMP/bin/usagestub" CREW_CONFIG="$TMP/slc-config.md" python3 "$ORCH_PY" --orch "$SO" "$@"
+}
+sjcheck() {
+  sorch show >"$TMP/sshow.json" || fail "show failed"
+  python3 - "$TMP/sshow.json" "$1" <<'PYS' || fail "check is false: $1"
+import json, sys
+s = json.load(open(sys.argv[1]))
+sys.exit(0 if eval(sys.argv[2]) else 1)
+PYS
+}
+# goal_rec <slug> <slice id>:<stacks_on or -> ...: a goal record with this slice list.
+goal_rec() {
+  local slug=$1
+  shift
+  mkdir -p "$CREW_RECORD_ROOT/$slug"
+  python3 - "$CREW_RECORD_ROOT/$slug/state.json" "$slug" "$@" <<'PYR'
+import json, sys
+path, slug, specs = sys.argv[1], sys.argv[2], sys.argv[3:]
+slices = []
+for spec in specs:
+    sid, under = spec.split(":")
+    slices.append({"id": sid, "record": "%s-%s" % (slug, sid), "reason": "reason " + sid,
+                   "stacks_on": None if under == "-" else under, "package": {"id": "p-" + sid}})
+json.dump({"goal_slug": slug, "run": {"run_state": "active", "slices": slices}}, open(path, "w"))
+PYR
+}
+
+SO=slc
+goal_rec goal-q s1:- s2:s1
+expect_exit 0 sorch init
+expect_exit 0 sorch item add gq --title "Goal Q" --repo owner/sl
+
+STEP="slices: one item per slice, each with its record and the item it stacks on, one line each"
+expect_exit 0 sorch slices gq "$CREW_RECORD_ROOT/goal-q"
+grep -qx 'gq-s1 goal-q-s1 stacks on the default branch' "$TMP/out" || fail "no line for gq-s1: $(cat "$TMP/out")"
+grep -qx 'gq-s2 goal-q-s2 stacks on gq-s1' "$TMP/out" || fail "no line for gq-s2: $(cat "$TMP/out")"
+[ "$(wc -l <"$TMP/out" | tr -d ' ')" = 2 ] || fail "not one line per item: $(cat "$TMP/out")"
+sjcheck 's["items"]["gq-s1"]["slice"] == {"record": "goal-q-s1", "goal": "gq", "stacks_on": None}'
+sjcheck 's["items"]["gq-s2"]["slice"] == {"record": "goal-q-s2", "goal": "gq", "stacks_on": "gq-s1"}'
+sjcheck 's["items"]["gq-s2"]["repo"] == "owner/sl" and s["items"]["gq-s2"]["stage"] == "queued"'
+pass
+
+STEP="slices: a rerun adds nothing and says already"
+expect_exit 0 sorch slices gq "$CREW_RECORD_ROOT/goal-q"
+grep -qx 'gq-s2 goal-q-s2 stacks on gq-s1 (already)' "$TMP/out" || fail "no already line: $(cat "$TMP/out")"
+sjcheck 'len(s["items"]) == 3'
+pass
+
+STEP="slices: an item id longer than 32 characters exits 2 and writes nothing"
+goal_rec goal-long abcdefghijklmnopqrstuvwxyz0123:-
+before=$(cat "$CREW_RECORD_ROOT/orchestrators/slc/orchestrator.json")
+expect_exit 2 sorch slices gq "$CREW_RECORD_ROOT/goal-long"
+one_line_err
+grep -q 'gq-abcdefghijklmnopqrstuvwxyz0123' "$TMP/err" || fail "the id is not named: $(cat "$TMP/err")"
+[ "$before" = "$(cat "$CREW_RECORD_ROOT/orchestrators/slc/orchestrator.json")" ] || fail "the record changed"
+pass
+
+STEP="slices: an item that exists for another record exits 1 and writes nothing"
+expect_exit 0 sorch item add gq-x --title X --repo owner/sl
+goal_rec goal-x x:-
+expect_exit 1 sorch slices gq "$CREW_RECORD_ROOT/goal-x"
+one_line_err
+sjcheck 's["items"]["gq-x"].get("slice") is None'
+pass
+
+STEP="slices: a goal record with no slice list exits 1"
+mkdir -p "$CREW_RECORD_ROOT/goal-none"
+echo '{"run": {"run_state": "active"}}' >"$CREW_RECORD_ROOT/goal-none/state.json"
+expect_exit 1 sorch slices gq "$CREW_RECORD_ROOT/goal-none"
+one_line_err
+pass
+
+STEP="launch: an upper slice whose lower item has no PR is refused with exit 3 and the stack check"
+expect_exit 3 sorch launch gq-s2 --wait-seconds 1
+one_line_err
+grep -q '^crew-orch: launch stack: gq-s1 has no PR yet' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+! grep -q '^start ' "$TMP/slc-launch.log" || fail "the launcher ran"
+sjcheck 's["items"]["gq-s2"]["launch"] == {}'
+pass
+
+STEP="launch: after the lower item's PR, the upper slice starts with the resume of its slice record as first prompt"
+expect_exit 0 sorch item gq-s1 pr 921
+expect_exit 0 sorch launch gq-s2 --wait-seconds 1
+grep -q '^start --name gq-s2 .*--prompt-file ' "$TMP/slc-launch.log" || fail "no --prompt-file: $(cat "$TMP/slc-launch.log")"
+[ "$(cat "$TMP/slc-prompt-gq-s2.txt")" = "/crew:project-lead --resume goal-q-s2" ] || fail "bad prompt: $(cat "$TMP/slc-prompt-gq-s2.txt")"
+sjcheck 's["items"]["gq-s2"]["launch"]["session_name"] == "gq-s2"'
+pass
+
+STEP="launch: a slice item with no slice below starts with no stack check"
+expect_exit 0 sorch launch gq-s1 --wait-seconds 1
+[ "$(cat "$TMP/slc-prompt-gq-s1.txt")" = "/crew:project-lead --resume goal-q-s1" ] || fail "bad prompt"
+pass
+
+STEP="launch: an item that is no slice keeps its wait prompt: no --prompt-file"
+expect_exit 0 sorch item add plain --title Plain --repo owner/sl
+expect_exit 0 sorch launch plain --wait-seconds 1
+grep -q '^start --name plain ' "$TMP/slc-launch.log" || fail "plain did not start"
+! grep -q '^start --name plain .*--prompt-file' "$TMP/slc-launch.log" || fail "a plain item got a prompt file"
+pass
+
+# The stack merge: a stack of two, PRs 931 and 932, GitHub stack #5.
+SO=smg
+expect_exit 0 sorch init
+expect_exit 0 sorch item add gm --title "Goal M" --repo owner/sl
+goal_rec goal-m s1:- s2:s1
+expect_exit 0 sorch slices gm "$CREW_RECORD_ROOT/goal-m"
+expect_exit 0 sorch item gm-s1 pr 931
+expect_exit 0 sorch item gm-s2 pr 932
+seed_pr 931 9319319319319319319319319319319319319319
+seed_pr 932 9329329329329329329329329329329329329329
+stack5() {
+  echo "[{\"id\": 55, \"number\": 5, \"open\": true, \"base\": {\"ref\": \"main\"}, \"pull_requests\": [{\"number\": 931, \"state\": \"open\"}, {\"number\": $1, \"state\": \"open\"}]}]"
+}
+stack5 932 >"$TMP/gh/stacks-931.json"
+stack5 932 >"$TMP/gh/stacks-932.json"
+echo "931 932" >"$TMP/gh/stack-5.txt"
+: >"$TMP/gh/calls.log"
+
+STEP="merge: the upper item while the lower item has no ready line is refused with exit 8"
+expect_exit 8 sorch merge gm-s2 --ready "ready 9329329: ok"
+one_line_err
+grep -q '^crew-orch: merge order: gm-s1 is neither merged nor ready' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+pass
+
+STEP="merge (F3): a stale ready line on the lower item refuses the stack merge and names the lower item"
+expect_exit 4 sorch merge gm-s1 --ready "ready 0000000: an old head"
+expect_exit 4 sorch merge gm-s2 --ready "ready 9329329: ok"
+one_line_err
+grep -q '^crew-orch: merge ready: gm-s1: ' "$TMP/err" || fail "the lower item is not named: $(cat "$TMP/err")"
+! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+pass
+
+STEP="merge (F3): an unresolved thread on the lower item refuses the stack merge"
+cat >"$TMP/gh/threads-931.json" <<'THR'
+{"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [{"isResolved": false}]}}}}}
+THR
+expect_exit 5 sorch merge gm-s1 --ready "ready 9319319: ok"
+expect_exit 5 sorch merge gm-s2 --ready "ready 9329329: ok"
+one_line_err
+grep -q '^crew-orch: merge threads: gm-s1: ' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+rm -f "$TMP/gh/threads-931.json"
+! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+pass
+
+STEP="merge: the lower item of a stack alone is refused: the top item merges the stack"
+expect_exit 8 sorch merge gm-s1
+one_line_err
+grep -q '^crew-orch: merge order: gm-s1 is not the top of stack #5' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+pass
+
+STEP="merge (F6): a stack whose members differ from the slice items is refused, and nothing merges"
+stack5 999 >"$TMP/gh/stacks-932.json"
+expect_exit 10 sorch merge gm-s2 --ready "ready 9329329: ok"
+one_line_err
+grep -q '^crew-orch: merge gh: stack #5 holds PRs 931, 999' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+! grep -q 'stack merge' "$TMP/gh/calls.log" || fail "a merge ran"
+stack5 932 >"$TMP/gh/stacks-932.json"
+pass
+
+STEP="merge: the top item merges the stack through gh stack merge with the stack number, never a bare PR number"
+expect_exit 0 sorch merge gm-s2 --ready "ready 9329329: ok"
+grep -qx 'stack merge 5 --yes --rebase' "$TMP/gh/calls.log" || fail "no stack merge: $(cat "$TMP/gh/calls.log")"
+[ "$(grep -c '^stack merge' "$TMP/gh/calls.log")" = 1 ] || fail "more than one stack merge"
+! grep -qE '^stack merge (931|932)( |$)' "$TMP/gh/calls.log" || fail "a bare PR number reached gh stack merge"
+! grep -q '^pr merge' "$TMP/gh/calls.log" || fail "gh pr merge ran"
+grep -qx "cwd $REALSCO" "$TMP/gh/calls.log" || fail "gh stack merge did not run in the checkout"
+grep -q '^merge: gm-s2 stack rebase ' "$TMP/out" || fail "no merge line: $(cat "$TMP/out")"
+grep -q '^merged: gm-s1 (PR #931)' "$TMP/out" && grep -q '^merged: gm-s2 (PR #932)' "$TMP/out" \
+  || fail "the items are not each finalized, bottom first: $(cat "$TMP/out")"
+[ "$(grep -n '^merged: ' "$TMP/out" | head -1 | cut -d: -f3)" = " gm-s1 (PR #931)" ] || fail "the lower item is not first"
+expect_exit 0 sorch refresh
+sjcheck 's["items"]["gm-s1"]["merge"] == "merged" and s["items"]["gm-s2"]["merge"] == "merged"'
+pass
+
+STEP="merge: an item that is no slice still merges through gh pr merge"
+expect_exit 0 sorch item add solo --title Solo --repo owner/sl
+expect_exit 0 sorch item solo pr 941
+seed_pr 941 9419419419419419419419419419419419419419
+expect_exit 0 sorch merge solo --ready "ready 9419419: ok"
+grep -q '^pr merge 941 ' "$TMP/gh/calls.log" || fail "no pr merge"
 pass
 
 echo "all checks passed"

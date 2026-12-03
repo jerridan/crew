@@ -1,0 +1,1114 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 252,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Cut the project lead's bookkeeping turns: a step log, one call for several writes, and no entry that only shows a step ran",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/252"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "739a74efe72a3d7ef3c6aa9a54d9634713157c85",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-252/2026-12-03T005445.272Z-739a74e.json",
+      "open": [
+        "dc7ad2cc757670e3"
+      ],
+      "dismissed": [
+        "0137b35cc6f38c33",
+        "2e3147fa1905f35d",
+        "687c30ca6c6362ff",
+        "b449e63030458d5b"
+      ],
+      "fetch_failed": false
+    },
+    "base": "b451712d7ff7547bb65f7317ff57d5efb3334677",
+    "head": "56af3364e1bf1bdd02f9a983cc6f3e30cde193c0",
+    "started_at": "2026-12-03T02:18:31.106Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Cut the project lead's bookkeeping turns: a step log, one call for several writes, and no entry that only shows a step ran\n\n## Summary\n\nThe project lead spent many turns, each at full context, on record bookkeeping: one `crew-record.py` call per field, and `decisions.md` entries that only showed a step ran. Now one `crew-record.py` call can make several writes with `--then`, atomically. The scripts write a step log, `run.steps`, one entry per step that ran. The instruction files no longer ask for an entry that only shows a step ran. A resume reads the step log, and `crew-stats.py` counts only real choices in old and new records.\n\n**Ticket:** [#203 — Cut the project lead's bookkeeping turns and ritual decision entries](https://github.com/jerridan/crew/issues/203)\n**Type:** Refactor\n\nCloses jerridan/crew#203\n\n## Choices to check\n\n- **Where the step log lives.** Options: `run.steps` in `state.json`, or a separate `steps.jsonl` file. Choice: `run.steps`. Reason: a `--then` call writes a step entry and the other writes of its moment in one atomic replace, and #204's phases read one file. Rule to record: none.\n- **The separator for several writes in one call.** Options: `--then`, a JSON batch argument, or a bare `+`. Choice: `--then`. Reason: a JSON argument is hard to quote in the shell, and `+` is a plausible `--answer` text. No argument can be the word `--then`, and the docstring says so. Rule to record: none.\n- **How `crew-stats.py` counts the old ritual entries.** Options: count every entry, or leave the three ritual titles out in every record. Choice: leave them out. Reason: the count is then the count of real choices in old and new records, so a new run does not look as if it decides less. The historical decision counts drop by up to three per record. Rule to record: none.\n\n## What the issue named that is gone\n\nThe issue was written before #206, #210 and #202. The light-path answer went with the light path (design §15.174). The promotion went with the band promotion (§15.175). The spec critic and the split critic went in §15.185. This PR does what is true for today's files: the ritual entries at b451712 are the path entry, the preference sweep's entry and the worktree base entry, with the no-suite note, the pattern count and the failed `crew-orch.py` note.\n\nThe issue's risk asked for a list of each entry that a resume or `crew-stats.py` reads before any entry goes. `resume.md` read no `decisions.md` entry. `crew-stats.py` read `decisions.md` only to count entries and to find `Route: council`. `crew-step.py launch-check` read the worktree base entry only to skip a second write. `plan-review.py` reads its four titles, and `review-run.py` reads `Review round <n> failed`: those entries stay.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.188 (new), and §15.174, §15.175, §15.185, §15.187.\n- `skills/project-lead/references/record-commands.md` owns the project lead's calls: `step`, `--then`, and \"Batch only the writes that are due at the same moment\".\n- `skills/project-lead/references/record-format.md` owns `run.steps` and \"Entries no run writes now\".\n- `skills/project-lead/references/crew-step.md`'s \"The step entry\" owns when each subcommand writes its entry and its `detail`.\n- `skills/project-lead/references/autonomy-contract.md`'s \"The preference sweep\" owns the `sweep` entry.\n- `skills/project-lead/references/resume.md` owns the re-entry by the step log and `run.path`.\n- The docstring of `skills/project-lead/scripts/crew-record.py` owns the exact rules of `step` and `--then`.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-record.py`: `--then` joins commands into one atomic call (one lock, one load, every check before any write, `state.json` then `decisions.md`); `step <name> [--detail]` appends to `run.steps`; `init --path` writes the `path` entry; `run set|append|delete|remove steps` exit 2.\n- `skills/project-lead/scripts/crew-step.py`: each subcommand writes its step entry in its last record write; `launch-check` writes no decision entry and no longer reads `decisions.md`; `branch` writes every `ic_name` and its entry in one call at the end; `verify` writes its entry on a pass and on every fail.\n- `skills/project-lead/scripts/crew-stats.py`: the decision count leaves out the three ritual titles.\n- `skills/project-lead/scripts/test-crew-record.py`, `test-crew-step.py`, `test-crew-stats.py`: new checks for each of the above; the old checks of the worktree base entry now check that none is written.\n- `skills/project-lead/SKILL.md`: \"Take the goal\" creates the record in one `init --then` call and writes no path entry; the sweep writes no entry of its own.\n- `skills/project-lead/references/autonomy-contract.md`: the sweep's step entry, chained to its last write, replaces the sweep entry.\n- `skills/project-lead/references/simple-path.md`: one call for the split and one for the dispatch; the no-suite and pattern facts go to `verify`'s step entry.\n- `skills/project-lead/references/full-path.md`: one call at the spawn and at each next package.\n- `skills/project-lead/references/orchestrator-report.md`: the orchestrator write goes in the `init` call; a failed `crew-orch.py` call is named in the closing report, not in `decisions.md`.\n- `skills/project-lead/references/record-commands.md`, `record-format.md`, `crew-step.md`, `resume.md`: as under Authority.\n- `README.md`: \"The record\" names the step log in `state.json`.\n- `CLAUDE.md`: the description of `test-crew-record.py` and `crew-record.py` names `step` and `--then`.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.160.\n- `docs/design.md`: finding 188.\n\n### Constraints that applied\n\n- One rule in one file: each new rule has one owner, and the other files point to it.\n- ASD-STE100 and `writing-standard.md`'s \"Before you open the PR\": every changed file passes, except the size item for `CLAUDE.md`, which is 416 lines against a 200-line target. This change adds no lines to it, and it was over its target before (§15.187).\n- Old records stay readable: a record with no `run.steps` reads as before, and the old entries read as history. A seeded `crew-stats.py` case holds one record of each shape.\n- The version is bumped in both manifests, because `skills/` changed.\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are unchanged.\n- #204's work is not done here: the step log has no reader except `resume.md`.\n\n### How this was verified\n\n- All nine script tests pass at the head: `test-crew-record.py` 727 of 727, `test-crew-step.py` 310 of 310, `test-crew-stats.py` 98 of 98, `test-spend.py` 47 of 47, `test-plan-review.py` 109 of 109, `test-review-run.py` 121 of 121, and `hooks/test-session-end.sh`, `hooks/test-session-start.sh` and `skills/orchestrator/scripts/test-crew-orch.sh` all pass.\n- The red commit of the scripts' tests failed first (693 of 727) and passed after the code.\n- The project lead read both packages' diffs, and a Codex plan review read both plans before code (2 findings acted on, 1 declined).\n- A grep of the added lines for `decision` finds no instruction to write an entry that only shows a step ran.\n\n### Known gaps\n\n- No crew run has written a step log or a `--then` call. The turn count is estimated from the instruction files, not measured.\n- `crew-step.py branch` now writes all `ic_name` values in one call at its end: a failed later worktree leaves the earlier names unwritten until the rerun. `worktrees.json` still maps each worktree to its IC.\n- An `init --then <refused command>` call leaves the record directory and its lock file, with no `state.json`.\n\nPlan review: ran — 3 findings (1 blocking, 1 suggestion, 0 nit, 0 unsure, 0 don't post, 1 not real), 2 sent to the ICs.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 2
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-commands.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 16
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 14
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 33
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes core record-writing logic (atomic multi-command --then, new step log, write ordering) and crew-step.py control flow, with matching protocol docs that agents follow.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-record.py: Call class, apply(), main_locked(), split_commands(), take_reconcile() — atomicity, state_changed flag, init handling, decision lines in-memory",
+        "skills/project-lead/scripts/crew-record.py: Call.load() sets state_changed=True even for read-only paths; --if exit 3 behavior in batches",
+        "skills/project-lead/scripts/crew-step.py: cmd_branch batched ic_name writes with --then, cleanup() `then` riding in restore write, cmd_verify write_step on every fail path",
+        "skills/project-lead/scripts/crew-step.py: cmd_hand_over step entry placement, cmd_launch_check step entry condition, park/unpark chained writes",
+        "skills/project-lead/scripts/crew-stats.py: ritual title filtering in decision count",
+        "skills/project-lead/references/*.md and SKILL.md: instructions agents execute (init --then command, resume re-entry by steps)"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "Refactor to in-memory Call with multi-command --then, new `step` command, steps refused in run set; core logic change"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "Each subcommand now writes a step entry chained to its last record write; ritual decision entry removed; branch batches ic_name writes"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "Decision count excludes three ritual titles"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "New tests for step, --then, atomicity, crash ordering"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "Updated expectations and step-log checks"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "Seeded old/new shape decision count test"
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Take-the-goal now one chained init call; sweep decision entry removed"
+        },
+        {
+          "file": "skills/project-lead/references/resume.md",
+          "note": "Resume logic now reads run.steps and run.path"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Documents steps field, --then, old ritual entries"
+        },
+        {
+          "file": "skills/project-lead/references/record-commands.md",
+          "note": "Documents --then and step command; batching rule changed"
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "Documents step entry details per subcommand"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Dispatch and split now single chained calls"
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Spawn write chained"
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "Sweep records step entry instead of decision"
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "orchestrator write moved into init call; failed orch call no longer noted in decisions"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design entry 188"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "doc table updates"
+        },
+        {
+          "file": "README.md",
+          "note": "one-line doc tweak"
+        }
+      ],
+      "summary": "Adds a step log (`run.steps`) to the crew record and a `--then` form of `crew-record.py` that runs several commands under one lock in one atomic write, with decisions.md written before state.json. `crew-step.py` subcommands now write their step entries in their last record write and no longer write ritual decision entries. Instruction files, resume logic, stats counting, and tests are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes core record-writing logic (atomic multi-command --then, new step log, write ordering) and crew-step.py control flow, with matching protocol docs that agents follow.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3196,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17295,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017415000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 221,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 27093,
+              "webSearchRequests": 0,
+              "costUSD": 0.22117199999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 90,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2229135
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1121,
+            "end_line": 1123,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "A free-text step detail (park `--reason`, unpark `--by`) that is exactly `--then` or `--reconcile` gets taken as a control word by crew-record.py, so the park or unpark write fails.",
+            "evidence": "[\"run\", \"set\", \"park\", json.dumps(park), \"--then\"] + step_args(\"park\", reason)):",
+            "suggested_fix": "In step_args, reject or rewrite a detail that equals `--then` or `--reconcile`, for example by adding a prefix. Or let crew-record.py read the value right after `--detail` as data before it splits the commands.",
+            "explanation": "`split_commands` splits on any argument equal to `--then`, and `take_reconcile` removes any `--reconcile`. step_args puts the user's text in as a bare argument, so `step park --detail` loses its value or the call is refused with exit 2. For unpark, the earlier `run append parks` has already been written by then.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 58242,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17307,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017416999999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 18,
+              "outputTokens": 5800,
+              "cacheReadInputTokens": 335537,
+              "cacheCreationInputTokens": 62509,
+              "webSearchRequests": 0,
+              "costUSD": 0.6832514000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 3835,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.6849931
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7198,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17311,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017411000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 729,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 27019,
+              "webSearchRequests": 0,
+              "costUSD": 0.23074,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 373,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2324811
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 5565,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 46104,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0046224,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 536,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 56208,
+              "webSearchRequests": 0,
+              "costUSD": 0.230196,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 482,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2348184
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3473,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17289,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017399,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 278,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 27281,
+              "webSearchRequests": 0,
+              "costUSD": 0.223816,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 23,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.22555589999999998
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [
+          {
+            "finding": {
+              "file": "skills/project-lead/scripts/test-crew-record.py",
+              "start_line": 640,
+              "end_line": 650,
+              "category": "test",
+              "severity_estimate": "nit",
+              "confidence": "low",
+              "claim": "The crash test monkeypatches os.replace and counts calls (the second replace fails), so it depends on the internal write order and count.",
+              "evidence": "    if len(calls) == 2:\n        raise OSError('crash between the two writes')",
+              "explanation": "The test would break if the number of replaces in a write changed, even when the observable ordering guarantee still held. The check `not swept or \"## Crash\" in dec` is also vacuous on its own.",
+              "needs_context": false
+            },
+            "reason": "bad-quote"
+          }
+        ],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 6093,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17301,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017421000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 741,
+              "cacheReadInputTokens": 31131,
+              "cacheCreationInputTokens": 25559,
+              "webSearchRequests": 0,
+              "costUSD": 0.1127671,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 255,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11450919999999999
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1121,
+          "end_line": 1123,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "A free-text step detail (park `--reason`, unpark `--by`) that is exactly `--then` or `--reconcile` gets taken as a control word by crew-record.py, so the park or unpark write fails.",
+          "evidence": "[\"run\", \"set\", \"park\", json.dumps(park), \"--then\"] + step_args(\"park\", reason)):",
+          "suggested_fix": "In step_args, reject or rewrite a detail that equals `--then` or `--reconcile`, for example by adding a prefix. Or let crew-record.py read the value right after `--detail` as data before it splits the commands.",
+          "explanation": "`split_commands` splits on any argument equal to `--then`, and `take_reconcile` removes any `--reconcile`. step_args puts the user's text in as a bare argument, so `step park --detail` loses its value or the call is refused with exit 2. For unpark, the earlier `run append parks` has already been written by then.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if reason not in PARK_REASONS:",
+            "[\"run\", \"set\", \"park\", json.dumps(park), \"--then\"] + step_args(\"park\", reason)):"
+          ],
+          "rationale": "The park detail is `reason`, which is checked against PARK_REASONS, so it can never be `--then` or `--reconcile`. Only unpark `--by` is free text, and a value of exactly `--then` is implausible.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if reason not in PARK_REASONS:",
+            "[\"run\", \"set\", \"park\", json.dumps(park), \"--then\"] + step_args(\"park\", reason)):"
+          ],
+          "rationale": "The park detail is `reason`, which is checked against PARK_REASONS, so it can never be `--then` or `--reconcile`. Only unpark `--by` is free text, and a value of exactly `--then` is implausible.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6162596278,
+      "review_url": "https://github.com/jerridan/crew/pull/252#pullrequestreview-6162596278",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 143955075808
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 12,
+        "end_line": 12,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The cleanup step entry that rides in the restore write has a test only for the dirty-tree case. The switched, already-done and no-checkout_branch paths have none.",
+        "evidence": "        return restore(\"switched to %s\" % target, \"true\")",
+        "suggested_fix": "Add checks that cleanup writes exactly one cleanup entry on the switched, already-done and no-checkout_branch paths.",
+        "explanation": "These paths each decide whether the entry rides in the restore write or is written by a separate step call. A bug that drops or doubles the entry would pass unnoticed.",
+        "needs_context": true,
+        "fingerprint": "dc7ad2cc757670e3",
+        "severity": "suggestion",
+        "score": 55,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return restore(\"switched to %s\" % target, \"true\")",
+            "if not cleanup(out, rec, did, then=entry) and not out.failed:",
+            "check(\"step log: cleanup writes its entry with the deliverable id\", one_entry(rec, \"cleanup\", \"deliverable-1\"))",
+            "check(\"R18 checkout_branch null does nothing and writes nothing\","
+          ],
+          "rationale": "The claim mostly holds. The tests check the cleanup entry for the dirty-tree path, and also for the already-done rerun (line 1014, using one_entry), so the claim is wrong about that path. The switched path and the no-checkout_branch path have no cleanup-entry check, which is a real but small test gap.",
+          "score": 55,
+          "severity": "suggestion"
+        },
+        "span_text": "crew-step.py park <record-dir> --reason usage|pause|question --next \"<text>\" [--until <epoch>] [--by <name>] [--delay <seconds>]",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10074,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 57008,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.005710300000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1531,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 57783,
+            "webSearchRequests": 0,
+            "costUSD": 0.246446,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2521563
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3196,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17295,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017415000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 221,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 27093,
+            "webSearchRequests": 0,
+            "costUSD": 0.22117199999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 90,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2229135
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3473,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17289,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017399,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 278,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 27281,
+            "webSearchRequests": 0,
+            "costUSD": 0.223816,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 23,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22555589999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5565,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 46104,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0046224,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 536,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 56208,
+            "webSearchRequests": 0,
+            "costUSD": 0.230196,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 482,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2348184
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7198,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17311,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017411000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 729,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 27019,
+            "webSearchRequests": 0,
+            "costUSD": 0.23074,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 373,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2324811
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6093,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17301,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017421000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 741,
+            "cacheReadInputTokens": 31131,
+            "cacheCreationInputTokens": 25559,
+            "webSearchRequests": 0,
+            "costUSD": 0.1127671,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 255,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11450919999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 58242,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17307,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017416999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 18,
+            "outputTokens": 5800,
+            "cacheReadInputTokens": 335537,
+            "cacheCreationInputTokens": 62509,
+            "webSearchRequests": 0,
+            "costUSD": 0.6832514000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 3835,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6849931
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7990,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18695,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001881,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 968,
+            "cacheReadInputTokens": 46399,
+            "cacheCreationInputTokens": 24374,
+            "webSearchRequests": 0,
+            "costUSD": 0.1118279,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11370889999999999
+      }
+    ],
+    "total_cost_usd": 2.0811364,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 50,
+      "gather": 703,
+      "scope": 27,
+      "triage": 11124,
+      "find_verify": 68559,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

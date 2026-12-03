@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Seeded test of crew-stats.py: the plan review and goal check figures, a
 session that several records share, the cost by role, the paths, the Codex
-cost, the result counts and the escalation count of an older record.
+cost, the result counts, the escalation count of an older record, and the
+decision count of a record with the step log and of an older record with the
+ritual entries.
 
 usage: python3 skills/project-lead/scripts/test-crew-stats.py
 
@@ -151,6 +153,26 @@ OLD_NO_SPEND = council("Q9", "Prior: a (low)", "Positions: A. a. B. b.", "Answer
 seed("edge-council-run", {}, decisions=NEW_NONE + "\n" + NEW_NO_ANSWER + "\n" + OLD_NO_SPEND)
 seed("new-council-run", {}, decisions=NEW_KEPT + "\n" + NEW_CHANGED + "\n" + NEW_PENDING)
 seed("old-council-run", {}, decisions=OLD_KEPT + "\n" + OLD_OVERTURNED + "\n" + OLD_MANY)
+
+# The step log (#203): a new record holds `run.steps` and no ritual entry; an
+# older record holds the three ritual entries. Both hold the same council, the
+# same preference and the same skipped step, so both count the same choices.
+PREFERENCE = ("## Which name does the flag take?\nRoute: preference\nAnswer: --fast\nCitation: the principal\n"
+              "Confidence: high\nTimestamp: 2026-12-01T10:00:00Z\n")
+RITUAL = ("## Which path does this goal take?\nRoute: precedent\nAnswer: change\nCitation: SKILL.md\n"
+          "Confidence: high\nTimestamp: 2026-12-01T09:00:00Z\n\n"
+          "## Preference sweep: what does the principal want that the repo cannot say?\nRoute: preference\n"
+          "Answer: none\nCitation: charter\nConfidence: high\nTimestamp: 2026-12-01T09:01:00Z\n\n"
+          "## Which worktree base does this run use?\nRoute: precedent\nAnswer: /r\nCitation: full-path.md\n"
+          "Confidence: high\nTimestamp: 2026-12-01T09:02:00Z\n")
+SHAPE_SKIP = [{"step": "plan-review", "package": None, "deliverable": None, "reason": "older record: no spec",
+               "at": "2026-12-01T09:03:00Z"}]
+NEW_STEPS = [{"step": "path", "at": "2026-12-01T09:00:00Z", "detail": "change"},
+             {"step": "sweep", "at": "2026-12-01T09:01:00Z", "detail": "Which name does the flag take?"},
+             {"step": "launch-check", "at": "2026-12-01T09:02:00Z", "detail": "/r"}]
+seed("new-shape-run", {"path": "change", "steps": NEW_STEPS, "steps_skipped": SHAPE_SKIP},
+     decisions=NEW_KEPT + "\n" + PREFERENCE)
+seed("old-shape-run", {"steps_skipped": SHAPE_SKIP}, decisions=RITUAL + "\n" + NEW_KEPT + "\n" + PREFERENCE)
 
 
 # An older record: a `light` package, a package that moved up a band with a
@@ -585,6 +607,15 @@ def main():
               old["adversary"] == {"entries": 2, "whole": 1, "part": 0, "overturned": 1, "changed": 0, "unparsed": 0})
         check("an old entry of two advocates still counts as a council and is no adversary entry",
               old["councils"] == 3 and old["council_tokens"] == 7000)
+        new_shape, old_shape = recs["new-shape-run"], recs["old-shape-run"]
+        check("a new-shape record counts 2 decisions and 1 council",
+              new_shape["decisions"] == 2 and new_shape["councils"] == 1)
+        check("an old-shape record leaves the three ritual entries out: 2 decisions and 1 council",
+              old_shape["decisions"] == 2 and old_shape["councils"] == 1)
+        check("the skipped steps of both shapes are the same, and run.steps adds none",
+              new_shape["steps_skipped"] == old_shape["steps_skipped"]
+              and new_shape["steps_skipped"].get("plan-review") == 1
+              and not any(new_shape["steps_skipped"].get(x["step"]) for x in NEW_STEPS))
         t = run([])
         out = t.stdout
         check("the text report counts the changed answers of both shapes",

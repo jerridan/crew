@@ -5,8 +5,10 @@
 `round replied`, and the checks of a write, of crew-record.py: the field
 names, the values, the defaults of `deliverable add` and `package add`, the
 state transitions, `--reconcile`, the old `draft-pr-opened` and the unknown
-ids. Each refusal exits 2, prints one line that names the valid values or the
-valid command, and writes neither `state.json` nor `decisions.md`.
+ids, the `step` command and its `run.steps` list, and the `--then` form that
+makes several writes in one call. Each refusal exits 2, prints one line that
+names the valid values or the valid command, and writes neither `state.json`
+nor `decisions.md`.
 
 usage: python3 skills/project-lead/scripts/test-crew-record.py
 
@@ -508,8 +510,112 @@ try:
                    d=RO)
     refused_naming("deliver draft-pr-opened", DL_STATES, "deliver", "dz", "draft-pr-opened", d=RO)
 
+    # ---- The step log and the --then batch (#203, spec R1 to R4).
+    RS = os.path.join(T, "steps")
+    passes("steps setup init", "init", "g", "g-slug", "s1", d=RS)
+    passes("steps setup decision", "decision", "precedent", "Seed", "--answer", "a", "--citation", "c",
+           "--confidence", "high", d=RS)
+    result = at(RS, "step", "branch", "--detail", "d1 crew/g-slug/d1")
+    steps = load(RS)["run"].get("steps") or [{}]
+    check("step appends one entry with step, at and detail",
+          result.returncode == 0 and len(steps) == 1 and set(steps[0]) == {"step", "at", "detail"}
+          and steps[0]["step"] == "branch" and steps[0]["detail"] == "d1 crew/g-slug/d1"
+          and len(steps[0]["at"] or "") == 20 and steps[0]["at"].endswith("Z"))
+    result = at(RS, "step", "sweep")
+    steps = load(RS)["run"].get("steps") or [{}]
+    check("step with no --detail writes detail null",
+          result.returncode == 0 and len(steps) == 2 and steps[-1]["step"] == "sweep" and steps[-1]["detail"] is None)
+    STEP_NAMES = ["path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark"]
+    refused_naming("step with an unknown name", STEP_NAMES, "step", "nope", d=RS)
+    refused_naming("step with a newline in the detail", ["--detail", "one line"],
+                   "step", "verify", "--detail", "a\nb", d=RS)
+    refused_naming("step with --detail and no value", ["--detail"], "step", "verify", "--detail", d=RS)
+    refused_naming("step with another argument", ["--detail"], "step", "verify", "extra", d=RS)
+    for verb, extra in (("set", ["[]"]), ("append", ['{"step": "path"}']), ("delete", []),
+                        ("remove", ['{"step": "sweep"}'])):
+        refused_naming("run %s steps" % verb, ["step"], "run", verb, "steps", *extra, d=RS)
+    refused_naming("run set steps.0", ["step"], "run", "set", "steps.0", "1", d=RS)
+
+    RP = os.path.join(T, "steps-path")
+    passes("init --path change", "init", "g", "g-slug", "s1", "--path", "change", d=RP)
+    st = load(RP)
+    check("init --path writes the path entry in the same write",
+          st["run"].get("steps") == [{"step": "path", "at": st["run"]["created_at"], "detail": "change"}])
+
+    # A --then call with three writes makes all three.
+    result = at(RS, "run", "set", "principal", '"ann"', "--then", "package", "add", '{"id": "p1"}',
+                "--then", "step", "sweep", "--detail", "none")
+    st = load(RS)
+    check("a --then call with three writes makes all three and prints one line each",
+          result.returncode == 0 and st["run"].get("principal") == "ann"
+          and [p["id"] for p in st["packages"]] == ["p1"] and st["run"]["steps"][-1]["detail"] == "none"
+          and result.stdout.splitlines() == ["ok", "ok", "ok"])
+    result = at(RS, "escalation", "add", "t", "q?", "--then", "step", "park", "--detail", "question")
+    check("a --then call prints the index of escalation add, then ok",
+          result.returncode == 0 and result.stdout.splitlines() == ["0", "ok"])
+
+    # A refused last command writes nothing, to either file.
+    before = snap(RS)
+    result = at(RS, "decision", "precedent", "Batch", "--answer", "a", "--citation", "c", "--confidence", "high",
+                "--then", "run", "set", "principal", '"bob"', "--then", "run", "set", "path", '"other"')
+    check("a --then call whose last command is refused exits 2", result.returncode == 2)
+    check("a refused --then call changes neither state.json nor decisions.md", snap(RS) == before)
+
+    # An --if that does not hold writes nothing.
+    result = at(RS, "run", "set", "principal", '"bob"', "--then", "run", "set", "repo", '"r"',
+                "--if", 'principal="carl"', "--then", "decision", "precedent", "If", "--answer", "a",
+                "--citation", "c", "--confidence", "high")
+    check("a --then call whose --if does not hold exits 3", result.returncode == 3)
+    check("a --then call whose --if does not hold changes nothing", snap(RS) == before)
+    result = at(RS, "run", "set", "principal", '"bob"', "--then", "run", "set", "repo", '"r"',
+                "--if", 'principal="bob"')
+    check("an --if reads the state that the earlier commands of the call changed",
+          result.returncode == 0 and load(RS)["run"]["repo"] == "r")
+
+    # init first, then more writes.
+    RI = os.path.join(T, "steps-init")
+    result = at(RI, "init", "g", "g-slug", "s1", "--path", "change", "--then", "run", "set", "principal", '"ann"',
+                "--then", "step", "sweep")
+    st = load(RI) if os.path.exists(os.path.join(RI, "state.json")) else {"run": {}}
+    check("init --then run set principal makes both writes",
+          result.returncode == 0 and st["run"].get("principal") == "ann" and st["run"].get("path") == "change"
+          and [s["step"] for s in st["run"].get("steps") or []] == ["path", "sweep"])
+    RJ = os.path.join(T, "steps-init-late")
+    result = at(RJ, "run", "set", "principal", '"ann"', "--then", "init", "g", "g-slug", "s1")
+    check("init after --then exits 2", result.returncode == 2 and bool(result.stderr.strip()))
+    check("init after --then creates no record", not os.path.exists(RJ))
+    before = snap(RS)
+    result = at(RS, "run", "set", "principal", '"zed"', "--then", "init", "g", "g-slug", "s1")
+    check("init after --then on a record exits 2 and changes nothing", result.returncode == 2 and snap(RS) == before)
+    for label, args in (("a trailing --then", ["step", "sweep", "--then"]),
+                        ("a leading --then", ["--then", "step", "sweep"]),
+                        ("two --then in a row", ["step", "sweep", "--then", "--then", "step", "sweep"])):
+        result = at(RS, *args)
+        check("%s exits 2 and changes nothing" % label, result.returncode == 2 and snap(RS) == before)
+
+    # A decision and its update in one call.
+    result = at(RS, "decision", "preference", "Two", "--pending", "--then", "decision", "update", "Two",
+                "--answer", "b", "--citation", "c", "--confidence", "low")
+    dec = open(os.path.join(RS, "decisions.md"), encoding="utf-8").read()
+    check("a decision and its update in one call write the updated entry once",
+          result.returncode == 0 and dec.count("## Two") == 1 and "Answer: b" in dec and "Updated:" in dec)
+
+    # --reconcile applies to the whole call.
+    passes("reconcile setup package p2", "package", "add", '{"id": "p2", "state": "in-flight"}', d=RS)
+    passes("reconcile setup package p3", "package", "add", '{"id": "p3", "state": "in-flight"}', d=RS)
+    result = at(RS, "package", "p2", "state", "pending", "--then", "package", "p3", "state", "pending",
+                "--reconcile")
+    check("--reconcile covers each command of the call",
+          result.returncode == 0 and [p["state"] for p in load(RS)["packages"] if p["id"] in ("p2", "p3")]
+          == ["pending", "pending"])
+    refused_naming("--reconcile in a call with another command", REC_CMDS,
+                   "package", "p2", "state", "in-flight", "--then", "step", "sweep", "--reconcile", d=RS)
+
     # The docstring states the checks.
     helptext = subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True).stdout
+    check("--help names --then and the step command",
+          "--then <command>" in helptext
+          and "step <path|launch-check|sweep|branch|verify|hand-over|cleanup|park|unpark>" in helptext)
     check("--help names --reconcile, the transitions and exit 2",
           all(n in helptext for n in ("--reconcile", "transition", "exits 2")))
     check("--help no longer says the script checks no field or transition",

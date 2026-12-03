@@ -264,6 +264,18 @@ def package(rec, pid):
     return [x for x in state(rec).get("packages", []) if x.get("id") == pid][0]
 
 
+def entries_of(rec, name):
+    """The step log entries (`run.steps`) with this step name."""
+    return [x for x in state(rec)["run"].get("steps") or [] if x.get("step") == name]
+
+
+def one_entry(rec, name, detail):
+    """True when the step log holds one entry of this name, with this detail and a clock stamp."""
+    found = entries_of(rec, name)
+    return (len(found) == 1 and found[0].get("detail") == detail and set(found[0]) == {"step", "at", "detail"}
+            and bool(found[0].get("at")))
+
+
 def make_repo(name, remote=True, ignore=True):
     d = os.path.join(T, name)
     repo = os.path.join(d, "repo")
@@ -328,13 +340,11 @@ check("R1 default base passes, exit 0", rc == 0 and ("ok base: " + rec) in lines
 check("R1 default remote passes", has(out, "ok remote:"))
 check("R1 default leaves no probe in git worktree list", "probe" not in g(repo, "worktree", "list"))
 check("R1 default writes run.worktree_base", st["run"].get("worktree_base") == rec)
-dec = (raw(os.path.join(rec, "decisions.md")) or b"").decode()
-check("R1 default writes the decisions.md entry",
-      "## Which worktree base does this run use?" in dec and ("Answer: " + rec) in dec
-      and "Citation: full-path.md launch check 1:" in dec and "Confidence: high" in dec
-      and "Route: precedent" in dec)
-check("R1 default prints a record line per crew-record.py call",
-      has(out, "ok record: run set") and has(out, "ok record: decision"))
+check("R1 default writes no decisions.md entry", raw(os.path.join(rec, "decisions.md")) is None)
+check("step log: launch-check writes its entry with the chosen base", one_entry(rec, "launch-check", rec))
+check("R1 default prints one record line, for the one crew-record.py call",
+      len([x for x in lines(out) if x.startswith("ok record:")]) == 1
+      and has(out, "ok record: run set worktree_base") and not has(out, "ok record: decision"))
 check("R2 default base prints no ask collect line", not has(out, "ask collect:"))
 check("R3 default writes no escalation", not st["run"].get("escalations"))
 
@@ -346,9 +356,9 @@ st = state(rec)
 check("R1 refused default base falls back and passes", rc == 0 and ("ok base: " + fallback) in lines(out))
 check("R1 fallback leaves no probe in git worktree list", "probe" not in g(repo, "worktree", "list"))
 check("R1 fallback writes run.worktree_base", st["run"].get("worktree_base") == fallback)
-dec = (raw(os.path.join(rec, "decisions.md")) or b"").decode()
-cite = [line for line in dec.splitlines() if line.startswith("Citation:")]
-check("R1 fallback citation names both probes", bool(cite) and rec in cite[0] and fallback in cite[0])
+check("R1 fallback writes no decisions.md entry", raw(os.path.join(rec, "decisions.md")) is None)
+check("step log: a fallback launch-check writes its entry with the fallback base",
+      one_entry(rec, "launch-check", fallback))
 check("R2 fallback base prints the ask collect line", has(out, "ask collect:"))
 check("R3 fallback writes no escalation", not st["run"].get("escalations"))
 
@@ -368,6 +378,7 @@ check("R1 both refused still prints the remote result", has(out, "ok remote:"))
 check("R1 both refused leaves no probe", "probe" not in g(repo, "worktree", "list"))
 check("R1 both refused writes no worktree_base", "worktree_base" not in st["run"])
 check("R3 both refused writes no escalation", not st["run"].get("escalations"))
+check("step log: a failed launch check writes no entry", not entries_of(rec, "launch-check"))
 
 d, repo, _ = make_repo("l4", remote=False)
 rec = make_record(d, repo)
@@ -376,6 +387,7 @@ st = state(rec)
 check("R1 no remote: exit 1 and FAIL remote", rc == 1 and has(out, "FAIL remote:"))
 check("R1 no remote still passes the base", has(out, "ok base:") and st["run"].get("worktree_base") == rec)
 check("R3 no remote writes no escalation", not st["run"].get("escalations"))
+check("step log: a launch check with no remote writes no entry", not entries_of(rec, "launch-check"))
 
 
 # --- branch: R4, R5, R6, PR2 -----------------------------------------------
@@ -394,6 +406,8 @@ check("R4 free: the deliverable entry holds id, branch, base, state, pr_url",
       and dl.get("state") == "pending" and "pr_url" in dl and dl["pr_url"] is None)
 check("R4 free: checkout_branch is the branch before the switch", dl is not None and dl.get("checkout_branch") == "main")
 check("R4 free: run.checkout is run.repo", state(rec)["run"].get("checkout") == repo)
+check("step log: branch writes its entry with the deliverable id and the branch",
+      one_entry(rec, "branch", "deliverable-1 " + DEL_BRANCH))
 check("R12a the copy runs the real crew-record.py",
       raw(os.path.join(os.path.dirname(S), "crew-record.py")) == raw(REAL_RECORD) and dl is not None)
 rc, out, _ = step("branch", rec, "deliverable-1")
@@ -416,6 +430,7 @@ rc, out, _ = step("branch", rec, "deliverable-1")
 check("R4 an unrecorded existing branch is FAIL exists, exit 1", rc == 1 and has(out, "FAIL exists:"))
 check("R4 FAIL exists writes nothing", raw(os.path.join(rec, "state.json")) == before
       and g(repo, "branch", "--show-current") == "main")
+check("step log: a failed branch writes no entry", not entries_of(rec, "branch"))
 
 d, repo, _ = make_repo("b3b")
 rec = make_record(d, repo)
@@ -443,6 +458,7 @@ check("R5 held: worktrees.json holds the entry keyed by the deliverable id",
       entries.get("deliverable-1") == {"worktree": wt, "branch": DEL_BRANCH,
                                        "session_ids": [SESSION], "orphaned": False})
 check("R5 held: run.checkout is the worktree", state(rec)["run"].get("checkout") == wt)
+check("step log: a held branch writes its entry", one_entry(rec, "branch", "deliverable-1 " + DEL_BRANCH))
 check("R5 held: checkout_branch null, checkout_restored null, base the start point",
       dl is not None and dl.get("checkout_branch") is None and dl.get("checkout_restored") is None
       and dl.get("base") == main_head)
@@ -490,6 +506,10 @@ check("R6 ic_name on each package", package(rec, "p1").get("ic_name") == "ic-alp
 heads = {g(repo, "rev-parse", b) for b in (DEL_BRANCH, "crew/%s/alpha" % SLUG, "crew/%s/beta" % SLUG)}
 check("R6 all branches share one head", len(heads) == 1)
 check("R6 worktree step lines name the slugs", has(out, "ok worktree: alpha") and has(out, "ok worktree: beta"))
+check("step log: with territories the entry rides in the call of the ic_name writes",
+      one_entry(rec, "branch", "deliverable-1 " + DEL_BRANCH)
+      and any(x.startswith("ok record:") and "p1 set ic_name" in x and "p2 set ic_name" in x and "step branch" in x
+              for x in lines(out)))
 
 d, repo, _ = make_repo("b6b")
 rec = make_record(d, repo, packages=PKGS)
@@ -539,11 +559,13 @@ rec = make_record(d, repo, packages=PKGS)
 rc, out, _ = step("branch", rec, "deliverable-1", *TERR, script=S_WRAP, STUB_RECORD_FAIL="p1 set ic_name")
 check("PR2 an ic_name write failure after a worktree add exits 1",
       rc == 1 and os.path.isdir(os.path.join(rec, "worktrees", "alpha")))
+check("step log: a failed ic_name write writes no branch entry", not entries_of(rec, "branch"))
 rc, out, _ = step("branch", rec, "deliverable-1", *TERR, script=S_WRAP)
 check("PR2 the rerun reuses the worktree and writes ic_name",
       rc == 0 and has(out, "ok worktree: alpha: already done")
       and package(rec, "p1").get("ic_name") == "ic-alpha-r1"
       and package(rec, "p2").get("ic_name") == "ic-beta-r1")
+check("step log: the rerun writes the one branch entry", one_entry(rec, "branch", "deliverable-1 " + DEL_BRANCH))
 
 d, repo, _ = make_repo("b10")
 rec = make_record(d, repo, packages=PKGS)
@@ -599,8 +621,13 @@ check("R14 --diff prints --- diff as the last marker", bool(mk2) and mk2[-1] == 
 body = out2.split("--- diff\n", 1)[1] if "--- diff\n" in out2 else None
 check("R14 the --diff body equals git diff <base>..HEAD", body == want_diff)
 check("R14 --diff still writes the patch file", (raw(patch) or b"").decode() == want_diff)
-check("R14 state.json and decisions.md are byte-equal after verify",
-      raw(os.path.join(rec, "state.json")) == st_before and raw(os.path.join(rec, "decisions.md")) == dec_before)
+st_after = json.loads(raw(os.path.join(rec, "state.json")))
+verify_entries = st_after["run"].pop("steps", None)
+check("R14 decisions.md is byte-equal after verify, and state.json changes only by the step log",
+      raw(os.path.join(rec, "decisions.md")) == dec_before and st_after == json.loads(st_before)
+      and "steps" not in json.loads(st_before)["run"])
+check("step log: each verify writes its entry, with the package id, pass and no suite",
+      [(x["step"], x["detail"]) for x in verify_entries or []] == [("verify", "p1 pass, no suite")] * 2)
 check("R9 --no-suite prints ok suite: no suite", "ok suite: no suite" in lines(out))
 check("R9 no --criterion runs no command", has(out, "ok criterion: not given") and "--- criterion" not in mk)
 check("R13 no compactions prints ok compactions: none", "ok compactions: none" in lines(out))
@@ -611,6 +638,7 @@ write(os.path.join(repo, "README"), "changed\n")
 rc, out, _ = step("verify", rec, "p1", "--no-suite")
 check("R7 a modified tracked file fails", rc == 1 and any(x.startswith("FAIL clean-tree:") and "README" in x
                                                          for x in lines(out)))
+check("step log: a failed verify writes its entry with fail", one_entry(rec, "verify", "p1 fail, no suite"))
 
 d, repo, rec, base = seed_verify("v3")
 commit(repo, "src/a.py", "x = 1\n", "add a")
@@ -651,8 +679,12 @@ check("R9 a failing criterion is FAIL with its exit code", rc == 1 and has(out, 
 check("R9 the criterion evidence is the last 40 lines", "100" in crit and "61" in crit and "60" not in crit)
 rc, out, _ = step("verify", rec, "p1", "--suite", "exit 4")
 check("R9 a failing suite is FAIL", rc == 1 and has(out, "FAIL suite: exit 4"))
+check("step log: a verify with --suite names no suite in its entry",
+      [x["detail"] for x in entries_of(rec, "verify")][-1:] == ["p1 fail"])
+count = len(entries_of(rec, "verify"))
 rc, out, err = step("verify", rec, "p1", "--suite", "true", "--no-suite")
 check("R9 --suite with --no-suite is a usage error", rc == 2 and script_exists())
+check("step log: a verify usage error writes no entry", len(entries_of(rec, "verify")) == count)
 
 d, repo, rec, base = seed_verify("v8")
 red = commit(repo, "tests/test_a.py", "test\n", "red test")
@@ -688,6 +720,9 @@ check("R11 a pattern with 2 hits prints the count and both lines, exit 0",
       and any("TODO one" in x for x in hits) and any("TODO two" in x for x in hits))
 rc, out, _ = step("verify", rec, "p1", "--no-suite", "--pattern", "NOPE_XYZ")
 check("R11 a pattern with 0 hits, exit 0", rc == 0 and "ok pattern: 0 hits" in lines(out))
+check("step log: --pattern puts the regex and its hit count in the entry",
+      [x["detail"] for x in entries_of(rec, "verify")]
+      == ["p1 pass, no suite, pattern TODO: 2 hits", "p1 pass, no suite, pattern NOPE_XYZ: 0 hits"])
 
 COMPACTIONS = [
     {"session_id": "s1", "agent_id": "a1", "agent": "ic-alpha-r1", "trigger": "auto", "at": "2026-01-01T00:00:00Z"},
@@ -732,6 +767,12 @@ check("PR1 a --repo other than the IC worktree exits 2", rc == 2 and script_exis
 g(icwt, "switch", "-q", "-c", "elsewhere")
 rc, out, _ = step("verify", rec, "p1", "--ic-branch", "--no-suite")
 check("R12 a worktree switched to another branch fails", rc == 1 and has(out, "FAIL ic-branch:"))
+
+# --ic-branch with no worktrees.json entry fails early, and still writes its entry.
+d, repo, rec, base = seed_verify("v12", ic_name="ic-none-r1")
+rc, out, _ = step("verify", rec, "p1", "--ic-branch", "--no-suite")
+check("--ic-branch with no worktrees.json entry is FAIL ic-branch, exit 1", rc == 1 and has(out, "FAIL ic-branch:"))
+check("step log: the early --ic-branch fail writes its entry with fail", one_entry(rec, "verify", "p1 fail, no suite"))
 
 
 # --- hand-over and cleanup: R15 to R18, PR3, PR4 ---------------------------
@@ -791,6 +832,9 @@ check("R15 prints the listeners evidence", "--- listeners" in markers(out) and h
 check("R18 a clean tree with checkout_branch switches back and writes true",
       g(repo, "branch", "--show-current") == "main" and dl.get("checkout_restored") is True)
 check("R19 the body file is unchanged", raw(bodyfile) == body_before)
+check("step log: hand-over writes its entry with the deliverable id and the PR URL",
+      one_entry(rec, "hand-over", "deliverable-1 " + PR_URL))
+check("step log: hand-over writes no cleanup entry", not entries_of(rec, "cleanup"))
 changed_at = dl.get("state_changed_at")
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "My title", log=d)
 dl = deliverable(rec)
@@ -826,11 +870,13 @@ check("R15 --local: no push and no gh call", not has(out, "FAIL push") and log_c
 check("watch: --local skips the watch and calls window-watch.py never",
       "ok watch: skipped, --local" in lines(out) and log_calls(d, "window-watch") == [])
 check("R15 --local: checkout_restored is written", dl.get("checkout_restored") is True)
+check("step log: hand-over --local writes its entry with local", one_entry(rec, "hand-over", "deliverable-1 local"))
 
 d, repo, bare, rec, bodyfile = seed_handover("h3", held_ic=True)
 icwt = os.path.join(rec, "worktrees", "alpha")
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d, STUB_ORCH_EXIT="1")
 check("R15 a failed crew-orch.py call: FAIL orch, exit 1", rc == 1 and has(out, "FAIL orch:"))
+check("step log: a hand-over with a failed orch call writes no entry", not entries_of(rec, "hand-over"))
 check("R15 after FAIL orch the spend, removal and restore steps still ran",
       log_calls(d, "spend") != [] and not os.path.isdir(icwt) and wt_json(rec) == {}
       and deliverable(rec).get("checkout_restored") is True)
@@ -845,6 +891,7 @@ check("R16 a refused push with no entry prints FAIL push and escalation: none",
 check("R16 a refused push calls no gh and leaves state.json unchanged",
       log_calls(d, "gh") == [] and raw(os.path.join(rec, "state.json")) == before)
 check("R16 a refused push runs nothing after it", os.path.isdir(icwt) and log_calls(d, "spend") == [])
+check("step log: a refused push writes no hand-over entry", not entries_of(rec, "hand-over"))
 
 d, repo, bare, rec, bodyfile = seed_handover("h5")
 shutil.rmtree(bare)
@@ -871,6 +918,7 @@ rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--titl
 check("R16 a gh that exits 1 prints FAIL pr and leaves state.json unchanged",
       rc == 1 and has(out, "FAIL pr:") and has(out, "escalation:")
       and raw(os.path.join(rec, "state.json")) == before)
+check("step log: a refused PR writes no hand-over entry", not entries_of(rec, "hand-over"))
 
 d, repo, bare, rec, bodyfile = seed_handover("h7")
 g(repo, "remote", "rename", "origin", "a")
@@ -889,6 +937,8 @@ rc, out, _ = step("hand-over", rec9, "deliverable-1", "--body", body9, "--title"
 check("watch: a failing window-watch.py prints FAIL watch and the cleanup steps still run",
       rc == 1 and has(out, "FAIL watch:") and log_calls(d9, "spend") != [] and wt_json(rec9) == {}
       and deliverable(rec9).get("checkout_restored") is True)
+check("step log: hand-over writes its entry before the watcher, so a failed watcher start keeps it",
+      one_entry(rec9, "hand-over", "deliverable-1 " + PR_URL))
 
 # No handover.md: hand-over stops before it pushes or opens a PR, and starts no watcher.
 d, repo, bare, rec, bodyfile = seed_handover("hm", handover=False)
@@ -948,6 +998,7 @@ order = [i for i, x in enumerate(lines(out)) if x.startswith("ok worktree-remove
 targets = [lines(out)[i] for i in order]
 check("R17 IC worktrees go first and the deliverable checkout last",
       len(targets) == 3 and dwt in targets[-1])
+check("step log: a failed cleanup writes no entry", not entries_of(rec, "cleanup"))
 check("PR3 cleanup leaves the deliverable state unchanged",
       deliverable(rec).get("state") == "pr-opened"
       and deliverable(rec).get("state_changed_at") == dl_before.get("state_changed_at"))
@@ -960,6 +1011,7 @@ rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
 check("R17 worktrees.json ends as {} after a full clean-up",
       rc == 0 and wt_json(rec) == {} and not os.path.isdir(b_wt) and not os.path.isdir(dwt))
 check("R18 restore on a restored checkout is already done", "ok restore: already done" in lines(out))
+check("step log: cleanup writes its entry with the deliverable id", one_entry(rec, "cleanup", "deliverable-1"))
 
 d, repo, bare, rec, bodyfile = seed_handover("c2", orchestrator=False)
 write(os.path.join(repo, "README"), "dirty\n")
@@ -967,6 +1019,9 @@ rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
 cr = deliverable(rec).get("checkout_restored")
 check("R18 a dirty tree writes one sentence as checkout_restored",
       isinstance(cr, str) and "dirty" in cr and g(repo, "branch", "--show-current") == DEL_BRANCH)
+check("step log: the cleanup entry rides in the call of the restore write",
+      rc == 0 and one_entry(rec, "cleanup", "deliverable-1")
+      and any(x.startswith("ok restore:") and "step cleanup" in x for x in lines(out)))
 
 d, repo, bare, rec, bodyfile = seed_handover("c3", orchestrator=False)
 rec_call(rec, "deliverable", "deliverable-1", "set", "checkout_branch", "null")
@@ -1032,6 +1087,7 @@ cr = deliverable(rec).get("checkout_restored")
 check("a failed switch back is FAIL restore, exit 1", rc == 1 and has(out, "FAIL restore: switch to main failed"))
 check("a failed switch back writes the sentence to checkout_restored",
       isinstance(cr, str) and cr.startswith("switch to main failed"))
+check("step log: a failed restore writes no cleanup entry", not entries_of(rec, "cleanup"))
 
 # Items 5: a rerun after a failed deliver write reuses the open PR.
 d, repo, bare, rec, bodyfile = seed_handover("pr1", orchestrator=False)
@@ -1090,14 +1146,15 @@ rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
 check("a worktree removed outside the script is already gone, and its entry is deleted",
       rc == 0 and ("ok worktree-remove: %s: already gone" % icwt) in lines(out) and wt_json(rec) == {})
 
-# A rerun of launch-check writes the decision once.
+# A rerun of launch-check writes no decision, the same base, and one more step entry.
 d, repo, _ = make_repo("lr1")
 rec = make_record(d, repo)
 step("launch-check", rec)
 rc, out, _ = step("launch-check", rec)
-dec = (raw(os.path.join(rec, "decisions.md")) or b"").decode()
-check("a launch-check rerun writes one worktree base decision",
-      rc == 0 and dec.count("## Which worktree base does this run use?") == 1)
+check("a launch-check rerun writes no decisions.md and keeps the base",
+      rc == 0 and raw(os.path.join(rec, "decisions.md")) is None and state(rec)["run"].get("worktree_base") == rec)
+check("step log: a launch-check rerun writes a second entry",
+      [x["detail"] for x in entries_of(rec, "launch-check")] == [rec, rec])
 
 
 # --- park and unpark: spec A1, A1b, plan review F1, F2, F3, F5 ---------------
@@ -1366,6 +1423,7 @@ sid_file = os.path.join(logd, "window-sid")
 check("the helper runs in its own session, not the caller's",
       os.path.exists(sid_file) and open(sid_file).read() != str(os.getsid(0)))
 check("the run stays active", run_of(rec).get("run_state") == "active")
+check("step log: park writes its entry with the reason", one_entry(rec, "park", "usage"))
 
 # by: question is project-lead; pause is the --by value.
 d, repo, rec, logd = seed_park("park-question")
@@ -1377,6 +1435,7 @@ d, repo, rec, logd = seed_park("park-pause")
 rc, out, err = park(rec, logd, "--reason", "pause", "--by", "ann", "--next", NEXT, "--delay", "0")
 wait_helper(rec)
 check("--reason pause writes by the --by value", rc == 0 and run_of(rec)["park"]["by"] == "ann")
+check("step log: park --reason pause writes the entry pause", one_entry(rec, "park", "pause"))
 
 # The call returns before the stop: the helper waits --delay seconds.
 d, repo, rec, logd = seed_park("park-delay")
@@ -1496,6 +1555,7 @@ before = raw(os.path.join(rec, "state.json"))
 rc, out, err = unpark(rec, logd)
 check("unpark with no park exits 0, says so and changes nothing",
       rc == 0 and has(out, "ok unpark: no park") and raw(os.path.join(rec, "state.json")) == before and not calls(logd))
+check("step log: unpark with no park writes no entry", not entries_of(rec, "unpark"))
 rc, out, err = unpark(os.path.join(T, "no-such-record"), logd)
 check("unpark with no record exits 1", rc == 1)
 
@@ -1510,6 +1570,7 @@ check("unpark moves the park to run.parks with woke and sets run.park null",
       and {k: v for k, v in last.items() if k != "woke"} == PARK_OBJ
       and woke.get("by") == "resume word" and woke.get("session_id") == OLD and bool(woke.get("at")))
 check("unpark by another session stops the waiter by its id", stops(logd) == [["stop", WAITER_TAB, "--session-id", WAITER]])
+check("step log: unpark writes its entry with the --by text", one_entry(rec, "unpark", "resume word"))
 check("unpark by another session finds its tab, skips the waiter's tab, and writes its id and tab",
       finds(logd) == [["find", "pl-1", "--session-id", OLD, "--terminal", "tmux"]]
       and orch_sets(logd) == [item_set("launch.session_id", OLD), item_set("launch.tab", OLD_TAB)])
@@ -1527,6 +1588,7 @@ check("the waiter's own unpark moves the park, stops nothing and writes the wait
       rc == 0 and run_of(rec).get("park") is None and run_of(rec)["parks"][-1]["woke"]["session_id"] == WAITER
       and not stops(logd) and not finds(logd)
       and orch_sets(logd) == [item_set("launch.session_id", WAITER), item_set("launch.tab", WAITER_TAB)])
+check("step log: unpark with no --by writes its entry with detail null", one_entry(rec, "unpark", None))
 
 d, repo, rec, logd = seed_park("unpark-no-waiter", run={"park": dict(PARK_OBJ, waiter=None)})
 rc, out, err = unpark(rec, logd, session=OLD)
@@ -1536,9 +1598,11 @@ d, repo, rec, logd = seed_park("unpark-rerun", run={"park": PARK_OBJ})
 rc, out, err = unpark(rec, logd, session=WAITER, script=SP_WRAP, STUB_RECORD_FAIL="set park null")
 check("a failed run.park write exits 1 and leaves the park", rc == 1 and run_of(rec).get("park") == PARK_OBJ
       and len(run_of(rec).get("parks") or []) == 1)
+check("step log: a failed run.park write writes no unpark entry", not entries_of(rec, "unpark"))
 rc, out, err = unpark(rec, logd, session=WAITER, script=SP_WRAP)
 check("the rerun appends no second entry and clears the park",
       rc == 0 and run_of(rec).get("park") is None and len(run_of(rec)["parks"]) == 1)
+check("step log: the rerun writes the one unpark entry", one_entry(rec, "unpark", None))
 
 
 # The park drill (A1b): one per reason; every seeded fact stays on disk.
@@ -1552,7 +1616,8 @@ def snapshot(rec):
                 continue
             files[os.path.relpath(path, rec)] = raw(path)
     st = state(rec)
-    st["run"] = {k: v for k, v in st["run"].items() if k not in ("park", "parks")}
+    # park and unpark write `park`, `parks` and their step log entries by design.
+    st["run"] = {k: v for k, v in st["run"].items() if k not in ("park", "parks", "steps")}
     return files, st
 
 

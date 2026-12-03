@@ -24,8 +24,39 @@ does. `crew-orch.py`, `launcher.py` and `crew-usage.py` run from
 `../../orchestrator/scripts/`. This script writes one record file itself:
 `worktrees.json`. A park writes its prompt file and its log in
 `<record-dir>/park/`. It decides nothing that the project
-lead judges: it reads no PR body, writes no decision on a diff, and
+lead judges: it reads no PR body, writes no `decisions.md` entry, and
 escalates nothing.
+
+The step log. Each subcommand but `park-helper` appends one entry to
+`run.steps` with `crew-record.py step <name> --detail "<detail>"`:
+
+- A subcommand writes its step entry in the crew-record.py call that makes
+  its last record write, once the work of its step passed.
+- `verify` writes its entry on a pass and on every fail after argument
+  parsing, the missing worktree entry under `--ic-branch` included.
+- `hand-over` writes its entry before the watcher starts, `park` in its
+  `run set park` call, `unpark` in its `run set park null` call. So a later
+  failure (the watcher start, the park helper start, the waiter stop or the
+  orchestrator write of unpark) can exit 1 with the entry written.
+- No entry on: a usage error (exit 2), a failed launch check, a failed
+  `branch`, a refused push or PR in `hand-over`, a failed `cleanup`, and
+  `unpark` with no park.
+
+The call that carries each entry, and its `detail`:
+
+| Subcommand | Call | `detail` |
+|---|---|---|
+| `launch-check` | `run set worktree_base` | the chosen base |
+| `branch` | the `package <id> set ic_name` writes that are due, or a `step` call of its own | `<deliverable-id> <branch>` |
+| `verify` | a `step` call of its own | `<package-id> pass` or `<package-id> fail`, then `, no suite` with `--no-suite` or with no `--suite`, then `, pattern <regex>: <n> hits` with `--pattern` (`not run` in place of the count when no diff ran) |
+| `hand-over` | a `step` call of its own | `<deliverable-id> <pr-url>`, or `<deliverable-id> local` |
+| `cleanup` | the restore write (`checkout_restored`) when it is due, or a `step` call of its own | `<deliverable-id>` |
+| `park` | `run set park` | the reason |
+| `unpark` | `run set park null` | the `--by` text, or `null` with no `--by` |
+
+`hand-over` runs the cleanup steps and writes no `cleanup` entry. A newline in
+a detail is written as the two characters `\\n`. `launch-check` writes no
+`decisions.md` entry: `run.worktree_base` and its step entry hold the base.
 
 Python 3 standard library only.
 """
@@ -126,6 +157,18 @@ def record_step(out, rec, label, args, step="record"):
         return True
     out.fail(step, "%s: %s" % (label, err(result)))
     return False
+
+
+def step_args(name, detail):
+    """The crew-record.py arguments of one step log entry.
+
+    A newline in the detail is written as the two characters `\\n`, because
+    a detail is one line.
+    """
+    args = ["step", name]
+    if detail is not None:
+        args += ["--detail", detail.replace("\r", "\\r").replace("\n", "\\n")]
+    return args
 
 
 def shell(cmd, cwd):
@@ -329,21 +372,11 @@ def cmd_launch_check(argv):
     else:
         out.fail("remote", "no remote")
     if chosen:
-        record_step(out, rec, "run set worktree_base", ["run", "set", "worktree_base", json.dumps(chosen)])
-        title = "Which worktree base does this run use?"
-        decisions = os.path.join(rec, "decisions.md")
-        written = ""
-        if os.path.isfile(decisions):
-            with open(decisions, encoding="utf-8") as handle:
-                written = handle.read()
-        if ("## %s\n" % title) in written and ("Answer: %s\n" % chosen) in written:
-            out.ok("record", "decision: already done")
-        else:
-            record_step(out, rec, "decision", [
-                "decision", "precedent", title,
-                "--answer", chosen,
-                "--citation", "full-path.md launch check 1: " + "; ".join(log),
-                "--confidence", "high"])
+        args, label = ["run", "set", "worktree_base", json.dumps(chosen)], "run set worktree_base"
+        # The step entry rides in the same write, once the base and the remote passed.
+        if not out.failed:
+            args, label = args + ["--then"] + step_args("launch-check", chosen), label + ", step launch-check"
+        record_step(out, rec, label, args)
     if chosen == fallback:
         out.line("ask collect: does the repo's test command collect files under %s? "
                  "Answer it, and escalate on a collect hit." % os.path.join(repo, ".claude"))
@@ -499,6 +532,7 @@ def cmd_branch(argv):
                 return out.finish()
             out.ok("switch", name)
 
+    due = []
     for tslug, ic in territories:
         tbranch = "crew/%s/%s" % (slug, tslug)
         tpath = os.path.join(worktree_base, "worktrees", tslug)
@@ -519,11 +553,18 @@ def cmd_branch(argv):
         for pkg in state.get("packages") or []:
             if pkg.get("territory") != tslug:
                 continue
-            label = "package %s set ic_name" % pkg.get("id")
             if pkg.get("ic_name") == ic:
-                out.ok("record", label + ": already done")
-            elif not record_step(out, rec, label, ["package", pkg.get("id"), "set", "ic_name", json.dumps(ic)]):
-                return out.finish()
+                out.ok("record", "package %s set ic_name: already done" % pkg.get("id"))
+            else:
+                due.append((pkg.get("id"), ic))
+    # The last record write: every ic_name write that is due, and the step
+    # entry, in one call after the last worktree exists.
+    args, labels = [], []
+    for pid, ic in due:
+        args += ["package", pid, "set", "ic_name", json.dumps(ic), "--then"]
+        labels.append("package %s set ic_name" % pid)
+    record_step(out, rec, ", ".join(labels + ["step branch"]),
+                args + step_args("branch", "%s %s" % (did, name)))
     return out.finish()
 
 
@@ -559,6 +600,15 @@ def cmd_verify(argv):
     out = Out()
     evidence = {}
 
+    def write_step(hits=None):
+        """The step entry, on a pass and on a fail: the fail is the step's outcome."""
+        detail = "%s %s" % (pid, "fail" if out.failed else "pass")
+        if opts.get("--no-suite") or "--suite" not in opts:
+            detail += ", no suite"
+        if pattern is not None:
+            detail += ", pattern %s: %s" % (opts["--pattern"], "not run" if hits is None else "%d hits" % hits)
+        record_step(out, rec, "step verify", step_args("verify", detail))
+
     entry = None
     if opts.get("--ic-branch"):
         ic_name = pkg.get("ic_name")
@@ -567,6 +617,7 @@ def cmd_verify(argv):
             raise Usage("--repo %s is not the worktree of %s: %s" % (opts["--repo"], ic_name, entry.get("worktree")))
         if not entry:
             out.fail("ic-branch", "no worktrees.json entry for %s" % ic_name)
+            write_step()
             return out.finish()
         repo = entry["worktree"]
 
@@ -642,15 +693,17 @@ def cmd_verify(argv):
         red_check(out, repo, opts["--red"], opts["--criterion"], clean, file_set, evidence)
 
     # pattern
+    hits = None
     if pattern is not None:
         dbase = dl.get("base") or base
         diff = git(repo, "diff", dbase + "..HEAD")
         if diff.returncode != 0:
             out.fail("pattern", err(diff))
         else:
-            hits = [line for line in diff.stdout.splitlines() if pattern.search(line)]
-            out.ok("pattern", "%d hits" % len(hits))
-            evidence["pattern"] = "\n".join(hits)
+            found = [line for line in diff.stdout.splitlines() if pattern.search(line)]
+            hits = len(found)
+            out.ok("pattern", "%d hits" % hits)
+            evidence["pattern"] = "\n".join(found)
 
     # compactions
     ic_name = pkg.get("ic_name")
@@ -682,6 +735,7 @@ def cmd_verify(argv):
             out.ok("diff", "%s (%d lines)" % (patch, len(diff.stdout.splitlines())))
         except OSError as exc:
             out.fail("diff", "cannot write %s: %s" % (patch, exc))
+    write_step(hits)
     return out.finish(diff=diff.stdout if opts.get("--diff") else None)
 
 
@@ -851,6 +905,11 @@ def cmd_hand_over(argv):
 
     cleanup(out, rec, did)
 
+    # The step entry is the hand-over's last record write. It comes before the
+    # watcher, and only when every step before it passed.
+    if not out.failed:
+        record_step(out, rec, "step hand-over", step_args("hand-over", "%s %s" % (did, url or "local")))
+
     # The watcher starts last. Every record write of the hand-over is done by
     # now, so a window session that a first event starts finds a finished record.
     if local:
@@ -876,12 +935,19 @@ def cmd_cleanup(argv):
     if not find(state.get("deliverables"), did):
         raise Usage("no deliverable %s in the record" % did)
     out = Out()
-    cleanup(out, rec, did)
+    entry = step_args("cleanup", did)
+    if not cleanup(out, rec, did, then=entry) and not out.failed:
+        record_step(out, rec, "step cleanup", entry)
     return out.finish()
 
 
-def cleanup(out, rec, did):
-    """The spend, listeners, worktree-remove and restore steps. None stops the others."""
+def cleanup(out, rec, did, then=None):
+    """The spend, listeners, worktree-remove and restore steps. None stops the others.
+
+    `then` is a step entry's crew-record.py arguments. It rides in the restore
+    write when that write is due and every step before it passed. Return True
+    when the restore write took it.
+    """
     state = load_state(rec)
     run_state = state.get("run", {})
     repo = run_state.get("repo")
@@ -927,30 +993,33 @@ def cleanup(out, rec, did):
     target = dl.get("checkout_branch")
     if not target:
         out.ok("restore", "no checkout_branch")
-        return
+        return False
+    take = bool(then) and not out.failed
+
+    def restore(label, value):
+        args = ["deliverable", did, "set", "checkout_restored", value]
+        if take:
+            args, label = args + ["--then"] + then, label + ", step " + then[1]
+        record_step(out, rec, label, args, step="restore")
+        return take
+
     current = git(repo, "branch", "--show-current").stdout.strip()
     if current == target:
         if dl.get("checkout_restored") is not True:
-            if not record_step(out, rec, "already done", ["deliverable", did, "set", "checkout_restored", "true"],
-                               step="restore"):
-                return
-        else:
-            out.ok("restore", "already done")
-        return
+            return restore("already done", "true")
+        out.ok("restore", "already done")
+        return False
     dirty = [line for line in git(repo, "status", "--porcelain", "--untracked-files=no").stdout.splitlines() if line]
     if dirty:
         sentence = "dirty tree, %d files modified" % len(dirty)
-        record_step(out, rec, "not restored, " + sentence,
-                    ["deliverable", did, "set", "checkout_restored", json.dumps(sentence)], step="restore")
-        return
+        return restore("not restored, " + sentence, json.dumps(sentence))
     switched = git(repo, "switch", target)
     if switched.returncode != 0:
         sentence = "switch to %s failed: %s" % (target, err(switched))
         record(rec, "deliverable", did, "set", "checkout_restored", json.dumps(sentence))
         out.fail("restore", sentence)
-        return
-    record_step(out, rec, "switched to %s" % target, ["deliverable", did, "set", "checkout_restored", "true"],
-                step="restore")
+        return False
+    return restore("switched to %s" % target, "true")
 
 
 # --- park and unpark --------------------------------------------------------
@@ -1075,7 +1144,9 @@ def cmd_park(argv):
     park = {"reason": reason, "by": by, "at": utc_now(), "until": until, "next": opts["--next"],
             "from_session": session_id(run_state), "prompt": os.path.join(park_dir, "prompt-%d.md" % number),
             "waiter": None}
-    if not record_step(out, rec, "run set park", ["run", "set", "park", json.dumps(park)]):
+    # The step entry rides in the write that sets the park.
+    if not record_step(out, rec, "run set park, step park",
+                       ["run", "set", "park", json.dumps(park), "--then"] + step_args("park", reason)):
         return out.finish()
     inputs = {"rec": rec, "park": park, "identity": identity, "repo": repo, "delay": delay,
               "orchestrator": run_state.get("orchestrator"), "slug": state.get("goal_slug") or os.path.basename(rec)}
@@ -1321,7 +1392,10 @@ def cmd_unpark(argv):
         out.ok("record", "run.parks already holds this park")
     elif not record_step(out, rec, "run append parks", ["run", "append", "parks", json.dumps(entry)] + conditions):
         return out.finish()
-    if not record_step(out, rec, "run set park null", ["run", "set", "park", "null"] + conditions):
+    # The step entry rides in the write that ends the park.
+    if not record_step(out, rec, "run set park null, step unpark",
+                       ["run", "set", "park", "null"] + conditions + ["--then"]
+                       + step_args("unpark", opts.get("--by"))):
         return out.finish()
 
     waiter = park.get("waiter")

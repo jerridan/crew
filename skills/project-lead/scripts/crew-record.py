@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Write a crew record's state.json: one change per call, timestamped, in one
-atomic replace, under one exclusive lock per record (`state.json.lock`).
+"""Write a crew record's state.json: one command, or several joined by
+`--then`, timestamped, in one atomic replace, under one exclusive lock per
+record (`state.json.lock`).
 
 usage:
+  crew-record.py <record-dir> <command> [--then <command>]...
   crew-record.py <record-dir> init <goal> <goal-slug> <session-id>
   crew-record.py <record-dir> init <goal> <goal-slug> <session-id> --path change|investigation
   crew-record.py <record-dir> session-id <id>
@@ -37,14 +39,43 @@ usage:
   crew-record.py <record-dir> round replied <round-id>
   crew-record.py <record-dir> round go-ahead <round-id>
   crew-record.py <record-dir> ship
+  crew-record.py <record-dir> step <path|launch-check|sweep|branch|verify|hand-over|cleanup|park|unpark> [--detail "<one line>"]
+
+`--then` joins commands into one call. Each `<command>` is one of the forms
+above without `<record-dir>`. The call takes one lock and loads state.json
+once. It applies each command in order to that one state, so a command (an
+`--if` too) reads the changes of the commands before it. Every check of every
+command runs before the first write. Then the call writes state.json in one
+atomic replace, and only after that `decisions.md`. A refusal (exit 2), an
+`--if` that does not hold (exit 3) or any other failure in any command writes
+nothing, to state.json or to `decisions.md`. `init` may only be the first
+command: `init` after `--then` exits 2 and creates nothing. An empty command (a
+`--then` at the start, at the end, or twice in a row) exits 2. `--reconcile`
+applies to the whole call, wherever it stands, and each command of the call
+must be one that takes it. The call prints one line per command, in order:
+`ok`, or the index for `escalation add`. A call with no `--then` is one
+command. No argument may be the word `--then`.
+
+`step <name>` appends one entry to the step log `run.steps`:
+`{"step": "<name>", "at": "<ISO-8601 UTC>", "detail": "<one line>" | null}`.
+`at` is the clock. `detail` is the `--detail` value, or `null` with no
+`--detail`. The name is one of `STEP_NAMES`. An unknown name, a detail with a
+newline, `--detail` with no value, any other argument, or a `run.steps` that is
+not a list exits 2 and writes nothing. `step` creates the list when it is
+absent or `null`. Only `step` and `init --path` write `run.steps`: `run set`,
+`run append`, `run delete` and `run remove` of `steps` exit 2 and name `step`.
+A record with no `run.steps` has no step entry: an older record, or a record
+that `init` made with no `--path` and that no `step` has written to yet.
 
 `package add` and `package <id> set band` accept the band `standard` or `deep`
 only; an older record keeps a `light` band and a `band_history` list, which
 `crew-stats.py` still reads.
 
 `init` creates state.json with `created_at`. `--path` writes `run.path`,
-`change` or `investigation`, in that same write. Another value, or no value,
-exits 2 and creates nothing. `integrate` sets a package
+`change` or `investigation`, and the first step entry,
+`{"step": "path", "at": <created_at>, "detail": "<path>"}`, in that same
+write. Another value, or no value, exits 2 and creates nothing. `init` with no
+`--path` writes no `run.steps`. `integrate` sets a package
 `integrated`, which is the delivered window's own state write. Its
 `--published` flag stamps `pushed_at` in the same write, for a branch with no
 remote, where the commit is the publication and no push is ever owed.
@@ -101,7 +132,7 @@ writes nothing.
 `Citation:`, for a council or a sweep that is not yet answered. It exits 2
 with `--answer`, `--citation`, `--confidence` or `update`.
 `decision` exits 2 and creates nothing when `<record-dir>/state.json` is
-absent. `--line` is optional and repeatable, and takes any key. The line order
+absent, unless an `init` earlier in the same call creates it. `--line` is optional and repeatable, and takes any key. The line order
 is always `Route`, `Prior`, `Positions`, `Answer`, `Citation`, `Losing`,
 `Confidence`, every other `--line` in the order given, then `Timestamp`. `decision update` is a
 verb, not a route. It writes the whole most recent entry with that title again
@@ -133,7 +164,8 @@ describes each field. The lists in this script are the lists it checks.
 
 - Field names. The first part of a `run set|append|delete|remove` path must
   be a field in `RUN_FIELDS`. A path in `escalations` is refused: use
-  `escalation add`, `escalation answer` or `escalation <index> set`. A path
+  `escalation add`, `escalation answer` or `escalation <index> set`. A path in
+  `steps` is refused: use `step`. A path
   `rounds.<id>.opened_at`, `.go_ahead_at` or `.replied_at` is refused: use
   `round open`, `round go-ahead` or `round replied`. `run append`,
   `run delete` and `run remove` of `run_state` are refused: use `run state`.
@@ -169,7 +201,8 @@ describes each field. The lists in this script are the lists it checks.
 - `--reconcile` on `run state`, `run set run_state`, `deliverable <id> state`
   and `package <id> state` skips the transition check, for a reconciliation
   after a kill. It does not skip the value check. On each other command it
-  exits 2.
+  exits 2. In a `--then` call it covers every command, so every command must
+  be one of the four.
 - Ids. An unknown package or deliverable id exits 2 and names the ids that
   the record holds.
 """
@@ -219,7 +252,7 @@ RUN_FIELDS = (
     "unreviewed_heads", "review_results", "review_session_ids", "review_sessions", "repo", "rounds", "watch",
     "deploy", "window", "checkout", "worktree_base", "principal", "orchestrator", "park", "parks", "created_at",
     "delivered_at", "completed_at", "spend", "escalations", "compactions", "steps_skipped", "steps_substituted",
-    "plan_review", "standing_instructions", "substitutions_requested", "instruments_used",
+    "plan_review", "standing_instructions", "substitutions_requested", "instruments_used", "steps",
 )
 DELIVERABLE_FIELDS = (
     "id", "branch", "base", "state", "state_changed_at", "pr_url", "checkout_branch", "checkout_restored", "results",
@@ -281,6 +314,8 @@ PACKAGE_NEXT = {
 # A stored state of an older record, and the state it reads as.
 OLD_STATES = {"draft-pr-opened": "pr-opened"}
 ROUND_STAMPS = ("opened_at", "go_ahead_at", "replied_at")
+# The names of the step log (`run.steps`). Only the `step` command writes it.
+STEP_NAMES = ("path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark")
 RECONCILE_COMMANDS = "run state, run set run_state, deliverable <id> state or package <id> state"
 
 
@@ -323,6 +358,8 @@ def check_run_path(verb: str, dotted: str) -> None:
     """Refuse a `run set|append|delete|remove` path that the contract does not allow."""
     parts = dotted.split(".")
     top = parts[0]
+    if top == "steps":
+        die(f'run {verb} steps is refused: use step <name> [--detail "<text>"]')
     if top == "escalations":
         die(f"run {verb} escalations is refused: use escalation add, escalation answer or escalation <index> set")
     if top not in RUN_FIELDS:
@@ -356,20 +393,22 @@ def check_run_field(run: dict, top: str, before, reconcile: bool) -> None:
             check_value(f"dispatch_modes.{key}", mode, DISPATCH_MODES)
 
 
-def take_reconcile(argv: list[str]) -> tuple[list[str], bool]:
-    """Take `--reconcile` out of the arguments.
+def take_reconcile(commands: list[list[str]]) -> tuple[list[list[str]], bool]:
+    """Take `--reconcile` out of each command of the call.
 
-    Exit 2 when the command is not one of the four that take it.
+    The flag applies to the whole call. Exit 2 when a command of the call is
+    not one of the four that take it.
     """
-    if len(argv) < 2 or "--reconcile" not in argv[2:]:
-        return argv, False
-    argv = argv[:2] + [item for item in argv[2:] if item != "--reconcile"]
-    kind, rest = argv[1], argv[2:]
-    if not ((kind == "run" and rest[:1] == ["state"])
-            or (kind == "run" and rest[:2] == ["set", "run_state"])
-            or (kind in ("deliverable", "package") and len(rest) >= 2 and rest[1] == "state")):
-        die(f"--reconcile goes with {RECONCILE_COMMANDS} only")
-    return argv, True
+    if not any("--reconcile" in command[1:] for command in commands):
+        return commands, False
+    commands = [command[:1] + [item for item in command[1:] if item != "--reconcile"] for command in commands]
+    for command in commands:
+        kind, rest = command[0], command[1:]
+        if not ((kind == "run" and rest[:1] == ["state"])
+                or (kind == "run" and rest[:2] == ["set", "run_state"])
+                or (kind in ("deliverable", "package") and len(rest) >= 2 and rest[1] == "state")):
+            die(f"--reconcile goes with {RECONCILE_COMMANDS} only")
+    return commands, True
 
 
 def json_object(command: str, text: str) -> dict:
@@ -648,8 +687,14 @@ def render_entry(title: str, route: str, answer: str, citation: str | None, conf
     return [f"## {title}"] + "\n".join(f"{k}: {v}" for k, v in out).split("\n")
 
 
-def decision(record: Path, rest: list[str]) -> None:
-    """Write or complete one `decisions.md` entry. The usage block says how."""
+def decision(rest: list[str], existing_lines) -> list[str]:
+    """Write or complete one `decisions.md` entry. The usage block says how.
+
+    `existing_lines()` checks that the record exists and returns the file's
+    lines as this call holds them, so an entry that an earlier command of the
+    same call wrote is there. Return the new lines. The caller writes them
+    after every command of the call passed.
+    """
     route, title = arg(rest, 0), arg(rest, 1)
     one_line("the title", title)
     updating = route == "update"
@@ -662,12 +707,7 @@ def decision(record: Path, rest: list[str]) -> None:
             if name in rest:
                 die(f"--pending conflicts with {name}: a pending entry has no answer")
     lines = parse_lines(all_flags(rest, "--line"))
-    # A decision lands in a record that exists: a mistyped path must not
-    # create a directory.
-    if not (record / "state.json").is_file():
-        die(f"no record at {record}: state.json is missing")
-    path = record / "decisions.md"
-    existing = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    existing = existing_lines()
     start = end = 0
     timestamp = None
     if updating:
@@ -704,12 +744,30 @@ def decision(record: Path, rest: list[str]) -> None:
         tail = existing[end:]
         if tail and tail[0].startswith("## "):
             tail = [""] + tail
-        merged = existing[:start] + entry + tail
-    else:
-        merged = existing + ([""] if existing else []) + entry
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text("\n".join(merged) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+        return existing[:start] + entry + tail
+    return existing + ([""] if existing else []) + entry
+
+
+def step_cmd(run: dict, rest: list[str]) -> None:
+    """Append one entry to `run.steps`: `{step, at, detail}`, `at` from the clock."""
+    name = arg(rest, 0)
+    if name not in STEP_NAMES:
+        die(f"step must be one of {', '.join(STEP_NAMES)}: got {name}")
+    extra = rest[1:]
+    detail = None
+    if extra:
+        if extra[0] != "--detail" or len(extra) > 2:
+            other = extra[0] if extra[0] != "--detail" else extra[2]
+            die(f'step takes one flag, --detail "<one line>": got {other}')
+        if len(extra) < 2:
+            die("--detail needs a value")
+        detail = one_line("--detail", extra[1])
+    steps = run.get("steps")
+    if steps is None:
+        steps = run["steps"] = []
+    if not isinstance(steps, list):
+        die("run.steps is not a list: the step log cannot take an entry")
+    steps.append({"step": name, "at": now(), "detail": detail})
 
 
 def round_cmd(run: dict, rest: list[str]) -> None:
@@ -762,44 +820,85 @@ def round_cmd(run: dict, rest: list[str]) -> None:
         entry["replied_at"] = now()
 
 
-def main_locked(argv: list[str], reconcile: bool = False) -> None:
-    if argv and argv[0] in ("--help", "-h"):
-        print(__doc__)
-        sys.exit(0)
-    if len(argv) < 2:
-        usage()
-    record = Path(argv[0])
-    state_path = record / "state.json"
-    kind, rest = argv[1], argv[2:]
+class Call:
+    """What one call holds in memory: the state, the lines of `decisions.md`,
+    and which of the two files a command changed. Nothing reaches disk until
+    every command of the call passed.
+    """
 
+    def __init__(self, record: Path):
+        self.record = record
+        self.state_path = record / "state.json"
+        self.state = None
+        self.state_changed = False
+        self.decision_lines = None
+
+    def load(self) -> dict:
+        """The state, read once. A missing state.json fails as it always did."""
+        if self.state is None:
+            self.state = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.state_changed = True
+        return self.state
+
+    def existing_decisions(self) -> list[str]:
+        """The lines of `decisions.md` as this call holds them, read once.
+
+        A decision lands in a record that exists: a mistyped path must not
+        create a directory. An `init` earlier in the call counts as a record.
+        """
+        if self.state is None and not self.state_path.is_file():
+            die(f"no record at {self.record}: state.json is missing")
+        if self.decision_lines is None:
+            path = self.record / "decisions.md"
+            self.decision_lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+        return self.decision_lines
+
+    def write(self) -> None:
+        """Write state.json, then decisions.md, each in one atomic replace."""
+        if self.state_changed:
+            write_json(self.state_path, self.state)
+        if self.decision_lines is not None:
+            path = self.record / "decisions.md"
+            tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            tmp.write_text("\n".join(self.decision_lines) + "\n", encoding="utf-8")
+            os.replace(tmp, path)
+
+
+def init_state(rest: list[str]) -> dict:
+    """The state that `init` creates. `--path` adds `run.path` and the first step entry."""
+    rest, path = take_path(rest)
+    created = now()
+    state = {
+        "goal": arg(rest, 0),
+        "goal_slug": arg(rest, 1),
+        "deliverables": [],
+        "run": {
+            "run_state": "active",
+            "session_ids": [arg(rest, 2)],
+            "created_at": created,
+            "spend": {},
+            "escalations": [],
+        },
+        "packages": [],
+    }
+    if path is not None:
+        state["run"]["path"] = path
+        state["run"]["steps"] = [{"step": "path", "at": created, "detail": path}]
+    return state
+
+
+def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
+    """Apply one command to the call's memory. Return the line it prints."""
     if kind == "init":
-        rest, path = take_path(rest)
-        state = {
-            "goal": arg(rest, 0),
-            "goal_slug": arg(rest, 1),
-            "deliverables": [],
-            "run": {
-                "run_state": "active",
-                "session_ids": [arg(rest, 2)],
-                "created_at": now(),
-                "spend": {},
-                "escalations": [],
-            },
-            "packages": [],
-        }
-        if path is not None:
-            state["run"]["path"] = path
-        record.mkdir(parents=True, exist_ok=True)
-        write_json(state_path, state)
-        print("ok")
-        return
+        call.state = init_state(rest)
+        call.state_changed = True
+        return "ok"
 
     if kind == "decision":
-        decision(record, rest)
-        print("ok")
-        return
+        call.decision_lines = decision(rest, call.existing_decisions)
+        return "ok"
 
-    state = json.loads(state_path.read_text(encoding="utf-8"))
+    state = call.load()
     run = state.setdefault("run", {})
 
     if kind == "session-id":
@@ -906,9 +1005,7 @@ def main_locked(argv: list[str], reconcile: bool = False) -> None:
                 "asked_at": now(),
                 "answer": None,
             })
-            write_json(state_path, state)
-            print(len(asks) - 1)
-            return
+            return str(len(asks) - 1)
         elif rest[0] == "answer":
             index = int(arg(rest, 1))
             if index < 0 or index >= len(asks):
@@ -960,6 +1057,8 @@ def main_locked(argv: list[str], reconcile: bool = False) -> None:
         arm_review(run, head)
     elif kind == "round":
         round_cmd(run, rest)
+    elif kind == "step":
+        step_cmd(run, rest)
     elif kind == "ship":
         before = run.get("run_state")
         check_move("run_state", before or "active", "complete", run_next(run), False)
@@ -967,31 +1066,75 @@ def main_locked(argv: list[str], reconcile: bool = False) -> None:
         stamp_on_transition(run, before)
     else:
         usage()
+    return "ok"
 
-    write_json(state_path, state)
-    print("ok")
+
+def main_locked(record: Path, commands: list[list[str]], reconcile: bool) -> None:
+    """Apply each command in order to one load of the record, then write.
+
+    Every check of every command runs before the first byte is written, so a
+    refusal (exit 2), an `--if` that does not hold (exit 3) or any other exit
+    writes nothing. state.json is written first, then decisions.md. Each
+    command's line prints after both writes.
+    """
+    call = Call(record)
+    lines = [apply(call, command[0], command[1:], reconcile) for command in commands]
+    call.write()
+    for line in lines:
+        print(line)
+
+
+# The word that joins the commands of one call.
+THEN = "--then"
+
+
+def split_commands(rest: list[str]) -> list[list[str]]:
+    """Split the arguments at each `--then` into commands.
+
+    Exit 2 on an empty command, and on `init` in any place but the first.
+    """
+    commands, current = [], []
+    for item in rest + [THEN]:
+        if item != THEN:
+            current.append(item)
+            continue
+        if not current:
+            die(f"{THEN} needs a command before it and after it")
+        commands.append(current)
+        current = []
+    for command in commands[1:]:
+        if command[0] == "init":
+            die(f"init goes first only: it cannot follow {THEN}")
+    return commands
 
 
 def main(argv: list[str]) -> None:
-    """Run one command under one exclusive lock per record.
+    """Run the commands of one call under one exclusive lock per record.
 
     Two writers that read the same state.json would each write back their own
     copy, and the second replace would erase the first one's change. The lock
     covers the whole read, change and write, so a call waits for the one before
     it.
     """
+    if argv and argv[0] in ("--help", "-h"):
+        print(__doc__)
+        sys.exit(0)
+    if len(argv) < 2:
+        usage()
+    record = Path(argv[0])
+    commands = split_commands(argv[1:])
     # A misplaced --reconcile exits 2 before `init` makes a directory.
-    argv, reconcile = take_reconcile(argv)
-    if len(argv) >= 2 and argv[1] == "init":
+    commands, reconcile = take_reconcile(commands)
+    if commands[0][0] == "init":
         # A bad --path exits 2 before the directory exists.
-        take_path(argv[2:])
-        Path(argv[0]).mkdir(parents=True, exist_ok=True)
-    if len(argv) >= 2 and argv[0] not in ("--help", "-h") and Path(argv[0]).is_dir():
-        with (Path(argv[0]) / "state.json.lock").open("a") as lock:
+        take_path(commands[0][1:])
+        record.mkdir(parents=True, exist_ok=True)
+    if record.is_dir():
+        with (record / "state.json.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            main_locked(argv, reconcile)
+            main_locked(record, commands, reconcile)
     else:
-        main_locked(argv, reconcile)
+        main_locked(record, commands, reconcile)
 
 
 if __name__ == "__main__":

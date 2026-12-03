@@ -37,6 +37,13 @@ does not always sit one level down: a run launched with its own
 shape is what keeps one code path: a second shape is what T45's six defects
 and this script's twin readers came from.
 
+The decision count is the count of `decisions.md` entries that record a real
+choice. It leaves out three titles that only showed that a step ran:
+`Which path does this goal take?`, `Which worktree base does this run use?`
+and any title that starts with `Preference sweep:`. An older record holds
+them, and a newer record holds its step entries in `run.steps`, which this
+script does not read. Both shapes then give the same count.
+
 It also reads every council entry and reports the adversary entries: how many
 kept the project lead's prior whole, and how many changed it. Two entry shapes
 are read. The three-line entry holds `Prior:`, `Answer:` and `Losing:`, and an
@@ -955,11 +962,26 @@ def classify_adversary(entry: str) -> str | None:
     return "whole" if same_claim(answer_text, prior_answer) else "part"
 
 
+# The entries that only showed that a step ran. An older record holds them,
+# and a new record holds a step entry in `run.steps` in their place. The
+# decision count leaves them out, so both shapes count the same choices.
+RITUAL_TITLES = ("Which path does this goal take?", "Which worktree base does this run use?")
+RITUAL_PREFIX = "Preference sweep:"
+
+
+def is_ritual(title: str) -> bool:
+    return title in RITUAL_TITLES or title.startswith(RITUAL_PREFIX)
+
+
 def read_decisions(record: Path, skips: list) -> tuple[int, int, int, dict]:
     """Return the decision count, the council count, the council tokens, and
     the one-advocate ("adversary") entries broken down by what happened to
     the prior: kept `whole`, changed `in part`, or `overturned`, plus how many
     could not be classified from the entry's text.
+
+    The decision count leaves out the ritual entries (`RITUAL_TITLES`, and a
+    title that starts with `RITUAL_PREFIX`). The council figures read every
+    entry.
     """
     path = record / "decisions.md"
     if not path.is_file():
@@ -1002,7 +1024,8 @@ def read_decisions(record: Path, skips: list) -> tuple[int, int, int, dict]:
                          "its Prior or Answer line is missing, or its positions are unlettered")
         else:
             adversary[outcome] += 1
-    return len(entries), councils, tokens, adversary
+    decisions = sum(1 for entry in entries if not is_ritual((entry.splitlines() or [""])[0].strip()))
+    return decisions, councils, tokens, adversary
 
 
 # Three escalation answers mark a go-ahead no principal saw (`record-format.md`).

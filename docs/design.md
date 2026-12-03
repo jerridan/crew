@@ -11368,3 +11368,75 @@ Deliberately different:
       `test-crew-record.py` (568 checks) and the seven other tests that run
       `crew-record.py`. No crew run has read `record-commands.md` or hit a
       refusal.
+
+188. **The step log, one call for several writes, and no entry that only
+    shows a step ran — 2026-12-02, jerridan/crew#203.** A run made about 27
+    `crew-record.py` calls from the project lead, and each call was one turn
+    at full context, about 361k tokens on average. Of 1,868 `decisions.md`
+    entries in 148 records, 81% were on the `precedent` route, and many only
+    showed that a step ran.
+    Decision: prose stays in the project lead's read only when it needs
+    judgment, and a script makes each record write that needs none. A
+    `decisions.md` entry records a real choice. A step that ran gets one
+    entry in a step log, and a script writes it.
+    - **What the issue named that is gone.** The light-path answer went with
+      the light path (§15.174), and the promotion with the band promotion
+      (§15.175). The spec critic and the split critic went in §15.185.
+    - **The ritual entries.** Three entries only showed that a step ran, and
+      nothing read them except one idempotence check: `Which path does this
+      goal take?` (`run.path` holds the fact), the preference sweep's own
+      entry, and `Which worktree base does this run use?`
+      (`run.worktree_base` holds it, and `crew-step.py launch-check` read the
+      entry only to skip a second write). The no-suite note and the pattern
+      hit count of "the package's `decisions.md` entry", and a note for a
+      failed `crew-orch.py` call, had no reader. No run writes any of them
+      now. `resume.md` read none of them. `crew-stats.py` read
+      `decisions.md` only to count entries and to find councils.
+      `plan-review.py` and `review-run.py` read their own titles, and those
+      entries stay.
+    - **The step log** is `run.steps` in `state.json`: one `{step, at,
+      detail}` entry per step. `init --path` writes `path`. Each
+      `crew-step.py` subcommand writes its own entry in the call of its last
+      record write, once its work passed: `launch-check`, `branch`, `verify`
+      (on a fail too), `hand-over`, `cleanup`, `park` and `unpark`. The
+      project lead writes `sweep`, chained to the sweep's last preference
+      entry, or to the split's first call when the sweep decided nothing.
+      `crew-record.py step` refuses an unknown name, and `run set` and its
+      siblings refuse `steps`. The log is in `state.json` and not in a file
+      of its own, so a step entry and the writes of its moment land in one
+      atomic replace, and #204's phases read one file.
+    - **Resume reads the log.** A record with `spec.md`, no package and a
+      `sweep` entry re-enters at the split: the preference entries exist, so
+      a resume writes no second copy. With no `sweep` entry, or no
+      `run.steps`, it re-enters at the sweep, as before. The path comes from
+      `run.path`, and the path test on `charter.md` is the fallback for a
+      record with none.
+    - **One call, several writes.** `crew-record.py <record-dir> <command>
+      [--then <command>]...` takes one lock and one load, checks every
+      command, then writes `state.json` and only then `decisions.md`. A
+      refusal or an `--if` miss anywhere writes nothing. `init` goes first
+      only. The rule "write after every transition, never batched" became
+      "batch only the writes due at the same moment". The project lead now
+      makes one call where it made several: the record at "Take the goal"
+      (`init` with the principal, the repo, the standing instructions and
+      the orchestrator, six calls before with the path entry), each IC
+      dispatch (four writes on the simple path, three on the full path),
+      and the split (one `package add` per package).
+    - **`crew-stats.py`** leaves the three ritual titles out of its decision
+      count in old and new records, so a count is the count of real choices
+      in both shapes. Councils and skipped steps count as before. A seeded
+      case holds a record of each shape with the same choices.
+    - **Old records.** A record with no `run.steps` reads as before, and
+      `record-format.md`'s "Entries no run writes now" maps each old title to
+      the field that holds its fact today. `crew-step.py branch` now writes
+      every `ic_name` of a full-path run in one call at its end, so a failed
+      later worktree leaves the earlier names unwritten until the rerun.
+      `worktrees.json`, keyed by IC name, still maps each worktree.
+    - **Measure.** No run has counted the turns. By the instruction files, a
+      one-package run makes about 9 fewer `crew-record.py` calls and writes
+      3 fewer `decisions.md` entries. A full-path run saves one call more for
+      each package past the first.
+    - **Unexercised.** Only the seeded tests ran the change:
+      `test-crew-record.py` (727 checks), `test-crew-step.py` (310) and
+      `test-crew-stats.py` (98), with the six other tests that run the
+      scripts. No crew run has written a step log or a `--then` call.

@@ -98,6 +98,12 @@ always given.
 A subagent item with `Bash`, `Write` or `Edit` never gets `haiku`. The
 principal can name a model for an item, and the principal's word wins.
 
+## The plan phase
+
+The plan phase runs at the project lead's own model: it makes the run's spec
+and split. Pass that model as the spawn-time `model`. `agents/plan-phase.md`
+names none. The plan phase is not a package and takes no band.
+
 ## Council model rules (design §6.1)
 
 - The advocate of a council runs **sonnet**.

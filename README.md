@@ -447,7 +447,7 @@ yarn check-types-strict
       │
       ▼
    ┌───────────────────────────────────────────────┐
-   │ PROJECT LEAD   scout, spec, split             │
+   │ PLAN PHASE     scout, spec, split             │
    └───────────────────────────────────────────────┘
       │
       │   each package gets a band:  standard / deep
@@ -544,6 +544,7 @@ model and nothing else: every package takes the same steps.
 | Agent | Model | Reasoning effort |
 |---|---|---|
 | Project lead | your session's: use `opus` | your session's: use `high` |
+| Plan phase | the project lead's, which the plan phase takes at its start | your session's |
 | Orchestrator | your session's | your session's |
 | Project lead that an orchestrator starts | opus, unless you name another model or set `Implementer model` | your default |
 | Subagent that an orchestrator dispatches for an item | sonnet, unless you name another model | your default |
@@ -553,7 +554,7 @@ model and nothing else: every package takes the same steps.
 | Plan review | `gpt-6.1-terra`, through the Codex CLI, unless `Plan reviewer` names another | medium |
 | Skeptical review, in `/crew:review` | opus | high |
 
-The project lead, the ICs and the scouts take your session's effort, so set
+The project lead, the plan phase, the ICs and the scouts take your session's effort, so set
 it before the run starts.
 
 ## The record
@@ -564,6 +565,7 @@ to see every judgment call with its citation.
 ```
 ~/.claude/crew/<goal-slug>/
 ├── charter.md      the goal and its acceptance criterion
+├── scout.md        the scouts' answers, and the commands that run the tests
 ├── spec.md         the spec
 ├── split.md        packages, interfaces and bands
 ├── state.json      package states, the log of steps that ran, spend, escalations
@@ -601,7 +603,8 @@ commits pushed after the PR went ready. A session that several runs share counts
 
 | Role | What it does |
 |---|---|
-| Project lead | Runs one goal in your session: scouts, writes the spec, splits it, dispatches workers, integrates, opens the PR and hands over to the watcher. |
+| Project lead | Runs one goal in your session: starts the plan phase, then dispatches workers from the record, integrates, opens the PR and hands over to the watcher. |
+| Plan phase | Scouts the repo, writes the spec, decides the questions about what you want and splits the work, then exits. The project lead goes on from the record. |
 | Window session | Starts from the run's record when the watcher sees an event that needs a model: a review, a comment, a failed check, the merge, the deploy or your words. It fixes what lands, pushes and replies on the PR, answers your questions, writes the record and closes. With the go-ahead gate on, it waits for your go-ahead before it answers another person's comment or a finding you sent. |
 | Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs you, and merges in order. |
 | IC | Implements one package of code, in its own worktree, test-first. |

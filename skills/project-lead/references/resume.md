@@ -10,8 +10,8 @@ read `orchestrator-report.md` before you re-enter. Append this session's id to
 `run.session_ids`, reconcile, re-enter at the first unfinished work, and
 re-run nothing already finished. With `worktrees.json`, `full-path.md`'s
 "Resume after a kill" owns the reconciliation; without it, `git log` on the
-deliverable branch is the whole job. A resumed run writes no charter, no spec
-and no new branch, and creates no record directory.
+deliverable branch is the whole job. A resumed run writes no second charter,
+spec or branch, and creates no record directory.
 
 **Move `run_state` out of `interrupted` first**: to `blocked` when an
 `escalations` entry has no `answer`, to `delivered` when every deliverable
@@ -74,17 +74,23 @@ one twice. The list in `ledger.md` says which comes first, so take it from the
 top and do what the first matching entry says. A review run takes
 `/crew:review`'s resume.
 
-**A record with `spec.md` and no package re-enters by its step log**,
-`run.steps`. With no `sweep` entry, re-enter at the sweep. With a `sweep`
-entry, re-enter at the split: the sweep wrote that entry with its last
-preference entry, so every preference entry exists, and you write none of
-them again. A record with no `run.steps` is an older record: re-enter at the
-sweep. A spec critic report in an older record is
-history: adjudicate nothing from it, and dispatch no critic (design §15.185).
+**A resume enters one of two phases.** Send each open ask again and wait
+for its answer first, as above.
+
+- **A change-path record with no package and no `plan` step is in the plan
+  phase.** Dispatch the plan phase, as `SKILL.md`'s "The plan phase" says.
+  `plan-phase.md`'s "Where you enter" owns where it re-enters.
+- **A record with a `plan` step, or with a package, is in the run phase.**
+  Take `SKILL.md`'s "Start the run phase", and re-enter at the first
+  unfinished work. A record with packages and no `plan` step is older.
+- **The path file of "Start the run phase" comes from the `detail` of the
+  `plan` step.** With no `plan` step, a record with `worktrees.json` takes `full-path.md`, and a
+  record with one package takes `simple-path.md`.
 
 **A resume picks the path too.** Read it from `run.path`. A record with no
 `run.path` takes the path test in `SKILL.md`'s "Take the goal", on the
 reopened `charter.md`. A record holding `diagnosis.md` took the
-investigation path and got as far as the artifact, so re-enter by that file's
-`## Outcome`. A record with none re-enters at `investigation-path.md`'s first
-unfinished phase.
+investigation path and got as far as the artifact. With no package and no
+`plan` step, re-enter by that file's `## Outcome`. An investigation record
+with no `diagnosis.md` re-enters at `investigation-path.md`'s first unfinished
+phase.

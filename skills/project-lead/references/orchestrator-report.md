@@ -26,7 +26,7 @@ you make:
 
 | Path | Stage calls |
 |---|---|
-| Change path | `spec` when you start the spec; `split` (full path only); `build` at each IC dispatch, with `--detail <k>/<n>` for package k of n; `item <id> pr <pr_url>` and `pr` when the PR opens, which `crew-step.py hand-over` makes (`crew-step.md`), so make neither call yourself |
+| Change path | `spec` when the spec starts, and `split` after it (full path only): the plan phase makes both (`plan-phase.md`); `build` at each IC dispatch, with `--detail <k>/<n>` for package k of n; `item <id> pr <pr_url>` and `pr` when the PR opens, which `crew-step.py hand-over` makes (`crew-step.md`), so make neither call yourself |
 | Investigation path | `spec` while you diagnose; then the change path's calls for a fix ending, or `closed` for a report ending |
 
 A goal run runs no review, so no review writes a stage. A

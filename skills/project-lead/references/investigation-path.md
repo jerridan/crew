@@ -1,13 +1,20 @@
 # Investigation path
 
 This file owns the loop from a symptom to a diagnosis (design §9.5).
-`SKILL.md`'s "Take the goal" picks this path from the charter, and you arrive
-here at the end of "Scout". You leave in one of two ways: back to `SKILL.md`'s
-"Write the spec" with a fix to build, or out of the run at `work-complete`
-with a diagnosis and no change.
+`SKILL.md`'s "Take the goal" picks this path from the charter, and you read
+this file once the record exists. You leave in one of two ways: to the plan
+phase with a fix to build, or out of the run at `work-complete` with a
+diagnosis and no change.
 
 Nothing here replaces `simple-path.md` or `full-path.md`. A diagnosed fix is
 normal work, and one of those files runs it.
+
+## The scouting
+
+Scout first, as `plan-phase.md`'s "Scout" says, and write `scout.md` as it
+says. On this path you dispatch the scouts yourself, so name each one as
+`SKILL.md`'s "Every dispatch is named" says. Your first scout is your first
+dispatch, and it reads the dispatch mode.
 
 ## The checklist
 
@@ -55,14 +62,14 @@ branch and switches no checkout.
 Move that entry `in-flight` at your first evidence dispatch. A diagnosis
 deliverable holds no package, so that dispatch is what starts its work.
 
-Write no `split.md` yet. A fix writes one at `simple-path.md`'s "Write the
-split", like any other package.
+Write no `split.md` yet. For a fix, the plan phase writes one at
+`plan-phase.md`'s "Write the split", like any other package.
 
 ## Phase 1. Root cause
 
 **Write the reproduction first.** It is one test or one command that fails
-now and passes after the fix. `SKILL.md`'s "Scout" told you what runs the
-suite, so run the symptom against it yourself and keep the failing output.
+now and passes after the fix. The `Suite:` line of `scout.md` names the
+suite command, so run the symptom against it yourself and keep the failing output.
 That output is `diagnosis.md`'s `## Reproduction`, and it is this path's
 evidence for design §7's "fails now" clause.
 
@@ -71,8 +78,8 @@ symptom happen on demand, the goal has no falsifiable criterion. Escalation
 trigger 1 fires here, and `autonomy-contract.md` says what that costs and what
 to leave behind. "Gather more data" is the escalation, not a hypothesis.
 
-**Then ask where the value goes wrong.** `SKILL.md`'s "Scout" asked what the
-repo already does; this phase asks why it does the wrong thing. Dispatch an
+**Then ask where the value goes wrong.** The scouts asked what the repo
+already does; this phase asks why it does the wrong thing. Dispatch an
 `Explore` subagent for each lookup, named as `SKILL.md`'s "Every dispatch is
 named" specifies. An `Explore` lookup is the only evidence dispatch on this
 path.
@@ -144,9 +151,12 @@ list costs that run those tests.
 
 ## Ending one: `Outcome: fix`
 
-Return to `SKILL.md`'s "Write the spec" and run that file from there as
-written. The spec is the fix's spec, and "Choose the shape"'s table picks the
-shape — usually one package on the simple path. Four things carry across:
+Dispatch the plan phase, as `SKILL.md`'s "The plan phase" says. It enters at
+`plan-phase.md`'s "Write the spec", because `scout.md` and `diagnosis.md`
+exist, and it reads this section first. The spec is the fix's spec, and the
+plan phase picks the shape — usually one package on the simple path. After
+`Plan phase: done`, take `SKILL.md`'s "Start the run phase". Four things carry
+across:
 
 - **The reproduction is the package's acceptance criterion** (design §5
   invariant 1). It already fails, so this package writes no red commit:
@@ -163,13 +173,14 @@ shape — usually one package on the simple path. Four things carry across:
   run"), which cite `evidence/` the same way.
 - **The deliverable you opened above is now a normal one.** `simple-path.md`'s
   "Create the branch" creates its branch, so fill `branch`, `base` and
-  `checkout_branch` on that same entry. Add no second deliverable, and **leave
+  `checkout_branch` on that same entry. The plan phase names its id in
+  `split.md` and in each package. Add no second deliverable, and **leave
   `state` alone**: yours is already `in-flight`, and that rule's
   `state: pending` is for an entry it creates. `crew-record.py` refuses
   `in-flight → pending`.
 - **The checklist above travels with the IC.** Quote it in the spawn prompt.
 
-**Record the shape you picked at "Choose the shape", with its reason.** A
+**The plan phase picks the shape, and its `plan` step records it.** A
 diagnosed fix reads as small work, because you have already read the code. Size
 is not a shape: the fix is a package, and an IC makes the edit. Do not make it
 yourself (design §9.1).

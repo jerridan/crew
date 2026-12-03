@@ -50,7 +50,7 @@ directory, runs `tests/orch-board.test.tsx` against the TypeScript mod
 | `.claude-plugin/plugin.json` | plugin manifest | the plugin loader |
 | `.claude-plugin/marketplace.json` | marketplace entry | `/plugin marketplace add` |
 | `agents/*.md` | definitions for dispatched agents | the dispatcher, at spawn time |
-| `skills/project-lead/SKILL.md` | the `/crew:project-lead` entry point — the goal, the scouting, the size, the spec and the shape, then a route to one path file | its skill trigger |
+| `skills/project-lead/SKILL.md` | the `/crew:project-lead` entry point — the goal, the dispatch of the plan phase, then the start of the run phase from the record and a route to one path file | its skill trigger |
 | `skills/delivered-window/SKILL.md`, `skills/delivered-window/references/pr-watch.md`, `skills/delivered-window/references/patch-mode.md`, `skills/delivered-window/references/ledger.md` | `crew:delivered-window`, the window session that the watcher starts for each burst of events after the hand-over, and the project lead's hand-over; the poll and the cursor of the watcher; the patch rounds of a review's findings; the dispositions, the resume list and the recovery of a round, for every run kind | a window session, from its first prompt; the project lead, at the hand-over; a resume of a delivered run |
 | `skills/delivered-window/scripts/window-watch.py`, `skills/delivered-window/scripts/test-window-watch.sh` | the watcher with no model: one detached process per delivered run that polls the PR and the deploy, queues events, and starts one window session per burst through `launcher.py window`; its inbox (`say`), the session slot (`claim`, `next`, `done`) and `ensure`; the seeded test | `crew-step.py hand-over`, a window session, a review run, a resume and the orchestrator, from Bash; a person runs the test |
 | `skills/delivered-window/scripts/pr-watch.sh`, `skills/delivered-window/scripts/dequeue-diagnosis.sh` | the PR watch poll: reads the PR and the cursor from `state.json`, and prints one line per new item; the diagnosis of a PR that left the merge queue | `window-watch.py`, on each poll; a window session, on a `dequeued` line |
@@ -276,6 +276,10 @@ Each reference owns one subject and is canonical for it:
 
 - `autonomy-contract.md` — how a question is routed, when a project lead
   escalates and to whom, and how a run's spend is counted.
+- `plan-phase.md` — the plan phase, which the agent `crew:plan-phase` runs:
+  the scouting and `scout.md`, the spec, the preference sweep's place, the
+  shape, the split and its mirror call, the re-entry, the question route and
+  the result lines.
 - `council.md` — the council: when a project lead convenes one, its one form
   with one advocate against the project lead's prior, the adjudication and the
   entry.

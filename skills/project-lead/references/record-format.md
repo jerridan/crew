@@ -12,7 +12,8 @@ One directory per goal, outside the target repo (design §4):
 ```
 ~/.claude/crew/<goal-slug>/
 ├── charter.md        goal + falsifiable acceptance criterion
-├── spec.md           the spec the project lead wrote after scouting
+├── scout.md          the scout answers, and the suite, gate and setup commands, word for word
+├── spec.md           the spec the plan phase wrote after scouting
 ├── diagnosis.md      investigation path only: repro, evidence, root cause, ruled out
 ├── split.md          deliverables → packages, with interfaces and bands
 ├── state.json        deliverables, per-package state, band history, spend, escalations
@@ -340,11 +341,19 @@ suffix avoids the collision without needing a lock or an existence check.
 
 The project lead's decomposition, in markdown, one file per goal: one section
 per deliverable and one subsection per package. The plan reviewer reads it
-beside the plans (`plan-review.md`). `simple-path.md`'s "Write the split" owns
+beside the plans (`plan-review.md`). `plan-phase.md`'s "Write the split" owns
 its format and its rules. Each package's `id`, `territory`, `band`,
 `file_set`, `interface_contract` and `acceptance_criterion` hold the same
 values in `packages[]`. An older record also holds the split critic's reviews
 of earlier splits, as history.
+
+## `scout.md`
+
+The four scout answers, with their citations, and the suite command, each
+gate command and the setup command, word for word. The plan phase writes it
+after its scouts, and on the investigation path the project lead session
+writes it. `plan-phase.md`'s "Scout" owns its shape. The run phase reads the
+suite command from its `Suite:` line. An older record has none.
 
 ## `state.json`
 
@@ -532,7 +541,7 @@ run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
 | `run_state` | one of `active`, `blocked`, `delivered`, `interrupted`, `complete`. See `run_state` transitions below. `delivered` means every deliverable holds a terminal state and the project lead has ended its turn. A window session answers questions, changes to the PR, a review's findings and the word that the work shipped, from the principal or from the deploy poll (`crew:delivered-window`). The watcher starts each window session. `complete` means that word came. |
 | `kind` | a string. `"review"` on a review run, written by `/crew:review` with `run set kind` at the record's creation. Absent on a goal run, which means `goal`. A review run has no round limit: `crew-record.py`'s `arm_review` arms every head. A goal run runs no review and arms none. |
 | `path` | `"change"` or `"investigation"`: the path the project lead picked at `SKILL.md`'s "Take the goal". `crew-record.py init --path` writes it in the write that creates the record. A run that starts on the investigation path keeps `"investigation"` when it ends in a fix. A review run writes none. Absent on a record from before design §15.171. `crew-stats.py` counts the runs per path, and `resume.md` reads it. The same write adds the `path` entry of `steps`. |
-| `steps` | the step log: a list, one entry per step that ran, in order, each `{step, at, detail}`. `step` is one of `path`, `launch-check`, `sweep`, `branch`, `verify`, `hand-over`, `cleanup`, `park` and `unpark`. `at` is an ISO-8601 UTC time that the script stamps. `detail` is one line, or `null`. `crew-record.py init --path` writes the `path` entry, with the path as `detail`, in the write that creates `state.json`. The project lead writes `sweep` with `crew-record.py step`, chained to the sweep's last write (`autonomy-contract.md`'s "The preference sweep"). Each `crew-step.py` subcommand writes its own entry: `crew-step.md`'s "The step entry" owns when it writes and the `detail` of each. `crew-record.py step` refuses an unknown name and a `detail` with a newline, and `run set`, `run append`, `run delete` and `run remove` on `steps` exit 2 and name `step`. `resume.md` reads it, and no script does. Absent on a record from before design §15.188. |
+| `steps` | the step log: a list, one entry per step that ran, in order, each `{step, at, detail}`. `step` is one of `path`, `launch-check`, `sweep`, `plan`, `branch`, `verify`, `hand-over`, `cleanup`, `park` and `unpark`. `at` is an ISO-8601 UTC time that the script stamps. `detail` is one line, or `null`. `crew-record.py init --path` writes the `path` entry, with the path as `detail`, in the write that creates `state.json`. The plan phase writes `sweep` with `crew-record.py step`, chained to the sweep's last write (`autonomy-contract.md`'s "The preference sweep"). It writes `plan`, with the shape `simple` or `full` as `detail`, in the split's mirror call, the call that adds the packages (`plan-phase.md`'s "Write the split"). So a record with packages from a run of today holds a `plan` step, and a record with packages and no `plan` step is older. Each `crew-step.py` subcommand writes its own entry: `crew-step.md`'s "The step entry" owns when it writes and the `detail` of each. `crew-record.py step` refuses an unknown name and a `detail` with a newline, and `run set`, `run append`, `run delete` and `run remove` on `steps` exit 2 and name `step`. `resume.md`, `plan-phase.md`'s "Where you enter" and `SKILL.md`'s "Start the run phase" read it, and no script does. Absent on a record from before design §15.188. |
 | `dispatch_modes` | an object keyed by session id, each value `"teammate"` or `"subagent"`: the mode `SKILL.md`'s "Every dispatch is named" read from that session's first dispatch, written with `run set dispatch_modes.<session id>`. A resumed session adds its own key, so a run that changed mode keeps both. Absent on a run from before design §15.131. |
 | `pr` | an object, written once by `/crew:review` at the record's creation, and absent on a goal run. It holds at least `owner`, `repo`, `url`, `author`, `base_ref`, `head_ref` and `merge_base` (strings), `number` (an integer) and `cross_repository` (a boolean). |
 | `session_ids` | a list, not a single id. The project lead's own session id, read from `$CLAUDE_CODE_SESSION_ID` (see below), appended to on every `--resume`, for the same reason as `worktrees.json`'s `session_ids` below. It is also what prices the run: `spend.py` reads each id's transcript subtree (Spend below). |
@@ -693,6 +702,7 @@ One run, two packages, in different states:
       { "step": "path", "at": "2026-08-30T14:02:11Z", "detail": "change" },
       { "step": "launch-check", "at": "2026-08-30T14:20:40Z", "detail": "/Users/dev/.claude/crew/add-request-logging-a1b2" },
       { "step": "sweep", "at": "2026-08-30T14:24:05Z", "detail": "none" },
+      { "step": "plan", "at": "2026-08-30T14:24:05Z", "detail": "full" },
       { "step": "branch", "at": "2026-08-30T14:25:12Z", "detail": "deliverable-1 crew/add-request-logging-a1b2/deliverable-1" },
       { "step": "verify", "at": "2026-08-30T15:40:31Z", "detail": "logging-middleware fail" },
       { "step": "verify", "at": "2026-08-30T16:12:09Z", "detail": "logging-middleware pass" }
@@ -974,7 +984,7 @@ example. The script's line order above holds for it. An old entry also holds
 ## Authority rule
 
 `state.json` is authoritative for the plan: which packages exist, their bands,
-file sets, and contracts. `simple-path.md`'s "Write the split" says what that
+file sets, and contracts. `plan-phase.md`'s "Write the split" says what that
 means for `split.md`. The worktrees are authoritative for progress: what
 actually landed, proven by `git log` and `git status`, not by the record
 (design §4, §10.1). `full-path.md`'s "Resume after a kill" reconciles the
@@ -988,7 +998,8 @@ Every name this file defines, with what consumes it.
 
 **Layout entries (design §4, this file's directory tree)**
 - `charter.md` — consumer: stage 4 (project lead writes it after scouting)
-- `spec.md` — consumer: stage 4 (project lead writes it); Task 11 (copied into the PR body)
+- `scout.md` — writer: the plan phase, or the project lead session on the investigation path (`plan-phase.md`'s "Scout"). Consumer: `plan-phase.md`'s "Where you enter"; `SKILL.md`'s "Start the run phase"; `simple-path.md`'s "Verify before you believe" (the suite command)
+- `spec.md` — consumer: stage 4 (the plan phase writes it); Task 11 (copied into the PR body)
 - `diagnosis.md` — writer: the project lead on the investigation path (design §9.5). Consumer: the fix package's spawn prompt and the PR body; a later run reading `## Ruled out` as precedent (design §6.2)
 - `diagnosis.md` headings `Reproduction`, `Evidence`, `Root cause`, `Ruled out`, `Outcome` — consumer: design §9.5
 - `Outcome` values `fix` and `no change` — consumer: design §9.5; this file's `in-flight → work-complete` transition
@@ -1000,7 +1011,7 @@ Every name this file defines, with what consumes it.
 - `plans/` — consumer: Task 6 (`ic-contract.md`, "Write your plan first"); Task 7 (`crew:ic`)
 - `evidence/` — writer: the project lead, for each `Explore` subagent's finding. Consumer: `investigation-path.md` Phases 1 to 3; the advocate of an investigation council (design §9.5); `diagnosis.md`'s `## Evidence`
 - `reviews/` — writer: the skeptical reviewer, at the path its instructions name (`review-output.md`), and `scripts/plan-review.py` for the plan review; the project lead transcribes a report whose write was denied, and writes the report itself for a substituted step (`substitution.md`). Consumer: the adjudication; `scripts/crew-stats.py`
-- `charter.md` `Favour:` line — consumer: `full-path.md`'s "Write the split" (split shape)
+- `charter.md` `Favour:` line — consumer: `plan-phase.md`'s "Write the split" (split shape)
 - `charter.md` `Instruments:` line — consumer: design §6.4 (what the project lead may dispatch)
 - `charter.md` `Gate: on` and `Gate: off` lines — writer: the principal, or `SKILL.md`'s "Take the goal" when the principal asks, or its "Standing instructions" for a `Go-ahead` section. Consumer: `crew:delivered-window`'s "The go-ahead gate"
 - `charter.md` `Issue:` line — writer: `SKILL.md`'s "Take the goal". Consumer: `simple-path.md`'s "End the run" (the `Closes` line in the PR body); `crew:delivered-window`'s "The word that the work shipped" (the close after the merge)
@@ -1039,7 +1050,7 @@ Every name this file defines, with what consumes it.
 - `run.spend.transcript` — writer: `scripts/spend.py`. Consumer: `scripts/crew-stats.py`, the closing report, design §8
 - `run.spend.codex` — writer: `scripts/spend.py`. Consumer: the closing report
 - `run.path` — writer: `crew-record.py init --path`. Consumer: `scripts/crew-stats.py` (the path column and the "Paths" table); `resume.md` (the path a resume takes)
-- `run.steps` — writer: `crew-record.py init --path` (`path`); the project lead, with `crew-record.py step`, at `autonomy-contract.md`'s "The preference sweep" (`sweep`); each `crew-step.py` subcommand (`crew-step.md`'s "The step entry"). Consumer: `resume.md` (the re-entry before the split)
+- `run.steps` — writer: `crew-record.py init --path` (`path`); the plan phase, with `crew-record.py step`, at `autonomy-contract.md`'s "The preference sweep" (`sweep`) and in the split's mirror call (`plan`); each `crew-step.py` subcommand (`crew-step.md`'s "The step entry"). Consumer: `plan-phase.md`'s "Where you enter" (the re-entry before the split); `resume.md` and `SKILL.md`'s "Start the run phase" (the phase and the path file)
 - `deliverables[].results` — writer: `scripts/spend.py --results`, at the close. Consumer: `scripts/crew-stats.py` (the "Results" table)
 - `run.window.session.session_id`, `run.window.sessions[].session_id` — consumer: `scripts/spend.py` (the window sessions it prices)
 

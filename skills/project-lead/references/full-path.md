@@ -1,15 +1,15 @@
 # Full path
 
-This file owns the run for one deliverable with more than one package (design
-§9.2), from the point where `SKILL.md` has the charter, the record, the spec
-and the shape.
+This file owns the run phase for one deliverable with more than one package
+(design §9.2), from the first step after the split. `SKILL.md`'s "Start the
+run phase" sends you here.
 
 The simple path is `simple-path.md`. Nothing here applies to it, and this file
 borrows four of its rules: "Create the branch", "Verify before you believe",
 "Integrate" and "End the run", named below. The third
-check under "Check the launch conditions" is the one exception: it runs once
-for every goal, at the preference sweep, before either path is chosen —
-`autonomy-contract.md` owns when.
+check under "Check the launch conditions" is the one exception: the plan
+phase runs it once for every goal, at the preference sweep, before either
+path is chosen — `autonomy-contract.md` owns when.
 
 This file runs **one** deliverable. Deliverables run sequentially and `split.md`
 carries `Depends on` to order them, but no loop reads it yet, so a goal needing
@@ -46,12 +46,11 @@ that fails — none can be fixed mid-run.
 2. **This run can push and open a PR.** The repo has a remote. A checkout with
    no remote cannot push or open a PR (design §15.53).
 
-**Both checks run at the preference sweep, before you reach this rule, with
-one `crew-step.py launch-check` call** (`crew-step.md` owns it, and
+**The plan phase ran both checks at the preference sweep, with one
+`crew-step.py launch-check` call** (`crew-step.md` owns it, and
 `autonomy-contract.md` says why they run there). **Do not run them again
-here.** Their outcome is settled: either the sweep escalated a failure and the
-principal answered, or there was nothing to ask. You answer the `ask collect`
-line the call prints, and you escalate a collect hit.
+here.** Their outcome is settled, and the record holds it:
+`run.worktree_base`, and the `escalations` entries with their answers.
 
 One more condition cannot be checked in advance: nothing in the run may stop
 for a human. A display mode is not a condition — in-process is the default and
@@ -73,31 +72,6 @@ What you do instead is fail fast on it. If your first dispatch stalls waiting
 for an approval, stop there and escalate as an `environment` block. Do not
 spawn the rest of the territories first; one stalled dispatch is a cheap
 lesson, and four is a wasted run.
-
-## Write the split
-
-Write `split.md` as `simple-path.md`'s "Write the split" says: one deliverable,
-its packages grouped into territories. One IC owns one territory and works its
-packages in the listed order. Mirror every field into `state.json`'s
-`packages[]`.
-
-Two rules shape the full path's split, on top of the rules that section
-gives (design §15.50):
-
-- **Read the charter's `Favour:` line first.** `spend`, the
-  default, is one territory and one IC that carries its context from package to
-  package. `time` is one territory per disjoint region of the tree, worked in
-  parallel. The same goal ran both ways: parallel finished sooner and cost 15
-  fix rounds and half again the tokens; sequential cost no fix rounds.
-- **Fewer, larger packages in a territory.** Packages in one territory run in
-  sequence, so a finer split there buys no parallelism. Each package costs an
-  IC dispatch, a plan, your own verification, a merge and a suite run. Split a
-  territory only where the next package needs something this one cannot give
-  it: a different band, or an interface another package consumes.
-
-No review reads the split alone. The plan review asks whether each package is
-a vertical slice, whether the order is right, and whether two file sets that
-run at the same time overlap (`plan-review.md`).
 
 ## Create the branch and the worktrees
 

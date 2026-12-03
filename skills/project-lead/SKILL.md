@@ -10,10 +10,11 @@ own questions. Stop for the **principal** only when you cannot proceed
 correctly. Then end at the hand-over. A watcher and small window sessions
 take the PR from there (the skill `crew:delivered-window`).
 
-The judgment is your job: the spec, the split, the order of the work, and every
-adjudication. Dispatch the scouting and the drafting — your own context is the
-most expensive place to work. You verify each package yourself, and
-`simple-path.md`'s "Verify before you believe" says what that takes.
+The plan phase is a dispatched agent. It scouts, writes the spec and splits
+the work ("The plan phase"). You run the rest from the record: the order of the
+work, every adjudication, and the verification of each package
+(`simple-path.md`'s "Verify before you believe"). Your own context is the
+most expensive place to work.
 
 ## Where the rules live
 
@@ -28,15 +29,16 @@ agent is absolute: its cwd is not yours.
 | `council.md` | the council: when you convene one, its one form, the adjudication and its entry | when a council starts |
 | `crew-step.md` | `crew-step.py`: the command line, the step lines, the evidence and the exit codes of the set-up, the verification of a package, the hand-over and the cleanup | when a path file tells you to run one of its subcommands |
 | `record-commands.md` | your read of the record: where it is, each `crew-record.py` command you call, the fields you write by hand, the `decision` forms, and the sections of `record-format.md` you read on demand | at "Take the goal", before the sibling search: before you create the record |
-| `band-rubric.md` | the band: the model it buys | at the split |
+| `plan-phase.md` | the plan phase, which the agent `crew:plan-phase` (`agents/plan-phase.md`) runs: the scouting, `scout.md`, the spec, the sweep, the shape, the split, its re-entry and its result lines | you do not follow it; the plan phase does |
+| `band-rubric.md` | the band: the model it buys | at each IC dispatch |
 | `review-output.md` | the shape every review agent reports in | inject it whole into every review dispatch; you do not follow it |
 | `skills/review/references/severity-rubric.md` | the labels a reviewer proposes, and you give each finding again | inject it whole beside `review-output.md`; read it before you label |
-| `plan-review.md` | the one review before code, of every IC's plan: the reviewer and its setting, the planning stop, the run with `scripts/plan-review.py`, the block when the review cannot run, the adjudication, the owed plans, the start word and its resume | before the first dispatch of a simple-path or full-path run |
+| `plan-review.md` | the one review before code, of every IC's plan: the reviewer and its setting, the planning stop, the run with `scripts/plan-review.py`, the block when the review cannot run, the adjudication, the owed plans, the start word and its resume | before the first IC dispatch |
 | `writing-standard.md` | any instruction file you draft | before you draft one |
 | `ic-contract.md` | the IC's rules | you do not follow it |
 | `investigation-path.md` | the loop from a symptom to a diagnosis | when the goal names a symptom |
-| `simple-path.md` | the rest of the run for one package | when the shape is one package |
-| `full-path.md` | the rest of the run for more than one | when the shape is more than one |
+| `simple-path.md` | the run phase for one package | when the `plan` step says `simple` |
+| `full-path.md` | the run phase for more than one | when the `plan` step says `full` |
 | `orchestrator-report.md` | what a project lead writes and calls when its goal carries an `Orchestrator:` line | when the goal carries that line |
 | `park.md` | the park: when you end your session at a long wait, the call, the waiter's rules and the wake | before you park, and when your first prompt names the waiter |
 | `resume.md` | the rules of `--resume`: the record it reopens, the work it re-enters, and the path it takes again | when the argument is `--resume` |
@@ -95,14 +97,14 @@ change to make — "add a `--json` flag" — goes on down this file. A
 **symptom** whose cause is unknown — "the export drops the last row", a bug
 report, a support ticket, a question about why the code behaves as it does —
 takes
-`investigation-path.md`, read at the end of "Scout" and not before.
+`investigation-path.md`, read once the record exists and not before.
 
 **On the change path, every new goal needs that criterion.** Write none —
 because you cannot, or because the charter on disk carries none — and there is
 no run: escalate and stop, before you do any work.
 
 **On the investigation path the criterion is a reproduction**, and only
-"Scout" makes one writable, so the rule above does not apply and a charter
+the scouting makes one writable, so the rule above does not apply and a charter
 carrying a bare symptom is correct. Write the symptom so that some future
 command could falsify it, and `investigation-path.md` Phase 1 writes the
 command. Escalation trigger 1 fires there instead of here when no reproduction
@@ -133,6 +135,9 @@ crew-record.py <record-dir> init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID" 
 - Add `run set orchestrator` when the goal carries an `Orchestrator:` line
   (`orchestrator-report.md`).
 
+Then, on the change path, dispatch the plan phase ("The plan phase"). On the
+investigation path, read `investigation-path.md`.
+
 ## Standing instructions
 
 Two files tell every run what the principal wants it to know about a repo:
@@ -160,7 +165,7 @@ reads `Plan reviewer`. You act on the other twelve:
 | Section | What you do with it |
 |---|---|
 | `Reviewers` | a review run only: the plain words that name a replacement for its skeptical review, read as below |
-| `Gates` | the exact verification commands. Check the scout's answer on the suite and the gates against it. A review run reads `Gates` not at all: it runs no local check. A `Gates` section whose only line is `ci` reads as no `Gates` section, so an old file does not run `ci` as a command; the scout's suite and gates stand for your verification |
+| `Gates` | the exact verification commands. Check the suite and the gates of `scout.md` against it. A review run reads `Gates` not at all: it runs no local check. A `Gates` section whose only line is `ci` reads as no `Gates` section, so an old file does not run `ci` as a command; the suite and the gates of `scout.md` stand for your verification |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run reads that bot's review as claims (`/crew:review`'s "Adjudicate"). With no section, nothing reads a bot's review |
 | `Hook workarounds` | read it before every push and every merge |
 | `Ticket defaults` | read it before you create or name a ticket. It answers that question without an escalation (`autonomy-contract.md`, "How to escalate") |
@@ -234,9 +239,9 @@ the plan review, and its reviewer comes from `Plan reviewer` alone.
 ## Every dispatch is named
 
 **This rule covers what you, the project lead, dispatch.** An agent's own
-lookup subagents — an IC's `Explore` check —
-stay unnamed: a teammate cannot spawn a teammate, so a name gives one of
-them nothing, and its result returns to its parent as an ordinary tool
+lookup subagents — an IC's `Explore` check, or the plan phase's own
+dispatches (`plan-phase.md`) — stay unnamed: a teammate cannot spawn a
+teammate, so a name gives one of them nothing, and its result returns to its parent as an ordinary tool
 result in both dispatch modes.
 
 Every agent you dispatch, on every path, gets a `name`, unique among the
@@ -244,7 +249,7 @@ agents of the current session. A resumed run is a new session — the
 previous session's agents ended with it, so a counter that restarts from 1
 here collides with nothing. The ICs' round numbers keep
 advancing across a resume because they are read from the record, which
-survives; a scout, a spec writer or a lookup keeps no such counter, and
+survives; a scout, a plan phase or a lookup keeps no such counter, and
 needs none.
 
 **The dispatch mode.** Whether the harness has agent teams on sets it,
@@ -259,8 +264,9 @@ from your first dispatch in each session, a resumed one included:
    dispatch_modes.<session id> '"<mode>"'`.
 
 In subagent mode, that first dispatch runs in the foreground and blocks
-you until it ends. Make it a scout when you can. Name the mode in every
-spawn prompt after it.
+you until it ends. On a change goal it is the plan phase. On the
+investigation path, make it a scout. Name the mode in every spawn prompt
+after it.
 
 | | Teammate mode | Subagent mode |
 |---|---|---|
@@ -275,8 +281,8 @@ Subagent mode is on trial (design §15.131). Nothing else in a path changes
 between the modes. Where a reference says idle notification, read the
 hand-back in subagent mode.
 
-**A compaction resets your own count, not the record's.** A scout, a spec
-writer, a lookup or an advocate keeps its counter only in your
+**A compaction resets your own count, not the record's.** A scout, a plan
+phase, a lookup or an advocate keeps its counter only in your
 own context, and a compaction of your session loses it, so a name chosen
 after one can repeat a name chosen before it. Read `run.compactions` in
 `state.json` before your first dispatch after a compaction — `k` is its
@@ -291,14 +297,14 @@ already read from the record, which a compaction does not touch.
 | Role | Name |
 |---|---|
 | Scout | `scout-<n>` |
-| Spec writer | `spec-writer-r<n>` |
+| Plan phase | `plan-phase-r<n>` |
 | Advocate | `advocate-c<council n>` |
 | Lookup | `lookup-<n>` |
 | IC | `ic-<package id>-r<n>` |
 
 Every `<n>` counts from 1 in this session, and is what keeps two dispatches
-of the same role from sharing a name: the question for a scout, the round for the spec writer, and the
-dispatch for an IC — a fresh IC per fix round is still one package, so its
+of the same role from sharing a name: the question for a scout, the
+dispatch for a plan phase, and the dispatch for an IC — a fresh IC per fix round is still one package, so its
 round counts from that package's first dispatch, giving `r1`, `r2`, and on.
 A lookup's `<n>` counts every lookup dispatch in this session, `Explore` or
 otherwise. An advocate's id carries its council number, so a
@@ -331,43 +337,47 @@ its other conditions are its own.
 Every reference and agent description below points at this section rather
 than restate it.
 
-## Scout
+## The plan phase
 
-Four questions, answered from this repo before any spec exists. Does an
-analogous implementation exist? Do tests cover this surface?
-What runs the suite, and what other gates does CI run: types, lint, build?
-Which instruction files apply? The scout records each gate command and the
-setup command word for word.
+Dispatch `crew:plan-phase` as "Take the goal" or `investigation-path.md`
+says. It runs the scouting, the spec, the preference sweep, the shape and the
+split, as `plan-phase.md` says, and you do none of that yourself.
 
-Dispatch `crew:scout` subagents at `haiku`, named `scout-<n>` for the
-question number, and read each answer as "Every dispatch is named" above
-says. The reading stays out of your own context. `band-rubric.md` says why
-Haiku runs only this agent.
+- Name it `plan-phase-r<n>` ("Every dispatch is named").
+- Pass your own model as the spawn-time `model` (`band-rubric.md`'s "The
+  plan phase").
+- Its spawn prompt carries the record directory and the absolute path of
+  this skill's directory. Nothing else: it reads the rest from the record.
 
-On the investigation path, read `investigation-path.md` now and run its phases.
-It sends you back to "Write the spec", or it ends the run itself.
+**Read the first line of its result, and no other text.** On `Plan phase:
+done`, take "Start the run phase". On `Plan phase: blocked <index>`, the plan
+phase wrote its ask and set `run_state` to `blocked`. Send each `escalations`
+entry with no `answer`, the way the goal arrived, and wait, as
+`autonomy-contract.md`'s "How to escalate" says. With `run.orchestrator` set,
+make the `ask` call first (`orchestrator-report.md`). Write the answer and
+`run_state` as "How to escalate" says. Then send the answer to the plan phase
+by `SendMessage`, to its name, and wait for its next line. In a new session,
+after a park or a resume, the agent is gone: dispatch a new plan phase. It
+re-enters from the record.
 
-## Write the spec
+**A result with neither line is a failed dispatch.** Dispatch a new plan
+phase once. After a second such result, escalate it to the principal.
 
-**Every change goal gets a spec**, however small the change is. No size and
-no band skips this section.
+## Start the run phase
 
-`spec.md` is done when it carries the requirements, an acceptance criterion per
-requirement that a command or a checklist can fail, the global constraints in
-full (version floors, dependency limits, naming rules, platform requirements),
-and the non-goals.
+The run phase starts from the record alone. Take this section after `Plan
+phase: done`, and on a resume that `resume.md` sends to the run phase.
 
-State requirements, never implementations. A constraint points at a file; it
-never enumerates the file's contents, because a closed list is one missed item
-from a wrong plan (design §15.50).
-
-**No review reads the spec alone.** The plan review checks the charter
-coverage and the acceptance criteria against the plans (`plan-review.md`).
-
-**Your output is the run's most expensive.** So outline the spec yourself, have
-a `general-purpose` subagent at `sonnet`, named `spec-writer-r<n>` for the
-draft's round, write the prose, and revise what it returns. The spec is
-yours.
+1. Read `charter.md`, `spec.md`, `split.md`, `scout.md`, `decisions.md` and
+   `state.json`. An older record can lack `spec.md` and `split.md`
+   (`resume.md` owns it), or `scout.md` (`simple-path.md`'s "Verify before
+   you believe" owns it).
+2. Read the path file that the `detail` of the `plan` step in `run.steps`
+   names: `simple-path.md` for `simple`, `full-path.md` for `full`. An older
+   record has no `plan` step, and `resume.md` names its path file.
+3. After `Plan phase: done`, enter the path file at its first section, the
+   first step after the split. A resume enters at the first unfinished work
+   (`resume.md`).
 
 ## Adjudicate every review
 
@@ -387,7 +397,7 @@ is final, and it alone decides whether the finding takes action:
 | Your label | The action |
 |---|---|
 | `blocking` | a fix: on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says which. After the hand-over, a patch-round package |
-| `suggestion`, `nit` | on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says what the IC does. Any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at "Integrate" ("Choose the shape"), so no inline edit is possible there |
+| `suggestion`, `nit` | on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says what the IC does. Any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at your path file's "Integrate", so no inline edit is possible there |
 | `don't post`, `not real` | the ledger only: `decisions.md` for the plan review, the reply file after the hand-over |
 | `unsure` | no question to the principal. Decide it on your recommendation, and give it one of the labels above. Before the hand-over, list it under the PR body's `## Choices to check` (`autonomy-contract.md`'s "The preference sweep"). After the hand-over, name it and your choice in your next message to the principal |
 
@@ -401,22 +411,3 @@ ledger line names the label. After the hand-over, the label decides only
 whether a finding takes action, and `crew:delivered-window`'s
 `references/ledger.md` dispositions then decide what it becomes. A review run
 (`run.kind: review`) uses `github-review.md`'s label rule instead.
-
-## Sweep for preference questions
-
-Before you split, take every question in `charter.md` and `spec.md` that
-the repo cannot answer. Decide each one on your recommendation, with one
-entry each, and ask none of them. `autonomy-contract.md`'s "The preference
-sweep" owns the rule, the launch checks that run here, and the sweep's step
-entry. The sweep writes no `decisions.md` entry of its own.
-
-## Choose the shape
-
-| The work is | You |
-|---|---|
-| One package, short enough to run unattended | Read `references/simple-path.md`. It owns the rest of the run. |
-| More than one package, or work long enough to need steering | Read `references/full-path.md`. It owns the rest of the run. |
-
-A one-line change is one package on the simple path, dispatched like any
-other. You edit a file in the target repo at "Integrate", where the shared
-files live, and at the fix-round breaker your path file names (design §9.3, §10). Nowhere else.

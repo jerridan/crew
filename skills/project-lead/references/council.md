@@ -49,7 +49,7 @@ a council.
    question, the repo path, your prior as the position to argue against, and
    the reasoning and citations that produced the prior. An advocate that gets a
    bare answer has nothing to aim at. Name it as `SKILL.md`'s "Every dispatch
-   is named" says. Take the model from `band-rubric.md`. Pass no
+   is named" says, or give it no name in the plan phase (`plan-phase.md`). Take the model from `band-rubric.md`. Pass no
    `reasoning_effort`.
 3. **Adjudicate at your own model**, as "How to adjudicate" says.
 4. **Rebut the case in writing, or change your answer.** To keep your prior,

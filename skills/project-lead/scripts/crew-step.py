@@ -606,7 +606,16 @@ def cmd_branch(argv):
     is_slice = goal_of(rec, run_state) is not None
     below = below_of(rec, run_state) if is_slice else None
     lower_branch = None
-    if below:
+    if is_slice and dl and dl.get("pr_url"):
+        # A slice with a PR: the base of the PR is the fact. The slice list can differ
+        # from it (the PR below merged, and restack wrote pr_base null).
+        lower_branch = dl.get("pr_base")
+        if lower_branch:
+            if not branch_exists(repo, lower_branch):
+                out.fail("below", "the PR base %s of %s has no branch" % (lower_branch, did))
+                return out.finish()
+            out.ok("below", "%s, the base of the PR of %s" % (lower_branch, did))
+    elif below:
         if territories:
             raise Usage("a slice that stacks on another takes no --territory")
         if opts.get("--start-point"):
@@ -742,10 +751,10 @@ def cmd_branch(argv):
                 return out.finish()
             out.ok("switch", name)
 
-    if is_slice and dl and dl.get("pr_base") != lower_branch:
+    if is_slice and dl and not dl.get("pr_url") and dl.get("pr_base") != lower_branch:
         if not recut(out, rec, state, dl, checkout, name, lower_branch):
             return out.finish()
-    if lower_branch and not register_stack(out, checkout, lower_branch, name, below[3]):
+    if lower_branch and not register_stack(out, checkout, lower_branch, name, bool(below and below[3])):
         return out.finish()
 
     due = []
@@ -1362,6 +1371,18 @@ def cmd_slices(argv):
                 _, lstate = slice_record(gdir, lower)
                 want_base = (one_deliverable(lstate) or {}).get("branch") or "crew/%s/%s" % (
                     lower.get("record"), (lower.get("package") or {}).get("deliverable"))
+            if dl and dl.get("pr_url") and dl.get("pr_base") is None and want_base:
+                # The PR below can have merged: restack then wrote pr_base null, and the PR is on the trunk.
+                lower_url = (one_deliverable(lstate) or {}).get("pr_url")
+                viewed = gh(["pr", "view", lower_url, "--json", "state"], have.get("repo")) if lower_url else None
+                try:
+                    merged_below = bool(viewed) and viewed.returncode == 0 and json.loads(viewed.stdout).get("state") == "MERGED"
+                except ValueError:
+                    merged_below = False
+                if merged_below:
+                    out.ok("stacks", "%s is on the trunk: the PR below merged" % sid)
+                    out.ok("slice", "%s: already done" % sid)
+                    continue
             if dl and dl.get("pr_base") != want_base:
                 repo = have.get("repo")
                 ahead = git(repo, "rev-list", "--count", "%s..%s" % (dl.get("base"), dl.get("branch")))
@@ -1456,6 +1477,10 @@ def cmd_restack(argv):
         except ValueError:
             out.fail("below", "gh pr view %s printed no JSON" % lower_dl["pr_url"])
             return out.finish()
+    if merged and dl.get("pr_base") is None and not branch_exists(checkout, lower_branch):
+        # An earlier restack put this branch on the trunk, and the merge deleted the lower branch.
+        out.ok("below", "%s merged and gone: already done" % lower_branch)
+        return out.finish()
     target = trunk if merged else lower_branch
     out.ok("below", "%s merged, onto %s" % (lower_branch, trunk) if merged else "%s, slice %s" % (lower_branch, lower_id))
     if not register_stack(out, checkout, lower_branch, branch, below[3]):

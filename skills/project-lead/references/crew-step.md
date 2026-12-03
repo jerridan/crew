@@ -1,8 +1,8 @@
 # crew-step.py
 
 `scripts/crew-step.py` runs the fixed command sequences of a project lead in
-one call each. This file owns its command line, its step lines, its evidence
-and its exit codes. The path files say when to run each subcommand and what
+one call each. This file owns its command line, its step lines, its evidence,
+its exit codes and the step entry each subcommand writes to the record. The path files say when to run each subcommand and what
 you judge afterwards. They point here for everything else.
 
 The script judges nothing. It prints what it ran and what it found. You read
@@ -43,6 +43,34 @@ A step that writes the record prints a `record` line. It carries one line per
 Every `state.json` write is a `crew-record.py` call. The script writes
 `worktrees.json` itself. `park` writes its prompt file and its log too.
 
+## The step entry
+
+Each subcommand adds one entry to the step log, `run.steps`
+(`record-format.md`'s `steps` row), named for the subcommand. It writes the
+entry in the `crew-record.py` call that makes its last record write, once
+the work of its step passed.
+
+- `verify` writes its entry on a pass and on every fail after it parsed its
+  arguments. A missing worktree entry under `--ic-branch` is such a fail.
+- `hand-over` writes its entry before the watcher starts. `park` writes it in
+  its `run set park` call, and `unpark` in its `run set park null` call. So a
+  later failure can exit 1 with the entry written: the watcher start, the
+  start of the park helper, or the waiter stop or the orchestrator write of
+  `unpark`.
+- No entry is written on a usage error (exit 2), a failed launch check, a
+  failed `branch`, a refused push or PR in `hand-over`, a failed `cleanup`,
+  or an `unpark` with no park.
+
+| Subcommand | `detail` |
+|---|---|
+| `launch-check` | the path of the base that passed |
+| `branch` | `<deliverable-id> <branch>` |
+| `verify` | `<package-id> pass` or `<package-id> fail`. Then `, no suite` when no suite ran, and then `, pattern <regex>: <n> hits` with `--pattern` |
+| `hand-over` | `<deliverable-id> <pr-url>`, or `<deliverable-id> local`. It writes no separate `cleanup` entry |
+| `cleanup` | `<deliverable-id>` |
+| `park` | the `--reason` value |
+| `unpark` | the `--by` text, or `null` |
+
 ## launch-check
 
 ```
@@ -57,7 +85,7 @@ Exit 1 means either one failed.
 |---|---|
 | `base` | Probes `<record-dir>` with `worktree add --detach`, `status` and `worktree remove --force` of the probe path. It removes the probe after every `add` that passed. On a refusal it probes `<run.repo>/.claude/worktrees/crew/<goal-slug>` the same way, then runs `git check-ignore -v` on it. No output from `check-ignore` fails that base. The step fails only when both bases fail. |
 | `remote` | Passes when `git -C <run.repo> remote` prints a line. |
-| `record` | Writes `run.worktree_base` for the base that passed. Writes one `decisions.md` precedent entry that names the base and each probe result. |
+| `record` | Writes `run.worktree_base` for the base that passed, and the step entry when both checks passed. It writes no `decisions.md` entry. |
 
 The `--force` of this probe is the only `--force` the script uses.
 
@@ -90,7 +118,7 @@ Run it after the split. It creates the deliverable's branch and, with
 | `exists` | Fails when git holds the branch or a worktree path and the record does not name it. Nothing is written. |
 | `switch` | Free case: `switch -c <name>` in `run.repo`. Held case: `worktree add <run.worktree_base>/worktrees/<deliverable-id> -b <name> <start-point>`, which never switches the shared checkout. |
 | `worktree` | One line per territory. The detail is the slug, or the deliverable id for the held checkout. |
-| `record` | Writes the deliverable entry, `run.checkout`, and the `worktrees.json` entries. |
+| `record` | Writes the deliverable entry, `run.checkout`, the `worktrees.json` entries and the step entry. |
 
 The record fields:
 
@@ -172,7 +200,7 @@ file named on the `ok diff:` line when you need the diff, with `Read` and a
 line range. With `--diff`, the script also prints `--- diff` and the full
 `diff <base>..HEAD` after every step line and every other evidence block, as
 the last block. It prints no word on the diff's content. It writes no
-`decisions.md` entry and no state field.
+`decisions.md` entry, and no state field except its step entry.
 
 ## hand-over
 
@@ -268,7 +296,7 @@ reads that file and never writes it.
 | Step | What it does |
 |---|---|
 | `park` | Refuses the park with `FAIL park: <why>` and exit 1, and writes nothing. The refusals: no `state.json`; a `run.park` already set; no `run.orchestrator`; an orchestrator record or item that cannot be read, or an item with no `launch.tab` or no `launch.session_name`; a `run.repo` that is not the item's `launch.worktree`; a `git status --porcelain` in `run.checkout` (else `run.repo`) that prints a line. An untracked file counts. |
-| `record` | `crew-record.py run set park <json>`, with the fields of `record-format.md`'s `park` row. `from_session` is `$CLAUDE_CODE_SESSION_ID`. `prompt` is `<record-dir>/park/prompt-<n>.md`, where `<n>` counts parks from 1. |
+| `record` | `crew-record.py run set park <json>`, with the fields of `record-format.md`'s `park` row, and the step entry in the same call. `from_session` is `$CLAUDE_CODE_SESSION_ID`. `prompt` is `<record-dir>/park/prompt-<n>.md`, where `<n>` counts parks from 1. |
 | `helper` | Starts the helper in a new process session, with its output in `<record-dir>/park/park.log`. The line is `ok helper: started pid <pid>, log <path>`. When the `park/` directory, the log or the start fails, the line is `FAIL helper: <error>`, and the park moves to `run.parks` with `failed.step` `helper`. |
 
 **The helper.** It writes one line per step to `park/park.log`, as `<UTC
@@ -323,7 +351,7 @@ prints `FAIL unpark` and exits 1.
 
 | Step | What it does |
 |---|---|
-| `record` | `crew-record.py run append parks <json>`, then `run set park null`. The entry is `run.park` plus `woke: {at, by, session_id}`, where `by` is the `--by` value or `null`, and `session_id` is `$CLAUDE_CODE_SESSION_ID`. Both calls carry the `--if` pair of the helper's `record` step. A rerun after a failed second call finds the entry in `run.parks` and skips the append. |
+| `record` | `crew-record.py run append parks <json>`, then `run set park null`, which carries the step entry. The entry is `run.park` plus `woke: {at, by, session_id}`, where `by` is the `--by` value or `null`, and `session_id` is `$CLAUDE_CODE_SESSION_ID`. Both calls carry the `--if` pair of the helper's `record` step. A rerun after a failed second call finds the entry in `run.parks` and skips the append. |
 | `stop` | Stops the waiter with `launcher.py stop <waiter.tab> --session-id <waiter.session_id>`. It is skipped when `run.park.waiter` is `null`, has no `tab`, or is this session. |
 | `orch` | With `run.orchestrator`: `crew-orch.py --orch <name> item <item> set launch.session_id "<this session>"`, then `set launch.tab <tab>`. For the waiter of `run.park.waiter`, `<tab>` is `waiter.tab`. For any other session, the call runs `launcher.py find <launch.session_name> --session-id <this session> [--terminal <launch.terminal>]`, with the values of the orchestrator item, which it reads and never writes. `<tab>` is the first handle that find prints, less two handles of other sessions: `waiter.tab` when the waiter is another session, and the item's `launch.tab` when the item's `launch.session_id` is another session. When find fails or prints no such handle, `<tab>` is `null`, and the line is `ok orch: set launch.tab null: no tab found, <why>`. |
 | `unpark` | `ok unpark: run.park moved to run.parks`. |

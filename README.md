@@ -566,7 +566,7 @@ to see every judgment call with its citation.
 ├── charter.md      the goal and its acceptance criterion
 ├── spec.md         the spec
 ├── split.md        packages, interfaces and bands
-├── state.json      package states, spend, escalations
+├── state.json      package states, the log of steps that ran, spend, escalations
 ├── decisions.md    every judgment call, with its citation
 ├── handover.md     what a window session must know that no other file holds
 ├── window/         the watcher's log, its queue of events and its inbox

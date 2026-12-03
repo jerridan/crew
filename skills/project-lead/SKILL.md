@@ -111,31 +111,27 @@ can be written.
 Then the record: `<record-root>/<slug>-<4 hex chars>/`, the suffix generated
 once and never again. A goal that names a ticket id
 starts its slug with that id in lowercase, so the sibling match finds it.
-Write `charter.md`, then `crew-record.py init` with `$CLAUDE_CODE_SESSION_ID`
-— read it, never invent it — and `--path change` or `--path investigation`
-for the path you picked. Then write `run set principal` with the `from-name`
-you kept above when the goal arrived by message. A later message from an
-orchestrator can change it (`orchestrator-report.md`'s "A new orchestrator
-name").
+Write `charter.md` first. Then read two things before you create the record:
 
-**Write `run.repo` in the same turn**: `git rev-parse --show-toplevel`, the
-clone this session was launched in. It is the path every worktree command of
-the run works from (`record-commands.md`).
+- `run.repo`: `git rev-parse --show-toplevel`, the clone this session was
+  launched in. It is the path every worktree command of the run works from
+  (`record-commands.md`).
+- the standing instructions, as "Standing instructions" below says.
 
-**Read the standing instructions in the same turn**, as "Standing
-instructions" below says.
-
-**The path you picked is the first entry in `decisions.md`**, once the record
-exists. Write it with one call, as `record-commands.md`'s "The decision forms"
-says. The `Answer:` is one line, and the `Citation:` quotes the words in the
-goal you read the path off:
+**Then create the record with one call:**
 
 ```
-crew-record.py <record-dir> decision precedent "Which path does this goal take?" --answer "<path>" --citation "<the goal's words>" --confidence <level>
+crew-record.py <record-dir> init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID" --path change|investigation --then run set repo '"<repo>"' --then run set standing_instructions '<json>' [--then run set principal '"<from-name>"'] [--then run set orchestrator '<json>']
 ```
 
-Nothing else in the record says an investigation run was
-chosen rather than fallen into.
+- Read `$CLAUDE_CODE_SESSION_ID`, never invent it.
+- `--path` is the path you picked. `init` records it in `run.path` and in the
+  step log, so the path takes no `decisions.md` entry.
+- Add `run set principal` with the `from-name` you kept above when the goal
+  arrived by message. A later message from an orchestrator can change it
+  (`orchestrator-report.md`'s "A new orchestrator name").
+- Add `run set orchestrator` when the goal carries an `Orchestrator:` line
+  (`orchestrator-report.md`).
 
 ## Standing instructions
 
@@ -148,7 +144,8 @@ origin <baseRefName>` first, then `git -C <checkout> show
 origin/<baseRefName>:.claude/crew.md`, because the main working tree can hold
 any branch. A file missing there holds nothing. Then write
 `run set standing_instructions '{"repo": <path or null>, "machine": <path or
-null>}'`, with `null` for a missing file. A review run writes `repo` as the
+null>}'`, with `null` for a missing file. A goal run sends it with `--then` in
+the `init` call of "Take the goal". A review run writes `repo` as the
 string `origin/<baseRefName>:.claude/crew.md`, and a resumed review run reads
 it with the same fetch and show. When the working tree's `.claude/crew.md`
 differs from the base branch's, or exists where the base branch has none, tell
@@ -410,14 +407,8 @@ whether a finding takes action, and `crew:delivered-window`'s
 Before you split, take every question in `charter.md` and `spec.md` that
 the repo cannot answer. Decide each one on your recommendation, with one
 entry each, and ask none of them. `autonomy-contract.md`'s "The preference
-sweep" owns the rule and the launch checks that run here. Then write the
-sweep's own entry with one complete call:
-
-```
-crew-record.py <record-dir> decision preference "Preference sweep: what does the principal want that the repo cannot say?" --answer "<the title of each question you decided, or none>" --citation "<the files the sweep read>" --confidence high
-```
-
-`autonomy-contract.md`'s "The preference sweep" owns what the entry holds.
+sweep" owns the rule, the launch checks that run here, and the sweep's step
+entry. The sweep writes no `decisions.md` entry of its own.
 
 ## Choose the shape
 

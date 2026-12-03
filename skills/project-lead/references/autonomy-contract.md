@@ -183,11 +183,19 @@ can also hold preference questions that its sweep asked before design
 §15.186. Wait for their answers the same way.
 
 A run whose launch checks pass escalates nothing at the sweep and goes
-straight to the split. **Record the sweep in `decisions.md` on every run**,
-so an audit can tell "none found" from "never looked". The sweep's entry is
-the one call that `SKILL.md`'s "Sweep for preference questions" gives. Its
-`--answer` names the title of each question you decided, or `none`, and its
-`--citation` names the files the sweep read.
+straight to the split. **The sweep writes a step entry on every run**, so an
+audit can tell "none found" from "never looked". Chain it to the sweep's last
+write, so it costs no turn of its own:
+
+- You decided one question or more: chain `--then step sweep --detail "<the
+  title of each question you decided>"` to the last `decision preference`
+  call of the sweep.
+- You decided none: the sweep makes no write. Chain `--then step sweep
+  --detail none` to the split's first call (`simple-path.md`'s "Write the
+  split").
+
+A `sweep` entry then means that every preference entry of the sweep exists,
+and `resume.md` reads it so.
 
 ## Council
 
@@ -310,17 +318,17 @@ goes in a `.claude/rules/` file scoped to that path. A fact about running
 crew in this repo goes in `.claude/crew.md`, under its section in
 `SKILL.md`'s "Standing instructions". You ran that checklist on the wording
 you proposed. Run its container check again now, since the repo may have
-changed under you, and **name the file you wrote the rule into on the sweep
-entry's `Answer:` line**, with a second `decision update`
-(`record-format.md`'s "An older sweep entry").
+changed under you, and **name the file you wrote the rule into on the
+`Answer:` line of the older record's sweep entry**, with a second `decision
+update` (`record-format.md`'s "An older sweep entry").
 
 `crew:ic-instructions` owns the answer that cannot pass the checklist as one
 rule. That is a package, so it goes in the split.
 
 Write nothing when the principal refuses, or answers the question and not the
-rule. Record the refusal in the sweep entry instead, with the same `decision
-update` (`record-format.md`'s "An older sweep entry"). An audit can then
-tell a refusal from a step you skipped.
+rule. Record the refusal in that older sweep entry instead, with the same
+`decision update` (`record-format.md`'s "An older sweep entry"). An audit
+can then tell a refusal from a step you skipped.
 
 **After the hand-over, an approval is a change request.** When the principal
 approves a `Rule to record` line of the PR body, `crew:delivered-window`

@@ -173,9 +173,15 @@ Inject the contract as text. A teammate applies no `skills:` key and reads an
 agent body differently in each display mode (design §15.20d), so a link is not
 dependable and the prompt is.
 
-Set the package and its deliverable `in-flight` at the spawn, and write that
-package's `base`: the worktree's head sha right now. For a territory's first
-package that equals the deliverable's `base`.
+Write the spawn with one call before you spawn. `crew-step.py branch`
+already wrote `ic_name`:
+
+```
+crew-record.py <record-dir> package <id> set base '"<sha>"' --then package <id> state in-flight --then deliverable <deliverable-id> state in-flight
+```
+
+The package's `base` is the worktree's head sha right now. For a territory's
+first package that equals the deliverable's `base`.
 
 ## Servicing several territories
 
@@ -318,10 +324,11 @@ package that no message has sent yet. A package dispatched over an unmerged
 predecessor puts its own work on a base you have not proved, and a red suite
 then names two packages instead of one.
 
-An IC works its packages in the listed order. Write the new package's `base` as
-you send it — the worktree head as it stands now, which is the accepted
-package's last commit. That is what keeps the next diff to the next package's
-own work.
+An IC works its packages in the listed order. Write the new package's `base`
+and its `in-flight` as you send it, with the call of "Spawn the ICs" less its
+deliverable write. The `base` is the worktree head as it stands now, which is
+the accepted package's last commit. That is what keeps the next diff to the
+next package's own work.
 
 **Respawn instead of sending** when `run.compactions` names the IC in `agent`,
 or when the IC has finished four packages. Neither you nor the IC can read its

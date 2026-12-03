@@ -74,12 +74,17 @@ one twice. The list in `ledger.md` says which comes first, so take it from the
 top and do what the first matching entry says. A review run takes
 `/crew:review`'s resume.
 
-**A resume before the sweep re-enters at the sweep**, when `spec.md` exists.
-A spec critic report in an older record is history: adjudicate nothing from
-it, and dispatch no critic (design §15.185).
+**A record with `spec.md` and no package re-enters by its step log**,
+`run.steps`. With no `sweep` entry, re-enter at the sweep. With a `sweep`
+entry, re-enter at the split: the sweep wrote that entry with its last
+preference entry, so every preference entry exists, and you write none of
+them again. A record with no `run.steps` is an older record: re-enter at the
+sweep. A spec critic report in an older record is
+history: adjudicate nothing from it, and dispatch no critic (design §15.185).
 
-**A resume picks the path too.** Read the reopened `charter.md` by the path
-test in `SKILL.md`'s "Take the goal". A record holding `diagnosis.md` took the
+**A resume picks the path too.** Read it from `run.path`. A record with no
+`run.path` takes the path test in `SKILL.md`'s "Take the goal", on the
+reopened `charter.md`. A record holding `diagnosis.md` took the
 investigation path and got as far as the artifact, so re-enter by that file's
 `## Outcome`. A record with none re-enters at `investigation-path.md`'s first
 unfinished phase.

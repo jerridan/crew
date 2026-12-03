@@ -19,6 +19,9 @@ directory.
 ## How to call crew-record.py
 
 Run `python3 <skill-dir>/scripts/crew-record.py <record-dir> <command> ...`.
+Chain more commands into the same call with `--then`: `<command> [--then
+<command>]...`. The call runs each command in order, under one lock, and is
+atomic. `init` can only be the first command.
 
 - **Write every path as a literal.** A worktree-isolated session refuses a
   command it cannot parse, such as one that builds a path from a shell
@@ -26,8 +29,9 @@ Run `python3 <skill-dir>/scripts/crew-record.py <record-dir> <command> ...`.
   script file in the record, and run it with `bash <file>`.
 - **A value is JSON.** A string carries its own quotes inside the shell
   quotes: `'"dirty tree, 3 files modified"'`. A bare sentence is refused.
-- **Write after every transition, never batched.** A crash then loses at
-  most one transition.
+- **Batch only the writes that are due at the same moment**, with `--then`.
+  Never hold a write back to batch it with a later one. A crash then loses
+  at most the writes of one moment.
 - **Change one part of a list or an object with `run append`, `run delete`
   or `run remove`.** `run set` replaces the whole value.
 
@@ -37,16 +41,19 @@ Run `python3 <skill-dir>/scripts/crew-record.py <record-dir> <command> ...`.
 | 2 | refused: nothing written. The one stderr line names the valid values or the command to use | correct the call and run it again |
 | 3 | an `--if` condition did not hold: nothing written | read the record again before you decide |
 
+In a `--then` call, exit 2 or 3 from any command writes nothing of the call,
+to `state.json` or to `decisions.md`.
+
 **`--reconcile` skips the transition check**, and never the value check. It
 works on `run state`, `run set run_state`, `deliverable <id> state` and
-`package <id> state`. Use it only in the reconciliation that `resume.md`
-owns.
+`package <id> state`. It covers every command of the call. Use it only in
+the reconciliation that `resume.md` owns.
 
 ## The commands
 
 | Command | What it writes | Where you call it |
 |---|---|---|
-| `init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID" --path change\|investigation` | creates `state.json`, with `created_at` and `run.path` | `SKILL.md`'s "Take the goal" |
+| `init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID" --path change\|investigation` | creates `state.json`, with `created_at`, `run.path` and the `path` step entry | `SKILL.md`'s "Take the goal" |
 | `session-id "$CLAUDE_CODE_SESSION_ID"` | appends to `run.session_ids` | each `--resume` (`resume.md`) |
 | `deliverable add '<json>'` | one `deliverables[]` entry | `investigation-path.md`'s "Open the deliverable" |
 | `deliverable <id> state <state>`, `package <id> state <state>`, `run state <state>` | the state, and `state_changed_at` on an entry | at each transition |
@@ -61,7 +68,8 @@ owns.
 | `deliver <deliverable-id> <state> [--pr-url <url>] [--review-head <sha>]` | the deliverable's terminal state and `run_state: delivered`, in one write | `crew-step.py hand-over`, a report ending, a review run |
 | `arm-review --head <sha>` | `run.review_pending`, on a review run only | `skeptical-review.md` |
 | `ship` | `run_state: complete`, from `delivered`, or from `blocked` or `interrupted` when `run.delivered_at` is set | `crew:delivered-window`'s ship word |
-| `decision`, `decision update` | one `decisions.md` entry | "The decision forms" below |
+| `step <name> [--detail "<one line>"]` | one entry of the step log, `run.steps`, with `at`. `run set`, `run append`, `run delete` and `run remove` on `steps` exit 2 | you write `sweep`, as `autonomy-contract.md`'s "The preference sweep" says. `crew-step.py` writes the others (`crew-step.md`) |
+| `decision`, `decision update` | one `decisions.md` entry. Write none only to show that a step ran: the step log holds that | "The decision forms" below |
 | `round open`, `round go-ahead`, `round replied`, `round drop` | one `run.rounds` entry or its stamps | `crew:delivered-window`'s patch rounds |
 
 ## The fields you write by hand
@@ -111,5 +119,5 @@ nobody can put in order. End the entry with the line `Written by hand`.
 | the `park` and `parks` rows | a park |
 | the rows of `kind`, `pr`, `review_pending`, `review_results`, `review_sessions` and `rounds`, and the `draft` and `draft_changed` rows of Escalations | a review run |
 | the `reviews/` entry and its reply-file header | a round's reply file, and a file under `reviews/` |
-| "An older sweep entry", and the deliverable `state`, `band`, `steps_skipped` and `unreviewed_heads` rows | an older record |
+| "An older sweep entry", "Entries no run writes now", and the deliverable `state`, `band`, `steps_skipped` and `unreviewed_heads` rows | an older record |
 | the worked examples | when a shape is not clear to you |

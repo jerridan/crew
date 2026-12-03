@@ -525,7 +525,7 @@ try:
     steps = load(RS)["run"].get("steps") or [{}]
     check("step with no --detail writes detail null",
           result.returncode == 0 and len(steps) == 2 and steps[-1]["step"] == "sweep" and steps[-1]["detail"] is None)
-    STEP_NAMES = ["path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark"]
+    STEP_NAMES = ["path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark", "plan"]
     refused_naming("step with an unknown name", STEP_NAMES, "step", "nope", d=RS)
     refused_naming("step with a newline in the detail", ["--detail", "one line"],
                    "step", "verify", "--detail", "a\nb", d=RS)
@@ -535,6 +535,30 @@ try:
                         ("remove", ['{"step": "sweep"}'])):
         refused_naming("run %s steps" % verb, ["step"], "run", verb, "steps", *extra, d=RS)
     refused_naming("run set steps.0", ["step"], "run", "set", "steps.0", "1", d=RS)
+
+    # The plan step: its detail is the shape.
+    RPL = os.path.join(T, "steps-plan")
+    passes("init for the plan step", "init", "g", "g-slug", "s1", d=RPL)
+    passes("step plan --detail simple", "step", "plan", "--detail", "simple", d=RPL)
+    passes("step plan --detail full", "step", "plan", "--detail", "full", d=RPL)
+    check("both plan steps are in run.steps with their detail",
+          [(s["step"], s["detail"]) for s in load(RPL)["run"]["steps"]] == [("plan", "simple"), ("plan", "full")])
+    refused_naming("step plan with no detail", ["simple", "full"], "step", "plan", d=RPL)
+    refused_naming("step plan with another detail", ["simple", "full"], "step", "plan", "--detail", "other", d=RPL)
+    RPT = os.path.join(T, "steps-plan-then")
+    passes("init for the plan --then call", "init", "g", "g-slug", "s1", d=RPT)
+    result = at(RPT, "package", "add", '{"id": "p1"}', "--then", "package", "add", '{"id": "p2"}',
+                "--then", "step", "plan", "--detail", "full")
+    st = load(RPT)
+    check("a --then call of two package add and step plan writes all three",
+          result.returncode == 0 and [p["id"] for p in st["packages"]] == ["p1", "p2"]
+          and [(s["step"], s["detail"]) for s in st["run"]["steps"]] == [("plan", "full")])
+    RPB = os.path.join(T, "steps-plan-bad")
+    passes("init for the bad plan --then call", "init", "g", "g-slug", "s1", d=RPB)
+    refused_naming("a --then call with a bad plan detail", ["simple", "full"],
+                   "package", "add", '{"id": "p1"}', "--then", "package", "add", '{"id": "p2"}',
+                   "--then", "step", "plan", "--detail", "big", d=RPB)
+    check("that call wrote no package", not load(RPB).get("packages"))
 
     RP = os.path.join(T, "steps-path")
     passes("init --path change", "init", "g", "g-slug", "s1", "--path", "change", d=RP)

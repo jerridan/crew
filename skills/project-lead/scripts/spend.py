@@ -38,10 +38,13 @@ marks the whole run `interrupted` when an id there ends (design §15.90h,
 **Each transcript gets one role.** A root session takes the role of the field
 that names it: `project_lead`, `reviewer`, `waiter` or `window`, and the first
 field wins for an id that two fields name. A file under a reviewer root is
-`reviewer`. Any other subagent or teammate is `ic` when its `.meta.json` names
-`crew:ic` or `crew:ic-instructions`, or its name starts with `ic-`, and
-`other_subagent` otherwise. A split-pane teammate takes its role from its
-`agentName`, and its subtree takes the same role. A lookup that an
+`reviewer`. Any other subagent or teammate is `plan_phase` when its `.meta.json`
+names `crew:plan-phase` or its name starts with `plan-phase`, `ic` when its
+`.meta.json` names `crew:ic` or `crew:ic-instructions` or its name starts with
+`ic-`, and `other_subagent` otherwise. `plan_phase` is never a root role. A
+split-pane teammate takes its role from its `agentName`, and its subtree takes
+the same role, except under a plan-phase teammate: there only the teammate's
+own transcript is `plan_phase`, and its lookups are `other_subagent`. A lookup that an
 in-process IC starts names no parent, so it is `other_subagent`.
 
 **A message id counts one time.** A resumed session can copy the earlier
@@ -105,6 +108,7 @@ PRICE = {  # input, 5m cache write, 1h cache write, cache read, output
 # The roles of a priced transcript, in report order, with their labels.
 ROLES = {
     "project_lead": "project lead",
+    "plan_phase": "plan phase",
     "ic": "IC",
     "other_subagent": "other subagent",
     "reviewer": "reviewer",
@@ -112,6 +116,7 @@ ROLES = {
     "waiter": "waiter",
 }
 IC_TYPES = ("crew:ic", "crew:ic-instructions")
+PLAN_PHASE_TYPE = "crew:plan-phase"
 # Roots whose sessions dispatch split-pane teammates.
 DISPATCHING = ("project_lead", "window")
 
@@ -301,7 +306,11 @@ def run_roots(run) -> list[tuple[str, str]]:
 
 
 def subagent_role(path: Path) -> str:
-    """`ic` or `other_subagent`, from the `.meta.json` beside a subagent transcript."""
+    """`plan_phase`, `ic` or `other_subagent`, from the `.meta.json` beside a subagent transcript.
+
+    A lookup that the plan phase starts has `spawnDepth` 1 and a lookup type,
+    so it stays `other_subagent`.
+    """
     try:
         meta = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -310,6 +319,8 @@ def subagent_role(path: Path) -> str:
         return "other_subagent"
     types = [meta.get(k) for k in ("customAgentType", "spawnedAgentType", "agentType")]
     name = meta.get("name")
+    if PLAN_PHASE_TYPE in types or (isinstance(name, str) and name.startswith("plan-phase")):
+        return "plan_phase"
     if any(t in IC_TYPES for t in types) or (isinstance(name, str) and name.startswith("ic-")):
         return "ic"
     return "other_subagent"
@@ -322,6 +333,11 @@ def root_tagged(session_id: str, role: str, roots: list[Path], since: float) -> 
         tagged.append((path, "reviewer" if role == "reviewer" else subagent_role(path)))
     if role in DISPATCHING:
         for path, agent in teammates(session_id, roots, since):
+            if isinstance(agent, str) and agent.startswith("plan-phase"):
+                # Only the teammate's own transcript is the plan phase. Its lookups are not.
+                tagged.append((path, "plan_phase"))
+                tagged.extend((p, "other_subagent") for p in sorted(path.with_suffix("").glob("**/*.jsonl")))
+                continue
             mate = "ic" if isinstance(agent, str) and agent.startswith("ic-") else "other_subagent"
             tagged.append((path, mate))
             tagged.extend((p, mate) for p in sorted(path.with_suffix("").glob("**/*.jsonl")))

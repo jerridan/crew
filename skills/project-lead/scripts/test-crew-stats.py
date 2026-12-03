@@ -339,6 +339,8 @@ scenario("misc", "k2", {"path": "investigation", "spend": stored(2)},
          {"deliverables": [{"id": "d1", "pr_url": "u2"}]})
 scenario("misc", "k3", {"spend": stored(1, by_role={"project_lead": 1})},
          {"deliverables": [{"id": "d1", "pr_url": "u3", "results": RESULT_DATE}]})
+scenario("planphase", "pp1", {"spend": stored(5, by_role={"project_lead": 3, "plan_phase": 2})},
+         {"deliverables": [{"id": "d1", "pr_url": "u5"}]})
 scenario("misc", "k4", {"kind": "review", "spend": stored(1, by_role={"reviewer": 1})},
          {"deliverables": [{"id": "d1", "pr_url": "u4"}]})
 
@@ -506,7 +508,15 @@ def cost_checks():
     check("text: the fields old records lack print", "Fields old records lack" in out)
     check("text: the Codex rows print the dollars", "Codex" in out and "2.00" in out.split("\nCodex")[1])
     machine_price(None)
+    r, data, recs = stats("planphase")
+    pp_roles = data.get("cost_by_role", {}).get("by_role", {})
+    pp_out = text("planphase").stdout.split("Cost by role")[1].split("\n\n")[1]
+    check("plan phase: the role total holds its cost", near(pp_roles.get("plan_phase"), 2))
+    check("plan phase: the Cost by role table prints a 'plan phase' row, in order after the project lead",
+          "plan phase" in pp_out and "plan_phase" not in pp_out
+          and pp_out.index("project lead") < pp_out.index("plan phase"))
     r, data, recs = stats("misc")
+    check("plan phase: an old record prints no plan phase row", "plan phase" not in text("misc").stdout)
     check("codex: with no price the cost is unmeasured and the tokens stay",
           data["codex"].get("usd") is None and data["codex"].get("tokens") == 1000000
           and data["codex"].get("unpriced_runs") == 1)

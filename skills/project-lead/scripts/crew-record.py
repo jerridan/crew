@@ -40,6 +40,7 @@ usage:
   crew-record.py <record-dir> round go-ahead <round-id>
   crew-record.py <record-dir> ship
   crew-record.py <record-dir> step <path|launch-check|sweep|branch|verify|hand-over|cleanup|park|unpark> [--detail "<one line>"]
+  crew-record.py <record-dir> step plan --detail <simple|full>
 
 `--then` joins commands into one call. Each `<command>` is one of the forms
 above without `<record-dir>`. The call takes one lock and loads state.json
@@ -60,6 +61,10 @@ command. No argument may be the word `--then`.
 `step <name>` appends one entry to the step log `run.steps`.
 `record-format.md`'s `steps` row owns the entry and which commands may write
 the list. A `run.steps` that is not a list exits 2 and writes nothing.
+`step plan` records the shape of the split, and its `--detail` must be
+`simple` or `full`: with no detail or another one it exits 2 and writes
+nothing, also inside a `--then` call. The plan phase writes it in the same
+`--then` call as the `package add` commands of its split.
 
 `package add` and `package <id> set band` accept the band `standard` or `deep`
 only; an older record keeps a `light` band and a `band_history` list, which
@@ -309,7 +314,8 @@ PACKAGE_NEXT = {
 OLD_STATES = {"draft-pr-opened": "pr-opened"}
 ROUND_STAMPS = ("opened_at", "go_ahead_at", "replied_at")
 # The names of the step log (`run.steps`). Only the `step` command writes it.
-STEP_NAMES = ("path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark")
+STEP_NAMES = ("path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark", "plan")
+PLAN_SHAPES = ("simple", "full")
 RECONCILE_COMMANDS = "run state, run set run_state, deliverable <id> state or package <id> state"
 
 
@@ -756,6 +762,8 @@ def step_cmd(run: dict, rest: list[str]) -> None:
         if len(extra) < 2:
             die("--detail needs a value")
         detail = one_line("--detail", extra[1])
+    if name == "plan" and detail not in PLAN_SHAPES:
+        die(f"step plan needs --detail {' or '.join(PLAN_SHAPES)}: got {detail}")
     steps = run.get("steps")
     if steps is None:
         steps = run["steps"] = []

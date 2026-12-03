@@ -41,6 +41,8 @@ WIN1 = "99999999-9999-4999-8999-999999999999"
 WIN2 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 CODEX_LEAD = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 RES_LEAD = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+PLAN_LEAD = "f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0"
+PLAN_MATE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 
 HOME = os.path.join(T, "home")
 PROJ = os.path.join(HOME, ".claude", "projects", "-x-checkout")
@@ -176,6 +178,14 @@ transcript(WIN2, "claude-sonnet-4", 71, "m-win2")
 subagent(WIN2, "wic", "claude-haiku-4", 72, {"name": "ic-p9-r1", "customAgentType": "crew:ic"})
 transcript(CODEX_LEAD, "claude-opus-4", 3, "m-codex")
 transcript(RES_LEAD, "claude-opus-4", 4, "m-res")
+transcript(PLAN_LEAD, "claude-opus-4", 1000, "m-plan-lead")
+subagent(PLAN_LEAD, "pp1", "claude-sonnet-4", 2, {"customAgentType": "crew:plan-phase"})
+subagent(PLAN_LEAD, "pp2", "claude-sonnet-4", 4, {"name": "plan-phase-r1", "agentType": "general-purpose"})
+subagent(PLAN_LEAD, "pp3", "claude-sonnet-4", 8, {"name": "plan-phase-r2", "spawnedAgentType": "general-purpose"})
+subagent(PLAN_LEAD, "pplook", "claude-haiku-4", 16, {"agentType": "crew:scout", "spawnDepth": 1})
+transcript(PLAN_MATE, "claude-sonnet-4", 32, "m-plan-mate", teamName="session-" + PLAN_LEAD[:8],
+           agentName="plan-phase-r1")
+subagent(PLAN_MATE, "mlook", "claude-haiku-4", 64, {"agentType": "crew:scout", "spawnDepth": 1})
 
 os.makedirs(BIN)
 with open(os.path.join(BIN, "gh"), "w") as f:
@@ -413,6 +423,18 @@ try:
     r = spend(rv, "--write", "--results")
     check("a review run reads no results", r.returncode == 0 and gh_calls() == []
           and "not read on a review run" in r.stdout and "results" not in read_state(rv)["deliverables"][0])
+
+    # --- the plan phase role ---------------------------------------------------
+    pp = record("plan-phase", {"session_ids": [PLAN_LEAD]})
+    r = spend(pp, "--write")
+    pr_roles = {k: v.get("output") for k, v in (read_state(pp)["run"]["spend"]["transcript"].get("by_role") or {}).items()}
+    check("plan phase: spend.py exits 0", r.returncode == 0)
+    check("plan phase: a subagent named by meta, by name, and a split-pane teammate are plan_phase",
+          pr_roles.get("plan_phase") == 2 + 4 + 8 + 32)
+    check("plan phase: a lookup, nested or under the teammate, stays other_subagent",
+          pr_roles.get("other_subagent") == 16 + 64)
+    check("plan phase: the root stays project_lead", pr_roles.get("project_lead") == 1000)
+    check("plan phase: no other role appears", set(pr_roles) == {"plan_phase", "other_subagent", "project_lead"})
 
     # --- the write waits for the record lock -----------------------------------
     lk = record("locked", {"session_ids": [RES_LEAD]})

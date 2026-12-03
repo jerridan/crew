@@ -32,7 +32,7 @@ Read `state.json`, then take the first row that matches, from the top:
 
 | The record holds | Enter at |
 |---|---|
-| a `sweep` entry in `run.steps`, and no package | "Write the split" |
+| a `sweep` entry in `run.steps`, and no package | "Choose the shape" |
 | `spec.md`, and no `run.steps` (an older record) | "Sweep for preference questions" |
 | `spec.md`, and no `sweep` entry | "Sweep for preference questions" |
 | `scout.md`, and no `spec.md` | "Write the spec" |
@@ -128,8 +128,9 @@ Where that section says to send an ask and wait, take "A question" below.
 | One package, short enough to run unattended | `simple` |
 | More than one package, or work long enough to need steering | `full` |
 
-A one-line change is one package, shape `simple`. The `plan` step of the
-split's mirror call records the shape. The project lead session reads it to
+A one-line change is one package, shape `simple`. This section writes nothing
+to the record: the `plan` step of the split's mirror call records the shape.
+Choose it again on every entry, then go on to "Write the split". The project lead session reads it to
 pick the path file.
 
 **A `full` shape with one package takes a `decision precedent` entry**, with

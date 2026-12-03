@@ -39,13 +39,22 @@ check both places. Set `$CREW_RECORD_ROOT` to keep two runs of one charter
 apart, as an experiment does (design §15.50).
 
 **`scripts/crew-record.py` writes `state.json` and `decisions.md`**, one
-change per call, under the lock, in one atomic replace. It checks the field
+change per command, under the lock, in one atomic replace. It checks the field
 names, the values and the state transitions that this file gives, and it
 refuses a bad write with exit 2 and a message that names the valid values.
 Its docstring states each check and owns the command line and the exact
 rules. `record-commands.md` owns how the project lead calls it. A rewrite of
 the whole file by hand costs a turn of output per transition, and is where
 the invented session id came from (design §15.39, §15.50).
+
+**One call can run several commands**: `crew-record.py <record-dir> <command>
+[--then <command>]...`. Every command that the docstring's usage block lists
+can take part, and `init` only as the first. The call takes one lock and loads `state.json`
+once, then runs each command in order. It is atomic. A refusal (exit 2) or an
+`--if` that does not hold (exit 3), at any command, writes nothing to
+`state.json` or to `decisions.md`. A `decision` in the call writes
+`decisions.md` only after every command passed. `--reconcile` covers the whole
+call. A call with no `--then` runs one command, as before.
 
 ## `charter.md`
 
@@ -456,7 +465,7 @@ exits 2. `resume.md` owns when a reconciliation runs, and the rule that keeps
 a deliverable in `work-complete`, which git cannot prove.
 
 Write the deliverable's `work-complete` and the run's `delivered` in **one**
-write, against the usual rule of one write per transition. The one write keeps
+write, with `deliver`. The one write keeps
 the record true. Split across two, a crash between them leaves `work-complete`
 under an `active` `run_state` — a record that says the run is still working on
 a deliverable it closed. The resume rule reads the deliverable's state, not
@@ -522,7 +531,8 @@ run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
 |---|---|
 | `run_state` | one of `active`, `blocked`, `delivered`, `interrupted`, `complete`. See `run_state` transitions below. `delivered` means every deliverable holds a terminal state and the project lead has ended its turn. A window session answers questions, changes to the PR, a review's findings and the word that the work shipped, from the principal or from the deploy poll (`crew:delivered-window`). The watcher starts each window session. `complete` means that word came. |
 | `kind` | a string. `"review"` on a review run, written by `/crew:review` with `run set kind` at the record's creation. Absent on a goal run, which means `goal`. A review run has no round limit: `crew-record.py`'s `arm_review` arms every head. A goal run runs no review and arms none. |
-| `path` | `"change"` or `"investigation"`: the path the project lead picked at `SKILL.md`'s "Take the goal". `crew-record.py init --path` writes it in the write that creates the record. A run that starts on the investigation path keeps `"investigation"` when it ends in a fix. A review run writes none. Absent on a record from before design §15.171. `crew-stats.py` counts the runs per path. |
+| `path` | `"change"` or `"investigation"`: the path the project lead picked at `SKILL.md`'s "Take the goal". `crew-record.py init --path` writes it in the write that creates the record. A run that starts on the investigation path keeps `"investigation"` when it ends in a fix. A review run writes none. Absent on a record from before design §15.171. `crew-stats.py` counts the runs per path, and `resume.md` reads it. The same write adds the `path` entry of `steps`. |
+| `steps` | the step log: a list, one entry per step that ran, in order, each `{step, at, detail}`. `step` is one of `path`, `launch-check`, `sweep`, `branch`, `verify`, `hand-over`, `cleanup`, `park` and `unpark`. `at` is an ISO-8601 UTC time that the script stamps. `detail` is one line, or `null`. `crew-record.py init --path` writes the `path` entry, with the path as `detail`, in the write that creates `state.json`. The project lead writes `sweep` with `crew-record.py step`, chained to the sweep's last write (`autonomy-contract.md`'s "The preference sweep"). Each `crew-step.py` subcommand writes its own entry: `crew-step.md`'s "The step entry" owns when it writes and the `detail` of each. `crew-record.py step` refuses an unknown name and a `detail` with a newline, and `run set`, `run append`, `run delete` and `run remove` on `steps` exit 2 and name `step`. `resume.md` reads it, and no script does. Absent on a record from before design §15.188. |
 | `dispatch_modes` | an object keyed by session id, each value `"teammate"` or `"subagent"`: the mode `SKILL.md`'s "Every dispatch is named" read from that session's first dispatch, written with `run set dispatch_modes.<session id>`. A resumed session adds its own key, so a run that changed mode keeps both. Absent on a run from before design §15.131. |
 | `pr` | an object, written once by `/crew:review` at the record's creation, and absent on a goal run. It holds at least `owner`, `repo`, `url`, `author`, `base_ref`, `head_ref` and `merge_base` (strings), `number` (an integer) and `cross_repository` (a boolean). |
 | `session_ids` | a list, not a single id. The project lead's own session id, read from `$CLAUDE_CODE_SESSION_ID` (see below), appended to on every `--resume`, for the same reason as `worktrees.json`'s `session_ids` below. It is also what prices the run: `spend.py` reads each id's transcript subtree (Spend below). |
@@ -550,7 +560,7 @@ run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
 | `window.intake` | a boolean. It is `true` after `start`, and `false` after `stop --session`: the watcher starts no new session. `window-watch.py status` prints it. An older record may hold `window.hold`: the watcher ignores it. |
 | `window.poll`, `window.quiet`, `window.cap` | the seconds of the poll interval, of the quiet wait before a burst and of the burst cap, from the flags of `start`. |
 | `checkout` | the absolute path this run does its git work in, written at `simple-path.md`'s "Create the branch". It is the target repo the charter named, unless another run already held that checkout — then it is the worktree this run cut, registered in `worktrees.json`. On a `run.kind: review` run it is the review worktree, and `/crew:review` owns its path. Every git command, the test suite and the push run against it. It is not where the run's transcripts live: those follow the session's own working directory, which the launch fixed (design §15.90). Absent on an investigation run that ends in a report, which creates no branch. |
-| `worktree_base` | the absolute path every worktree of this run lives under: territory worktrees and a held checkout under `worktrees/`, the review worktree under `review-worktrees/`. Written at the preference sweep by `full-path.md`'s launch check 1, with `run set worktree_base '"<path>"'`. It is `<record-dir>`, or `<repo>/.claude/worktrees/crew/<goal-slug>` in a worktree-isolated session whose guard refuses `<record-dir>` (design §15.126). Absent on a record written before T80 and on a review run: read `<record-dir>` then. |
+| `worktree_base` | the absolute path every worktree of this run lives under: territory worktrees and a held checkout under `worktrees/`, the review worktree under `review-worktrees/`. Written at the preference sweep by `crew-step.py launch-check`, which runs `full-path.md`'s launch check 1, in the call that writes its step entry. It is `<record-dir>`, or `<repo>/.claude/worktrees/crew/<goal-slug>` in a worktree-isolated session whose guard refuses `<record-dir>` (design §15.126). Absent on a record written before T80 and on a review run: read `<record-dir>` then. |
 | `principal` | who to send an escalation to, when the goal did not arrive in this session. The `from-name` of the `<cross-session-message>` that carried the goal; `autonomy-contract.md` owns which name to write (design §15.72f). When `run.orchestrator` is set, a later message can replace it (`orchestrator-report.md`'s "A new orchestrator name"). Absent when a human typed the goal in this session, and a `--resume` session that finds it absent escalates in its own pane. |
 | `orchestrator` | `{name, item}`, the orchestrator that started this run and the item id it uses for the run. `name` is the orchestrator's record name, fixed at its `init`. It can differ from the name of the orchestrator's session now, which `principal` holds. Written with `run set orchestrator <json>` when the goal carries an `Orchestrator: <name>, item <id>` line (`orchestrator-report.md`). Absent when no orchestrator started the run, and then the run reports to none. |
 | `park` | `null`, or `{reason, by, at, until, next, from_session, prompt, waiter}`, the park that holds the run now. `reason` is `usage`, `pause` or `question`. `by` is `usage`, `project-lead` for a question, or the principal's name for a pause. `until` is epoch seconds, or `null`. `next` is the step the resumed run takes first. `from_session` is the id of the session that parked, `prompt` the path of the waiter's prompt file. `waiter` is `null`, or `{name, session_id, tab, terminal, tab_group, model, started_at}`, and `crew-step.py park` writes it only while the park is still its own. While this park holds, the end of `waiter.session_id` marks the run `interrupted` in the `SessionEnd` hook, though that id is not in `run.session_ids`. The hook ignores the end of a retired session: the `from_session` of this park, or of a `parks` entry that a different session woke. The end of any other session of the run marks it `interrupted` as usual. `spend.py` prices the waiter's session of this park and of each `parks` entry. `park.md` owns when a park starts, and `crew-step.md` the commands. Absent on a run that never parked. |
@@ -678,6 +688,15 @@ One run, two packages, in different states:
     "run_state": "active",
     "session_ids": ["8154734d-d163-4d22-8946-83c3b12cb6f2"],
     "created_at": "2026-08-30T14:02:11Z",
+    "path": "change",
+    "steps": [
+      { "step": "path", "at": "2026-08-30T14:02:11Z", "detail": "change" },
+      { "step": "launch-check", "at": "2026-08-30T14:20:40Z", "detail": "/Users/dev/.claude/crew/add-request-logging-a1b2" },
+      { "step": "sweep", "at": "2026-08-30T14:24:05Z", "detail": "none" },
+      { "step": "branch", "at": "2026-08-30T14:25:12Z", "detail": "deliverable-1 crew/add-request-logging-a1b2/deliverable-1" },
+      { "step": "verify", "at": "2026-08-30T15:40:31Z", "detail": "logging-middleware fail" },
+      { "step": "verify", "at": "2026-08-30T16:12:09Z", "detail": "logging-middleware pass" }
+    ],
     "checkout": "/Users/dev/src/app",
     "spend": {
       "transcript": {
@@ -896,10 +915,24 @@ one `Finding:` line each, with both labels and the tag (`plan-review.md`'s
 critic or split critic finding that the project lead declined or labelled
 differently, as history.
 
+### Entries no run writes now
+
+An older record can hold three entries that only showed that a step ran:
+
+| Title | The fact, in a record of today |
+|---|---|
+| `Which path does this goal take?` | `run.path`, and the `path` entry of `run.steps` |
+| `Which worktree base does this run use?` | `run.worktree_base`, and the `launch-check` entry of `run.steps` |
+| a title that starts with `Preference sweep:` | the `sweep` entry of `run.steps` |
+
+Read each as history. `crew-stats.py` leaves all three out of its decision
+count, in an older record and a new one alike. A sweep entry can still take a
+`decision update` in a resumed older run, as below.
+
 ### An older sweep entry
 
-`autonomy-contract.md`'s "The preference sweep" owns the sweep's entry and
-the entry of each question it decides.
+`autonomy-contract.md`'s "The preference sweep" owns the entry of each
+question the sweep decides. No run writes a sweep entry now.
 
 **An older record can hold a sweep that escalated.** Before design §15.186 a
 sweep asked the principal, and wrote its entry three times: `--pending` with
@@ -945,8 +978,7 @@ file sets, and contracts. `simple-path.md`'s "Write the split" says what that
 means for `split.md`. The worktrees are authoritative for progress: what
 actually landed, proven by `git log` and `git status`, not by the record
 (design §4, §10.1). `full-path.md`'s "Resume after a kill" reconciles the
-record to them. `record-commands.md` owns the rule of one write per
-transition.
+record to them. `record-commands.md` owns which writes go in one call.
 
 ---
 
@@ -974,7 +1006,7 @@ Every name this file defines, with what consumes it.
 - `charter.md` `Issue:` line — writer: `SKILL.md`'s "Take the goal". Consumer: `simple-path.md`'s "End the run" (the `Closes` line in the PR body); `crew:delivered-window`'s "The word that the work shipped" (the close after the merge)
 - `charter.md` `Assist: on` line — writer: the principal, or `/crew:review` when the principal asks. Consumer: `crew:delivered-window`'s "Findings from a review"
 - `run.checkout` — writer: the project lead, at `simple-path.md`'s "Create the branch". Consumer: every later git command of the run, and a human asking which tree the work happened in (design §15.90)
-- `run.worktree_base` — writer: the project lead, at `full-path.md`'s launch check 1, run at the preference sweep. Consumer: `full-path.md`'s territory worktrees; `simple-path.md`'s held checkout
+- `run.worktree_base` — writer: `crew-step.py launch-check`, at the preference sweep. Consumer: `full-path.md`'s territory worktrees; `simple-path.md`'s held checkout
 - `run.session_ids` — writer: the project lead, at `init` and on every `--resume`. Consumer: `hooks/session-end.py` and `hooks/pre-compact.py` (which run this session belongs to); `scripts/spend.py` (the transcripts that price the run, design §15.90)
 - `run.repo` — writer: the project lead, at `SKILL.md`'s "Take the goal". Consumer: `simple-path.md`'s "End the run" (the worktree it removes); `scripts/review-run.py` (every review worktree)
 - `run.orchestrator` — writer: the project lead, at `orchestrator-report.md`. Consumer: the same file (every `crew-orch.py` call of the run); `crew:delivered-window` (the `merged` and `shipped` stage calls)
@@ -1006,7 +1038,8 @@ Every name this file defines, with what consumes it.
 - `run.steps_skipped` — writer: none since design §15.174; an older record holds it. Consumer: `scripts/crew-stats.py` ("Steps skipped by rule"); a human reading an older record (design §15.77)
 - `run.spend.transcript` — writer: `scripts/spend.py`. Consumer: `scripts/crew-stats.py`, the closing report, design §8
 - `run.spend.codex` — writer: `scripts/spend.py`. Consumer: the closing report
-- `run.path` — writer: `crew-record.py init --path`. Consumer: `scripts/crew-stats.py` (the path column and the "Paths" table)
+- `run.path` — writer: `crew-record.py init --path`. Consumer: `scripts/crew-stats.py` (the path column and the "Paths" table); `resume.md` (the path a resume takes)
+- `run.steps` — writer: `crew-record.py init --path` (`path`); the project lead, with `crew-record.py step`, at `autonomy-contract.md`'s "The preference sweep" (`sweep`); each `crew-step.py` subcommand (`crew-step.md`'s "The step entry"). Consumer: `resume.md` (the re-entry before the split)
 - `deliverables[].results` — writer: `scripts/spend.py --results`, at the close. Consumer: `scripts/crew-stats.py` (the "Results" table)
 - `run.window.session.session_id`, `run.window.sessions[].session_id` — consumer: `scripts/spend.py` (the window sessions it prices)
 

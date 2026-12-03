@@ -95,6 +95,14 @@ same values in both. When the two disagree, rewrite `split.md` to match.
 `split.md` adds the global constraints, the band justifications and the
 deliverable order.
 
+**Mirror the split with one call**, after you write `split.md`. Chain one
+`package add` for each package. Add the sweep's step entry only when the
+sweep decided no question (`autonomy-contract.md`'s "The preference sweep"):
+
+```
+crew-record.py <record-dir> package add '<json>' [--then package add '<json>']... [--then step sweep --detail none]
+```
+
 **A re-plan (design §10) overwrites `split.md` in place.** `decisions.md`
 holds why the split changed.
 
@@ -138,12 +146,16 @@ outlives the worktree.
 ## Dispatch the IC
 
 Name the IC as `SKILL.md`'s "Every dispatch is named" says for this
-package's first dispatch, then write it with `crew-record.py <record-dir>
-package <id> set ic_name "<name>"` **before** you dispatch — the same write
-`full-path.md` makes for its own ICs. An unrecorded name lets a crash
-respawn reuse it; "Fix rounds" below reads this field back. Dispatch one IC
-at the package's band model: `crew:ic` for code, `crew:ic-instructions` for
-an instruction file. It inherits no
+package's first dispatch. **Before** you dispatch, write the dispatch with
+one call:
+
+```
+crew-record.py <record-dir> package <id> set ic_name '"<name>"' --then package <id> set base '"<sha>"' --then package <id> state in-flight [--then deliverable <deliverable-id> state in-flight]
+```
+
+An unrecorded name lets a crash respawn reuse it; "Fix rounds" below reads
+this field back. Dispatch one IC at the package's band model: `crew:ic` for
+code, `crew:ic-instructions` for an instruction file. It inherits no
 history, so the spawn prompt carries all of: `ic-contract.md`'s full text,
 the brief, the file set, `run.checkout`, the interface contract, the
 acceptance criterion, the global constraints section, the record root, the
@@ -167,8 +179,8 @@ IC every record write (§15.26b, §15.31b) puts the plan or report in its
 final message instead, read as `SKILL.md`'s "Every dispatch is named" says.
 Transcribe it, and say that you did.
 
-Set the package `in-flight` at the dispatch, and write its `base`: the head
-of the deliverable branch in `run.checkout` at that moment. For the run's own
+The package's `base` is the head of the deliverable branch in
+`run.checkout` at that moment. For the run's own
 package that is the deliverable's `base`. For a package the delivered window
 adds it is the head that group starts from, which is later.
 
@@ -180,9 +192,10 @@ the whole change.
 **`base` stays `null` until the dispatch.** A `null` there is what says the
 package was never dispatched, and a resume dispatches it (`SKILL.md`).
 
-**Move the deliverable `in-flight` only when it is not terminal.** A package
-the delivered window adds leaves the deliverable where it is:
-`crew-record.py` refuses a move out of a terminal state.
+**Add the deliverable's write only when it is not terminal.** A package the
+delivered window adds leaves the deliverable where it is: `crew-record.py`
+refuses a move out of a terminal state, and that refusal writes nothing of
+the call.
 
 ## Verify before you believe
 
@@ -246,11 +259,10 @@ or no. Then run the suite, because a prose package can still break a test.
 **Run the suite the scout found, or take the no-suite outcome.** `SKILL.md`'s
 "Scout" asks what runs the suite, and that answer is the command. A repo whose
 scout reported none has no suite to run, and **the no-suite outcome** is what
-that repo gets, here and at "Integrate": write "no suite" and the scout's
-answer in the package's `decisions.md` entry. On a review run, write "no suite:
-review run" and no scout answer. The check passes on the criterion,
-the checklists and the reading alone. This rule names that outcome
-for every file that needs it. Never invent a command, and never read a missing
+that repo gets, here and at "Integrate". Here, pass `--no-suite`: `verify`
+writes `no suite` in its step entry (`crew-step.md`). The check passes on
+the criterion, the checklists and the reading alone. This rule names that
+outcome for every file that needs it. Never invent a command, and never read a missing
 suite as a pass.
 
 **A review run runs no test.** On a review run (`run.kind: review`) the
@@ -283,8 +295,8 @@ and on every path. Every other file points here rather than keep a second copy:
 **A fix or patch package is checked against the pattern, not the line.** The
 `--pattern` hits are every line of the deliverable's diff that matches the
 pattern the finding named. Read every hit. A hit the package left unfixed is a
-defect you can name. Write the pattern and the count of hits in the package's
-`decisions.md` entry.
+defect you can name. `verify` writes the pattern and the count of hits in its
+step entry.
 
 **The red commit.** `ic-contract.md`'s "Write the failing test first" owns the
 meaning of the check, and `crew-step.md` owns the procedure. The call switches
@@ -305,8 +317,9 @@ Each round is a fresh dispatch, named for this package's next round as
 for the round already used, so a crash respawn never reuses it — so its
 prompt describes what is already committed — `git log --oneline` plus
 `git diff --stat` — and carries the failing output word for word. Write the
-new name to `ic_name` the same way "Dispatch the IC" does, before you
-dispatch. A round never changes the package's band.
+new name with `package <id> set ic_name` alone, before you dispatch: the
+package's `base` and states stay as they are. A round never changes the
+package's band.
 
 **A fix-round brief, and a patch-round brief, ask for the whole defect
 class.** Tell the IC: before you report, search the whole diff of this

@@ -15,8 +15,9 @@ report into, and every command below.
 When the line is there, do three things in the turn you take the goal:
 
 1. Copy the line to `charter.md`.
-2. Write `run.orchestrator` with `crew-record.py <record-dir> run set
-   orchestrator '{"name": "<name>", "item": "<id>"}'`.
+2. Write `run.orchestrator` in the `init` call of `SKILL.md`'s "Take the
+   goal", with `--then run set orchestrator '{"name": "<name>", "item":
+   "<id>"}'`.
 3. Call the script as `<this skill's dir>/../orchestrator/scripts/crew-orch.py
    --orch <name> <command>`.
 
@@ -86,5 +87,7 @@ Take the new value from the envelope `from-name`, never from a name in the
 message text alone. Keep `<name>` of `--orch` as it is: the record name does
 not change.
 
-A failed `crew-orch.py` call never stops the run. Note it in `decisions.md`
-and go on. A record with no `run.orchestrator` behaves as before.
+A failed `crew-orch.py` call never stops the run, and you write nothing to the
+record for it. Name it in the closing report (`simple-path.md`'s "End the
+run"). A window session names it in its next message to the principal. Then
+go on. A record with no `run.orchestrator` behaves as before.

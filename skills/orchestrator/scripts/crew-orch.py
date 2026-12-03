@@ -1686,12 +1686,22 @@ def cmd_slices(rec: Record, args: list) -> None:
     def change(state):
         goal = get_item(state, goal_id)
         lines.clear()
+        added = 0
         for sid, slice_id, slice_ in rows:
             text = f"{sid} {slice_['record']} stacks on {slice_['stacks_on'] or 'the default branch'}"
             have = state["items"].get(sid)
             if have is not None:
                 if (have.get("slice") or {}).get("record") != slice_["record"]:
                     raise Fail(f"item '{sid}' exists and is not the slice item of {slice_['record']}")
+                old = (have.get("slice") or {}).get("stacks_on")
+                if old != slice_["stacks_on"]:
+                    if have.get("pr"):
+                        raise Fail(f"item '{sid}' has PR #{have['pr']} and its slice now stacks on "
+                                   f"{slice_['stacks_on'] or 'the default branch'}, not "
+                                   f"{old or 'the default branch'}; the stack of an item with a PR does not change")
+                    have["slice"]["stacks_on"] = slice_["stacks_on"]
+                    lines.append(text + f" (changed: was {old or 'the default branch'})")
+                    continue
                 lines.append(text + " (already)")
                 continue
             state["counters"]["item"] += 1
@@ -1705,6 +1715,13 @@ def cmd_slices(rec: Record, args: list) -> None:
                 "slice": slice_,
             }
             lines.append(text)
+            added += 1
+        if added and not goal.get("subagent") and not goal.get("slot_released"):
+            busy = state["pace"]["slots"]["busy"]
+            state["pace"]["slots"]["busy"] = max(0, busy - 1)
+            goal["slot_released"] = True
+            if busy > 0:
+                lines.append(f"slot: released the slot of {goal_id} (busy {busy} -> {busy - 1})")
         add_event(state, goal_id, f"slices: {len(rows)} slice items")
 
     rec.mutate(change)
@@ -2012,7 +2029,7 @@ def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
     names = [p for p in pairs if p[1] == "name"]
     ids = [p for p in pairs if p[1] == "id"]
     cwds = [p for p in pairs if p[1] == "cwd"]
-    told = bool(item.get("told"))
+    told = bool(item.get("told")) or bool(item.get("slice"))
     if names:
         handle = names[0][0]
         moved = handle != launch.get("tab")

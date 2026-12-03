@@ -2473,4 +2473,96 @@ expect_exit 0 sorch merge solo --ready "ready 9419419: ok"
 grep -q '^pr merge 941 ' "$TMP/gh/calls.log" || fail "no pr merge"
 pass
 
+
+# ---------------------------------------------------------------- slice rerun, slot release, rejoin (p5)
+SO=srr
+expect_exit 0 sorch init
+expect_exit 0 sorch pace set '{"slots": {"busy": 2}}'
+expect_exit 0 sorch item add ga --title "Goal A" --repo owner/sl
+goal_rec goal-a a:- b:a
+expect_exit 0 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
+
+STEP="slices: the first call releases the slot of the goal item once and says so"
+grep -q '^slot: released the slot of ga' "$TMP/out" || fail "no slot line: $(cat "$TMP/out")"
+sjcheck 's["pace"]["slots"]["busy"] == 1 and s["items"]["ga"]["slot_released"] is True'
+pass
+
+STEP="slices: a rerun releases no slot"
+expect_exit 0 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
+! grep -q '^slot:' "$TMP/out" || fail "a rerun released: $(cat "$TMP/out")"
+sjcheck 's["pace"]["slots"]["busy"] == 1'
+pass
+
+STEP="slices: after slice add --below, a rerun writes the new stacks_on and says changed"
+python3 - "$CREW_RECORD_ROOT/goal-a/state.json" <<'PYC'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["run"]["slices"].insert(1, {"id": "m", "record": "goal-a-m", "reason": "m", "stacks_on": "a", "package": {"id": "p-m"}})
+d["run"]["slices"][2]["stacks_on"] = "m"
+json.dump(d, open(sys.argv[1], "w"))
+PYC
+expect_exit 0 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
+grep -q '^ga-b goal-a-b stacks on ga-m (changed: was ga-a)$' "$TMP/out" || fail "no changed line: $(cat "$TMP/out")"
+grep -q '^ga-m goal-a-m stacks on ga-a$' "$TMP/out" || fail "no line for ga-m: $(cat "$TMP/out")"
+sjcheck 's["items"]["ga-b"]["slice"]["stacks_on"] == "ga-m"'
+! grep -q '^slot:' "$TMP/out" || fail "the rerun released a slot"
+sjcheck 's["pace"]["slots"]["busy"] == 1'
+pass
+
+STEP="slices: an item with a PR whose stacks_on changed is refused, names the item and writes nothing"
+expect_exit 0 sorch item ga-a pr 951
+expect_exit 0 sorch item ga-b pr 953
+python3 - "$CREW_RECORD_ROOT/goal-a/state.json" <<'PYC'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["run"]["slices"][2]["stacks_on"] = "a"
+json.dump(d, open(sys.argv[1], "w"))
+PYC
+before=$(cat "$CREW_RECORD_ROOT/orchestrators/srr/orchestrator.json")
+expect_exit 1 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
+one_line_err
+grep -q "ga-b" "$TMP/err" || fail "the item is not named: $(cat "$TMP/err")"
+[ "$before" = "$(cat "$CREW_RECORD_ROOT/orchestrators/srr/orchestrator.json")" ] || fail "the record changed"
+pass
+
+STEP="merge: after the rerun, the top item reads the chain of three items"
+python3 - "$CREW_RECORD_ROOT/goal-a/state.json" <<'PYC'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["run"]["slices"][2]["stacks_on"] = "m"
+json.dump(d, open(sys.argv[1], "w"))
+PYC
+expect_exit 0 sorch item ga-m pr 952
+seed_pr 951 9519519519519519519519519519519519519519
+seed_pr 952 9529529529529529529529529529529529529529
+seed_pr 953 9539539539539539539539539539539539539539
+echo "[{\"id\": 56, \"number\": 6, \"open\": true, \"base\": {\"ref\": \"main\"}, \"pull_requests\": [{\"number\": 951, \"state\": \"open\"}, {\"number\": 952, \"state\": \"open\"}, {\"number\": 953, \"state\": \"open\"}]}]" >"$TMP/gh/stacks-953.json"
+cp "$TMP/gh/stacks-953.json" "$TMP/gh/stacks-951.json"
+cp "$TMP/gh/stacks-953.json" "$TMP/gh/stacks-952.json"
+echo "951 952 953" >"$TMP/gh/stack-6.txt"
+: >"$TMP/gh/calls.log"
+expect_exit 8 sorch merge ga-a --ready "ready 9519519: ok"
+expect_exit 8 sorch merge ga-m --ready "ready 9529529: ok"
+expect_exit 0 sorch merge ga-b --ready "ready 9539539: ok"
+grep -qx 'stack merge 6 --yes --rebase' "$TMP/gh/calls.log" || fail "no stack merge: $(cat "$TMP/gh/calls.log")"
+pass
+
+STEP="resume: a launched slice item with no told prints rejoin, not send-goal"
+RSO=rsl
+python3 "$ORCH_PY" --orch $RSO init >/dev/null || fail "init rsl"
+python3 "$ORCH_PY" --orch $RSO item add sl1 --title SL1 --repo owner/lr >/dev/null || fail "item add"
+mkdir -p "$TMP/wt/sl1"
+python3 "$ORCH_PY" --orch $RSO item sl1 set launch "{\"session_name\": \"sl1\", \"worktree\": \"$TMP/wt/sl1\", \"tab\": \"tmux:%1\", \"session_id\": \"sid-sl1\", \"model\": \"sonnet\", \"terminal\": \"tmux\"}" >/dev/null || fail "set launch"
+python3 - "$CREW_RECORD_ROOT/orchestrators/$RSO/orchestrator.json" <<'PYC'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["items"]["sl1"]["slice"] = {"record": "goal-sl-s1", "goal": "sl", "stacks_on": None}
+json.dump(d, open(sys.argv[1], "w"))
+PYC
+python3 "$ORCH_PY" --orch $RSO stage sl1 build >/dev/null || fail "stage"
+echo 'tmux:%1 name' >"$TMP/find-sl1.txt"
+python3 "$ORCH_PY" --orch $RSO resume --read-only >"$TMP/out" 2>"$TMP/err" || fail "resume failed: $(cat "$TMP/err")"
+grep -q '^sl1 rejoin: ' "$TMP/out" || fail "no rejoin: $(cat "$TMP/out")"
+! grep -q 'send-goal' "$TMP/out" || fail "send-goal printed: $(cat "$TMP/out")"
+pass
 echo "all checks passed"

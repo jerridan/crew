@@ -49,8 +49,9 @@ says crew is experimental. `docs/design.md` §13 and §15 hold the rest.
 | The reason for any of the above | `docs/design.md`. Never the README. |
 
 The command in the README is the command in the file that owns it:
-`SKILL.md` for its arguments, and `simple-path.md` or `full-path.md` for a
-launch requirement. When the owner changes, the README changes.
+`SKILL.md` for its arguments, `autonomy-contract.md` for a launch
+requirement, and `slices.md` for the split into PRs. When the owner changes,
+the README changes.
 
 ## Every example is one a person can paste
 

@@ -248,7 +248,7 @@ Otherwise, send the principal one message:
 - every finding held back, with its reason;
 - the draft's path.
 
-The ask is escalation trigger 5, with the trigger text `go-ahead (round
+The ask is escalation trigger 4, with the trigger text `go-ahead (round
 skeptical-r<n>)`. Write and send it as `autonomy-contract.md`'s "How to
 escalate" says. The entry carries two more fields: `draft:
 reviews/github-r<n>.md` and `draft_changed: null`. Write each one on the

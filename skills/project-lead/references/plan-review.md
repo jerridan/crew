@@ -44,7 +44,8 @@ reviewer is a session of its own: the script writes its id to
 ## When the plan review runs
 
 Every run that writes a spec and dispatches its first package gets the plan
-review: the simple path and the full path, at any band and any size. The
+review: the simple path, each slice record, and an older record on the full
+path, at any band and any size. The
 investigation path's fix package is a simple-path package, so it gets the
 review too.
 
@@ -74,8 +75,8 @@ plan again after its whole review.
 
 `ic-contract.md`'s "Write your plan first" owns what the IC does with `Plan
 stop: on`. On the simple path, the IC writes the plan of its one package. On
-the full path, each IC writes one plan for each package of its territory, and
-every territory plans in parallel. Write `run.plan_review` with `status:
+an older record on the full path, each IC writes one plan for each package of
+its territory, and every territory plans in parallel. Write `run.plan_review` with `status:
 planning` at the first of these dispatches ("The record").
 
 **Wait for every IC.** Go on to "Run the review" only when every IC stopped, or
@@ -102,7 +103,7 @@ its package does not start code until round 2 read it ("The owed plans").
 Run this as one Bash call, with `run_in_background: true`, when every IC has
 stopped. Give `--plan` once for each package, in `split.md` order. `<territory>`
 is the package's territory, and `<k>/<m>` is its order in that territory, such as
-`2/3`:
+`2/3`. A record of today holds one package, so its one `--plan` ends in `1/1`:
 
 ```
 python3 <skill-dir>/scripts/plan-review.py <record-dir> run --plan <id>:<territory>:<k>/<m> --plan <id>:<territory>:<k>/<m>
@@ -124,10 +125,11 @@ in this order:
    4. The standing instructions, as `SKILL.md`'s "Standing instructions" says.
    5. `charter.md`, `spec.md` and `split.md`, and `diagnosis.md` when the
       record holds one. The simple path wrote a `split.md` too, so both paths
-      send it.
+      send it. In a slice record, the slice list of the goal record follows
+      `split.md`: each slice, its reason and the slice it stacks on.
    6. Every `plans/<id>.md`, in the order of the `--plan` arguments. Each plan
       is labelled with its package id, its territory and its order in that
-      territory.
+      territory, and in a slice record with its slice.
    7. When a plan file is missing, one line after the plans: `Missing plans:
       <id>, <id>.`
    8. In round 2, the line that starts `Round: 2`.
@@ -202,7 +204,7 @@ that script and its child.
 It never writes a `decisions.md` entry for the block and never gives a start
 word. Then you do three things:
 
-1. **Tell the principal**, the way `autonomy-contract.md`'s trigger 6 says. Say
+1. **Tell the principal**, the way `autonomy-contract.md`'s trigger 5 says. Say
    that the plan review could not run, the reviewer, the cause, and the
    evidence lines that the script printed. Say the three answers below. Under
    an orchestrator, the same words go to the orchestrator as a question for
@@ -262,9 +264,28 @@ plan. The actions:
   path. When the new path needs a file outside the package's file set, or
   changes an interface contract, edit `split.md` and `packages[]` first: the
   split is yours. Send the changed brief with the finding.
-- **An accepted `refactor` finding.** The refactor comes first in the same
-  package, in its own commits, and the change follows on it. Widen the file
-  set in `split.md` when the refactor needs more files.
+- **An accepted `refactor` finding on a slice record.** The refactor becomes
+  a slice of its own, at the bottom of a stack under the slice whose plan
+  held the finding:
+  1. Write the new slice into the goal record, with `crew-record.py
+     <goal-record-dir> slice add '<json>' --below <slice-id>`, and add its
+     section to the goal record's `split.md`. The call sets the `stacks_on`
+     of `<slice-id>` to the new slice. It refuses a slice that already
+     stacks on another: that slice takes the refactor as any other record
+     does, below.
+  2. Run `crew-step.py slices <goal-record-dir>` again. It creates the new
+     slice record and prints `ok stacks: <slice-id> waits for <new id>`.
+  3. Run the new slice next. The slice that held the finding waits for the
+     new slice's PR, as any upper slice does. Its `crew-step.py branch` then
+     cuts its branch again on the new slice's branch. With `run.orchestrator`
+     set, run `crew-orch.py slices <goal item> <goal-record-dir>` again: the
+     new slice gets its item, and the item of the slice that held the
+     finding stacks on it. The goal item is `run.orchestrator.item`
+     less its `-<slice-id>` end. Then tell the orchestrator with `ask`, and
+     wait as `park.md` says.
+- **An accepted `refactor` finding on any other record.** The refactor comes
+  first in the same package, in its own commits, and the change follows on
+  it. Widen the file set in `split.md` when the refactor needs more files.
 - **An accepted `suggestion` or `nit`.** The IC applies it as it writes the
   package. It does not revise the plan.
 - **A declined finding, with any label, and every `don't post` and `not
@@ -325,7 +346,7 @@ When `decide` names owed plans, its output says so. Then:
 4. **Adjudicate round 2** as above, and run `decide` again.
 
 After round 2, a plan still owed has no review. Its package does not start
-code. Tell the principal, as `autonomy-contract.md`'s trigger 6 says, and
+code. Tell the principal, as `autonomy-contract.md`'s trigger 5 says, and
 wait. On the principal's word to start it with no review, run `skip
 --principal-word "<the principal's words>"`. It clears `owed`, adds the words
 to `history`, and writes the entry `Plan review: which plans start with no
@@ -430,7 +451,7 @@ that matches:
    that is `outcome: null`. The run waits for the principal. Do not run the
    review and do not start an IC. Tell the principal again, with the reviewer,
    the cause and the evidence from the record, as `autonomy-contract.md`'s
-   trigger 6 says, unless the wake message or the escalation answer already
+   trigger 5 says, unless the wake message or the escalation answer already
    holds the principal's word. Then wait, or act on that word as "When the
    review cannot run" says. After a park or a restart, no IC that the session
    ran is alive: the start word respawns each one as case 2 says. With

@@ -6,8 +6,8 @@ you to check. It asks you only when it cannot go on. Then it watches the PR
 and CI, fixes what lands, and pushes and replies on the PR.
 
 You hand a goal to a project lead. It reads its repo, writes the spec, splits
-the work, picks a model for each piece, dispatches implementers, checks each
-piece itself, integrates the work and hands it over as a PR that is ready for review. Merge
+the work into one PR or more, picks a model for each piece, dispatches implementers, checks each
+piece itself, integrates the work and hands over each PR ready for review. Merge
 it when you are ready, or tell crew to merge it. The project lead ends at the
 hand-over. A watcher with no model then watches the PR, CI and the deploy
 until the work ships. When something lands that needs a model, the watcher
@@ -70,7 +70,7 @@ The argument is one of four:
 
 | Argument | What happens |
 |---|---|
-| A goal | The project lead writes a charter with one acceptance criterion it can test, then runs. |
+| A goal | The project lead writes a charter with one acceptance criterion it can test, then runs. The goal becomes one PR. A goal with parts that each work alone, or with a risky part, becomes one PR per part: parallel PRs from the default branch, or a stack of PRs with `gh stack`. |
 | A symptom, such as `the export drops the last row` | The investigation path: reproduce it, find the cause, then fix it or report the diagnosis. |
 | A path to a charter file | That file is the charter, unchanged. |
 | `--resume <goal-slug>` | Reopens a killed run from its record and continues. The slug is the record directory's name. |
@@ -176,8 +176,7 @@ team can comment on a PR.
 
 A question comes to you in the same session only in these cases: no testable
 acceptance criterion can be written, an action would go outside the
-deliverable branch, a launch check fails, the goal needs more than one PR,
-the go-ahead gate is on and a round needs your go-ahead, or the plan review
+deliverable branch, a launch check fails, the go-ahead gate is on and a round needs your go-ahead, or the plan review
 cannot run. Crew decides every other question itself. A question about what
 you want gets crew's recommendation, and the PR body lists it under
 `Choices to check`, with the reason. Change any of them before the merge.
@@ -399,11 +398,12 @@ The mouse wheel also scrolls the pane in terminals that pass it on.
 | Python 3.9 or newer | `python3 --version`. Every script of crew runs on the `python3` that macOS ships | every run |
 | A remote to push to | The clone has an `origin` | every run |
 | The GitHub CLI, signed in | `gh auth status` passes | every run that opens a PR |
+| `gh stack`, the `github/gh-stack` extension of the GitHub CLI | `gh extension install github/gh-stack`, then `gh stack --version` passes | a goal whose split stacks one PR on another |
 | A checkout of the PR's repo, with `gh` signed in as you | Start `/crew:review` inside the checkout | every `/crew:review` run |
 | iTerm2, tmux or Herdr, for `/crew:orchestrator` | iTerm2 3.7.5 or newer with its Python API turned on, and `uv` installed, for tab groups. Or start the session inside tmux. Or start it in Herdr with `herdr-app` and `hc` installed | every `/crew:orchestrator` run |
 | `CREW_LAUNCHER_START_WAIT`, to change the wait for a new tab | The seconds that `/crew:orchestrator` waits for `claude` to start in a new iTerm2 tab, such as `90` or `2.5`. The default is 60. tmux and Herdr ignore it | optional, every `/crew:orchestrator` run in iTerm2 |
 | tmux, for a pane per dispatched agent | `--teammate-mode tmux` from inside tmux; without a split-pane display mode (tmux or iTerm2) every dispatched agent runs in the sidebar | optional, every path |
-| The plan reviewer's CLI, signed in | the Codex CLI by default, or `claude` when you name it. Without it, the plan review cannot run: the run stops, tells you why and waits for your word | optional, the simple and full paths |
+| The plan reviewer's CLI, signed in | the Codex CLI by default, or `claude` when you name it. Without it, the plan review cannot run: the run stops, tells you why and waits for your word | optional, every goal run |
 | Standing instructions | `.claude/crew.md` in the repo, or `~/.claude/crew/config.md` for every repo on this machine | optional, every run |
 
 Crew never widens your permissions itself. Without the teams variable, every
@@ -447,59 +447,55 @@ yarn check-types-strict
       │
       ▼
    ┌───────────────────────────────────────────────┐
-   │ PLAN PHASE     scout, spec, split             │
+   │ PLAN PHASE     scout, spec, split into PRs    │
    └───────────────────────────────────────────────┘
       │
-      │   each package gets a band:  standard / deep
+      │   one PR by default; else one PR per slice,
+      │   parallel, or stacked with gh stack
       │
-      ├────────────────┬────────────────┐
-      ▼                ▼                ▼
-   ┌────────────┐  ┌────────────┐  ┌────────────┐
-   │ IC         │  │ IC         │  │ IC         │
-   │ one        │  │ one        │  │ one        │
-   │ worktree   │  │ worktree   │  │ worktree   │
-   └────────────┘  └────────────┘  └────────────┘
-      │                │                │
-      │   each IC writes its plans, then stops
-      ▼                ▼                ▼
-   ┌───────────────────────────────────────────────┐
-   │ PLAN REVIEW    one reviewer reads all plans,  │
-   │                approach first, before code    │
-   └───────────────────────────────────────────────┘
-      │                │                │
-      │   the ICs revise their plans, then build
-      └────────────────┴────────────────┘
-      │
-      ▼
-   ┌───────────────────────────────────────────────┐
-   │ PROJECT LEAD   run the tests, read the diff   │
-   └───────────────────────────────────────────────┘
-      │                  │
-      │ passed           └──▶  a failure goes back to that IC,
-      ▼                        up to two fix rounds
-   ┌───────────────────────────────────────────────┐
-   │ PROJECT LEAD   integrate, hand over as a PR   │
-   │                that is ready for review       │
-   └───────────────────────────────────────────────┘
-      │
-      ▼
-   you merge it, or tell the run to, and say when it shipped
+      ├─────────────────────────┐
+      ▼                         ▼
+   ┌─────────────────────┐   ┌─────────────────────┐
+   │ SLICE               │   │ SLICE               │
+   │ IC writes its plan  │   │ IC writes its plan  │
+   │ PLAN REVIEW         │   │ PLAN REVIEW         │
+   │ IC builds           │   │ IC builds           │
+   │ PROJECT LEAD tests, │   │ PROJECT LEAD tests, │
+   │ reads the diff      │   │ reads the diff      │
+   └─────────────────────┘   └─────────────────────┘
+      │                         │
+      │   a failure goes back to the IC,
+      │   up to two fix rounds
+      ▼                         ▼
+   one PR, ready for review   one PR, ready for review
+      │                         │
+      ▼                         ▼
+   you merge, or tell the run to, and say when it shipped
 ```
 
-A package is dispatchable only with four things: its own acceptance
-criterion, a file set disjoint from every sibling, a written interface
-contract with those siblings, and a model band. An IC works in its own
-worktree and cannot see its siblings' work, so that contract is the only
-channel between packages.
+One PR is the default. The project lead splits a goal only when a part
+delivers behaviour that works and that a test can check alone, or when a part
+is risky, such as a migration or a change to a shared interface. The size of
+the change never decides it. Each part, a slice, is one package, one
+implementer, one branch and one PR. A slice that depends on no other starts
+from the default branch. A slice that depends on another is stacked on it
+with `gh stack`, and its PR has the PR below as its base. With no
+orchestrator, the project lead runs the slices one after another in its
+session. With an orchestrator, each slice gets a session of its own.
 
-Before any code is written, each IC writes the plan of each of its packages
-and stops. One reviewer reads all the plans together as a skeptical staff
-engineer. It is the only review before code. It checks first that each plan
-takes the right approach, lands on a sound architecture and, for a bug, fixes
-the cause. Then it checks the design, the charter's requirements and the
-split. The project lead labels each finding, and sends each IC the ones it
-accepts. A blocking finding makes the IC revise its plan before it starts. A
-plan that the reviewer stopped on, or that was missing, gets one more review
+Each package states its own acceptance criterion, its file set and a model
+band. The slice above a stack also states the exact interface it takes from
+the slice below.
+
+Before any code is written, the IC writes the plan of its package and stops.
+One reviewer reads the plan as a skeptical staff engineer, with the list of
+slices beside it. It is the only review before code. It checks first that the
+plan takes the right approach, lands on a sound architecture and, for a bug,
+fixes the cause. Then it checks the design, the charter's requirements and
+the slices. The project lead labels each finding, and sends the IC the ones
+it accepts. A blocking finding makes the IC revise its plan before it starts.
+A refactor that must come first becomes a slice of its own, below. A plan
+that the reviewer stopped on, or that was missing, gets one more review
 before its code starts. When the reviewer cannot run, the run waits for your
 word. To turn the plan review off for one run, say:
 
@@ -514,7 +510,10 @@ review reads the PR. What your reviewers and CI post on the PR, and anything
 you send yourself, goes on the same PR as a patch round. A window session
 patches the branch at once, and each finding gets a reply that says what
 changed or why the run disagreed. It pushes and replies with no go-ahead from
-you, unless the go-ahead gate is on.
+you, unless the go-ahead gate is on. When a push changes a PR with a stacked
+PR above it, the window session of the PR above rebases that PR with `gh
+stack` and pushes it. A stack merges whole, from its top PR, through `gh
+stack merge`.
 
 A question with no precedent that is hard to reverse goes to a council. The project lead states its own answer, one advocate argues against it, and the project lead rebuts the case or changes its answer. It decides, and lists the choice in the PR body. A question about what you want is never debated: the project lead decides it on its recommendation, and lists it in the PR body too.
 
@@ -567,7 +566,7 @@ to see every judgment call with its citation.
 ├── charter.md      the goal and its acceptance criterion
 ├── scout.md        the scouts' answers, and the commands that run the tests
 ├── spec.md         the spec
-├── split.md        packages, interfaces and bands
+├── split.md        the slices, their packages and bands
 ├── state.json      package states, the log of steps that ran, spend, escalations
 ├── decisions.md    every judgment call, with its citation
 ├── handover.md     what a window session must know that no other file holds
@@ -580,6 +579,9 @@ to see every judgment call with its citation.
 
 A review run's directory is `pr-<owner>-<repo>-<n>-<hex>/`. Its drafts are
 `reviews/github-r<n>.md`, one per round.
+
+A goal split into several PRs also writes one directory per PR beside it,
+`<goal-slug>-<slice>/`, with the same files for that PR alone.
 
 An orchestrator keeps its own record under the same root, in
 `orchestrators/<name>/`: its items, its groups and their merge order, the
@@ -607,9 +609,9 @@ commits pushed after the PR went ready. A session that several runs share counts
 | Plan phase | Scouts the repo, writes the spec, decides the questions about what you want and splits the work, then exits. The project lead goes on from the record. |
 | Window session | Starts from the run's record when the watcher sees an event that needs a model: a review, a comment, a failed check, the merge, the deploy or your words. It fixes what lands, pushes and replies on the PR, answers your questions, writes the record and closes. With the go-ahead gate on, it waits for your go-ahead before it answers another person's comment or a finding you sent. |
 | Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs you, and merges in order. |
-| IC | Implements one package of code, in its own worktree, test-first. |
+| IC | Implements one package of code, on the branch of its slice, test-first. |
 | Instruction IC | Implements one package of prose, such as a `CLAUDE.md`, a rule file, a `SKILL.md` or an agent definition, where a checklist decides done. |
-| Plan review | Reads all the implementers' plans together before any code is written: the approach first, then the design, the charter's requirements and the split. |
+| Plan review | Reads the implementer's plan before any code is written, with the list of slices: the approach first, then the design, the charter's requirements and the slices. |
 | Skeptical review | In `/crew:review`, reviews a colleague's PR on every new push. |
 | Scout | Answers one lookup for the project lead, then exits. |
 | Advocate | Argues against the project lead's answer in a council. |

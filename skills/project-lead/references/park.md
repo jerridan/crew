@@ -19,8 +19,8 @@ run never parks.
 
 ## When you park
 
-Every goal-run path parks the same way: the simple, full and
-investigation paths.
+Every goal-run path parks the same way: the simple path, each slice
+record, the investigation path and an older full-path record.
 
 | The wait | What you do |
 |---|---|

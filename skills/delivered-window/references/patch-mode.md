@@ -108,7 +108,9 @@ In order:
     succeeded. A push the remote refuses twice is a
     `push_refused` entry on the round instead, and the head stays
     unpublished (`record-format.md`'s `rounds` row). Then run
-    `<project-lead-dir>/scripts/crew-step.py cleanup` (`crew-step.md`).
+    `<project-lead-dir>/scripts/crew-step.py cleanup` (`crew-step.md`). On a
+    slice record it wakes the PR above, as `crew:delivered-window`'s "A
+    change request" says.
 11. **Send the reply file**, once every accepted entry in it is complete. A
     `skeptical` round's reply is the file, and a `principal` round's reply
     goes to the principal's channel. **A `pr-comments` or `ci` round posts

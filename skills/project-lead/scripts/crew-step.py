@@ -28,35 +28,9 @@ lead judges: it reads no PR body, writes no `decisions.md` entry, and
 escalates nothing.
 
 The step log. Each subcommand but `park-helper` appends one entry to
-`run.steps` with `crew-record.py step <name> --detail "<detail>"`:
-
-- A subcommand writes its step entry in the crew-record.py call that makes
-  its last record write, once the work of its step passed.
-- `verify` writes its entry on a pass and on every fail after argument
-  parsing, the missing worktree entry under `--ic-branch` included.
-- `hand-over` writes its entry before the watcher starts, `park` in its
-  `run set park` call, `unpark` in its `run set park null` call. So a later
-  failure (the watcher start, the park helper start, the waiter stop or the
-  orchestrator write of unpark) can exit 1 with the entry written.
-- No entry on: a usage error (exit 2), a failed launch check, a failed
-  `branch`, a refused push or PR in `hand-over`, a failed `cleanup`, and
-  `unpark` with no park.
-
-The call that carries each entry, and its `detail`:
-
-| Subcommand | Call | `detail` |
-|---|---|---|
-| `launch-check` | `run set worktree_base` | the chosen base |
-| `branch` | the `package <id> set ic_name` writes that are due, or a `step` call of its own | `<deliverable-id> <branch>` |
-| `verify` | a `step` call of its own | `<package-id> pass` or `<package-id> fail`, then `, no suite` with `--no-suite` or with no `--suite`, then `, pattern <regex>: <n> hits` with `--pattern` (`not run` in place of the count when no diff ran) |
-| `hand-over` | a `step` call of its own | `<deliverable-id> <pr-url>`, or `<deliverable-id> local` |
-| `cleanup` | the restore write (`checkout_restored`) when it is due, or a `step` call of its own | `<deliverable-id>` |
-| `park` | `run set park` | the reason |
-| `unpark` | `run set park null` | the `--by` text, or `null` with no `--by` |
-
-`hand-over` runs the cleanup steps and writes no `cleanup` entry. A newline in
-a detail is written as the two characters `\\n`. `launch-check` writes no
-`decisions.md` entry: `run.worktree_base` and its step entry hold the base.
+`run.steps` with `crew-record.py step`. `crew-step.md`'s "The step entry" owns
+which call carries each entry and its `detail`. A newline in a detail is
+written as the two characters `\\n`, because a detail is one line.
 
 Python 3 standard library only.
 """

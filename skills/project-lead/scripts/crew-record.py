@@ -45,8 +45,9 @@ usage:
 above without `<record-dir>`. The call takes one lock and loads state.json
 once. It applies each command in order to that one state, so a command (an
 `--if` too) reads the changes of the commands before it. Every check of every
-command runs before the first write. Then the call writes state.json in one
-atomic replace, and only after that `decisions.md`. A refusal (exit 2), an
+command runs before the first write. Then the call writes `decisions.md` in
+one atomic replace, and only after that state.json. So a step entry never
+exists without a decision entry of its call. A refusal (exit 2), an
 `--if` that does not hold (exit 3) or any other failure in any command writes
 nothing, to state.json or to `decisions.md`. `init` may only be the first
 command: `init` after `--then` exits 2 and creates nothing. An empty command (a
@@ -56,16 +57,9 @@ must be one that takes it. The call prints one line per command, in order:
 `ok`, or the index for `escalation add`. A call with no `--then` is one
 command. No argument may be the word `--then`.
 
-`step <name>` appends one entry to the step log `run.steps`:
-`{"step": "<name>", "at": "<ISO-8601 UTC>", "detail": "<one line>" | null}`.
-`at` is the clock. `detail` is the `--detail` value, or `null` with no
-`--detail`. The name is one of `STEP_NAMES`. An unknown name, a detail with a
-newline, `--detail` with no value, any other argument, or a `run.steps` that is
-not a list exits 2 and writes nothing. `step` creates the list when it is
-absent or `null`. Only `step` and `init --path` write `run.steps`: `run set`,
-`run append`, `run delete` and `run remove` of `steps` exit 2 and name `step`.
-A record with no `run.steps` has no step entry: an older record, or a record
-that `init` made with no `--path` and that no `step` has written to yet.
+`step <name>` appends one entry to the step log `run.steps`.
+`record-format.md`'s `steps` row owns the entry and which commands may write
+the list. A `run.steps` that is not a list exits 2 and writes nothing.
 
 `package add` and `package <id> set band` accept the band `standard` or `deep`
 only; an older record keeps a `light` band and a `band_history` list, which
@@ -854,14 +848,18 @@ class Call:
         return self.decision_lines
 
     def write(self) -> None:
-        """Write state.json, then decisions.md, each in one atomic replace."""
-        if self.state_changed:
-            write_json(self.state_path, self.state)
+        """Write decisions.md, then state.json, each in one atomic replace.
+
+        A crash between the two replaces leaves a decision entry with no step
+        entry, never a step entry with no decision entry.
+        """
         if self.decision_lines is not None:
             path = self.record / "decisions.md"
             tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
             tmp.write_text("\n".join(self.decision_lines) + "\n", encoding="utf-8")
             os.replace(tmp, path)
+        if self.state_changed:
+            write_json(self.state_path, self.state)
 
 
 def init_state(rest: list[str]) -> dict:
@@ -1074,7 +1072,7 @@ def main_locked(record: Path, commands: list[list[str]], reconcile: bool) -> Non
 
     Every check of every command runs before the first byte is written, so a
     refusal (exit 2), an `--if` that does not hold (exit 3) or any other exit
-    writes nothing. state.json is written first, then decisions.md. Each
+    writes nothing. decisions.md is written first, then state.json. Each
     command's line prints after both writes.
     """
     call = Call(record)

@@ -1,0 +1,2201 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 256,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Split a goal into PRs, parallel or stacked with gh stack",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/256"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "832ac8db0f16498b3e42b7ed4978b9b88b9d5c7d",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-256/2026-12-03T173403.047Z-832ac8d.json",
+      "open": [
+        "931be3bcf73a9056"
+      ],
+      "dismissed": [
+        "9658bd76bb13a1ad",
+        "a51b783b7bb12725",
+        "aa7ee40d2e05d17b",
+        "ede810435446a6a5"
+      ],
+      "fetch_failed": false
+    },
+    "base": "0c265d124ee51e2af1786c536dadf53ffef30a90",
+    "head": "fb2acc82413ef12275e6dd38f0cb3bc58e24c02e",
+    "started_at": "2026-12-03T19:03:22.914Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Split a goal into PRs, parallel or stacked with gh stack\n\n## Summary\n\nA crew project lead now splits a goal into pull requests instead of into packages that merge back into one PR. One PR is still the default. When a goal has parts that each work alone, or a risky part, the project lead opens one PR per part, with no question to you: parts that do not depend on each other become parallel PRs from the default branch, and a part that depends on another is stacked on it with `gh stack`. Most of the old merge-back machinery is now only used to finish older runs. Two live runs on the fixture repo made two parallel PRs and one stack of two PRs; the rebase of an upper PR after a fix to the PR below is shown only by a seeded test so far.\n\nCloses jerridan/crew#205\n\n**Ticket:** [#205 — Split a goal into PRs, parallel or stacked](https://github.com/jerridan/crew/issues/205)\n**Type:** New feature\n\n## Choices to check\n\n- When does a goal split, given the fixed cost of each PR? (issue Open)\n  Options: split by default; or one PR by default and a split only by the vertical-slice or risk test.\n  Chosen: one PR by default. Each PR pays the fixed cost of a run. The live runs cost $3.12 and $2.86 per PR, against $3.73 for one simple-path PR.\n  Rule to record: none\n- Which window session rebases the upper PR of a stack after a patch round on the PR below? (issue Open)\n  Options: the changed PR's session; or the upper PR's session.\n  Chosen: the upper PR's session. `crew-step.py cleanup` on the lower record wakes it with one `window-watch.py say` line, and it runs `crew-step.py restack`. So no session writes a window field of another record.\n  Rule to record: none\n- How does a stack merge? (issue Open)\n  Options: `gh stack merge`; or `gh pr merge` one PR at a time with a rebase between merges.\n  Chosen: `gh stack merge <stack number> --yes --<method>`, from the top item, after every merge check passes on every unmerged item of the stack. A lower item alone is refused, because `gh stack merge` reads a bare number first as a stack number, so crew never passes a PR number.\n  Rule to record: none\n- `gh stack` and worktrees (issue Open)\n  Options: add a crew lock around `gh stack`; or none.\n  Chosen: none. A probe ran two `gh stack init` calls at the same time in two worktrees of one clone: both stacks landed in the one shared catalog, which `gh stack`'s own lock files guard.\n  Rule to record: none\n- Where does a slice live in the record? (council, close)\n  Options: one goal record with one deliverable per slice; or one record per slice beside the goal record.\n  Chosen: one record per slice. The window, watch, rounds and checkout fields are single values per record, and parallel slices under an orchestrator run in separate sessions. The cost: `crew-stats.py` and `spend.py` join a goal record and its slice records by `run.goal`.\n  Rule to record: none\n- Do parallel slices run at the same time with no orchestrator?\n  Options: one session services several slice ICs at once; or one slice at a time.\n  Chosen: one at a time, in slice-list order. The PRs are still parallel. With an orchestrator, each slice gets its own session.\n  Rule to record: none\n- Under an orchestrator, does the project lead run a slice itself?\n  Options: it runs the first slice; or it reports the slice list with `crew-orch.py slices` and ends.\n  Chosen: it reports and ends, so every slice runs the same way.\n  Rule to record: none\n- Does every run need `gh stack`?\n  Options: a missing `gh stack` blocks every run; or only a slice list that holds a stack.\n  Chosen: the launch check reads it on every run and records it; it blocks only a stack (trigger 3).\n  Rule to record: none\n- Which slice PR closes the issue?\n  Options: every PR; or the last slice only.\n  Chosen: the last slice's PR carries `Closes`, and the others `Part of`, so the issue stays open until the last slice merges.\n  Rule to record: none\n- Does each slice get a dispatched run-phase agent?\n  Options: an agent per slice; or the slice record alone.\n  Chosen: the slice record alone, for now. The live runs show the cost of one session that holds both slices: peak 212k and 199k at the last hand-over.\n  Rule to record: none\n- `restack` pushes with git, not `gh stack push`\n  Options: `gh stack push`; or `git push --force-with-lease` of the slice's own branch.\n  Chosen: git. `gh stack push` pushes every branch of the stack, which would move a branch that another record owns.\n  Rule to record: none\n\n## The issue against the files as they are now\n\n- The split critic: already gone (#212, design finding 185).\n- \"Escalation trigger 7\": it was trigger 4 after #207 (\"The goal needs more than one deliverable\"). This PR removes it. The triggers that stay are numbered 1 to 5 (the go-ahead gate is now 4, the plan review that cannot run is now 5), and every reference to a trigger number in `skills/` and `agents/` matches. `crew-step.py` still reads the old no-remote text of an older record.\n- Finding 189's second split point: the slice record. Each slice's run phase starts from its own record. No run-phase agent per slice was added (see Choices).\n- Finding 185's three points: the plan reviewer of a slice record reads its plan with the slice list beside it; its split question asks whether each slice is vertical and whether the order is right; an accepted refactor-first finding becomes a new slice below the slice that held it (`slice add --below`). The cross-plan interface questions apply only to an upper slice of a stack.\n\n## What this removes, and what stays\n\n- Worktree per territory: removed for new runs. Kept in `full-path.md` only to finish an older record with several packages on one deliverable, because such a resumed run must still finish.\n- Merge per package: same as above.\n- Interface contract between packages: removed between parallel slices; kept as Consumes/Produces for an upper slice of a stack, which consumes what the slice below produces.\n- Shared-file ban: removed. Each slice's project lead edits that slice's shared files at the simple path's \"Integrate\". The IC's own rule (an IC does not edit a shared file) stays.\n- Split critic: already removed before this change.\n- IC teammates with the idle nudge and the stand-down: removed for new runs; each slice dispatches its IC as the simple path does. Kept in `full-path.md` for an older record.\n- Integration step after the merges: removed for new runs; the simple path's \"Integrate\" runs per slice. Kept in `full-path.md` for an older record. `full-path.md` is the one exception to \"no path merges two packages into one PR\".\n\n## Plan review\n\nPlan review: ran — 6 findings (6 blocking, 0 suggestion, 0 nit, 0 unsure, 0 don't post, 0 not real), 6 sent to the ICs.\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.185, §15.186, §15.189 and the new §15.190. Owners of the rules this change touches: `skills/project-lead/references/plan-phase.md` (when a goal splits, the shapes `simple` and `slices`, the slice format), `slices.md` (new: the run of a goal with slices), `autonomy-contract.md` (the triggers and the new \"The launch checks\"), `plan-review.md` and `plan-reviewer.md` (the slice questions, the refactor-first slice), `record-format.md` (the goal record, the slice records, `run.slices`, `run.goal`, `run.slice`, `pr_base`, `run.gh_stack`), `crew-step.md` (`slices`, `restack`, the stack steps of `branch`, `hand-over` and `cleanup`), `skills/delivered-window/SKILL.md` (the restack line, the wake after a push, the stack merge), `skills/orchestrator/SKILL.md` and `orchestrator-record.md` (slice items, the stacked launch, the stack merge).\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-record.py`: `slice add [--below <id>]`, `slice reconcile`, the plan shape `slices`; a new `full` is refused, an old one reads.\n- `skills/project-lead/scripts/crew-step.py`: `slices` (creates the slice records), `restack`, the `gh-stack` launch-check line, the stack case of `branch` (cut from the lower head, `gh stack init`/`add`), the stack case of `hand-over` (base branch, required `gh stack link`, the goal-state reconcile under the goal lock), the `say` line of `cleanup`.\n- `skills/project-lead/scripts/crew-stats.py`, `spend.py`: a goal and its slice records report as one goal, each shared session counted once, with the cost per PR.\n- `skills/project-lead/scripts/plan-review.py`: the plan reviewer of a slice record gets the slice list.\n- `skills/orchestrator/scripts/crew-orch.py`: `slices` (one item per slice; a rerun rewrites `stacks_on`; frees the goal item's slot once), the stacked `launch` refusal, the stack `merge` (checks on every lower item, merge by stack number), `resume` prints `rejoin` for a slice item.\n- `skills/orchestrator/scripts/launcher.py`: `start --prompt-file`.\n- Tests: `test-crew-step.py` (the three \"Done when\" cases, a three-slice restack, the goal reconcile, a refactor slice, a failed link, a conflict, old records), `test-crew-record.py`, `test-crew-stats.py`, `test-spend.py`, `test-plan-review.py`, `test-crew-orch.sh`, `test-launcher.sh`, `test-window-watch.sh`, `hooks/test-session-end.sh`.\n- `skills/project-lead/references/slices.md`: new. The run phase of a goal with slices.\n- `plan-phase.md`: one PR by default, the two split tests, no line count, the one-large-package rule, the order, the slice format, the shapes.\n- `autonomy-contract.md`: trigger 4 removed, triggers renumbered 1 to 5, \"The launch checks\" (moved from `full-path.md`, with `gh-stack`).\n- `full-path.md`: limited to finishing an older record.\n- `SKILL.md`, `resume.md`, `simple-path.md`, `plan-review.md`, `plan-reviewer.md`, `orchestrator-report.md`, `record-format.md`, `record-commands.md`, `crew-step.md`, `band-rubric.md`, `ic-contract.md`, `investigation-path.md`, `park.md`: route a `slices` record, the slice fields and commands, the renumbered triggers.\n- `skills/delivered-window/SKILL.md`, `references/ledger.md`, `references/patch-mode.md`: the restack line, the wake after a push, the stack merge, the recovery of a killed restack.\n- `skills/orchestrator/SKILL.md`, `references/orchestrator-record.md`, `references/launcher.md`: slice items, the upper-slice start rule, the slice-list merge order, the stack merge, `--prompt-file`.\n- `skills/review/SKILL.md`: the go-ahead trigger is now 4.\n- `agents/plan-phase.md`, `agents/ic.md`, `agents/ic-instructions.md`: point at slices; no territory teammates for new runs.\n- `README.md`: the path table shows Slices, \"What a run needs\" names `gh stack` with its install and check.\n- `.claude/rules/readme.md`: names `autonomy-contract.md` and `slices.md` as the owners.\n- `CLAUDE.md`: Layout, Authority and Build state name `slices.md` and the older-record role of `full-path.md`.\n- `docs/design.md`: finding 190.\n- `.claude-plugin/plugin.json`, `marketplace.json`: 0.1.162.\n\n### Constraints that applied\n\n- Old records stay readable: seeded old-record cases pass in `test-crew-step.py`, `test-crew-record.py`, `test-crew-stats.py` and `test-spend.py`; a `full` plan step and several packages on one deliverable still resume through `full-path.md`.\n- One rule in one file: each rule's owner is listed under Authority.\n- No change to `docs/implementation-plan.md` or `docs/stage-2-run/`.\n- Version bumped in both manifests, equal.\n- Only non-interactive `gh stack` forms.\n- `skills/delivered-window/SKILL.md` stays over its 500-line target (531 lines): the restack, wake and stack-merge rules belong in that skill, and it was over the target before this change (505).\n\n### How this was verified\n\n- The whole suite of 15 seeded tests passes at the head of this branch, after each of the five packages and after the final edits.\n- Each package passed `crew-step.py verify` (clean tree, file set, criterion, suite, red commit).\n- Live, 2026-12-03, fixture repo, `claude --plugin-dir` at this change, no orchestrator: one goal gave two parallel PRs (#48, #51), and one goal gave a stack of two (#47, #49, GitHub stack 50, #49's base is #47's branch). Neither run asked about the split. Both recorded `gh stack` 0.3.0 at the launch check. The project lead took 62 turns in each run (mean 145k and 134k, peak 212k and 199k); the runs cost $6.24 and $5.72, $3.12 and $2.86 per PR. All four PRs are closed with no merge, their branches deleted, their watchers stopped.\n- A patch round on #47: the window session read the review comment, found the PR already did what it asked, declined it as `not real`, and pushed nothing, so no restack ran. The restack line is shown only by the seeded test.\n\n### Known gaps\n\n- Only seeded tests ran: a restack, a restack conflict, the restack after the PR below merged, a stack of three, an orchestrator run with slices, `crew-orch.py merge` of a live stack, a refactor-first slice, a resume of a slice record, subagent mode with slices.\n- `spend.py` on one slice record prices the whole shared session; only the goal line is the true cost. The goal line leaves out the slice records' Codex tokens (about 24k per run).\n- An idle teammate whose only wake is its own background task can wait for good: this run stalled 8 hours 40 minutes on one (finding 190). No rule in this PR fixes it.\n\n<details><summary>spec.md</summary>\n\n# Spec: Split a goal into PRs, parallel or stacked (jerridan/crew#205)\n\n## Goal\n\nA project lead splits a goal into PRs. Each slice is one deliverable, one package, one IC, one branch and one PR. One PR stays the default. Independent slices are parallel PRs, each from the default branch. A slice that depends on another is stacked on it with `gh stack`. No path merges two packages into one PR, except the one-large-package rule: a goal that does not slice is one package in one PR. Old records stay readable. A resumed old run with several packages on one deliverable still finishes.\n\n## Decisions this spec builds on\n\n`decisions.md` in the record holds each decision below with its reason.\n\n- D1 (council): One record per slice. The goal record holds the plan (`charter.md`, `scout.md`, `spec.md`, `split.md`, `decisions.md`) and the slice list. Each slice record holds one deliverable, one package, one branch, one PR, its own watcher and its own window. A one-PR goal keeps today's single record, with no slice record.\n- D2: The rebase of an upper PR after a round on the PR below runs in the window session of the upper PR. The session of the lower PR wakes it with `window-watch.py say`. No session writes a field of another record.\n- D3: A stack merges through `gh stack merge`, bottom first, never one upper PR alone.\n- D4: With no orchestrator, the project lead session runs the slices one at a time, in slice-list order. With an orchestrator, each slice runs in its own session, and the orchestrator decides how many run at a time.\n- D5: Under an orchestrator, a project lead with more than one slice reports the slice list and runs no slice itself.\n- D6: The launch check reads `gh stack` on every run. A missing `gh stack` blocks only a slice list that holds a stack (escalation trigger 3).\n- D7: The full path stays only to finish the resume of an older record. No new run enters it.\n- D8: This change adds no dispatched run-phase agent per slice. The slice record is the second split point. The fixture runs measure the context.\n\n## Requirements\n\n### A. The split rule (prose)\n\n**R1.** The unit of the split is a PR. One PR is the default. The project lead splits only when the goal deserves more than one PR. The split test is the vertical slice and the risk, never the line count. A slice delivers behaviour that works and that a test can check alone. A risky change gets a PR of its own, for example a migration or a change to a shared interface. Work that does not slice is one large package in one PR, for example a rename across the whole repo.\n\nAcceptance: `plan-phase.md`'s split section states each of these once: the default, the vertical-slice test, the risk test, the no-line-count rule and the one-large-package rule. `grep -rn \"line count\" skills/project-lead/references/plan-phase.md` finds the no-line-count rule.\n\n**R2.** The project lead chooses the order. Slices that do not depend on each other are parallel, and each branch starts from the default branch. A slice that depends on another is stacked on it with `gh stack`. Its branch starts from the head of the branch below, and its PR has that branch as its base. A stack is one line of slices. Each slice stacks on at most one slice.\n\nAcceptance: see R3.\n\n**R3.** The goal record holds the slice list in two forms. `split.md` has one section per slice, in run order. Each section gives the reason for the slice, its order, and the slice it stacks on (or the default branch). `state.json` holds a machine-readable list that the scripts read (R12). The interface contract of a slice (`Consumes` and `Produces`) is written only for an upper slice of a stack, and it names what the slice below produces. The shared-file ban goes: each slice's PR edits its own shared files at the simple path's \"Integrate\".\n\nAcceptance (R2, R3): `plan-phase.md`'s split format shows a slice section with reason, order and stacks-on. `grep -n \"Shared files never appear\" skills/project-lead/references/plan-phase.md` finds nothing.\n\n**R4.** The plan phase records the shape `simple` (one PR, today's single record) or `slices` (more than one PR). It asks the principal nothing about the split.\n\nAcceptance: `grep -rn \"more than one \\*\\*deliverable\\*\\*\\|needs more than one deliverable\" skills agents` finds nothing.\n\n### B. The escalation triggers (prose)\n\n**R5.** `autonomy-contract.md` drops the trigger \"The goal needs more than one deliverable\". The triggers that stay are numbered 1 to 5. Every live reference to a trigger number in another file matches the new numbers. `docs/design.md` §15 and `docs/tickets.md` keep the old numbers as history. `crew-step.py` still reads the old no-remote text `launch check 3 (trigger 6): no remote` for an older record.\n\nAcceptance: `autonomy-contract.md` \"Escalation triggers\" has 5 numbered items and no item about more than one deliverable. `grep -rn \"trigger [0-9]\" skills agents hooks README.md CLAUDE.md` shows each number pointing at the trigger whose text it means (one checklist line per hit).\n\n### C. The run of a goal with several slices (prose and scripts)\n\n**R6.** One reference file owns the run phase of a goal record with shape `slices`: `skills/project-lead/references/slices.md`. It covers these subjects: the creation of the slice records, the report of the slice list to an orchestrator, the run phase of each slice from its own record by `simple-path.md`, the branch and PR of a stack, and the closing report that names every PR and the merge order. `SKILL.md`'s \"Start the run phase\" and `resume.md` send a `slices` record to this file.\n\n**R7.** Each slice runs the loop of the simple path, unchanged in substance. It has one named IC dispatch per package and a fresh dispatch per fix round. It runs the simple path's \"Integrate\" (suite, shared files, stale-status sweep, diff) and \"End the run\". Each slice has its own PR body and its own `## Choices to check`. Only the PR of the last slice in slice-list order carries the `Closes` line. The PR of every other slice names the issue with a `Part of` line.\n\n**R8.** With no orchestrator, the project lead session runs the slices one at a time in slice-list order. It ends its turn after the hand-over of the last slice. With an orchestrator, the project lead reports the slice list with one `crew-orch.py` call (R16) and ends. The orchestrator starts one session per slice. Each of these sessions starts the run phase from its slice record.\n\n**R9.** A new run does not enter the full path. `full-path.md` stays only to finish an older record that holds several packages on one deliverable, and its first paragraph says so. These parts live only in `full-path.md`: the worktree per territory, the merge per package, the IC teammates with the idle nudge and the stand-down, and the integration step after the merges. The charter asks for two things that meet here:",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude/rules/readme.md",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 6
+      },
+      {
+        "path": "README.md",
+        "hunks": 10
+      },
+      {
+        "path": "agents/ic-instructions.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/ic.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/plan-phase.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "hooks/test-session-end.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/delivered-window/references/ledger.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 10
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/investigation-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/park.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-phase.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/plan-reviewer.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/record-commands.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 13
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/slices.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 21
+      },
+      {
+        "path": "skills/project-lead/scripts/plan-review.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/test-plan-review.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-spend.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/review/SKILL.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "full",
+    "tier_reason": "Triage failed, so the review is full.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1866,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 47628,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0047758,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 57422,
+              "webSearchRequests": 0,
+              "costUSD": 0.460444,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.4652198
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1438,
+            "end_line": 1440,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "`restack` writes the new head to `run.window.own.pushes` before the push. If the push fails, the record lists a head that never reached the remote.",
+            "evidence": "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)",
+            "suggested_fix": "Write the pushes entry after a successful push. If it must come first, remove it when the push fails.",
+            "explanation": "A failed lease or network push leaves an unpushed SHA in `own.pushes`, and the watcher reads that list to classify pushes.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1407,
+            "end_line": 1408,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "`gh stack rebase --downstack` also rebases the local branches of the slices below. A restack of an upper slice can therefore move another record's lower branch in the checkout without pushing it.",
+            "evidence": "rebase = [\"stack\", \"rebase\", \"--downstack\"] + ([] if merged else [\"--no-trunk\"])",
+            "suggested_fix": "Rebase only this slice's branch onto the lower branch with a plain `git rebase --onto`. Or check that each lower branch matches its remote before the rebase.",
+            "explanation": "In a stack of three, a top-slice restack that runs before the middle slice's restack moves the middle branch locally. The top branch is then pushed on a middle head that the remote and the middle PR do not have.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1393,
+            "end_line": 1397,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "After the PR below merged and its local branch was deleted, while `pr_base` is still set, `restack` still passes the deleted lower branch to `register_stack` and `rev-parse`.",
+            "evidence": "if merged and dl.get(\"pr_base\") is None and not branch_exists(checkout, lower_branch):",
+            "suggested_fix": "When `merged` is true and the lower branch does not exist, skip the stack registration and rebase onto the trunk directly.",
+            "explanation": "The guard covers only `pr_base is None`. On the first restack after a merge that deleted the branch, `gh stack init` or `add` is handed a missing branch and `old_lower` is empty.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1717,
+            "end_line": 1721,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "`slices` lowers `pace.slots.busy` for the goal item without checking that the goal item holds a slot, for example that it was launched.",
+            "evidence": "if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"):\n            busy = state[\"pace\"][\"slots\"][\"busy\"]\n            state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+            "suggested_fix": "Release the slot only when the goal item has a launch record or a running stage.",
+            "explanation": "If the goal item never took a slot, this frees a slot that another running item holds, and the orchestrator can launch more sessions than its limit.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 64109,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 47624,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0047744,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 6796,
+              "cacheReadInputTokens": 182055,
+              "cacheCreationInputTokens": 70241,
+              "webSearchRequests": 0,
+              "costUSD": 0.734291,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 4995,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.7390654
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4268,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 47640,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.004774500000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 403,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 57344,
+              "webSearchRequests": 0,
+              "costUSD": 0.46682,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 155,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.4715945
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 1329,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 86585,
+              "webSearchRequests": 0,
+              "costUSD": 0.34687399999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.34687399999999996
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5404,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 47618,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0047733,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 461,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 57606,
+              "webSearchRequests": 0,
+              "costUSD": 0.470076,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 84,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.4748493
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/test-crew-step.py",
+            "start_line": 2373,
+            "end_line": 2374,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The R20 guard that the script writes only known files is loosened: any write line containing \"slice\" now passes.",
+            "evidence": "check(\"R20 every write-mode open() names worktrees, the verify patch, a park file or a slice copy\",",
+            "suggested_fix": "Match the specific temp-file or copy-helper line instead of the word \"slice\".",
+            "explanation": "The word \"slice\" appears in many names in the new code, so a new unexpected write would pass the check.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1383,
+            "end_line": 1384,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The branch of `slices` that treats a slice as on the trunk after the PR below merged is not asserted by any test.",
+            "evidence": "out.ok(\"stacks\", \"%s is on the trunk: the PR below merged\" % sid)",
+            "suggested_fix": "Assert the `ok stacks: ... is on the trunk` line in case_branch_after_merge.",
+            "explanation": "The rerun case after a merge only checks for the absence of `FAIL stacks`, so removing this branch would likely still pass.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1544,
+            "end_line": 1545,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The error paths of restack (a failed `gh pr edit --base`, a failed push, a failed `gh pr view` of the lower PR) have no test.",
+            "evidence": "out.fail(\"base\", \"gh pr edit %s --base %s: %s\" % (url, trunk, err(edited)))",
+            "suggested_fix": "Add stub failure switches and cases for the push and base-edit failures.",
+            "explanation": "The stub gh never fails these calls, so a restack that half-finishes (pushed but base not moved) is untested.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 9873,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 47628,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0047748,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1353,
+              "cacheReadInputTokens": 61454,
+              "cacheCreationInputTokens": 56148,
+              "webSearchRequests": 0,
+              "costUSD": 0.2442754,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 421,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2490502
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "start_line": 2373,
+          "end_line": 2374,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The R20 guard that the script writes only known files is loosened: any write line containing \"slice\" now passes.",
+          "evidence": "check(\"R20 every write-mode open() names worktrees, the verify patch, a park file or a slice copy\",",
+          "suggested_fix": "Match the specific temp-file or copy-helper line instead of the word \"slice\".",
+          "explanation": "The word \"slice\" appears in many names in the new code, so a new unexpected write would pass the check.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "bool(text) and all(\"worktrees\" in x or \"patch\" in x or \"park\" in x or \"slice\" in x for x in writes))"
+          ],
+          "rationale": "The guard now accepts any write line containing \"slice\". Today only one write line (`slice_copy`, line 1338 of crew-step.py) needs it, so the looser check is real but hides no wrong write yet.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "all(\"worktrees\" in x or \"patch\" in x or \"park\" in x or \"slice\" in x for x in writes))",
+            "with open(slice_copy, \"a\", encoding=\"utf-8\") as slice_file:"
+          ],
+          "rationale": "The PR adds a bare `\"slice\" in x` term to the R20 allow-list. The only write it needs to allow is `open(slice_copy, \"a\", ...)`, so any future write line that mentions \"slice\" anywhere would also pass. The earlier terms were already loose substring matches, so this is a small weakening of a test guard, and narrowing it to `slice_copy` is a cheap fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "all(\"worktrees\" in x or \"patch\" in x or \"park\" in x or \"slice\" in x for x in writes))",
+            "with open(slice_copy, \"a\", encoding=\"utf-8\") as slice_file:"
+          ],
+          "rationale": "The PR adds a bare `\"slice\" in x` term to the R20 allow-list. The only write it needs to allow is `open(slice_copy, \"a\", ...)`, so any future write line that mentions \"slice\" anywhere would also pass. The earlier terms were already loose substring matches, so this is a small weakening of a test guard, and narrowing it to `slice_copy` is a cheap fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1383,
+          "end_line": 1384,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The branch of `slices` that treats a slice as on the trunk after the PR below merged is not asserted by any test.",
+          "evidence": "out.ok(\"stacks\", \"%s is on the trunk: the PR below merged\" % sid)",
+          "suggested_fix": "Assert the `ok stacks: ... is on the trunk` line in case_branch_after_merge.",
+          "explanation": "The rerun case after a merge only checks for the absence of `FAIL stacks`, so removing this branch would likely still pass.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "out.ok(\"stacks\", \"%s is on the trunk: the PR below merged\" % sid)",
+            "check(\"after merge: a rerun of slices does not refuse a slice with pr_base null\", rc == 0 and not has(out, \"FAIL stacks\"))"
+          ],
+          "rationale": "The test does cover the branch indirectly. Without the merged-below branch, a slice with a PR and pr_base null would reach the pr_base != want_base check and print FAIL stacks, which the test asserts is absent. The finding is right that no test asserts the ok line, but wrong that removing the branch would likely still pass.",
+          "score": 25,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "out.ok(\"stacks\", \"%s is on the trunk: the PR below merged\" % sid)",
+            "check(\"after merge: a rerun of slices does not refuse a slice with pr_base null\", rc == 0 and not has(out, \"FAIL stacks\"))"
+          ],
+          "rationale": "The test does cover the branch indirectly. Without the merged-below branch, a slice with a PR and pr_base null would reach the pr_base != want_base check and print FAIL stacks, which the test asserts is absent. The finding is right that no test asserts the ok line, but wrong that removing the branch would likely still pass.",
+          "score": 25,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1544,
+          "end_line": 1545,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The error paths of restack (a failed `gh pr edit --base`, a failed push, a failed `gh pr view` of the lower PR) have no test.",
+          "evidence": "out.fail(\"base\", \"gh pr edit %s --base %s: %s\" % (url, trunk, err(edited)))",
+          "suggested_fix": "Add stub failure switches and cases for the push and base-edit failures.",
+          "explanation": "The stub gh never fails these calls, so a restack that half-finishes (pushed but base not moved) is untested.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "edited = gh([\"pr\", \"edit\", url, \"--base\", trunk], checkout)",
+            "if p and \"--base\" in args:\n        p[\"base\"] = opt(\"--base\")"
+          ],
+          "rationale": "The stub gh `pr edit` and `pr view` always succeed, and the restack tests cover only the conflict, merged-below and stack-of-three cases. I found no case for a failed push, base edit or lower-PR view.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "out.fail(\"base\", \"gh pr edit %s --base %s: %s\" % (url, trunk, err(edited)))",
+            "out.fail(\"push\", err(pushed))",
+            "out.fail(\"below\", \"gh pr view %s: %s\" % (lower_dl[\"pr_url\"], err(viewed)))",
+            "if args[:2] == [\"pr\", \"edit\"]:\n    b, p = by_url(args[2])\n    if p and \"--base\" in args:\n        p[\"base\"] = opt(\"--base\")\n    done(text=p[\"url\"] if p else \"\")"
+          ],
+          "rationale": "The claim holds. The stack stub `gh` always exits 0 on `pr edit`, and no restack test checks FAIL base, FAIL push or FAIL below; the only FAIL push tests are for hand-over. These are simple fail-and-return paths, and a rerun is idempotent (push \"already done\", then the base edit is tried again), so the gap is worth noting but is not blocking.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "out.fail(\"base\", \"gh pr edit %s --base %s: %s\" % (url, trunk, err(edited)))",
+            "out.fail(\"push\", err(pushed))",
+            "out.fail(\"below\", \"gh pr view %s: %s\" % (lower_dl[\"pr_url\"], err(viewed)))",
+            "if args[:2] == [\"pr\", \"edit\"]:\n    b, p = by_url(args[2])\n    if p and \"--base\" in args:\n        p[\"base\"] = opt(\"--base\")\n    done(text=p[\"url\"] if p else \"\")"
+          ],
+          "rationale": "The claim holds. The stack stub `gh` always exits 0 on `pr edit`, and no restack test checks FAIL base, FAIL push or FAIL below; the only FAIL push tests are for hand-over. These are simple fail-and-return paths, and a rerun is idempotent (push \"already done\", then the base edit is tried again), so the gap is worth noting but is not blocking.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1438,
+          "end_line": 1440,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "`restack` writes the new head to `run.window.own.pushes` before the push. If the push fails, the record lists a head that never reached the remote.",
+          "evidence": "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)",
+          "suggested_fix": "Write the pushes entry after a successful push. If it must come first, remove it when the push fails.",
+          "explanation": "A failed lease or network push leaves an unpushed SHA in `own.pushes`, and the watcher reads that list to classify pushes.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "elif not record_step(out, rec, \"run set window.own.pushes\",",
+            "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)",
+            "out.ok(\"record\", \"run.window.own.pushes holds %s: already done\" % new_head[:12])"
+          ],
+          "rationale": "The code does record the new head before the push, so a failed push leaves an unpushed SHA in the list. The order looks deliberate: the watcher must see the SHA before the remote moves, and a retry detects it as \"already done\". A stale SHA that never reaches the remote is harmless.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "elif isinstance(window.get(\"own\"), dict):\n            if not record_step(out, rec, \"run append window.own.pushes\",",
+            "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)",
+            "| `record` | Writes the new head to `run.window.own.pushes`, before the push. |",
+            "| **Restack**, the rebase done, before the push | 4a, a local head in `run.window.own.pushes` that the remote head is not an ancestor of | `restack` reads the branch as already rebased, and pushes |"
+          ],
+          "rationale": "It is true that the head is recorded before the push. But crew-step.md and the delivered-window ledger ask for this order on purpose: the watcher must already know the push is the session's own when it sees it. The ledger also uses an unpushed head in own.pushes to recover a killed restack. A SHA that never reaches the remote does no harm, because the watcher only classifies heads that appear on the remote.",
+          "score": 35,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "elif isinstance(window.get(\"own\"), dict):\n            if not record_step(out, rec, \"run append window.own.pushes\",",
+            "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)",
+            "| `record` | Writes the new head to `run.window.own.pushes`, before the push. |",
+            "| **Restack**, the rebase done, before the push | 4a, a local head in `run.window.own.pushes` that the remote head is not an ancestor of | `restack` reads the branch as already rebased, and pushes |"
+          ],
+          "rationale": "It is true that the head is recorded before the push. But crew-step.md and the delivered-window ledger ask for this order on purpose: the watcher must already know the push is the session's own when it sees it. The ledger also uses an unpushed head in own.pushes to recover a killed restack. A SHA that never reaches the remote does no harm, because the watcher only classifies heads that appear on the remote.",
+          "score": 35,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1407,
+          "end_line": 1408,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "`gh stack rebase --downstack` also rebases the local branches of the slices below. A restack of an upper slice can therefore move another record's lower branch in the checkout without pushing it.",
+          "evidence": "rebase = [\"stack\", \"rebase\", \"--downstack\"] + ([] if merged else [\"--no-trunk\"])",
+          "suggested_fix": "Rebase only this slice's branch onto the lower branch with a plain `git rebase --onto`. Or check that each lower branch matches its remote before the rebase.",
+          "explanation": "In a stack of three, a top-slice restack that runs before the middle slice's restack moves the middle branch locally. The top branch is then pushed on a middle head that the remote and the middle PR do not have.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rebase = [\"stack\", \"rebase\", \"--downstack\"] + ([] if merged else [\"--no-trunk\"])",
+            "# Only this slice and the layers below it: never a branch above this one."
+          ],
+          "rationale": "`--downstack` rebases the current branch and every branch below it, and the code's own comment says so. A top-slice restack can therefore move the middle branch locally and push only the top branch. The middle slice's later restack should push the middle branch, because its remote head differs from its local head, so the state is temporary.",
+          "score": 60,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rebase = [\"stack\", \"rebase\", \"--downstack\"] + ([] if merged else [\"--no-trunk\"])",
+            "# Only this slice and the layers below it: never a branch above this one.",
+            "uppers = [e for e in gstate[\"run\"].get(\"slices\") or [] if e.get(\"stacks_on\") == entry.get(\"id\")]",
+            "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)"
+          ],
+          "rationale": "`--downstack` does rebase the lower layers locally, and only this slice's branch is pushed, so the mechanism is real. But `say_up` wakes only the slice directly above, after that slice has pushed. A top slice therefore normally restacks only after the middle one, and the finding's ordering needs an unusual path, such as a manual or out-of-order restack.",
+          "score": 55,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rebase = [\"stack\", \"rebase\", \"--downstack\"] + ([] if merged else [\"--no-trunk\"])",
+            "# Only this slice and the layers below it: never a branch above this one.",
+            "uppers = [e for e in gstate[\"run\"].get(\"slices\") or [] if e.get(\"stacks_on\") == entry.get(\"id\")]",
+            "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)"
+          ],
+          "rationale": "`--downstack` does rebase the lower layers locally, and only this slice's branch is pushed, so the mechanism is real. But `say_up` wakes only the slice directly above, after that slice has pushed. A top slice therefore normally restacks only after the middle one, and the finding's ordering needs an unusual path, such as a manual or out-of-order restack.",
+          "score": 55,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1393,
+          "end_line": 1397,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "After the PR below merged and its local branch was deleted, while `pr_base` is still set, `restack` still passes the deleted lower branch to `register_stack` and `rev-parse`.",
+          "evidence": "if merged and dl.get(\"pr_base\") is None and not branch_exists(checkout, lower_branch):",
+          "suggested_fix": "When `merged` is true and the lower branch does not exist, skip the stack registration and rebase onto the trunk directly.",
+          "explanation": "The guard covers only `pr_base is None`. On the first restack after a merge that deleted the branch, `gh stack init` or `add` is handed a missing branch and `old_lower` is empty.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if merged and dl.get(\"pr_base\") is None and not branch_exists(checkout, lower_branch):",
+            "if not register_stack(out, checkout, lower_branch, branch, below[3]):",
+            "old_lower = git(checkout, \"rev-parse\", lower_branch).stdout.strip()"
+          ],
+          "rationale": "The early return requires pr_base to be None. If the lower PR merged, its local branch is gone and pr_base is still set, restack goes on to register_stack and rev-parse with a missing branch. gh stack init then fails with an error, so the failure is loud and not silent corruption. Whether the local branch is actually deleted in this state is not settled by the code.",
+          "score": 62,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if merged and dl.get(\"pr_base\") is None and not branch_exists(checkout, lower_branch):",
+            "if not register_stack(out, checkout, lower_branch, branch, below[3]):",
+            "old_lower = git(checkout, \"rev-parse\", lower_branch).stdout.strip()",
+            "made = gh([\"stack\", \"init\", \"--base\", trunk, lower, name], checkout)"
+          ],
+          "rationale": "The early return only covers `pr_base is None`. On the first restack after the merge, `pr_base` is still set, so a lower branch that was deleted locally still goes to `register_stack` and `rev-parse`, and `register_stack` runs `gh stack init`/`add` unless `gh stack view` still tracks the branch. How much harm this does depends on how `gh stack` treats a missing branch, which the repo does not show. The seeded tests delete the lower branch only after the first restack.",
+          "score": 70,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if merged and dl.get(\"pr_base\") is None and not branch_exists(checkout, lower_branch):",
+            "if not register_stack(out, checkout, lower_branch, branch, below[3]):",
+            "old_lower = git(checkout, \"rev-parse\", lower_branch).stdout.strip()",
+            "made = gh([\"stack\", \"init\", \"--base\", trunk, lower, name], checkout)"
+          ],
+          "rationale": "The early return only covers `pr_base is None`. On the first restack after the merge, `pr_base` is still set, so a lower branch that was deleted locally still goes to `register_stack` and `rev-parse`, and `register_stack` runs `gh stack init`/`add` unless `gh stack view` still tracks the branch. How much harm this does depends on how `gh stack` treats a missing branch, which the repo does not show. The seeded tests delete the lower branch only after the first restack.",
+          "score": 70,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1717,
+          "end_line": 1721,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "`slices` lowers `pace.slots.busy` for the goal item without checking that the goal item holds a slot, for example that it was launched.",
+          "evidence": "if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"):\n            busy = state[\"pace\"][\"slots\"][\"busy\"]\n            state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+          "suggested_fix": "Release the slot only when the goal item has a launch record or a running stage.",
+          "explanation": "If the goal item never took a slot, this frees a slot that another running item holds, and the orchestrator can launch more sessions than its limit.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"):",
+            "state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+            "st[\"pace\"][\"slots\"][\"busy\"] += 1"
+          ],
+          "rationale": "The slot release checks only that the goal item is not a subagent and has not released before, not that it holds a launch. A goal item with an empty launch would free another item's slot. This is likely rare, because the project lead normally runs from an orchestrator launch.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"):",
+            "state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+            "if it.get(\"subagent\") or it.get(\"slot_released\"):",
+            "st[\"pace\"][\"slots\"][\"busy\"] += 1"
+          ],
+          "rationale": "The new `slices` release checks only `subagent` and `slot_released`, never `launch`. The PR's own test even frees a slot for a goal item `ga` that was never launched. On the normal path the goal item was started by `launch`, which took the slot. So a wrong release needs an unusual case, such as an item added by hand, and it follows the same pattern as the existing release in finalize.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"):",
+            "state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+            "if it.get(\"subagent\") or it.get(\"slot_released\"):",
+            "st[\"pace\"][\"slots\"][\"busy\"] += 1"
+          ],
+          "rationale": "The new `slices` release checks only `subagent` and `slot_released`, never `launch`. The PR's own test even frees a slot for a goal item `ga` that was never launched. On the normal path the goal item was started by `launch`, which took the slot. So a wrong release needs an unusual case, such as an item added by hand, and it follows the same pattern as the existing release in finalize.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6176552365,
+      "review_url": "https://github.com/jerridan/crew/pull/256#pullrequestreview-6176552365",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 144520288689
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1717,
+        "end_line": 1721,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "`slices` lowers `pace.slots.busy` for the goal item without checking that the goal item holds a slot, for example that it was launched.",
+        "evidence": "if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"):\n            busy = state[\"pace\"][\"slots\"][\"busy\"]\n            state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+        "suggested_fix": "Release the slot only when the goal item has a launch record or a running stage.",
+        "explanation": "If the goal item never took a slot, this frees a slot that another running item holds, and the orchestrator can launch more sessions than its limit.",
+        "needs_context": true,
+        "fingerprint": "bfc8aa66479a4e9c",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"):",
+            "state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+            "if it.get(\"subagent\") or it.get(\"slot_released\"):",
+            "st[\"pace\"][\"slots\"][\"busy\"] += 1"
+          ],
+          "rationale": "The new `slices` release checks only `subagent` and `slot_released`, never `launch`. The PR's own test even frees a slot for a goal item `ga` that was never launched. On the normal path the goal item was started by `launch`, which took the slot. So a wrong release needs an unusual case, such as an item added by hand, and it follows the same pattern as the existing release in finalize.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "lines.append(text) added += 1 if added and not goal.get(\"subagent\") and not goal.get(\"slot_released\"): busy = state[\"pace\"][\"slots\"][\"busy\"] state[\"pace\"][\"slots\"][\"busy\"] = max(0, busy - 1)",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 1544,
+        "end_line": 1545,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The error paths of restack (a failed `gh pr edit --base`, a failed push, a failed `gh pr view` of the lower PR) have no test.",
+        "evidence": "out.fail(\"base\", \"gh pr edit %s --base %s: %s\" % (url, trunk, err(edited)))",
+        "suggested_fix": "Add stub failure switches and cases for the push and base-edit failures.",
+        "explanation": "The stub gh never fails these calls, so a restack that half-finishes (pushed but base not moved) is untested.",
+        "needs_context": false,
+        "fingerprint": "2b5f6fe03aa9d7cb",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "out.fail(\"base\", \"gh pr edit %s --base %s: %s\" % (url, trunk, err(edited)))",
+            "out.fail(\"push\", err(pushed))",
+            "out.fail(\"below\", \"gh pr view %s: %s\" % (lower_dl[\"pr_url\"], err(viewed)))",
+            "if args[:2] == [\"pr\", \"edit\"]:\n    b, p = by_url(args[2])\n    if p and \"--base\" in args:\n        p[\"base\"] = opt(\"--base\")\n    done(text=p[\"url\"] if p else \"\")"
+          ],
+          "rationale": "The claim holds. The stack stub `gh` always exits 0 on `pr edit`, and no restack test checks FAIL base, FAIL push or FAIL below; the only FAIL push tests are for hand-over. These are simple fail-and-return paths, and a rerun is idempotent (push \"already done\", then the base edit is tried again), so the gap is worth noting but is not blocking.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "out.fail(\"base\", \"gh pr edit %s --base %s: %s\" % (url, trunk, err(edited))) return out.finish()",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 1393,
+        "end_line": 1397,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "After the PR below merged and its local branch was deleted, while `pr_base` is still set, `restack` still passes the deleted lower branch to `register_stack` and `rev-parse`.",
+        "evidence": "if merged and dl.get(\"pr_base\") is None and not branch_exists(checkout, lower_branch):",
+        "suggested_fix": "When `merged` is true and the lower branch does not exist, skip the stack registration and rebase onto the trunk directly.",
+        "explanation": "The guard covers only `pr_base is None`. On the first restack after a merge that deleted the branch, `gh stack init` or `add` is handed a missing branch and `old_lower` is empty.",
+        "needs_context": true,
+        "fingerprint": "97a9f77ac4f3fb28",
+        "severity": "suggestion",
+        "score": 70,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if merged and dl.get(\"pr_base\") is None and not branch_exists(checkout, lower_branch):",
+            "if not register_stack(out, checkout, lower_branch, branch, below[3]):",
+            "old_lower = git(checkout, \"rev-parse\", lower_branch).stdout.strip()",
+            "made = gh([\"stack\", \"init\", \"--base\", trunk, lower, name], checkout)"
+          ],
+          "rationale": "The early return only covers `pr_base is None`. On the first restack after the merge, `pr_base` is still set, so a lower branch that was deleted locally still goes to `register_stack` and `rev-parse`, and `register_stack` runs `gh stack init`/`add` unless `gh stack view` still tracks the branch. How much harm this does depends on how `gh stack` treats a missing branch, which the repo does not show. The seeded tests delete the lower branch only after the first restack.",
+          "score": 70,
+          "severity": "suggestion"
+        },
+        "span_text": "out.ok(\"stacks\", \"%s waits for %s\" % (sid, entry.get(\"stacks_on\"))) out.ok(\"slice\", \"%s: already done\" % sid) continue os.makedirs(sdir, exist_ok=True) for name in SLICE_COPIES:",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 1407,
+        "end_line": 1408,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "`gh stack rebase --downstack` also rebases the local branches of the slices below. A restack of an upper slice can therefore move another record's lower branch in the checkout without pushing it.",
+        "evidence": "rebase = [\"stack\", \"rebase\", \"--downstack\"] + ([] if merged else [\"--no-trunk\"])",
+        "suggested_fix": "Rebase only this slice's branch onto the lower branch with a plain `git rebase --onto`. Or check that each lower branch matches its remote before the rebase.",
+        "explanation": "In a stack of three, a top-slice restack that runs before the middle slice's restack moves the middle branch locally. The top branch is then pushed on a middle head that the remote and the middle PR do not have.",
+        "needs_context": true,
+        "fingerprint": "3464f0158a532062",
+        "severity": "suggestion",
+        "score": 55,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rebase = [\"stack\", \"rebase\", \"--downstack\"] + ([] if merged else [\"--no-trunk\"])",
+            "# Only this slice and the layers below it: never a branch above this one.",
+            "uppers = [e for e in gstate[\"run\"].get(\"slices\") or [] if e.get(\"stacks_on\") == entry.get(\"id\")]",
+            "pushed = git(checkout, \"push\", \"-q\", \"--force-with-lease=%s:%s\" % (branch, remote_old), remote, branch)"
+          ],
+          "rationale": "`--downstack` does rebase the lower layers locally, and only this slice's branch is pushed, so the mechanism is real. But `say_up` wakes only the slice directly above, after that slice has pushed. A top slice therefore normally restacks only after the middle one, and the finding's ordering needs an unusual path, such as a manual or out-of-order restack.",
+          "score": 55,
+          "severity": "suggestion"
+        },
+        "span_text": "args = [\"init\", \"%s (slice %s)\" % (gstate.get(\"goal\") or slug, sid), entry[\"record\"], sess] if grun.get(\"path\"):",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/test-crew-step.py",
+        "start_line": 2373,
+        "end_line": 2374,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The R20 guard that the script writes only known files is loosened: any write line containing \"slice\" now passes.",
+        "evidence": "check(\"R20 every write-mode open() names worktrees, the verify patch, a park file or a slice copy\",",
+        "suggested_fix": "Match the specific temp-file or copy-helper line instead of the word \"slice\".",
+        "explanation": "The word \"slice\" appears in many names in the new code, so a new unexpected write would pass the check.",
+        "needs_context": false,
+        "fingerprint": "e4a9e5919a765eb5",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "all(\"worktrees\" in x or \"patch\" in x or \"park\" in x or \"slice\" in x for x in writes))",
+            "with open(slice_copy, \"a\", encoding=\"utf-8\") as slice_file:"
+          ],
+          "rationale": "The PR adds a bare `\"slice\" in x` term to the R20 allow-list. The only write it needs to allow is `open(slice_copy, \"a\", ...)`, so any future write line that mentions \"slice\" anywhere would also pass. The earlier terms were already loose substring matches, so this is a small weakening of a test guard, and narrowing it to `slice_copy` is a cheap fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "check(\"R20 every write-mode open() names worktrees, the verify patch, a park file or a slice copy\", bool(text) and all(\"worktrees\" in x or \"patch\" in x or \"park\" in x or \"slice\" in x for x in writes))",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/project-lead/scripts/crew-record.py",
+        "start_line": 1204,
+        "end_line": 1207,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "`crew-record.py <dir> slice` with no subcommand crashes with an IndexError instead of printing the usage.",
+        "evidence": "        elif rest[0] == \"reconcile\" and len(rest) == 1:",
+        "suggested_fix": "Use `arg(rest, 0) == \"reconcile\"`.",
+        "explanation": "`arg(rest, 0)` handles an empty `rest`, but the next branch indexes `rest[0]` directly.",
+        "needs_context": false,
+        "fingerprint": "931be3bcf73a9056",
+        "severity": "nit",
+        "score": 90,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "elif rest[0] == \"reconcile\" and len(rest) == 1:",
+            "if arg(rest, 0) == \"add\":"
+          ],
+          "rationale": "With `slice` and no subcommand, `rest` is empty, `arg(rest, 0)` is safe, and `rest[0]` raises IndexError. Nothing catches IndexError in the file. The same pattern exists in older branches, so the impact is a traceback on a misuse path with no data written.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "span_text": "elif rest[0] == \"reconcile\" and len(rest) == 1: return slice_reconcile(call.record, run) else: usage()",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9298,
+        "stop_reason": "tool_use",
+        "subtype": "error_max_budget_usd",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 139736,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0699205,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1477,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 140511,
+            "webSearchRequests": 0,
+            "costUSD": 0.5768179999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6467384999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1329,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 86585,
+            "webSearchRequests": 0,
+            "costUSD": 0.34687399999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.34687399999999996
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1866,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 47628,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0047758,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 57422,
+            "webSearchRequests": 0,
+            "costUSD": 0.460444,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4652198
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4268,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 47640,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.004774500000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 403,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 57344,
+            "webSearchRequests": 0,
+            "costUSD": 0.46682,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 155,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4715945
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5404,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 47618,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0047733,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 461,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 57606,
+            "webSearchRequests": 0,
+            "costUSD": 0.470076,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 84,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4748493
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9873,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 47628,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0047748,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1353,
+            "cacheReadInputTokens": 61454,
+            "cacheCreationInputTokens": 56148,
+            "webSearchRequests": 0,
+            "costUSD": 0.2442754,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 421,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2490502
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5485,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 35019,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0035139000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 644,
+            "cacheReadInputTokens": 38895,
+            "cacheCreationInputTokens": 39306,
+            "webSearchRequests": 0,
+            "costUSD": 0.1675615,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 60,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1710754
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6825,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28572,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028717000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 901,
+            "cacheReadInputTokens": 65239,
+            "cacheCreationInputTokens": 35393,
+            "webSearchRequests": 0,
+            "costUSD": 0.1571179,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1599896
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8347,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28777,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028887000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1131,
+            "cacheReadInputTokens": 102659,
+            "cacheCreationInputTokens": 38056,
+            "webSearchRequests": 0,
+            "costUSD": 0.17381590000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.17670460000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8457,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 35025,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0035160000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 840,
+            "cacheReadInputTokens": 38897,
+            "cacheCreationInputTokens": 39273,
+            "webSearchRequests": 0,
+            "costUSD": 0.3387794,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 287,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3422954
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16152,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28793,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028893,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1606,
+            "cacheReadInputTokens": 164340,
+            "cacheCreationInputTokens": 42963,
+            "webSearchRequests": 0,
+            "costUSD": 0.408732,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 401,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4116213
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 64109,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 47624,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0047744,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 6796,
+            "cacheReadInputTokens": 182055,
+            "cacheCreationInputTokens": 70241,
+            "webSearchRequests": 0,
+            "costUSD": 0.734291,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 4995,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.7390654
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4898,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28709,
+            "outputTokens": 190,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029659,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 171,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 615,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 28218,
+            "webSearchRequests": 0,
+            "costUSD": 0.1194627,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 205,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1224286
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6831,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24619,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024724,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 874,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 24128,
+            "webSearchRequests": 0,
+            "costUSD": 0.1056927,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 322,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1081651
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7125,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28707,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028827,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 925,
+            "cacheReadInputTokens": 36950,
+            "cacheCreationInputTokens": 29469,
+            "webSearchRequests": 0,
+            "costUSD": 0.130829,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 352,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.13371170000000002
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11501,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28694,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028809,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1421,
+            "cacheReadInputTokens": 8734,
+            "cacheCreationInputTokens": 56433,
+            "webSearchRequests": 0,
+            "costUSD": 0.2408234,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 644,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.24370429999999998
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9761,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28707,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028802000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1036,
+            "cacheReadInputTokens": 36946,
+            "cacheCreationInputTokens": 29713,
+            "webSearchRequests": 0,
+            "costUSD": 0.2658292,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 352,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2687094
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12042,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24645,
+            "outputTokens": 186,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025575000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 165,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1290,
+            "cacheReadInputTokens": 63569,
+            "cacheCreationInputTokens": 28430,
+            "webSearchRequests": 0,
+            "costUSD": 0.2659778,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 465,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2685353
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 25055,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28707,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028837000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 2643,
+            "cacheReadInputTokens": 111803,
+            "cacheCreationInputTokens": 40883,
+            "webSearchRequests": 0,
+            "costUSD": 0.4023166,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1641,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4052003
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 28552,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28690,
+            "outputTokens": 306,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.003022,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 281,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 2802,
+            "cacheReadInputTokens": 72493,
+            "cacheCreationInputTokens": 32733,
+            "webSearchRequests": 0,
+            "costUSD": 0.3324266,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2051,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3354486
+      }
+    ],
+    "total_cost_usd": 6.540981299999999,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 53,
+      "gather": 1527,
+      "scope": 32,
+      "triage": 10180,
+      "find_verify": 107186,
+      "merge": 12
+    },
+    "errors": [
+      {
+        "stage": "triage",
+        "message": "limit: The result subtype is error_max_budget_usd: Reached maximum budget ($0.5)"
+      }
+    ]
+  }
+}

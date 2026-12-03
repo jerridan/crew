@@ -148,21 +148,56 @@ word. Write no rule for a choice that the principal did not approve
 cannot pass it as one rule is a package, not one rule.
 
 **Run `crew-step.py launch-check` here, every time** (`crew-step.md`). It
-runs two of `full-path.md`'s "Check the launch conditions": "A worktree base
-is reachable" and "This run can push and open a PR", which the trigger text
-below calls launch check 3. Answer the `ask collect` line it prints, and
-escalate a collect hit. The call escalates nothing itself. A failed check is
-trigger 3, does not depend on an answer, and cannot be fixed mid-run. Every
-path needs both: every path cuts a review worktree under the base, and every
-path pushes. The teams-flag check stays where it is — it only matters once
-the goal has been sent to the full path, so that rule runs it, not the sweep.
+runs "The launch checks" below and prints each result. Answer the `ask
+collect` line it prints, and escalate a collect hit. The call escalates
+nothing itself.
+
+A run whose launch checks pass escalates nothing at the sweep and goes
+straight to the split. **The sweep writes a step entry on every run**, so an
+audit can tell "none found" from "never looked". Chain it to the sweep's last
+write, so it costs no turn of its own:
+
+- You decided one question or more: chain `--then step sweep --detail "<the
+  title of each question you decided>"` to the last `decision preference`
+  call of the sweep.
+- You decided none: the sweep makes no write. Chain `--then step sweep
+  --detail none` to the split's first call (`plan-phase.md`'s "Write the
+  split").
+
+A `sweep` entry then means that every preference entry of the sweep exists,
+and `resume.md` reads it so.
+
+## The launch checks
+
+This section owns the three launch checks. None can be fixed mid-run, and
+none depends on an answer.
+
+1. **`base`: a worktree base is reachable.** Every worktree this run cuts
+   lives under one base: a held checkout and the review worktree. The default
+   base is `<record-dir>`. A worktree-isolated session that refuses it falls
+   back to `<repo>/.claude/worktrees/crew/<goal-slug>`. That fallback base
+   must also pass one more check: the repo's test command does not collect
+   files under `.claude/`. The command's config excludes it, or its runner
+   skips dot directories. pytest skips them. vitest, for example, does not by
+   default. The check fails only when both bases fail. A refused `git -C` into
+   a checkout the run never writes, such as the shared checkout, is not a
+   failure (design §15.121, §15.126).
+2. **`remote`: this run can push and open a PR.** The repo has a remote. A
+   checkout with no remote cannot push or open a PR (design §15.53).
+3. **`gh-stack`: `gh stack` runs.** The call records the result in
+   `run.gh_stack`. Its `ask gh-stack` line asks nothing at the sweep. Only a
+   slice list that holds a stack needs `gh stack`, so only that split fails
+   on it: `plan-phase.md`'s "Write the split" asks then.
+
+A failed check is trigger 3. Every path needs `base` and `remote`: every path
+cuts a review worktree under the base, and every path pushes.
 
 **A failed launch check comes before the preference rule.** The sweep never
-decides one, even when its answer looks like a preference. Check 3's failure
-offers the three ends `simple-path.md`'s "End the run" names. Write it with
-`escalation add` using the trigger text `launch check 3: no remote` — a fixed
-phrase, so "End the run" can find this entry among any others trigger 3
-wrote. It reads the answer instead of asking again: one answer, recorded
+decides one, even when its answer looks like a preference. The failure of
+`remote` offers the three ends `simple-path.md`'s "End the run" names. Write
+it with `escalation add` using the trigger text `launch check 3: no remote` —
+a fixed phrase, so "End the run" can find this entry among any others trigger
+3 wrote. It reads the answer instead of asking again: one answer, recorded
 once, settles both ends of the run. An older record can hold the text
 `launch check 3 (trigger 6): no remote`, and `crew-step.py` finds it too.
 
@@ -181,21 +216,6 @@ one is marked `interrupted`, and `--resume` reopens the run `blocked` on the
 same entries (`resume.md`). Nothing else expires it. An older record
 can also hold preference questions that its sweep asked before design
 §15.186. Wait for their answers the same way.
-
-A run whose launch checks pass escalates nothing at the sweep and goes
-straight to the split. **The sweep writes a step entry on every run**, so an
-audit can tell "none found" from "never looked". Chain it to the sweep's last
-write, so it costs no turn of its own:
-
-- You decided one question or more: chain `--then step sweep --detail "<the
-  title of each question you decided>"` to the last `decision preference`
-  call of the sweep.
-- You decided none: the sweep makes no write. Chain `--then step sweep
-  --detail none` to the split's first call (`plan-phase.md`'s "Write the
-  split").
-
-A `sweep` entry then means that every preference entry of the sweep exists,
-and `resume.md` reads it so.
 
 ## Council
 
@@ -218,20 +238,15 @@ principal reads every choice there and can change it before the merge.
 2. Any action outside the deliverable branch: the main branch, production,
    or credentials. A merge the principal asked for is the answer, not the
    trigger: `crew:delivered-window`'s "A merge request" runs it.
-3. One of the three launch checks in `full-path.md`'s "Check the launch
-   conditions" fails: the goal needs the full path and agent teams are off,
-   or — on any goal — no worktree base is reachable or the checkout has no
-   remote to push to. None can be fixed mid-run.
-4. The goal needs more than one **deliverable**. `full-path.md` runs one
-   deliverable's packages; nothing loops over deliverables or reads
-   `split.md`'s `Depends on` yet. Say which deliverables you would cut it
-   into, and ask whether to run the first alone.
-5. A round of the delivered window takes the go-ahead gate. It fires only
+3. A launch check of "The launch checks" fails: no worktree base is
+   reachable, the checkout has no remote to push to, or the slice list holds
+   a stack and `gh stack` does not run.
+4. A round of the delivered window takes the go-ahead gate. It fires only
    when the gate is on. The trigger text is `go-ahead (round <round-id>[,
    <round-id>])`, one entry per wake that names each gated round.
    `crew:delivered-window`'s "The go-ahead gate" owns when the gate is on,
    which rounds take it and what the ask holds.
-6. The plan review cannot run: the reviewer that the `Plan reviewer` setting
+5. The plan review cannot run: the reviewer that the `Plan reviewer` setting
    names is absent, the account is logged out, the quota is used, the call
    times out, the call fails or the setting cannot run
    (`plan-review.md`'s "When the review cannot run"). The principal chose that
@@ -243,15 +258,15 @@ principal reads every choice there and can change it before the merge.
    a plan that no review read after round 2 (`plan-review.md`'s "The owed
    plans"). Only the principal's word answers, and you never decide a skip.
 
-An older record can name a trigger by its number from before design §15.186.
-Read its trigger text, not its number.
+An older record can name a trigger by its number from before design §15.186
+or §15.190. Read its trigger text, not its number.
 
 Do everything that does not depend on the answer first, then ask once. Batch
 what you can into one interruption.
 
 ## How to escalate
 
-**Check three sources first, before every escalation except triggers 5 and 6.**
+**Check three sources first, before every escalation except triggers 4 and 5.**
 Look for the answer in the charter text, in the standing instructions
 (`SKILL.md`'s "Standing instructions"), and in the sibling records,
 whatever their `run_state`. `SKILL.md`'s "Take the goal" says which records
@@ -298,8 +313,9 @@ instruction files**, on the deliverable branch. A choice you decided on your
 recommendation is not approved: write no rule for it. Its `Rule to record`
 line in the PR body is the offer.
 
-**Before the hand-over, you write it yourself, at integration** — "Integrate"
-in `simple-path.md` or in `full-path.md` — beside the other shared-file edits
+**Before the hand-over, you write it yourself, at integration** —
+`simple-path.md`'s "Integrate", or `full-path.md`'s for an older record —
+beside the other shared-file edits
 you make there. This happens only for an approved answer that the record
 already holds, such as the answer to an older record's sweep. Dispatch
 nothing for it, for two reasons. A repo's instruction files are shared files,

@@ -29,7 +29,8 @@ names a question the script cannot answer. You answer it.
 Evidence follows the step lines. Each block opens with a line `--- <name>`.
 The markers are `--- log`, `--- stat`, `--- untracked`, `--- criterion`,
 `--- suite`, `--- red`, `--- pattern`, `--- compactions`,
-`--- deliverable branch`, `--- listeners` and, with `verify --diff`, `--- diff`.
+`--- deliverable branch`, `--- listeners`, `--- rebase` and, with `verify
+--diff`, `--- diff`.
 
 | Exit code | Meaning |
 |---|---|
@@ -57,9 +58,10 @@ the work of its step passed.
   later failure can exit 1 with the entry written: the watcher start, the
   start of the park helper, or the waiter stop or the orchestrator write of
   `unpark`.
+- `restack` writes its entry on a pass and on a conflict.
 - No entry is written on a usage error (exit 2), a failed launch check, a
   failed `branch`, a refused push or PR in `hand-over`, a failed `cleanup`,
-  or an `unpark` with no park.
+  a `slices` call with a `FAIL` line, or an `unpark` with no park.
 
 | Subcommand | `detail` |
 |---|---|
@@ -68,6 +70,8 @@ the work of its step passed.
 | `verify` | `<package-id> pass` or `<package-id> fail`. Then `, no suite` when no suite ran, and then `, pattern <regex>: <n> hits` with `--pattern`, with `not run` in place of the count when no diff ran |
 | `hand-over` | `<deliverable-id> <pr-url>`, or `<deliverable-id> local`. It writes no separate `cleanup` entry |
 | `cleanup` | `<deliverable-id>` |
+| `slices` | `<n> slice records`, in the goal record |
+| `restack` | `<deliverable-id> <head12> onto <target>`, or `<deliverable-id> conflict` |
 | `park` | the `--reason` value |
 | `unpark` | the `--by` text, or `null` |
 
@@ -77,15 +81,16 @@ the work of its step passed.
 crew-step.py launch-check <record-dir>
 ```
 
-Run it once, at the preference sweep. It runs launch checks 1 and 2 of
-`full-path.md`'s "Check the launch conditions" and prints both results.
-Exit 1 means either one failed.
+Run it once, at the preference sweep. It runs the three checks of
+`autonomy-contract.md`'s "The launch checks" and prints each result. Exit 1
+means `base` or `remote` failed. The `gh-stack` check never fails the call.
 
 | Step | What it does |
 |---|---|
 | `base` | Probes `<record-dir>` with `worktree add --detach`, `status` and `worktree remove --force` of the probe path. It removes the probe after every `add` that passed. On a refusal it probes `<run.repo>/.claude/worktrees/crew/<goal-slug>` the same way, then runs `git check-ignore -v` on it. No output from `check-ignore` fails that base. The step fails only when both bases fail. |
 | `remote` | Passes when `git -C <run.repo> remote` prints a line. |
-| `record` | Writes `run.worktree_base` for the base that passed, and the step entry when both checks passed. It writes no `decisions.md` entry. |
+| `gh-stack` | Runs `gh stack --version` in `run.repo`. It prints `ok gh-stack: <version>`, or one line `ask gh-stack: gh stack is not installed (<error>). ...` that names the install command. |
+| `record` | Writes `run.worktree_base` for the base that passed, `run.gh_stack`, and the step entry when `base` and `remote` passed, in one call: `ok record: run set worktree_base, run set gh_stack, step launch-check`. With no base, it writes `run.gh_stack` alone. It writes no `decisions.md` entry. |
 
 The `--force` of this probe is the only `--force` the script uses.
 
@@ -109,7 +114,7 @@ Run it after the split. It creates the deliverable's branch and, with
 | `--branch <name>` | The deliverable branch name. The default is `crew/<goal-slug>/<deliverable-id>`. Territory branches keep crew's names whatever this says. |
 | `--held` | Marks the checkout as held by another run. The script also treats it as held when the current branch starts with `crew/` and carries another goal slug. |
 | `--start-point <ref>` | The start of the held case's branch. The default is `origin/HEAD`. |
-| `--territory <slug>=<ic-name>` | Cuts `<run.worktree_base>/worktrees/<slug>` on branch `crew/<goal-slug>/<slug>` from the head of `run.checkout`. Repeat the flag for each territory. |
+| `--territory <slug>=<ic-name>` | Cuts `<run.worktree_base>/worktrees/<slug>` on branch `crew/<goal-slug>/<slug>` from the head of `run.checkout`. Repeat the flag for each territory. Only the resume of an older full-path record passes it (`full-path.md`). |
 
 | Step | What it does |
 |---|---|
@@ -134,6 +139,28 @@ The record fields:
   `branch`, `session_ids` and `orphaned`. `session_ids` starts as
   `[$CLAUDE_CODE_SESSION_ID]`, and `orphaned` is `false`.
 - Each package whose `territory` is a given slug gets `ic_name` set.
+
+**A slice that stacks on another.** On a slice record whose slice has a
+`stacks_on`, the call cuts the branch from the branch of the slice below.
+`--territory` or `--start-point` with such a slice is a usage error, exit 2.
+Three steps change or join:
+
+| Step | What it does |
+|---|---|
+| `below` | `ok below: <lower-branch>, the branch of slice <id>`, or `FAIL below: the slice <id> has no branch yet: run it first`. |
+| `switch` | Free case: `switch -c <name> <lower-branch>`. Held case: `worktree add <path> -b <name> <lower-branch>`. |
+| `stack` | Registers both branches in one local `gh stack` stack, bottom to top: `ok stack: gh stack init --base <trunk> <lower> <name>`, or `ok stack: gh stack add <name>, on <lower>` when the slice below is itself stacked. `ok stack: already done` on a rerun. `FAIL stack: <error>`, or `FAIL stack: no <remote>/HEAD names the trunk`. |
+
+The deliverable entry gets `base`, the head of the branch below, and
+`pr_base`, the branch below. A parallel slice record gets `pr_base: null`.
+
+**A slice whose slice below changed** (`plan-review.md`'s refactor-first
+slice). When the recorded `pr_base` is not the branch below now, the call
+cuts the branch again on the branch below, with `switch -C`, and prints `ok
+stacks: <name> cut again on <lower>` and the record line of the new `base`
+and `pr_base`. It refuses a branch that has a PR or commits past its `base`:
+`FAIL stacks: <id> has a PR, and cannot move onto <x>`, or `FAIL stacks:
+<id> has commits past its base, and cannot move onto <x>`.
 
 **A rerun finishes the job.** The script writes each record entry before the
 git step it records. A rerun treats a resource as done when the record names
@@ -226,11 +253,13 @@ It runs these steps in order and stops at the first `FAIL`, except `orch`,
 | Step | What it does |
 |---|---|
 | `push` | `git push -u <remote> <branch>` in `run.checkout`. The remote is `origin`, or else the only remote. Two remotes and no `origin` is `FAIL push: no origin`. Skipped with `--local`. |
-| `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch>`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |
+| `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch> [--base <pr_base>]`. `--base` is there only when the deliverable holds a `pr_base`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |
+| `link` | Runs when the deliverable holds a `pr_base`. It first records `pr_url` (`ok record: deliverable <id> set pr_url`), then runs `gh stack link <lower-url> <url>`: `ok link: <url> on <lower-url>`. `FAIL link: the slice below has no PR` or `FAIL link: gh stack link <a> <b>: <error>` stops the call with the PR open and the deliverable not `pr-opened`. A rerun reuses the PR and tries the link again. |
 | `deliver` | `crew-record.py deliver <id> pr-opened --pr-url <url>`, or `work-complete` with `--local`. The state is `pr-opened` whether the PR opened ready or as a draft. The call arms no review. |
+| `goal` | A slice record only: `crew-record.py <goal-record-dir> slice reconcile`, the one write into the goal record (`record-format.md`'s "A goal with slices"). `ok goal: delivered, every slice handed over`, `ok goal: <k> of <n> slices handed over`, or `FAIL goal: <error>`. |
 | `orch` | Runs when `run.orchestrator` is set and a PR opened: `crew-orch.py --orch <name> item <item> pr <url>`, then `stage <item> pr`. A failed call prints `FAIL orch: <its error>` and the sequence goes on. |
 | `watch` | The last step, after the `cleanup` steps. It runs when a PR opened: `window-watch.py start <record-dir>`. The watcher polls and queues every event, and starts a window session for each burst. A live watcher makes the line `ok watch: already running`. A failure prints `FAIL watch: <its error>` and the sequence goes on. Skipped with `--local`, and with no PR. |
-| `spend`, `listeners`, `worktree-remove`, `restore` | The `cleanup` steps below. They run before `watch`. |
+| `spend`, `listeners`, `worktree-remove`, `say`, `restore` | The `cleanup` steps below. They run before `watch`. |
 
 **A failed push or PR.** The script reads `escalations` for the entry with
 trigger text `launch check 3: no remote`, or the text of an older record,
@@ -265,7 +294,70 @@ when any failed.
 | `spend` | `spend.py <record-dir> <run.checkout> --write`. A failure prints `FAIL spend: <error>` and the sequence goes on. |
 | `listeners` | Prints `lsof -iTCP -sTCP:LISTEN` under `--- listeners`. The script kills nothing. |
 | `worktree-remove` | Removes each worktree that `worktrees.json` names, then deletes that entry. IC worktrees go first and the deliverable checkout goes last. Each removal runs against `run.repo` and never passes `--force`. The line is `ok worktree-remove: <path>`. A refusal prints `FAIL worktree-remove: <path>: <git's message>`, keeps that entry, and goes on to the next. A path not in `worktrees.json` is never touched. A run with no file removes nothing. |
+| `say` | A slice record only. When a slice stacks on this one and its PR is open, it wakes that PR's window session with `window-watch.py say <upper-record-dir> --from <this goal slug> "restack <upper-deliverable-id> <this-branch> <head sha>"`. The lines: `ok say: <upper id> <line>`, `ok say: <upper id>: already said` when the upper inbox holds the line, `ok say: skipped, no slice stacks on this one`, `ok say: skipped, <upper id> has no open PR`, or `FAIL say: <error>`. |
 | `restore` | With a `checkout_branch` and a clean tree, runs `switch <checkout_branch>` in `run.repo` and writes `checkout_restored: true`. With a dirty tree, writes one sentence that names why as `checkout_restored`. With `checkout_branch: null`, it does nothing. |
+
+## slices
+
+```
+crew-step.py slices <goal-record-dir>
+```
+
+Run it once on a goal record whose `plan` step says `slices` (`slices.md`).
+A record with no `run.slices` is a usage error, exit 2. For each slice, in
+order, it creates the slice record `<record-root>/<goal-slug>-<slice-id>/`:
+copies of `charter.md`, `scout.md`, `spec.md`, `split.md` and
+`decisions.md`, with the line `Slice: <slice-id> of the goal record
+<goal-slug>.` at the end of the charter, then one `crew-record.py` call. The
+call runs `init` with the goal record's `run.path`, writes `run.goal`,
+`run.slice`, and each of `run.repo`, `run.standing_instructions` and
+`run.principal` that the goal record holds, adds the slice's package, and
+writes the `plan` step `simple`. With `run.orchestrator`, the slice record
+gets `run.orchestrator` with the item `<goal item>-<slice-id>`, and an empty
+`run.session_ids`. Otherwise `run.session_ids` holds this session.
+
+| Line | Meaning |
+|---|---|
+| `ok copy: <name> absent in the goal record` | a plan file the goal record lacks |
+| `ok record: slice <id>` | the record call passed |
+| `ok slice: <id> <slice-record-dir>` | the slice record exists |
+| `ok slice: <id>: already done` | a rerun found it |
+| `FAIL exists: <dir> holds another record` | the directory holds no record of this slice |
+| `ok stacks: <id> waits for <new id>` | a rerun after `slice add --below`: the slice now stacks on the new slice |
+| `FAIL stacks: <id> has a PR or commits, and cannot move onto <new id>` | the same rerun, on a slice that cannot move |
+| `ok record: step slices` | the last line, only when no line failed. `ok record: step slices: already done` on a rerun |
+
+A rerun creates nothing twice, and finishes a partial run. Exit 1 means a
+line failed.
+
+## restack
+
+```
+crew-step.py restack <record-dir> <deliverable-id>
+```
+
+Run it in the window session of an upper slice of a stack, after the PR
+below changed (`crew:delivered-window`'s "A restack line"). A record that
+is no slice stacked on another slice is a usage error, exit 2. It runs these
+steps in order and stops at the first `FAIL`:
+
+| Step | What it does |
+|---|---|
+| `branch` | `ok branch: <branch> in <checkout>`. `FAIL branch: <branch> is not checked out in <checkout>: get the branch back first`, or `FAIL branch: dirty tree in <checkout>`. |
+| `below` | `ok below: <lower-branch>, slice <id>`, or `ok below: <lower-branch> merged, onto <trunk>` when the PR below merged. |
+| `stack` | The `stack` step of `branch`, which registers the stack again when the local catalog lacks it. |
+| `rebase` | `gh stack rebase --downstack --no-trunk`, or `gh stack rebase --downstack` when the PR below merged. It moves this branch and the branches below it, never a branch above. `ok rebase: <branch> onto <target>, <head12>`, or `ok rebase: already on <target>`. |
+| `restack` | On a conflict: `gh stack rebase --abort`, then `FAIL restack: conflict, <branch> onto <target>; the rebase is aborted and every branch is as it was`, with the rebase output under `--- rebase`. The step entry `<deliverable-id> conflict` is written. |
+| `record` | Writes the new head to `run.window.own.pushes`, before the push. |
+| `push` | `git push --force-with-lease=<branch>:<the remote head before the rebase> <remote> <branch>`: only this branch. `ok push: <branch> to <remote>`, or `ok push: already done`. |
+| `base` | After the PR below merged: `gh pr edit <url> --base <trunk>` when the PR's base is not the trunk, `ok base: <url> on <trunk>`, then `deliverable <id> set pr_base null`. |
+| `say` | The `say` step of `cleanup`, for the slice above this one. |
+| `record` | `ok record: step restack`. |
+
+The rebase and the abort go through `gh stack`. The push does not, because
+`gh stack push` pushes every branch of the stack. A rerun after a kill
+rebases nothing twice: it reads the branch as already on its target, and
+pushes a head that the remote lacks.
 
 ## park
 

@@ -37,8 +37,9 @@ agent is absolute: its cwd is not yours.
 | `writing-standard.md` | any instruction file you draft | before you draft one |
 | `ic-contract.md` | the IC's rules | you do not follow it |
 | `investigation-path.md` | the loop from a symptom to a diagnosis | when the goal names a symptom |
-| `simple-path.md` | the run phase for one package | when the `plan` step says `simple` |
-| `full-path.md` | the run phase for more than one | when the `plan` step says `full` |
+| `simple-path.md` | the run phase for one package, and for each slice | when the `plan` step says `simple` |
+| `slices.md` | the run phase of a goal with more than one PR: the slice records and the run of each slice | when the `plan` step says `slices` |
+| `full-path.md` | the resume of an older record with several packages on one deliverable | when the `plan` step says `full` |
 | `orchestrator-report.md` | what a project lead writes and calls when its goal carries an `Orchestrator:` line | when the goal carries that line |
 | `park.md` | the park: when you end your session at a long wait, the call, the waiter's rules and the wake | before you park, and when your first prompt names the waiter |
 | `resume.md` | the rules of `--resume`: the record it reopens, the work it re-enters, and the path it takes again | when the argument is `--resume` |
@@ -329,10 +330,9 @@ a no-prompt run stalls on the first one. No run has shown what a background
 subagent does with an un-granted command (design §15.131). Treat its stall or
 its denial as a stall here.
 
-**Both modes run every path.** `full-path.md` sends an IC its next
-package, a fix round and a nudge by `SendMessage`, and both modes deliver
-it. `full-path.md`'s "Check the launch conditions" points here for the mode;
-its other conditions are its own.
+**Both modes run every path.** On an older record, `full-path.md` sends an
+IC its next package, a fix round and a nudge by `SendMessage`, and both modes
+deliver it.
 
 Every reference and agent description below points at this section rather
 than restate it.
@@ -373,8 +373,9 @@ phase: done`, and on a resume that `resume.md` sends to the run phase.
    (`resume.md` owns it), or `scout.md` (`simple-path.md`'s "Verify before
    you believe" owns it).
 2. Read the path file that the `detail` of the `plan` step in `run.steps`
-   names: `simple-path.md` for `simple`, `full-path.md` for `full`. An older
-   record has no `plan` step, and `resume.md` names its path file.
+   names: `simple-path.md` for `simple`, `slices.md` for `slices`. Only an
+   older record holds `full`, and it takes `full-path.md`. An older record
+   with no `plan` step takes the path file that `resume.md` names.
 3. After `Plan phase: done`, enter the path file at its first section, the
    first step after the split. A resume enters at the first unfinished work
    (`resume.md`).

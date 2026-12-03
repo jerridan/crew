@@ -87,8 +87,9 @@ delivered window adds carry no plan stop. They are small patches to code that
 exists, with no new design.
 
 **With `Plan stop: on`**, write the plan, then stop. A reviewer reads every
-plan of the run together before any code exists (`plan-review.md`). On the
-full path your spawn prompt lists every package of your territory, in order.
+plan of the run together before any code exists (`plan-review.md`). On an
+older full-path record your spawn prompt lists every package of your
+territory, in order.
 Write one `plans/<id>.md` for each of them. Write no code, and make no commit.
 Then make your final message exactly this line, with the absolute path of
 each plan:

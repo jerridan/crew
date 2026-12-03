@@ -59,9 +59,9 @@ Any "yes" is a signal toward `deep`.
 - **An `environment` block is yours to fix.** The project lead fixes the
   environment or performs the blocked action itself — `ic-contract.md`'s
   `BLOCKED` row owns the two causes.
-- **A territory runs at the band of the package it starts on**, and keeps
-  that model for every package the same IC carries, whatever those
-  packages' own bands say. A `deep` first package therefore puts the whole
+- **On an older full-path record, a territory runs at the band of the
+  package it starts on**, and keeps that model for every package the same IC
+  carries, whatever those packages' own bands say. A `deep` first package therefore puts the whole
   territory on opus, and the context the IC keeps is what pays for it: one
   run so ordered took zero fix rounds where a fresh-IC run took fifteen
   (design §15.50). Order the territory's packages with that in mind. The

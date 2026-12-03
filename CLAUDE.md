@@ -64,17 +64,18 @@ directory, runs `tests/orch-board.test.tsx` against the TypeScript mod
 | `skills/review/scripts/review-json.py` | builds a review's post JSON from the draft file's bytes | the project lead, before every review post |
 | `skills/project-lead/references/park.md` | the park: when a project lead ends its session at a long wait, the waiter session that takes its place and the wake; `crew-step.md` owns the `park` and `unpark` command lines | a project lead with an orchestrator, at a long wait; a waiter, from its first prompt |
 | `skills/project-lead/references/*.md` | shared references, read with `Read` | whoever is pointed at one |
+| `skills/project-lead/references/slices.md`, `skills/project-lead/references/full-path.md` | the run phase of a goal split into more than one PR: the slice records, the slice-list report and the run of each slice; the resume of an older record with several packages on one deliverable, which no new run enters | the project lead, when the `plan` step says `slices` or `full` |
 | `skills/project-lead/references/reviewer-blocks/*.md` | the reviewer blocks of a headless review, one file each: the review block, the later-round block with its parts, the resume prompt and the replacement sentence. A block lives in this one file | `review-run.py`, at run time |
 | `skills/project-lead/scripts/review-run.py`, `plan-review.py`, `test-review-run.py`, `test-plan-review.py` | one round of a review run's headless review in one call, with its record writes (it refuses a goal run); the plan review in a `run` call and a `decide` call; their seeded tests | the project lead, from Bash, as `review-runner.md` (a review run) and `plan-review.md` say; a person runs the tests |
 | `skills/orchestrator/scripts/crew-usage.py`, `skills/orchestrator/references/usage.md` | the plan usage figures of the account in `<record-root>/usage.json`: the status line wrapper, the fresh reading, `show`, `check`, `watch` and `wait`; the reference that owns the figures, the levels and the slow-down | `crew-orch.py wait` and `launch`, and the orchestrator, from Bash; a project lead with a `Usage limit:` charter line; the launcher's `--settings` value |
 | `skills/orchestrator/scripts/test-crew-usage.py` | the seeded test of `crew-usage.py`, with a stub `claude` | a person |
 | `skills/project-lead/scripts/crew-record.py`, `spend.py`, `crew-stats.py`, `test-crew-stats.py` | `crew-record.py` writes one `state.json` field, appends to or deletes from one list or object of `run`, writes a `decisions.md` entry or a round stamp, appends one entry to the step log with `step`, runs several of these writes in one atomic call with `--then`, and, with an `--if` condition, writes a `run set` or `run append` only when a field matches; `test-crew-record.py` is the seeded test of `run append`, `run delete` and `run remove`, of `step` and its refusals, of the `--then` form and its atomic refusal, of the `--if` condition of `run set` and `run append`, of the two-band check of `package add`, of the `--path` of `init`, of the refusal of a bad field name, value or state transition, of `--reconcile`, of an unknown package or deliverable id, of the defaults of `deliverable add` and `package add`, of the go-ahead gate of `round replied` (an ungated round, a gated round with and without its go-ahead, and the gated round of an older record), and of the arming that only a review run takes; `spend.py` prices a run from its transcripts, by model and by role, prices its Codex tokens apart, and with `--results` reads the two result counts of each PR; `crew-stats.py` reports cost, the cost by role, the shared sessions counted once, the Codex cost, the paths, the result counts, bands, fix rounds, councils, reviews, the review catch rate, the finding labels the reviewers proposed per review kind, the skipped steps, the steps the principal replaced, the plan reviews run, blocked and skipped by the principal with their finding labels, a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`, and `test-spend.py` the seeded test of the sessions and roles that `spend.py` prices, its Codex line and its results | the project lead, from Bash; a person runs `crew-stats.py` and `test-crew-record.py` |
-| `skills/project-lead/scripts/crew-step.py`, `skills/project-lead/scripts/test-crew-step.py`, `skills/project-lead/references/crew-step.md` | the fixed command sequences of a project lead, one call each: `launch-check`, `branch`, `verify`, `hand-over`, `cleanup`, `park` and `unpark`; the seeded test; the reference that owns the command line, the step lines and the exit codes | the project lead, from Bash; a person runs the test |
+| `skills/project-lead/scripts/crew-step.py`, `skills/project-lead/scripts/test-crew-step.py`, `skills/project-lead/references/crew-step.md` | the fixed command sequences of a project lead, one call each: `launch-check`, `branch`, `verify`, `hand-over`, `cleanup`, `slices`, `restack`, `park` and `unpark`; the seeded test; the reference that owns the command line, the step lines and the exit codes | the project lead, from Bash; a person runs the test |
 | `skills/orchestrator/SKILL.md` | the `/crew:orchestrator` entry point: the intake, the split, the launch, the goal message, the inbox, the merge, the wait and the close of each item of many project-lead sessions | its skill trigger |
 | `skills/orchestrator/references/resume-and-close.md` | the resume of an orchestrator after a compaction or a restart, the close of an item and the close of a run | the orchestrator session |
 | `skills/orchestrator/references/subagent-items.md` | the subagent item: the test that makes an item one, its record, its dispatch, its PR window, its escalation to an implementer and its close | the orchestrator session |
 | `skills/orchestrator/references/orchestrator-record.md` | the orchestrator record: its files, every field, the ids, the stages, the merge value, the board and every command | whoever writes or reads an orchestrator record |
-| `skills/orchestrator/scripts/crew-orch.py`, `skills/orchestrator/scripts/test-crew-orch.sh` | the only writer of the orchestrator record, and its board; its fixed sequences in one call each: `merge`, `finalize`, `send`, `launch`, `close-item`, `digest`, `resume` and the poller `wait`; the seeded test, with a stub `gh` | an orchestrator and a project lead it started, from Bash; a person runs the test |
+| `skills/orchestrator/scripts/crew-orch.py`, `skills/orchestrator/scripts/test-crew-orch.sh` | the only writer of the orchestrator record, and its board; its fixed sequences in one call each: `slices`, `merge`, `finalize`, `send`, `launch`, `close-item`, `digest`, `resume` and the poller `wait`; the seeded test, with a stub `gh` | an orchestrator and a project lead it started, from Bash; a person runs the test |
 | `hooks/hooks.json`, `hooks/session-end.py`, `hooks/pre-compact.py`, `hooks/session-start.py` | `SessionEnd` marks a dead run interrupted, except a delivered run, which the watcher keeps, and the session that parked, which a waiter replaces; `PreCompact` logs a compaction into the run; `SessionStart`, on `compact` and `resume`, adds the `crew-orch.py resume --read-only` lines to an orchestrator session whose id the record holds | the plugin loader, in every session |
 | `hooks/test-session-start.sh`, `hooks/test-session-end.sh` | the seeded tests of `session-start.py` and `session-end.py` | a person |
 | `hooks/orch-board.tsx`, `types/index.d.ts` | the board pane mod: `/orch-board` draws `crew-orch.py board --json` in a pane, with its last routine events, and a row number brings that implementer's tab to the front; the mod's `$.state` contract, named in `plugin.json` `types` | the plugin loader, from `modules` in `hooks/hooks.json` |
@@ -93,9 +94,13 @@ is `$CREW_RECORD_ROOT` or, by default, `~/.claude/crew/`.
 Stages 0 through 7 are built: four agents — the three workers and the
 read-only `crew:scout` — seventeen references, both hooks and all three of
 `/crew:project-lead`'s paths. The **simple path** runs one package on
-one branch under one named agent; the **full path** runs several packages
-in worktrees under named IC teammates, with a merge per package and
-`--resume` recovery. Both paths ran end to end before T66.
+one branch under one named agent. The **full path** ran several packages in
+worktrees under named IC teammates, with a merge per package and `--resume`
+recovery. Both paths ran end to end before T66. Since jerridan/crew#205 the
+full path only finishes an older record: a goal that deserves more than one
+PR splits into **slices**, one simple-path record and one PR each, parallel
+or stacked with `gh stack`. Only the seeded tests have run the slices, and no
+crew run has used them.
 The **investigation path** takes a symptom to a diagnosis, then to a fix or to
 a report ending; both endings have run, and its evidence comes from `Explore`
 lookups alone (§15.172). A project lead writes a spec for every change goal
@@ -151,8 +156,8 @@ it yet. §15.185 cut the spec critic and the split critic. T90
 made a goal run's end-of-run review one **goal check** (§15.151), and
 §15.176 cut it with its baseline: a goal run hands over a ready PR and ends
 with no review step. No run has exercised the cut. A review run keeps the
-skeptical review. T80 lets a worktree-isolated session run the full path:
-launch check 1 probes one worktree base for every worktree of a run
+skeptical review. T80 lets a worktree-isolated session cut its worktrees:
+the `base` launch check probes one worktree base for every worktree of a run
 (§15.126). No run has exercised it.
 
 T83 is built: after a merge, the project lead arms a deploy watch, and a
@@ -206,9 +211,8 @@ records name one time in each total. A run records its path, its Codex cost
 and two result counts per PR (§15.171). Only the seeded tests have run them,
 and no crew run has used them.
 
-The plan review is built: every simple-path and full-path run stops its ICs
-after their plans, and one reviewer reads all the plans together before any
-code. It is the one review before code (§15.185). It ran once, on two
+The plan review is built: every goal run stops its ICs after their plans,
+and one reviewer reads the plans before any code. It is the one review before code (§15.185). It ran once, on two
 packages of the run that built it (§15.149). Its resume and subagent mode are
 unexercised. Its approach questions, its reviewer setting, the Claude runner,
 the owed plans and round 2 ran only in the seeded tests and three probes
@@ -284,12 +288,16 @@ Each reference owns one subject and is canonical for it:
   with one advocate against the project lead's prior, the adjudication and the
   entry.
 - `simple-path.md` — the loop for one package: one named IC subagent, one
-  branch in this checkout, no merge.
+  branch in this checkout, no merge. Each slice runs it.
+- `slices.md` — the run phase of a goal split into more than one PR: the
+  slice records, the slice-list report, the run of each slice, the branch
+  and PR of a stack, and the closing report.
 - `skills/delivered-window/SKILL.md` — the **delivered window** on every
   path: the PR watch, every message after the hand-over, the patch rounds,
   the go-ahead gate and the ship word.
-- `full-path.md` — the loop for more than one package: worktrees, IC
-  teammates, merges and recovery.
+- `full-path.md` — the resume of an older record with several packages on
+  one deliverable: worktrees, IC teammates, merges and recovery. No new run
+  enters it.
 - `investigation-path.md` — the loop from a symptom to a diagnosis: the
   debugging checklist, the evidence files, and the two endings.
 - `record-commands.md` — the project lead's read of the record: where it is,
@@ -412,7 +420,7 @@ Ask when a choice is genuinely the user's. Name the option you recommend.
   `claude --plugin-dir <path to this repo>`.
 - Spawning a teammate needs no display mode: in-process is the default. Split
   panes are the opt-in: `--teammate-mode tmux` or `iterm2` (design §15.20c,
-  §15.89d). Pass tmux to give each full-path IC a pane (design §15.93).
+  §15.89d). Pass tmux to give each IC a pane (design §15.93).
 - Set `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` for an experiment you drive
   in tmux. A suggestion lands in the input box unsent, and a session reading
   the pane cannot tell it from a person's typing (design §15.47).

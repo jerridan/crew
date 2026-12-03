@@ -6,8 +6,9 @@ this file once the record exists. You leave in one of two ways: to the plan
 phase with a fix to build, or out of the run at `work-complete` with a
 diagnosis and no change.
 
-Nothing here replaces `simple-path.md` or `full-path.md`. A diagnosed fix is
-normal work, and one of those files runs it.
+Nothing here replaces the run phase. A diagnosed fix is normal work: the
+plan phase splits it as it splits any change goal (`plan-phase.md`), and
+`simple-path.md` or `slices.md` runs it.
 
 ## The scouting
 

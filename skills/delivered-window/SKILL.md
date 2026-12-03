@@ -78,7 +78,8 @@ or `null`).
 
 **An inbox line** is a word from a person or the orchestrator, sent with
 `window-watch.py say`. The merge word, the rebase word, a gate answer and the
-ship word arrive this way. A message sent by `SendMessage` to your session
+ship word arrive this way, and a restack line from the window of the slice
+below ("A restack line"). A message sent by `SendMessage` to your session
 name works while you live.
 
 **The kinds of line** are `ready`, `review`, `review-comment`, `comment`,
@@ -271,16 +272,41 @@ path the run took: an IC makes the edit, and you verify it yourself (design
    so to the principal, whose request this answers. On a `run.kind: review`
    run, the push is `git push origin crew/pr-<n>:<headRefName>`. After a push
    that succeeded, run `<project-lead-dir>/scripts/crew-step.py cleanup`
-   (`crew-step.md`). Report the way the message arrived.
+   (`crew-step.md`). On a slice record whose slice another slice stacks on,
+   its `say` step wakes the window session of the PR above, when that PR is
+   open. Report the way the message arrived.
+
+### A restack line
+
+The inbox line `restack <deliverable-id> <branch> <sha>` says that the
+branch of the slice below moved to `<sha>`. Get the branch back, as "A
+change request" says. Then run `<project-lead-dir>/scripts/crew-step.py
+restack <record-dir> <deliverable-id>`, then `cleanup` (`crew-step.md` owns
+both). `restack` rebases this PR onto the branch below, or onto the default
+branch after the PR below merged, and pushes. It takes no round and no gate.
+On `FAIL restack: conflict`, the rebase is aborted and every branch is as it
+was: report the conflict to the principal, with the `--- rebase` output, and
+push nothing. A `rebase` word on an upper PR of a stack runs this section too.
 
 ### A merge request
 
 Only the principal can tell you to merge the PR, by an inbox line or a
-message. Then run `gh pr merge <pr_url> --squash --delete-branch`, or the
+message. On a PR in no stack, run `gh pr merge <pr_url> --squash --delete-branch`, or the
 repo's own merge method, and write a `decision` entry. The watcher then
 reports the `merged` line, and "The deploy watch" says what it does. A `rebase`
 word runs the same way: rebase the branch, write `run.window.own.pushes`
-first, push, and write a `decision` entry.
+first, push, run `cleanup`, and write a `decision` entry.
+
+**A PR of a stack merges through `gh stack merge`**, never through `gh pr
+merge` alone on an upper PR. A slice record is in a stack when its
+deliverable has a `pr_base`, or when another slice stacks on its slice in the
+goal record's `run.slices`. Read the stack number with `gh api
+'repos/<owner>/<repo>/stacks?pull_request=<n>'`, then run `gh stack merge
+<stack number> --yes --<method>` in `run.checkout`. Pass the stack number,
+never the PR number: `gh stack merge` reads a bare number as a stack number
+first. It merges the whole stack, bottom first, in one operation, so take
+the word only for the top PR of the stack. For a lower PR, answer that the
+stack merges from its top PR, and merge nothing.
 
 ### Findings from a review
 
@@ -343,7 +369,7 @@ verified, its disposition, the reason and its commits on the local branch.
 Then ask for the go-ahead to push and reply. The ask is one escalation whose
 trigger text names each round, such as `go-ahead (round pr-comments-r1)`.
 Write it and send it as `autonomy-contract.md`'s "How to escalate" says, as
-trigger 5. Write `run.window.awaiting` with each round's id first, so the next
+trigger 4. Write `run.window.awaiting` with each round's id first, so the next
 session knows what the answer is for. Then end the session with `done`. No
 session stays alive to wait. The run is `blocked` until the answer.
 

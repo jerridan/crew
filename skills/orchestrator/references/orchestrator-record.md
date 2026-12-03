@@ -102,6 +102,7 @@ display number `n` is `counters.item` after the add.
 | `waits_on` | the item ids this item waits on. Derived |
 | `launch` | the object below. `{}` until set |
 | `subagent` | `null` for an implementer item, or the object below for a subagent item. `item add` writes `null`. An item with no `subagent` key reads as `null` |
+| `slice` | a slice item only: `{record, goal, stacks_on}`. `record` is the slug of its slice record, `goal` the goal item, and `stacks_on` the item of the slice below, or `null` for the default branch. Only `slices` writes it. Every other item has no such key, and every reader treats it as absent |
 | `told` | a list of `{at, path}`. `path` is `told/<item>-<k>.md` |
 | `ready` | `{sha, line, at}` of the newest ready line that `merge --ready` stored, or `null` |
 | `watch` | the review and comment ids, authors and times that `wait` has seen: `{reviews, comments}`. It is the baseline of the next poll |
@@ -429,6 +430,7 @@ Each line is one command and what it does.
 | `board [--urls \| --json]` | prints the board as text, or as one JSON object with `--json` |
 | `show [<item>]` | prints the whole state, or one item, as JSON |
 | `close` | sets `closed_at`. See "Closing the record" |
+| `slices <item> <goal-record-dir>` | adds one slice item for each entry of the goal record's `run.slices`: id `<item>-<slice-id>`, title `<goal item title>: slice <slice-id>`, the goal item's `repo`, `group` and `ticket`, stage `queued`, and `slice`. It prints one line for each item, `<item-id> <record slug> stacks on <item-id>` or `<item-id> <record slug> stacks on the default branch`, with ` (already)` at the end for an item that a rerun kept, and adds the event `slices: <n> slice items` on the goal item. The first call that adds slice items releases the slot of the goal item, once. A rerun releases nothing. A rerun writes the new `slice.stacks_on` of an existing item when the goal record changed it, as after `slice add --below`, and refuses an item that already has a PR. Exit 2: an item id that does not match `[a-z0-9][a-z0-9_-]{0,31}`. Exit 1: a goal record that cannot be read or has no `run.slices`, or an item of that id that is not the slice item of that record. A refusal writes nothing |
 | `merge`, `finalize`, `handoff clear`, `send`, `launch`, `close-item`, `digest`, `resume`, `wait` | each fixed sequence of the orchestrator, in one call. "The sequence commands" below gives each one |
 
 ## The sequence commands
@@ -464,12 +466,12 @@ first that fails:
 | 2 | `record` | 3 | the merge value is `no PR`, `conflict`, `ci failing`, `draft`, `changes requested`, `blocked` or `closed`: waiting does not fix it |
 | 3 | `ready` | 4 | a ready line exists and its sha is not a prefix of `headRefOid` |
 | 4 | `pending` | 11 | CI runs, the PR is in a queue, or no ready line exists. With `--when-green` the command queues the item in `merge_queue` and exits 0. With `--findings-answered` as well, it stores `merge_findings_answered` |
-| 5 | `order` | 8 | an earlier item of the group order that shares a file is not merged. The check runs for the merge values `waits on` and `needs review`, so it comes before `approval` and `merge-section`. A `waits on` with no shared file exits 3 `record` |
+| 5 | `order` | 8 | an earlier item of the group order that shares a file is not merged. The check runs for the merge values `waits on` and `needs review`, so it comes before `approval` and `merge-section`. A `waits on` with no shared file exits 3 `record`. On an item of a stack, it also fails for a lower item that is neither merged nor ready, and for an item that is not the top of its stack (below) |
 | 6 | `threads` | 5 | a review thread is unresolved |
 | 7 | `findings` | 6 | a review or comment outside a thread exists and no `--findings-answered` is given. It prints each as `finding: <author> <kind> <first 120 characters>`, and then `ready: <line>` |
 | 8 | `approval` | 7 | the approval is missing, or the merge value is `needs review` and no `Merge` section exists |
 | 9 | `merge-section` | 9 | a `Merge` section exists. The command prints `merge-section:` and its text, and does not merge |
-| 10 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` fails, or a fresh read cannot confirm the state |
+| 10 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` or `gh stack merge` fails, a fresh read cannot confirm the state, or a stack's PRs differ from its slice items |
 
 The `Merge` section comes from `.claude/crew.md` on the default branch of the
 repo, then from `$CREW_CONFIG` (the machine file, `~/.claude/crew/config.md`
@@ -478,6 +480,31 @@ by default). The method is the first of rebase, squash and merge that
 <sha>`. Then it runs `finalize`.
 
 Output lines: `merge: <item> <method> <sha12>`, then the lines of `finalize`.
+
+**An item of a stack** is an item with `slice.stacks_on`, or one that another
+item's `slice.stacks_on` names. Its `merge` changes in four ways:
+
+1. The refresh reads each item below it too. Each unmerged item below must
+   hold a ready line, else exit 8: `merge order: <lower item> is neither
+   merged nor ready; a stack merges bottom first`.
+2. Checks 2 to 9 run on each unmerged item below, bottom first, then on the
+   named item. A refusal on an item below names it after the check, such as
+   `merge threads: <lower item>: ...`. A pending item below queues the named
+   item with `--when-green`. `--findings-answered` covers every item of the
+   stack, and the findings of an item below print with its id in front.
+3. `gh api repos/<repo>/stacks?pull_request=<n>` must give one stack whose
+   PRs, bottom to top, are the PRs of the slice items of the chain, else exit
+   10: `merge gh: stack #<s> holds PRs <a>, <b>; the slice items hold <a>,
+   <c>`. The named item must be the top of that stack, else exit 8: `merge
+   order: <item> is not the top of stack #<s>; merge <top item>, which merges
+   the stack up to it`.
+4. The merge is `gh stack merge <stack number> --yes --<method>`, run in the
+   repo's checkout of the `Checkouts` line, with stdin closed. A failure is
+   exit 10, `merge gh: stack merge #<s>: <error>`. Then the line `merge:
+   <item> stack <method> <sha12>`, and `finalize` for each unmerged item,
+   bottom first, then the named item.
+
+An item in no stack merges through `gh pr merge` as above.
 
 ### `finalize <item> [--from <name>]`
 
@@ -532,6 +559,14 @@ and prints no `goal-wait`. It does the same for exit 6, which includes the case
 where no `claude` process started and the tab did not close: the tab stays open. The orchestrator sends
 the goal on `goal-ready`.
 
+**A slice item** starts a session whose first prompt resumes its slice
+record. The command writes `/crew:project-lead --resume <slice record slug>`
+to `<orchestrator record dir>/launch/<item>.prompt`, and passes it to
+`launcher.py start` with `--prompt-file`. Every other step is as for any
+item. An upper slice whose lower item has no PR exits 3 before any launcher
+call: `launch stack: <lower item> has no PR yet; an upper slice starts after
+the slice below opened its PR`.
+
 Exit 3 prints `launch refused: <why>` when `pace.mode` is not `normal` or no
 slot is free. Exit 1 gives a failed `start` or settings call, no `Checkouts`
 line for the repo, no principal name, or an item that has a launch or a
@@ -577,7 +612,7 @@ when the item stores one. It prints one line for each item, `<item> <action>:
 | Action | The detail says |
 |---|---|
 | `rejoin` | the implementer is alive, or the command resumed it. Send the rejoin message |
-| `send-goal` | the implementer is alive, but `told` holds no goal. Send the goal |
+| `send-goal` | the implementer is alive, but `told` holds no goal. Send the goal. A slice item prints `rejoin` instead: its first prompt resumed its slice record, and it takes no goal |
 | `restart` | a session matches by id only. The line gives the `launcher.py stop` command. Then resume it |
 | `resume` | read-only only: the implementer is gone and its worktree exists. Run `resume` |
 | `notice` | a session matches by working directory only, or the worktree is gone, or a tool failed. A failed `launcher.py find` prints `<item> notice: <error>; add a notice or run find`, and the command goes on to the next item. Add a notice. Never stop a session that matches by working directory only |

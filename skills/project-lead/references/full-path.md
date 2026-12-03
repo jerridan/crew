@@ -1,19 +1,15 @@
 # Full path
 
-This file owns the run phase for one deliverable with more than one package
-(design §9.2), from the first step after the split. `SKILL.md`'s "Start the
-run phase" sends you here.
+This file only finishes an older record that holds several packages on one
+deliverable: a record whose `plan` step says `full`, or a record with no
+`plan` step that `resume.md` sends here. No new run enters it. A new goal with
+more than one PR runs `slices.md`, and each of its slices runs
+`simple-path.md`. `resume.md` sends you here, from the first step after the
+split (design §9.2).
 
 The simple path is `simple-path.md`. Nothing here applies to it, and this file
 borrows four of its rules: "Create the branch", "Verify before you believe",
-"Integrate" and "End the run", named below. The third
-check under "Check the launch conditions" is the one exception: the plan
-phase runs it once for every goal, at the preference sweep, before either
-path is chosen — `autonomy-contract.md` owns when.
-
-This file runs **one** deliverable. Deliverables run sequentially and `split.md`
-carries `Depends on` to order them, but no loop reads it yet, so a goal needing
-two deliverables is escalation trigger 4, not a bigger split.
+"Integrate" and "End the run", named below.
 
 ## What changes
 
@@ -27,30 +23,12 @@ two deliverables is escalation trigger 4, not a bigger split.
 `SKILL.md`'s "Every dispatch is named" owns naming, the teams flag, and
 where a result is read, on both paths (design §3, §15.20b).
 
-## Check the launch conditions
+## The launch conditions
 
-Two checks bear on launch, on top of the teams-flag check `SKILL.md`'s
-"Every dispatch is named" owns — run that one first here. Escalate on any
-that fails — none can be fixed mid-run.
-
-1. **A worktree base is reachable.** Every worktree this run cuts lives under
-   one base: its territory worktrees, a held checkout, and the review
-   worktree. The default base is `<record-dir>`. A worktree-isolated session
-   that refuses it falls back to `<repo>/.claude/worktrees/crew/<goal-slug>`.
-   That fallback base must also pass one more check: the repo's test command
-   does not collect files under `.claude/`. The command's config excludes it,
-   or its runner skips dot directories. pytest skips them. vitest, for
-   example, does not by default. The check fails only when both bases fail. A
-   refused `git -C` into a checkout the run never writes, such as the shared
-   checkout, is not a failure (design §15.121, §15.126).
-2. **This run can push and open a PR.** The repo has a remote. A checkout with
-   no remote cannot push or open a PR (design §15.53).
-
-**The plan phase ran both checks at the preference sweep, with one
-`crew-step.py launch-check` call** (`crew-step.md` owns it, and
-`autonomy-contract.md` says why they run there). **Do not run them again
-here.** Their outcome is settled, and the record holds it:
-`run.worktree_base`, and the `escalations` entries with their answers.
+The plan phase ran `autonomy-contract.md`'s "The launch checks" at the
+preference sweep. **Do not run them again here.** Their outcome is settled,
+and the record holds it: `run.worktree_base`, and the `escalations` entries
+with their answers.
 
 One more condition cannot be checked in advance: nothing in the run may stop
 for a human. A display mode is not a condition — in-process is the default and
@@ -91,11 +69,11 @@ and never a rebase (design §9.3). A `Branch names` section names the
 deliverable branch alone. The territory branches keep crew's names, because
 they never reach the remote.
 
-`run.worktree_base` is the base launch check 1 chose (`crew-step.md`'s
-`launch-check`). A repo-local base breaks the suite: a test runner that globs
+`run.worktree_base` is the base that the `base` launch check chose
+(`crew-step.md`'s `launch-check`). A repo-local base breaks the suite: a test runner that globs
 collects every worktree's tests as well as the repo's own, so the run measures
 the wrong tree (design §15.35b). The isolated fallback is the one repo-local
-base allowed, and check 1 confirmed that the suite skips it.
+base allowed, and the `base` check confirmed that the suite skips it.
 
 The call writes `worktrees.json` and every package's `ic_name`. Name each IC
 in the `--territory` flags as `SKILL.md`'s "Every dispatch is named" says.

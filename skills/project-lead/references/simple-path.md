@@ -4,9 +4,10 @@ This file owns the run phase for one deliverable with one package (design
 §9.1), from the first step after the split. `SKILL.md`'s "Start the run
 phase" sends you here.
 
-The full path is `full-path.md`. Nothing here applies to it, except the four
-rules it borrows: "Create the branch", "Verify before you believe",
-"Integrate" and "End the run".
+Each slice of a goal with more than one PR runs this file from its own slice
+record (`slices.md`). The full path, `full-path.md`, finishes only an older
+record. Nothing here applies to it, except the four rules it borrows: "Create
+the branch", "Verify before you believe", "Integrate" and "End the run".
 
 One named agent does the work, on one branch, in the checkout
 `run.checkout` names. Nothing merges. That checkout
@@ -42,6 +43,10 @@ a branch and stays shared: the project lead is idle while the IC works, so one
 tree costs the run nothing (design §9.1). A held checkout gets a worktree of
 its own under `run.worktree_base`. Two runs on one branch mix their commits,
 and the run that finishes second cannot say which are its own.
+
+**A slice that stacks on another starts from the branch below.** The call
+cuts it from there and registers the stack (`crew-step.md`), so pass no
+`--start-point` for it.
 
 **Name the start point when the call fails for want of one.** With none, the
 held branch would start at the clone's `HEAD`, which is the other run's
@@ -291,7 +296,8 @@ principal reads this section to find each choice before the merge.
 
 **Close the issue with the PR.** For each `Issue:` line in `charter.md`, put
 `Closes <owner>/<repo>#<n>` on a line of its own in the body. GitHub then
-closes the issue when the PR merges into the default branch.
+closes the issue when the PR merges into the default branch. A slice record
+takes `slices.md`'s "The PR body of a slice" instead.
 
 Invoke the skill `crew:delivered-window` with the `Skill` tool, so its files
 resolve, and read its "The hand-over". Write `handover.md` first, and make
@@ -307,16 +313,16 @@ and it prints the processes the run left listening. Stop each one that is
 yours (§15.50).
 
 When the push or `gh pr create` fails, the call prints the escalation entry
-for `launch check 3: no remote`. The preference sweep writes that
-entry only when check 3 of `full-path.md`'s "Check the launch conditions"
-failed, before the split (`autonomy-contract.md`). Found: act on the answer,
+for `launch check 3: no remote`. The preference sweep writes that entry only
+when the `remote` check of `autonomy-contract.md`'s "The launch checks"
+failed, before the split. Found: act on the answer,
 and do not ask again. "Keep the work local" means run the call again with
 `--local`. "Add a remote" means one should already exist, so run the call
 again. If it still fails, the promised remote never arrived: that is new
 information, so escalate it now, plainly, the same way as below.
 
-`escalation: none` means check 3 passed at the sweep, because this checkout
-had a remote then. A push or `gh pr create` failure here is a different
+`escalation: none` means the `remote` check passed at the sweep, because
+this checkout had a remote then. A push or `gh pr create` failure here is a different
 problem: expired auth, a rejected push, a repo setting. Ask the principal,
 plainly, and **wait for the answer**: `blocked` until it lands, then `active`.
 One who already refused the PR has answered; do not ask twice. Then run the

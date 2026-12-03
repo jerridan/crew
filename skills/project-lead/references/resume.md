@@ -84,9 +84,23 @@ for its answer first, as above.
   Take `SKILL.md`'s "Start the run phase", and re-enter at the first
   unfinished work. A record with packages and no `plan` step is older.
 - **The path file of "Start the run phase" comes from the `detail` of the
-  `plan` step.** With no `plan` step, a record with more than one package,
-  or with a `worktrees.json` entry keyed by an IC name, takes
-  `full-path.md`. Any other record takes `simple-path.md`.
+  `plan` step**: `simple-path.md` for `simple`, `slices.md` for `slices`,
+  and `full-path.md` for `full`. With no `plan` step, a record with more
+  than one package, or with a `worktrees.json` entry keyed by an IC name,
+  takes `full-path.md`. Any other record takes `simple-path.md`.
+
+**A goal record with shape `slices` resumes in `slices.md`.** Run
+`crew-step.py slices` again first: it creates only the slice records that do
+not exist yet. With no orchestrator, run each slice whose deliverable is not
+`pr-opened` or `work-complete`, in slice-list order, from its slice record by
+the rules of this file. With an orchestrator, make the slice-list call again
+(`orchestrator-report.md`'s "The slice list") and end your turn.
+
+**A slice record** (`run.goal` set) resumes as any simple-path record. A
+slice session that an orchestrator started works in a checkout of its own.
+Before your first other step, write that checkout with `crew-record.py
+<record-dir> run set repo '"<git rev-parse --show-toplevel>"'` when it differs
+from `run.repo`.
 
 **A resume picks the path too.** Read it from `run.path`. A record with no
 `run.path` takes the path test in `SKILL.md`'s "Take the goal", on the

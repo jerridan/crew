@@ -123,33 +123,44 @@ Where that section says to send an ask and wait, take "A question" below.
 
 ## Choose the shape
 
-| The work is | The shape |
+The unit of the split is a PR. **One PR is the default.** Split the goal only
+when it deserves more than one PR, by one of two tests:
+
+- **The vertical-slice test.** A slice delivers behaviour that works, and a
+  test can check it alone. One layer of a feature is not a slice.
+- **The risk test.** A risky change gets a PR of its own, for example a
+  migration or a change to a shared interface.
+
+**The line count is never the split test.** A large change that does not
+slice stays one PR. **Work that does not slice is one large package in one
+PR**, for example a rename across the whole repo.
+
+| The goal is | The shape |
 |---|---|
-| One package, short enough to run unattended | `simple` |
-| More than one package, or work long enough to need steering | `full` |
+| one PR: one deliverable and one package | `simple` |
+| more than one PR: one slice for each, by the tests above | `slices` |
 
-A one-line change is one package, shape `simple`. This section writes nothing
-to the record. The `plan` step of the split's mirror call records the shape,
-and the project lead session reads that step to pick the path file. So every
+**Choose the order of the slices.** A slice that does not depend on another
+is parallel: its branch starts from the default branch. A slice that depends
+on another is stacked on it with `gh stack`: its branch starts from the head
+of the branch below, and its PR has that branch as its base. A stack is one
+line: each slice stacks on at most one slice, and at most one slice stacks on
+it. Order the slice list so that each slice comes after the slice it stacks
+on.
+
+Ask the principal nothing about the split. This section writes nothing to
+the record. The `plan` step of the split's mirror call records the shape, and
+the project lead session reads that step to pick the path file. So every
 entry of the plan phase comes through this section before "Write the split".
-
-**A `full` shape with one package takes a `decision precedent` entry**, with
-the reason in `Citation:`.
 
 ## Write the split
 
 This section owns `split.md`, the decomposition: its format and its rules.
+Each slice is one deliverable, one package, one IC, one branch and one PR.
+Shape `simple` is one such section, with no slice list. Band each package by
+`band-rubric.md`.
 
-- **Shape `simple`**: one deliverable and one package, banded by
-  `band-rubric.md`. The package consumes and produces nothing, and its
-  acceptance criterion is the charter's. Its file set is the files the change
-  touches, less any shared file.
-- **Shape `full`**: one deliverable, its packages grouped into territories.
-  One IC owns one territory and works its packages in the listed order.
-
-**The format.** One section per deliverable, in run order. One subsection per
-package, with the packages of one territory together, in the order that
-territory's IC works them:
+**The format.** One section per slice, in slice-list order:
 
 ```markdown
 # Split: <goal>
@@ -161,10 +172,11 @@ dependency limits, naming rules, platform requirements (design §5). Every
 package's requirements include these, and the project lead injects this section
 into every IC spawn prompt.
 
-## Deliverable <deliverable-id> — <title>
+## Slice <slice-id> — <title>
 
-Branch: crew/<goal-slug>/<deliverable-id>
-Depends on: <deliverable-id> | nothing
+Reason: <one line: the vertical-slice test or the risk test, and what it shows>
+Order: <k> of <n>
+Stacks on: <slice-id> | the default branch
 
 ### Package <package-id>
 
@@ -172,76 +184,74 @@ Territory: <file-tree region>
 Band: <standard | deep>[ — <justification, required for deep>]
 File set:
 - <path>
-Consumes:
-- <exact signature, or "nothing">
-Produces:
-- <exact signature>
+Consumes:                       (an upper slice of a stack only)
+- <exact signature that the slice below produces>
+Produces:                       (an upper slice of a stack only)
+- <exact signature that a slice above consumes, or "nothing">
 Acceptance criterion: <executable test, or the checklist path>
 ```
 
+Shape `simple` writes `## Deliverable <deliverable-id> — <title>` in place of
+the slice heading, and no `Reason`, `Order` or `Stacks on` line.
+
 **The rules the format carries:**
 
-- **Every package states all four invariants** (design §5): an acceptance
-  criterion that its own changes satisfy, a file set disjoint from every
-  concurrent sibling, a written interface contract, and a band. A package
-  that misses one is not dispatchable.
-- **`Consumes` and `Produces` carry exact signatures**, not descriptions. An
-  IC cannot see its siblings' worktrees, so this block is the only channel
-  between packages.
+- **Every package states an acceptance criterion that its own changes
+  satisfy, a file set and a band** (design §5). A package that misses one is
+  not dispatchable.
+- **Only an upper slice of a stack writes `Consumes` and `Produces`**, as
+  exact signatures, not descriptions. `Consumes` names what the slice below
+  produces. Every other package leaves both lines out, and its
+  `interface_contract` holds two empty lists.
 - **A `deep` band needs a written justification** on the `Band` line (design
   §8). `standard` does not.
-- **Territories set what runs in parallel**, not the deliverable. The
-  packages inside one territory run in order, top to bottom, in one IC's
-  worktree (design §5). `Depends on` orders the deliverables, which run in
-  sequence.
-- **`Consumes` names an earlier package, never a concurrent one**: an earlier
-  package in its own territory, a package from an earlier deliverable, or
-  code the repo already holds. An entry that names a package in a concurrent
-  territory is a serialization bug.
-- **The verification tool is the first package.** When a criterion needs a
-  tool the repo does not have — a screenshot diff, an audit, a comparison —
-  build it first. Its IC proves it deterministic against a known-equal pair
-  before any package that uses it starts. Every later brief names the tool
+- **The verification tool comes first.** When a criterion needs a tool the
+  repo does not have — a screenshot diff, an audit, a comparison — the
+  package builds it first, and its IC proves it deterministic against a
+  known-equal pair before it relies on it. When several slices need the tool,
+  it is the bottom slice of their stack. Every later brief names the tool
   (design §15.50).
-- **Shared files never appear in a package's file set.** Version manifests,
-  lockfiles, barrel and `index` files, and shared config are the project
-  lead's, at integration (design §5).
+- **A file set leaves out the shared files**: version manifests, lockfiles,
+  barrel and `index` files, and shared config. The project lead of each slice
+  edits them in that slice's PR, at `simple-path.md`'s "Integrate". Two slices
+  can each edit one, and the later PR rebases.
 
-Two more rules shape a `full` split (design §15.50):
-
-- **Read the charter's `Favour:` line first.** `spend`, the
-  default, is one territory and one IC that carries its context from package to
-  package. `time` is one territory per disjoint region of the tree, worked in
-  parallel. The same goal ran both ways: parallel finished sooner and cost 15
-  fix rounds and half again the tokens; sequential cost no fix rounds.
-- **Fewer, larger packages in a territory.** Packages in one territory run in
-  sequence, so a finer split there buys no parallelism. Each package costs an
-  IC dispatch, a plan, the project lead's verification, a merge and a suite
-  run. Split a territory only where the next package needs something this one
-  cannot give it: a different band, or an interface another package consumes.
-
-No review reads the split alone. The plan review asks whether each package is
-a vertical slice, whether the order is right, and whether two file sets that
-run at the same time overlap (`plan-review.md`).
+No review reads the split alone. The plan review asks whether each slice is a
+vertical slice and whether the order is right (`plan-review.md`).
 
 **`state.json` wins over `split.md`.** Each package's `id`, `territory`,
 `band`, `file_set`, `interface_contract` and `acceptance_criterion` hold the
-same values in both. When the two disagree, rewrite `split.md` to match.
-`split.md` adds the global constraints, the band justifications and the
-deliverable order.
+same values in both, and each slice's `id`, `reason` and `stacks_on` hold the
+same values in `run.slices`. When the two disagree, rewrite `split.md` to
+match. `split.md` adds the global constraints and the band justifications.
 
-**Mirror the split with one call**, after you write `split.md`. Chain one
-`package add` for each package, then the `plan` step with the shape. Add the
+**A stack needs `gh stack`.** When the slice list holds a stack and
+`run.gh_stack.ok` is not `true`, the launch check failed for it: ask the
+principal before the mirror call, as "A question" says, with the trigger text
+`launch check: no gh stack`. The answers are to install it, or to split with
+no stack (`autonomy-contract.md`'s "The launch checks").
+
+**Mirror the split with one call**, after you write `split.md`. Add the
 sweep's step entry only when the sweep decided no question
-(`autonomy-contract.md`'s "The preference sweep"):
+(`autonomy-contract.md`'s "The preference sweep"). Shape `simple` adds its
+package:
 
 ```
-crew-record.py <record-dir> package add '<json>' [--then package add '<json>']... [--then step sweep --detail none] --then step plan --detail simple|full
+crew-record.py <record-dir> package add '<json>' [--then step sweep --detail none] --then step plan --detail simple
 ```
 
-The call is atomic, so a record with packages from a run of today always
-holds a `plan` step. With `run.orchestrator` set and shape `full`, make the
-`split` stage call after it (`orchestrator-report.md`). Then end with
+Shape `slices` adds one slice for each section of `split.md`, in order, into
+this record, the goal record. Each `<json>` is `{"id", "record", "reason",
+"stacks_on", "package"}`: `record` is `<goal-slug>-<slice-id>`, `stacks_on`
+a slice id or `null`, and `package` the JSON that `package add` takes:
+
+```
+crew-record.py <record-dir> slice add '<json>' [--then slice add '<json>']... [--then step sweep --detail none] --then step plan --detail slices
+```
+
+The call is atomic, so a record with packages or slices from a run of today
+always holds a `plan` step. With `run.orchestrator` set and shape `slices`,
+make the `split` stage call after it (`orchestrator-report.md`). Then end with
 `Plan phase: done`.
 
 **A re-plan (design §10) overwrites `split.md` in place.** `decisions.md`
@@ -257,8 +267,9 @@ the record, or the run phase works without it:
 |---|---|
 | the scout answers, and the suite, gate and setup commands | `scout.md` |
 | the shape | the `detail` of the `plan` step in `run.steps` |
+| the slice list | `run.slices` |
 | the preference choices, the councils and the start-point choices | `decisions.md` |
-| the outcome of the launch check | `run.worktree_base`, and the `escalations` entries |
+| the outcome of the launch check | `run.worktree_base`, `run.gh_stack`, and the `escalations` entries |
 | the justification of each band, and the global constraints | `split.md` |
 | the requirements and their acceptance criteria | `spec.md` |
 | the standing instructions | the files that `run.standing_instructions` names, read again |

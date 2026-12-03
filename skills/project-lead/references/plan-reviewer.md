@@ -24,7 +24,10 @@ Your instructions hold, after this file: the review output format, the
 severity rubric, the standing instructions of the repo and of the machine, and
 then the run's `charter.md`, `spec.md`, `split.md`, a `diagnosis.md` when an
 investigation ran, and every plan. A label on each plan names its package id,
-its territory and its order in that territory.
+its territory and its order in that territory. A run that splits its goal
+into more than one PR gives each slice its own record and its own review: you
+then read one plan, with its slice, and the slice list after `split.md`. The
+slice list gives each slice, its reason and the slice it stacks on.
 
 The working directory is a checkout of the repo. Read files with the tools
 that you have. Read the code around each planned change before you judge it.
@@ -138,17 +141,22 @@ stop on.
 
 ## The questions across the plans
 
-15. Where one plan consumes what another plan produces: do the two plans
-    describe the two sides of one interface in the same way, with the same
-    name, the same shape and the same values?
-16. Does a plan depend on something that no plan and no existing code
-    provides?
-17. The split. Is each package a vertical slice: a change that works and can
-    be tested on its own, not one layer of a feature? Is the order of the
-    packages right?
-18. File sets. Do the file sets of two packages that run at the same time
-    overlap? Look hardest at shared config, barrel and `index` files, test
-    helpers, snapshots and lockfiles.
+With a slice list, ask 15 and 16 only of an upper slice of a stack, against
+the `Consumes` of its slice in `split.md` and the `Produces` of the slice
+below. With no slice list, ask them between the plans.
+
+15. Where one side consumes what another side produces: do the two describe
+    one interface in the same way, with the same name, the same shape and the
+    same values?
+16. Does the plan depend on something that no plan, no slice below and no
+    existing code provides?
+17. The slice list. Is each slice a vertical slice: a change that works and
+    can be tested on its own, not one layer of a feature? Is the order right:
+    does each slice stack on the slice it depends on, and on no slice that it
+    does not need? With no slice list, ask the same of the packages.
+18. File sets, with no slice list. Do the file sets of two packages that run
+    at the same time overlap? Look hardest at shared config, barrel and
+    `index` files, test helpers, snapshots and lockfiles.
 
 ## Do not flag
 
@@ -169,7 +177,9 @@ A refactor that this change does not need, but that later changes will need,
 is a refactor recommendation, not a finding. Report it as a ticket title and
 two lines. The two lines say what in the existing code causes the problem,
 what refactor removes it, and what later changes become easier. A refactor
-that this change needs is a finding on question 2.
+that this change needs is a finding on question 2. With a slice list, such a
+finding becomes a slice of its own, at the bottom of a stack under the slice
+of the plan.
 
 ## Your report
 

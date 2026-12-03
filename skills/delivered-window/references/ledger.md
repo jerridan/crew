@@ -66,6 +66,9 @@ and 7 skip a round the gate covers whose `go_ahead_at` is `null`: entry 5
 pushes nothing while one stands, and entry 7 sends it no reply. **Every entry that runs git or dispatches an IC
 assumes the branch is back** — do "Get the branch back" from
 `crew:delivered-window`'s "A change request" once, before you read the list.
+On a slice record, first run `gh stack rebase --abort` in `run.checkout`
+when a rebase is open there: a `restack` that a kill stopped leaves one, and
+no switch works until it ends. The abort puts every branch back as it was.
 Run `window-watch.py ensure` once too, and claim the slot, as `resume.md`
 says.
 
@@ -129,6 +132,13 @@ says.
    ledger had not yet turned into packages.
 4. **A follow-up or patch package is `pending` or `in-flight`.** Recover it,
    as "A round killed mid-flight" below says. Re-enter.
+4a. **A `restack` did not finish**, on a slice record that stacks on another
+   slice. The preamble aborted its open rebase, or the local head is in
+   `run.window.own.pushes` and the remote branch head is not an ancestor of
+   it: the rebase finished and the push did not. Run `crew-step.py restack` and `cleanup` again, as
+   `crew:delivered-window`'s "A restack line" says. The rerun rebases nothing
+   twice and pushes the head the remote lacks. Re-enter. **This comes before
+   entry 5**, whose plain push the remote refuses for a rebased branch.
 5. **The branch head is not on the remote branch**, the branch has a remote,
    no push was refused for it, and no round the gate covers has
    `go_ahead_at: null`. Add the head sha to `run.window.own.pushes` first, then push. Re-enter. **This is judged on the
@@ -208,4 +218,6 @@ somewhere else.
 | **Gate**, the ask sent, no answer yet | 1a, an escalation with no answer | the round waits; the re-send rule already sent the ask again, and entries 5 and 7 skip it |
 | **Gate**, the answer recorded, `go_ahead_at` not yet written | 1a, an answered escalation, or 2 to 6 for a package the answer added | the answer is finished and `go_ahead_at` written, then re-entry takes entry 5 |
 | **Gate**, `go_ahead_at` written, before the push | 5, the head is not on the remote | the push happens, then re-entry takes entry 7 |
+| **Restack**, the rebase open | the preamble's abort, then 4a | every branch is put back, and `restack` runs again |
+| **Restack**, the rebase done, before the push | 4a, a local head in `run.window.own.pushes` that the remote head is not an ancestor of | `restack` reads the branch as already rebased, and pushes |
 | **Patch 2**, every accepted entry complete and the round past its gate or not gated, the reply not sent, or posted on the PR in part | 7, a `null` `replied_at` | the reply file is sent as it stands; on the PR, the marker search skips each item already answered |

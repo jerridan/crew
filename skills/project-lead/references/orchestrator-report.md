@@ -26,7 +26,7 @@ you make:
 
 | Path | Stage calls |
 |---|---|
-| Change path | `spec` when the spec starts, and `split` after it (full path only): the plan phase makes both (`plan-phase.md`); `build` at each IC dispatch, with `--detail <k>/<n>` for package k of n; `item <id> pr <pr_url>` and `pr` when the PR opens, which `crew-step.py hand-over` makes (`crew-step.md`), so make neither call yourself |
+| Change path | `spec` when the spec starts, and `split` after it (shape `slices` only): the plan phase makes both (`plan-phase.md`); `build` at each IC dispatch, with `--detail <k>/<n>` for package k of n; `item <id> pr <pr_url>` and `pr` when the PR opens, which `crew-step.py hand-over` makes (`crew-step.md`), so make neither call yourself |
 | Investigation path | `spec` while you diagnose; then the change path's calls for a fix ending, or `closed` for a report ending |
 
 A goal run runs no review, so no review writes a stage. A
@@ -38,11 +38,29 @@ Write each question with `ask <id> "<text>"` before you send it to the
 principal. `ask` prints a question id. Send the question by `SendMessage`, as
 `autonomy-contract.md`'s "Reach the principal the way the goal arrived" says,
 and name that id in it. A plan review that cannot run is such a question
-(`autonomy-contract.md`'s trigger 6): its text holds the reviewer, the cause
+(`autonomy-contract.md`'s trigger 5): its text holds the reviewer, the cause
 and the error lines, and the three answers: "try again", another reviewer for
 this run, and a word to go on with no plan review. The answer arrives as a message, and the orchestrator
 records it with `answer`. If no session is addressable, the failed-send rule
 of `autonomy-contract.md` holds.
+
+## The slice list
+
+A goal record with shape `slices` reports its slice list once, and runs no
+slice (`slices.md`). Make the call after `crew-step.py slices` passed:
+
+```
+crew-orch.py --orch <name> slices <id> <goal-record-dir>
+```
+
+It adds one item for each slice, `<id>-<slice-id>`, and prints one line for
+each. Then end your turn. The orchestrator starts one session for each slice
+item, and each session resumes its slice record. When the call fails, send
+the orchestrator its error line and the goal record directory by
+`SendMessage`, then end your turn.
+
+A slice record holds `run.orchestrator` with its own slice item. Its session
+makes every call of this file for that item.
 
 ## After the hand-over
 

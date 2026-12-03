@@ -58,6 +58,7 @@ the reconciliation that `resume.md` owns.
 | `deliverable add '<json>'` | one `deliverables[]` entry | `investigation-path.md`'s "Open the deliverable" |
 | `deliverable <id> state <state>`, `package <id> state <state>`, `run state <state>` | the state, and `state_changed_at` on an entry | at each transition |
 | `package add '<json>'` | one `packages[]` entry | at the split, and for each package the delivered window adds |
+| `slice add '<json>' [--below <slice-id>]` | one `run.slices` entry of a goal record, `{"id", "record", "reason", "stacks_on", "package"}`. `--below` puts the new slice under that slice, and sets that slice's `stacks_on` to it, in one write | at the split (`plan-phase.md`'s "Write the split"), and `--below` at a refactor-first slice (`plan-review.md`) |
 | `deliverable <id> set <field> '<json>'`, `package <id> set <field> '<json>'` | one field of the entry | where the field's step says |
 | `run set <dotted.field> '<json>' [--if <dotted.field>='<json>']` | one field of `run` | where the field's step says |
 | `run append`, `run delete`, `run remove` | one value of a list, or one key of an object | where the field's step says |
@@ -68,7 +69,7 @@ the reconciliation that `resume.md` owns.
 | `deliver <deliverable-id> <state> [--pr-url <url>] [--review-head <sha>]` | the deliverable's terminal state and `run_state: delivered`, in one write | `crew-step.py hand-over`, a report ending, a review run |
 | `arm-review --head <sha>` | `run.review_pending`, on a review run only | `skeptical-review.md` |
 | `ship` | `run_state: complete`, from `delivered`, or from `blocked` or `interrupted` when `run.delivered_at` is set | `crew:delivered-window`'s ship word |
-| `step <name> [--detail "<one line>"]` | one entry of the step log, `run.steps`, with `at`. `run set`, `run append`, `run delete` and `run remove` on `steps` exit 2 | the plan phase writes `sweep`, as `autonomy-contract.md`'s "The preference sweep" says, and `plan`, with the shape as `--detail simple` or `--detail full`, in the split's mirror call (`plan-phase.md`'s "Write the split"). `crew-step.py` writes the others (`crew-step.md`) |
+| `step <name> [--detail "<one line>"]` | one entry of the step log, `run.steps`, with `at`. `run set`, `run append`, `run delete` and `run remove` on `steps` exit 2 | the plan phase writes `sweep`, as `autonomy-contract.md`'s "The preference sweep" says, and `plan`, with the shape as `--detail simple` or `--detail slices`, in the split's mirror call (`plan-phase.md`'s "Write the split"). `crew-step.py` writes the others (`crew-step.md`) |
 | `decision`, `decision update` | one `decisions.md` entry. Write none only to show that a step ran: the step log holds that | "The decision forms" below |
 | `round open`, `round go-ahead`, `round replied`, `round drop` | one `run.rounds` entry or its stamps | `crew:delivered-window`'s patch rounds |
 

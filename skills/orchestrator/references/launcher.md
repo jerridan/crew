@@ -95,6 +95,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
                   --principal <orchestrator current session name>
                   [--repo <owner/repo>] [--checkout <path>]
                   [--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr]
+                  [--prompt-file <file>]
 ```
 
 | Argument | Meaning |
@@ -108,6 +109,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
 | `--group` | the iTerm2 tab group, the tmux session, or the Herdr space. The tmux default is `crew`. iTerm2 with no `--group` puts the tab in no group. Herdr with no `--group` uses the space of the caller |
 | `--group-color` | `#rrggbb`, the color of a new iTerm2 group. Without it, iTerm2 picks one. iTerm2 rounds colors, so never compare one for exact equality. Herdr ignores it |
 | `--terminal` | `iterm2`, `tmux` or `herdr`. It wins over the environment |
+| `--prompt-file` | a file that holds the first prompt of the session, in place of the wait prompt. The tab command passes the text of the file, as `window` does. `crew-orch.py launch` passes it for a slice item. A value that is no file exits 2, and no worktree is made |
 
 Give `--repo` or `--checkout`, or both.
 
@@ -138,6 +140,8 @@ reference of the usage part owns how.
 ```
 cd <worktree> && exec <claude> --name <name> --session-id <uuid> --model <model> --settings <json> <wait prompt>
 ```
+
+With `--prompt-file`, the text of the file takes the place of `<wait prompt>`.
 
 `<uuid>` is a new random UUID (version 4). It is the id of the new
 conversation, and the `session_id` field of the output.

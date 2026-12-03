@@ -11446,3 +11446,116 @@ Deliberately different:
       `test-crew-record.py` (727 checks), `test-crew-step.py` (310) and
       `test-crew-stats.py` (98), with the six other tests that run the
       scripts. No crew run has written a step log or a `--then` call.
+
+189. **The plan phase is a dispatched agent, and the run phase starts from
+    the record — 2026-12-03, jerridan/crew#204.** One project lead session
+    held the run from the scout to the hand-over. Its context grew with each
+    turn, and every turn read all of it again.
+    Decision: one split point, after the split. The plan phase is the agent
+    `crew:plan-phase`. It scouts, writes `scout.md` and the spec, decides the
+    preference questions, chooses the shape and writes the split, then ends
+    with one line. The project lead session dispatches it and starts the run
+    phase from the record.
+    - **What the issue named that is gone.** The spec critic and the split
+      critic went in §15.185, so the plan phase holds less than the issue
+      says. The goal check went in §15.176, so the run phase ends at the
+      hand-over. The project lead reads `record-commands.md`, not
+      `record-format.md` (§15.187).
+    - **The measures of 2026-12-02.** Context per project lead turn is the
+      input, cache read and cache write of each assistant message. Fixture
+      repo, one small goal (a `truncate` helper), one package: before stage
+      2, 54 turns, mean 138k, peak 193k; after #212 and #207, 49 turns, mean
+      132k, peak 183k; after #202 and #203 (plugin at 285d482), 44 turns,
+      mean 123k, peak 170k. The first turn of each is about 58k, before the
+      project lead reads anything. The run that built #202, on this repo,
+      full path, two packages, before #202: 87 turns, mean 255k, peak 375k,
+      project lead $8.60 of $29.56. The run that built #203, on this repo,
+      full path, after #202: 79 turns, mean 160k, peak 246k, project lead
+      $5.54 of $19.45.
+    - **Where the context went.** In the #203 run the context was 162k at
+      the first IC dispatch, turn 38 of 79, and grew 84k after it to the
+      peak. In the #202 run it was 254k at turn 39 of 87, and grew 121k
+      after it. About half the turns, and more than half the growth, came
+      before the first IC dispatch. That is the plan phase's work.
+    - **One split point is enough for now.** After the split, the run phase
+      starts near the first-turn floor and grows only with the IC reports,
+      the plan review and the verification. A second split point belongs to
+      #205: a phase per slice is the natural place for one.
+    - **How each phase starts.** The plan phase is a dispatched agent, with
+      and without an orchestrator. The issue asked for a launcher-started
+      session in the orchestrator's case. One mechanism serves both cases,
+      it does not meet #253 (a launched session loads the installed plugin,
+      not the plugin of the run), and the project lead session keeps only a
+      one-line result. The run phase goes on in the project lead session,
+      by `SKILL.md`'s "Start the run phase". A resume in a new session takes
+      the same section. The park is unchanged, and it never parks while the
+      plan phase works.
+    - **The record carries the judgment.** Before the split, the run phase
+      read these from the project lead's own context. Each now has a place
+      in the record (`plan-phase.md`'s "What the run phase reads"): the scout
+      answers and the suite, gate and setup commands in `scout.md`, a new
+      file; the shape in the `detail` of a new step, `plan`, written in the
+      same call as the split's `package add` commands; the preference
+      choices, the councils and the start-point choices in `decisions.md`;
+      the launch-check outcome in `run.worktree_base` and `escalations`; the
+      band justifications and the global constraints in `split.md`; the
+      requirements in `spec.md`; and the standing instructions, read again
+      from the files `run.standing_instructions` names. A `full` shape with
+      one package gets a `decisions.md` entry with its reason.
+    - **The result holds no judgment.** It is `Plan phase: done` or `Plan
+      phase: blocked <index>`, and the project lead session reads no other
+      text. A question goes through the record: the plan phase writes the ask
+      and sets `blocked`, and the project lead session sends it, writes the
+      answer and sends it to the plan phase by `SendMessage`. When the agent
+      is gone, after a park or a resume, a new plan phase re-enters from the
+      record by its own table.
+    - **Its own dispatches are lookups.** The scouts, the spec writer and an
+      advocate get no name and run in the foreground. A teammate cannot
+      spawn a teammate, and a lookup needs no name.
+    - **The investigation path** keeps its scouting and its diagnosis in the
+      project lead session, which writes `scout.md`. A fix ending dispatches
+      the plan phase, which enters at the spec. A report ending is
+      unchanged.
+    - **Resume.** A change-path record with no package and no `plan` step
+      enters the plan phase. A record with a `plan` step or a package enters
+      the run phase. An older record with no `plan` step takes its path file
+      from the count of packages and from `worktrees.json`.
+    - **Cost.** `spend.py` prices the plan phase as the role `plan_phase`, by
+      its agent type `crew:plan-phase` or a name that starts with
+      `plan-phase`. Its own lookups stay `other_subagent`, in process and
+      under a split-pane teammate. `crew-stats.py` prints the row. Old
+      records price as before.
+    - **SKILL.md** went from 422 to 413 lines: four sections moved out, two
+      came in. The run phase also reads no "Write the split": `simple-path.md`
+      lost 100 lines and `full-path.md` 40.
+    - **Live runs, 2026-12-03.** Two runs on the fixture repo
+      crew-fixture-string-kit, with `claude --plugin-dir` at this change
+      (2c4132b), Opus 5.5 for the project lead, teammate mode. Each plan phase
+      ended with the one line `Plan phase: done`, and the project lead
+      session started the run phase from the record and reached the
+      hand-over with no other message from the plan phase. Both records hold
+      `scout.md` and a `plan` step. The project lead session dispatched the
+      plan phase at 74k in both runs.
+      - Simple path, the `truncate` goal of the measures above (PR 45):
+        the project lead session took 35 turns, mean 115k, peak 162k. The
+        plan phase took 20 turns, first turn 14k, mean 52k, peak 71k. Before
+        this change the same goal took 44 turns, mean 123k, peak 170k. The
+        run cost $3.73: the project lead $2.16 and the plan phase $0.88.
+      - Full path, `camelCase` and `decodeQuery` with `Favour: time`, two
+        territories (PR 46): the project lead session took 60 turns, mean
+        143k, peak 205k. The plan phase took 20 turns, mean 48k, peak 66k.
+        The run cost $5.48: the project lead $3.78 and the plan phase $0.75.
+        No run of this goal before the change exists to compare.
+      - Both peaks are far below the 285k of the issue. On the small goal
+        the peak fell only 8k, because the run phase now holds most of the
+        growth: its reads of the path file, `plan-review.md`, `crew-step.md`
+        and the hand-over's skill, the plan review and the IC reports. Single
+        turns of the run phase grew by 7k to 23k at those points.
+        The project lead session made 9 fewer turns at a mean 8k lower. The
+        plan phase's own turns are cheap, since its context starts at 14k.
+        A second split point would cut those reads, and #205 is its place.
+    - **Unexercised.** A plan phase that blocks on a question, a resume in
+      the plan phase, a resume into the run phase in a new session, subagent
+      mode, the investigation path's fix ending and a run with an
+      orchestrator. Only the seeded tests ran the new step check and the new
+      role.

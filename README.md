@@ -125,7 +125,7 @@ The project lead picks the path:
 | Path | When | What runs |
 |---|---|---|
 | Simple | One package | Spec, plan review, one implementer on one branch, checked by the project lead. |
-| Full | Several packages | Spec, plan review, one implementer per package in its own worktree, a merge per package. |
+| Slices | A goal that deserves more than one PR | Spec, then one slice for each PR: plan review, one implementer and one PR each. Slices that do not depend on each other are parallel PRs. A slice that depends on another is stacked on it with `gh stack`. |
 | Investigation | A symptom | Reproduce, gather evidence, diagnose. Then a spec and a fix, or a report with no change. |
 
 The result is a branch named `crew/<goal-slug>/<deliverable-id>` and a

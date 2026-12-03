@@ -99,8 +99,9 @@ worktrees under named IC teammates, with a merge per package and `--resume`
 recovery. Both paths ran end to end before T66. Since jerridan/crew#205 the
 full path only finishes an older record: a goal that deserves more than one
 PR splits into **slices**, one simple-path record and one PR each, parallel
-or stacked with `gh stack`. Only the seeded tests have run the slices, and no
-crew run has used them.
+or stacked with `gh stack`. Two live runs on the fixture repo made two
+parallel PRs and one stack of two PRs (§15.190). Only the seeded tests have
+run a restack, a stack merge and slices under an orchestrator.
 The **investigation path** takes a symptom to a diagnosis, then to a fix or to
 a report ending; both endings have run, and its evidence comes from `Explore`
 lookups alone (§15.172). A project lead writes a spec for every change goal

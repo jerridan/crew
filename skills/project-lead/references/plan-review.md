@@ -391,7 +391,7 @@ plan_review`. It writes at these points:
    record with no decision, a block that waits, and owed plans.
 
 **With `Plan review: off`**, run `plan-review.py <record-dir> off` once, at the
-first dispatch. It writes `status: started`, `outcome: off`, `started_at` the
+first IC dispatch. It writes `status: started`, `outcome: off`, `started_at` the
 dispatch time, and the initial values of point 1 for the rest. It refuses a
 record that is past `planning`.
 

@@ -1,7 +1,8 @@
 # Simple path
 
-This file owns the run for one deliverable with one package (design §9.1), from
-the point where `SKILL.md` has the charter, the record, the spec and the shape.
+This file owns the run phase for one deliverable with one package (design
+§9.1), from the first step after the split. `SKILL.md`'s "Start the run
+phase" sends you here.
 
 The full path is `full-path.md`. Nothing here applies to it, except the four
 rules it borrows: "Create the branch", "Verify before you believe",
@@ -17,94 +18,6 @@ worktree.
 package, dispatched to an IC and verified like any other. You edit a file in
 the target repo at "Integrate" and nowhere else, with one exception: the
 fix-round breaker in "Fix rounds" below (design §9.1, §9.3, §10).
-
-## Write the split
-
-This section owns `split.md`, your decomposition: its format and its rules.
-`full-path.md`'s "Write the split" borrows it. On this path, write one
-deliverable and one package, banded by `band-rubric.md`, mirrored into
-`state.json`'s `packages[]`.
-
-The one package consumes and produces nothing, and its acceptance criterion is
-the charter's. Its file set is the files the change touches, less any shared
-file. "Integrate" is where you edit those.
-
-**The format.** One section per deliverable, in run order. One subsection per
-package, with the packages of one territory together, in the order that
-territory's IC works them:
-
-```markdown
-# Split: <goal>
-
-## Global Constraints
-
-Project-wide requirements, copied verbatim from `spec.md` — version floors,
-dependency limits, naming rules, platform requirements (design §5). Every
-package's requirements include these, and the project lead injects this section
-into every IC spawn prompt.
-
-## Deliverable <deliverable-id> — <title>
-
-Branch: crew/<goal-slug>/<deliverable-id>
-Depends on: <deliverable-id> | nothing
-
-### Package <package-id>
-
-Territory: <file-tree region>
-Band: <standard | deep>[ — <justification, required for deep>]
-File set:
-- <path>
-Consumes:
-- <exact signature, or "nothing">
-Produces:
-- <exact signature>
-Acceptance criterion: <executable test, or the checklist path>
-```
-
-**The rules the format carries:**
-
-- **Every package states all four invariants** (design §5): an acceptance
-  criterion that its own changes satisfy, a file set disjoint from every
-  concurrent sibling, a written interface contract, and a band. A package
-  that misses one is not dispatchable.
-- **`Consumes` and `Produces` carry exact signatures**, not descriptions. An
-  IC cannot see its siblings' worktrees, so this block is the only channel
-  between packages.
-- **A `deep` band needs a written justification** on the `Band` line (design
-  §8). `standard` does not.
-- **Territories set what runs in parallel**, not the deliverable. The
-  packages inside one territory run in order, top to bottom, in one IC's
-  worktree (design §5). `Depends on` orders the deliverables, which run in
-  sequence.
-- **`Consumes` names an earlier package, never a concurrent one**: an earlier
-  package in its own territory, a package from an earlier deliverable, or
-  code the repo already holds. An entry that names a package in a concurrent
-  territory is a serialization bug.
-- **The verification tool is the first package.** When a criterion needs a
-  tool the repo does not have — a screenshot diff, an audit, a comparison —
-  build it first. Its IC proves it deterministic against a known-equal pair
-  before any package that uses it starts. Every later brief names the tool
-  (design §15.50).
-- **Shared files never appear in a package's file set.** Version manifests,
-  lockfiles, barrel and `index` files, and shared config are yours, at
-  integration (design §5).
-
-**`state.json` wins over `split.md`.** Each package's `id`, `territory`,
-`band`, `file_set`, `interface_contract` and `acceptance_criterion` hold the
-same values in both. When the two disagree, rewrite `split.md` to match.
-`split.md` adds the global constraints, the band justifications and the
-deliverable order.
-
-**Mirror the split with one call**, after you write `split.md`. Chain one
-`package add` for each package. Add the sweep's step entry only when the
-sweep decided no question (`autonomy-contract.md`'s "The preference sweep"):
-
-```
-crew-record.py <record-dir> package add '<json>' [--then package add '<json>']... [--then step sweep --detail none]
-```
-
-**A re-plan (design §10) overwrites `split.md` in place.** `decisions.md`
-holds why the split changed.
 
 ## Create the branch
 
@@ -222,8 +135,8 @@ log and the file list against the file set, and it prints the full diff last.
 Choose its flags:
 
 - Pass `--criterion` with the acceptance criterion on a goal run, and
-  `--suite` with the scout's command, or `--no-suite` when the repo has none
-  (below).
+  `--suite` with the suite command of `scout.md`, or `--no-suite` when the
+  repo has none (below).
 - Pass `--red <sha>` with the sha the IC's report gives, on a goal run, when
   the package adds the test its criterion names (design §7). Put the build in
   `--criterion` in a repo that builds before it tests. Never pass `--red` for
@@ -256,9 +169,12 @@ these, so you apply both yourself:
 Read the diff against each checklist, item by item, and answer every item yes
 or no. Then run the suite, because a prose package can still break a test.
 
-**Run the suite the scout found, or take the no-suite outcome.** `SKILL.md`'s
-"Scout" asks what runs the suite, and that answer is the command. A repo whose
-scout reported none has no suite to run, and **the no-suite outcome** is what
+**Run the suite the scout found, or take the no-suite outcome.** The suite
+command is the `Suite:` line of `scout.md`. A record with no `scout.md` is
+older: dispatch one `crew:scout` for the suite question first, named as
+`SKILL.md`'s "Every dispatch is named" says, and write its answer to
+`scout.md` as `plan-phase.md`'s "Scout" says. A repo whose `Suite:` line is
+`none` has no suite to run, and **the no-suite outcome** is what
 that repo gets, here and at "Integrate". Here, pass `--no-suite`: `verify`
 writes `no suite` in its step entry (`crew-step.md`). The check passes on
 the criterion, the checklists and the reading alone. This rule names that

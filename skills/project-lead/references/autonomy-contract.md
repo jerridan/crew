@@ -191,7 +191,7 @@ write, so it costs no turn of its own:
   title of each question you decided>"` to the last `decision preference`
   call of the sweep.
 - You decided none: the sweep makes no write. Chain `--then step sweep
-  --detail none` to the split's first call (`simple-path.md`'s "Write the
+  --detail none` to the split's first call (`plan-phase.md`'s "Write the
   split").
 
 A `sweep` entry then means that every preference entry of the sweep exists,
@@ -278,7 +278,8 @@ the state it left: `active`, or `delivered` when every deliverable holds a
 terminal state.
 
 **Then send it, the way the goal arrived** (The principal, above). This holds
-for every trigger above, not only the sweep. An escalation that reaches the
+for every trigger above, not only the sweep. The plan phase sends no ask:
+`plan-phase.md`'s "A question" replaces the send. An escalation that reaches the
 record and no reader stalls the run.
 
 Make the ask productive. Name the options with evidence, and name your

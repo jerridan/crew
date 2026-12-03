@@ -28,9 +28,10 @@ investigation paths.
 | A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |
 | An escalation, sent | When no IC works and no background task the run needs is armed, arm a background timer of 30 minutes. An answer before it ends goes on in place. When the timer exits, park with `--reason question`. |
 
-**Never park while an IC works or a worktree is dirty.** An IC dies with the
-session. Tell each IC to commit its work and stop first, as the usage limit
-line says, and wait for its report.
+**Never park while an IC or the plan phase works, or while a worktree is
+dirty.** An IC and a plan phase die with the session. A plan phase that
+returned its result line does not work. Tell each IC to commit its work and
+stop first, as the usage limit line says, and wait for its report.
 
 ## The call
 

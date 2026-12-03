@@ -84,8 +84,9 @@ for its answer first, as above.
   Take `SKILL.md`'s "Start the run phase", and re-enter at the first
   unfinished work. A record with packages and no `plan` step is older.
 - **The path file of "Start the run phase" comes from the `detail` of the
-  `plan` step.** With no `plan` step, a record with `worktrees.json` takes `full-path.md`, and a
-  record with one package takes `simple-path.md`.
+  `plan` step.** With no `plan` step, a record with more than one package,
+  or with a `worktrees.json` entry keyed by an IC name, takes
+  `full-path.md`. Any other record takes `simple-path.md`.
 
 **A resume picks the path too.** Read it from `run.path`. A record with no
 `run.path` takes the path test in `SKILL.md`'s "Take the goal", on the

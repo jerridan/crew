@@ -1,6 +1,6 @@
 ---
 name: council-advocate
-description: Argue against the project lead's prior in a council, with cited evidence, and name the strongest objection to your own side. On a judgment question the evidence is the repo and its instruction files; on a root cause it is the evidence set the dispatch names, and the advocate concedes a root cause that set supports. Named as SKILL.md "Every dispatch is named" says, alone against the project lead's own stated prior, so the case returns in its final message. Use this when the project lead cannot settle a hard-to-reverse judgment question on a data model, a public interface, a service boundary, or a cross-cutting pattern — or when it must check a `no change` diagnosis on the investigation path.
+description: Argue against the project lead's prior in a council, with cited evidence, and name the strongest objection to your own side. On a judgment question the evidence is the repo and its instruction files; on a root cause it is the evidence set the dispatch names, and the advocate concedes a root cause that set supports. Named as SKILL.md "Every dispatch is named" says (unnamed when the plan phase dispatches it), alone against the project lead's own stated prior, so the case returns in its final message. Use this when the project lead cannot settle a hard-to-reverse judgment question on a data model, a public interface, a service boundary, or a cross-cutting pattern — or when it must check a `no change` diagnosis on the investigation path.
 model: sonnet
 reasoning_effort: high
 tools: Read, Glob, Grep, Bash

@@ -11307,9 +11307,14 @@ Deliberately different:
       fixture repo after the merge, with a preference question and a PR
       comment, and adds its result here. On 2026-12-02 one run on the
       fixture repo crew-fixture-string-kit (its PR 43, plugin at 9f29441)
-      listed five choices under "Choices to check" in the PR body, and with
-      no Gate line its window session pushed a patch round and replied to a
-      person's PR comment with no ask.
+      listed five choices under "Choices to check" in the PR body. That
+      choices list stands. The run did not show the gate default: its window
+      session loaded the installed plugin 0.1.156, not the plugin of the
+      run, and skipped the gate by the rule of that version (#253). A second
+      run on 2026-12-02 (PR 44 of crew-fixture-string-kit, plugin at
+      285d482, its window session on the same plugin) had no Gate line. Its
+      window session pushed a patch round and replied to a person's PR
+      comment with no ask, and its transcript says "gate off".
 
 187. **The project lead reads `record-commands.md`, not `record-format.md` —
     2026-12-02, jerridan/crew#202.** `SKILL.md` told the project lead to read

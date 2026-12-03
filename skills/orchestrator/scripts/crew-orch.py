@@ -1696,7 +1696,7 @@ def cmd_slices(rec: Record, args: list) -> None:
                 old = (have.get("slice") or {}).get("stacks_on")
                 if old != slice_["stacks_on"]:
                     if have.get("pr"):
-                        raise Fail(f"item '{sid}' has PR #{have['pr']} and its slice now stacks on "
+                        raise Fail(f"item '{sid}' has PR #{have['pr']['number']} and its slice now stacks on "
                                    f"{slice_['stacks_on'] or 'the default branch'}, not "
                                    f"{old or 'the default branch'}; the stack of an item with a PR does not change")
                     have["slice"]["stacks_on"] = slice_["stacks_on"]

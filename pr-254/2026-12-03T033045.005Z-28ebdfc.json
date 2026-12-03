@@ -1,0 +1,1430 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 254,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Split the project lead's work into a plan phase and a run phase that starts from the record",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/254"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "ab6a14afbab48d42d01ad1f01e6969d767fb63bf",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-254/2026-12-03T032222.625Z-ab6a14a.json",
+      "open": [],
+      "dismissed": [
+        "724ae9947ae6acab"
+      ],
+      "fetch_failed": false
+    },
+    "base": "285d48228a87d72b8608d0360ec59d12f6844341",
+    "head": "28ebdfcee82521f9f4f1c4ec02f16c8cb237ed96",
+    "started_at": "2026-12-03T03:30:45.005Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Split the project lead's work into a plan phase and a run phase that starts from the record\n\n## Summary\n\nA project lead session used to hold the whole run, from the first look at the repo to the pull request, so every turn re-read the scouting and the spec drafting as well. Now a separate agent, the plan phase, does the scouting, the spec, the preference choices and the split, writes them to the run's record, and returns one line. The project lead session then starts the rest of the run from the record alone. On two live fixture runs the plan phase's result was only `Plan phase: done`, and both runs reached a pull request.\n\n**Ticket:** [#204](https://github.com/jerridan/crew/issues/204)\n**Type:** Refactor\n\nCloses jerridan/crew#204\n\n## Choices to check\n\n- **The plan phase is a dispatched agent with and without an orchestrator, not a launcher-started session.** The issue asked for a launcher-started next phase in the same tab when an orchestrator runs the item. Options: a launcher-started session (the issue), or one dispatched agent for both cases. I chose the agent: one mechanism, no dependency on #253 (a launched session loads the installed plugin, not the plugin of the run), and the project lead session keeps only a one-line result. #253 stays open and this PR does not need it. Rule I would record: \"A phase of a project lead is a dispatched agent; the launcher starts no phase.\"\n- **The investigation path's fix ending goes through the plan phase.** Options: leave the investigation path whole in one session, or dispatch the plan phase at the spec for a fix. I chose the plan phase, so one file owns spec to split. The scouting and the diagnosis stay in the project lead session, which writes `scout.md`. A report ending is unchanged.\n- **One split point, after the split.** Options: one point now, or more. The #203 run was at 162k at its first IC dispatch (turn 38 of 79), so the work before the dispatch was the larger half. #205's slices are the place for a second point.\n- **A result with neither line gets one new dispatch, then an escalation.** A new rule to close a gap the issue left open.\n- **The plan phase's model rule lives in `band-rubric.md`** (\"The plan phase\": the project lead's own model, no band), so that file stays the only one that chooses a model.\n- **A `full` shape with one package gets a `decisions.md` precedent entry** with its reason. Otherwise the shape's reason is not recorded: the `plan` step holds only `simple` or `full`.\n- **An older record with no `plan` step** takes `full-path.md` when it holds more than one package or an IC `worktrees.json` entry, and `simple-path.md` otherwise.\n\n## Where the issue names a thing that is gone\n\n- The spec critic and the split critic in the plan phase: cut in design §15.185. The plan phase is scout, spec, preference sweep and split.\n- The goal check after the hand-over: cut in §15.176. The run phase ends at the hand-over.\n- `record-format.md` as the project lead's read: since #202 (§15.187) it reads `record-commands.md`.\n- The \"55 recent runs, 285k peak\" figures predate #202 and #203. Finding 189 holds the measures of 2026-12-02 and the two live runs of this change.\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.189 (new), §15.185, §15.187, §15.188, §15.168 (the park). `skills/project-lead/references/plan-phase.md` (new) owns the plan phase; `SKILL.md`'s \"The plan phase\" and \"Start the run phase\" own the project lead session's side; `resume.md` owns which phase a resume enters; `record-format.md` owns `scout.md` and the `plan` step.\n\n### What changed, by file\n\n- `agents/plan-phase.md` (new): the agent `crew:plan-phase`; tools Read, Write, Edit, Glob, Grep, Bash, Agent; no model key; points at `plan-phase.md`.\n- `skills/project-lead/references/plan-phase.md` (new): Scout, `scout.md`, Write the spec, the sweep, Choose the shape, Write the split (moved from `SKILL.md`, `simple-path.md` and `full-path.md`), the re-entry table, the question route, the two result lines, and \"What the run phase reads\".\n- `skills/project-lead/SKILL.md`: four sections moved out; \"The plan phase\" and \"Start the run phase\" added; the name table gains `plan-phase-r<n>`; the first dispatch is the plan phase on a change goal. 422 to 413 lines.\n- `simple-path.md`, `full-path.md`: start after the split; \"Verify before you believe\" reads the suite from `scout.md`, with one scout for an older record that has none.\n- `resume.md`: which phase a resume enters; the plan phase's own re-entry moved to `plan-phase.md`; an older record's path file.\n- `investigation-path.md`: writes `scout.md`; a fix ending dispatches the plan phase at the spec.\n- `record-format.md`, `record-commands.md`: `scout.md`, the `plan` step and its detail.\n- `orchestrator-report.md`, `autonomy-contract.md`, `council.md`, `band-rubric.md`, `plan-review.md`, `park.md`, `agents/council-advocate.md`: pointers, the plan phase's stage calls, its unnamed advocate, its model, and no park while it works.\n- `skills/project-lead/scripts/crew-record.py`: `step plan --detail simple|full`; any other detail exits 2 and writes nothing, also in a `--then` call.\n- `skills/project-lead/scripts/spend.py`: the role `plan_phase` (\"plan phase\") by agent type `crew:plan-phase` or a `plan-phase` name; its lookups stay `other_subagent`, also under a split-pane teammate. `crew-stats.py` needed no change: it iterates the roles.\n- `test-crew-record.py`, `test-spend.py`, `test-crew-stats.py`: new seeded cases.\n- `README.md`: the plan phase in Roles and Models, `scout.md` in The record. `CLAUDE.md`: `plan-phase.md` in the Authority list.\n- `docs/design.md`: finding 189; finding 186's last paragraph corrected (the PR 43 run did not show the gate default; PR 44 did).\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: 0.1.161.\n\n### Constraints that applied\n\n- ASD-STE100 and `writing-standard.md`'s checklist: the prose IC answered every item yes; the project lead read the diff.\n- One rule in one file: the moved sections exist only in `plan-phase.md`; a grep for the old section names finds only pointers to the new place.\n- Old records: a record with no `plan` step, no `scout.md` or no plan phase transcript reads and prices as before (seeded cases in `test-crew-stats.py` and `test-spend.py`).\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are unchanged. No `crew-orch.py` call.\n\n### How this was verified\n\n- `test-crew-record.py` (760 checks), `test-spend.py` (52), `test-crew-stats.py` (101), `test-crew-step.py`, `hooks/test-session-end.sh`, `hooks/test-session-start.sh`, `test-plan-review.py` and `test-review-run.py` all pass on the branch head. The scripts package's red commit failed all three changed tests.\n- The plan review (Codex) found two blocking items, both accepted and fixed: keep the older-record resume path, and keep a split-pane plan phase's lookups out of the plan phase role.\n- Two live runs on `crew-fixture-string-kit` with `--plugin-dir` at 2c4132b: a simple-path run (PR 45: project lead session 35 turns, mean 115k, peak 162k; plan phase 20 turns, mean 52k, peak 71k; $3.73) and a full-path run with two territories (PR 46: project lead session 60 turns, mean 143k, peak 205k; plan phase 20 turns, mean 48k, peak 66k; $5.48). In both, the plan phase's whole result was `Plan phase: done`, the record held `scout.md` and the `plan` step, and `spend.py` priced the plan phase as its own role.\n\n### Known gaps\n\n- The peak on the small fixture goal fell only from 170k to 162k: the run phase now holds most of the growth (finding 189).\n- Unexercised: a plan phase that blocks on a question, a resume in the plan phase, a resume into the run phase in a new session, subagent mode, the investigation path's fix ending, and a run with an orchestrator.\n- `CLAUDE.md` is 420 lines against its 200-line target; it was 416 before this change.\n\n\n<details><summary>spec.md</summary>\n\n# Spec: split the project lead's work into phases that start from the record\n\nThe project lead's work divides into a plan phase and a run phase. The plan phase is one dispatched agent. The run phase starts from the record alone, with no message from the plan phase. This closes jerridan/crew#204.\n\n## Requirements\n\nR1. The work divides at one split point. The plan phase holds Scout, Write the spec, the preference sweep (with `crew-step.py launch-check`), Choose the shape, and Write the split with its mirror call. It ends after the split's mirror call, before the first IC dispatch. The run phase holds the creation of the branch, the dispatch, the plan review, verification, fix rounds, integration and the hand-over. Nothing changes after the hand-over.\n\nR2. The plan phase is one dispatched agent, `crew:plan-phase`, defined in the new file `agents/plan-phase.md`. The project lead session dispatches it, with an orchestrator and without one. The launcher and the park do not start a phase.\n\nR3. The dispatch of the plan phase follows these rules:\n- Its name is `plan-phase-r<n>`, where n counts the plan phase dispatches in the session.\n- It is the first dispatch of the run, so it reads the dispatch mode (SKILL.md \"Every dispatch is named\"): no `run_in_background`, and alone.\n- It takes the project lead's own model through the spawn-time model. The frontmatter has no model.\n- Its tools are Read, Write, Edit, Glob, Grep, Bash and Agent.\n\nR4. The own dispatches of the plan phase (the scouts at haiku, the spec writer at sonnet, a council advocate) are lookups of a dispatched agent. They have no name and run in the foreground. Several scouts can go in one message.\n\nR5. The instructions of the plan phase live in the new reference `skills/project-lead/references/plan-phase.md`. The agent body points at it. The sections Scout, Write the spec, Sweep for preference questions and Choose the shape move out of `SKILL.md` into `plan-phase.md`. The \"Write the split\" section of `simple-path.md` (its format and rules) and the \"Write the split\" section of `full-path.md` move into `plan-phase.md`. Every pointer to a moved section points at the new place.\n\nR6. The result of the plan phase is one line with no judgment in it: `Plan phase: done` or `Plan phase: blocked <escalation index>`. The project lead session reads no other text in the result.\n\nR7. When `run.orchestrator` is set, the plan phase makes the `spec` and `split` stage calls that `orchestrator-report.md` names.\n\nR8. `SKILL.md` has a new section, \"Start the run phase\". It says: read `charter.md`, `spec.md`, `split.md`, `scout.md`, `decisions.md` and `state.json`; read the path file that the `plan` step entry names; enter that path file at its first section after the split. The same section serves the project lead session after `Plan phase: done` and a resume in the run phase.\n\nR9. The record carries the judgment that the run phase needs. A new file, `scout.md`, in the record directory holds the four scout answers, and each gate command and the setup command, word for word. The plan phase writes it. The \"Verify before you believe\" section of `simple-path.md` reads the suite command from `scout.md`, not from \"Scout\". The scouting step of `investigation-path.md` writes `scout.md` too.\n\nR10. A new step name, `plan`, goes in `run.steps`. Its detail is `simple` or `full` (the shape). It goes in the same `crew-record.py` call as the package adds of the split, so the call is atomic and a record with packages from a new run always holds it.\n\nR11. The other judgment of the plan phase already lives in the record: the preference choices, the councils and the start-point choices in `decisions.md`; the outcome of the launch check in `run.worktree_base` and the escalations; the justification of each band in `split.md`. Finding 189 lists what the run phase read from the plan phase's context before the split, and where each item now lives.\n\nR12. A question in the plan phase follows this route. The plan phase writes the ask with `escalation add`, sets `run_state` to blocked, and returns `Plan phase: blocked <index>`. The project lead session sends the ask, and the orchestrator `ask` call when `run.orchestrator` is set. It waits, writes the answer and sets `run_state` to active. Then it sends the answer to the plan phase agent with SendMessage. When that agent is gone (after a park or a resume), it dispatches a new plan phase, which re-enters from the record.\n\nR13. `plan-phase.md` owns the re-entry of the plan phase, and `resume.md` points at it. With no `scout.md`: enter at Scout. With `scout.md` and no `spec.md`: enter at Write the spec. With `spec.md` and no `sweep` step: enter at the sweep. With a `sweep` step and no package: enter at the split. An older record with `spec.md` and no `run.steps` enters at the sweep.\n\nR14. `resume.md` says which phase a resume enters. A change-path record with no package and no `plan` step enters the plan phase: dispatch it. A record with a `plan` step, or with packages (an older record), enters the run phase by \"Start the run phase\". The path file comes from the detail of the `plan` step; otherwise from `worktrees.json` (full) or from the one package (simple). The investigation path, the delivered window, a parked record and a complete record keep their present rules.\n\nR15. On the investigation path, the project lead session scouts and diagnoses as before, and writes `scout.md` from its scouts. A fix ending dispatches the plan phase, which enters at Write the spec because `scout.md` and `diagnosis.md` exist. A report ending is unchanged.\n\nR16. `spend.py` prices the plan phase as its own role, `plan_phase`, shown as \"plan phase\". A subagent is a plan phase when its `.meta.json` names `crew:plan-phase` or its name starts with `plan-phase`. A split-pane teammate is a plan phase when its `agentName` starts with `plan-phase`. The run phase stays `project_lead`, taken from the session ids in `run.session_ids`. The own lookups of the plan phase stay `other_subagent` in process. Every phase session of a run is priced.\n\nR17. `crew-stats.py` prints the `plan_phase` role in \"Cost by role\". An old record prices as before.\n\nR18. `crew-record.py` accepts the step name `plan`. `record-format.md` documents `scout.md`, the `plan` step and its detail. `record-commands.md` names the write of the `plan` step.\n\nR19. The README names the plan phase agent in Roles and Models, and `scout.md` in The record. The Authority list of `CLAUDE.md` names `plan-phase.md`. The PR body says where the issue names a thing that is gone: the spec critic and the split critic (design §15.185), the goal check (§15.176), and `record-format.md` read by the project lead (now `record-commands.md`, §15.187). The PR body says that the plan phase is a dispatched agent and not a launcher-started session, which departs from the issue's \"With an orchestrator\" line, and it lists each choice of this run.\n\nR20. `docs/design.md` §15 has a new finding 189. It holds the split decision, the measures of 2026-12-02 from the charter, the context figures of the two full-path runs at the first IC dispatch (162k at turn 38 of 79, peak 246k, for the run that built #203; 254k at turn 39 of 87, peak 375k, for the run that built #202; the context grew 84k to 121k after the dispatch), the reason that one split point is enough (#205's slices are the place for a second one), and the list of R11.\n\nR21. Finding 186 of `docs/design.md` is corrected as the charter says. The fixture run on PR 43 did not show the gate default: its window session loaded the installed plugin 0.1.156 and skipped the gate by the rule of that version. A second fixture run on PR 44 of `crew-fixture-string-kit` (plugin at 285d482, window session on the same plugin) pushed a patch round and replied to a person's PR comment with no ask, and its transcript says \"gate off\". The choices list of the first run stands.\n\nR22. Two live runs on the fixture repo `crew-fixture-string-kit`, started with `claude --plugin-dir <this worktree>`, prove the split: one simple-path run and one full-path run. Each completes from the record alone, with no message from the plan phase. The peak context of each phase (the project lead session and the plan phase transcript) is measured and written into finding 189.\n\nR23. Old records stay readable by `crew-stats.py`, `spend.py`, resume and the other scripts. No new field is required in an old record.\n\n## Acceptance criteria\n\nA1. `agents/plan-phase.md` exists. Its frontmatter has no `model` key and its `tools` line lists exactly Read, Write, Edit, Glob, Grep, Bash and Agent. `grep -n \"plan-phase.md\" agents/plan-phase.md` finds the pointer to the reference. `skills/project-lead/references/plan-phase.md` exists. Reading check: no step of the split point (R1) sits on the wrong side of it, and no document says that a launcher or a park starts a phase.\n\nA2. `grep -n \"plan-phase-r\" skills/project-lead/SKILL.md` finds the name rule. Reading check: SKILL.md \"Every dispatch is named\" says the plan phase is the first dispatch, with no `run_in_background`, alone.\n\nA3. `grep -n \"model\" agents/plan-phase.md` finds no frontmatter line `model:`. Reading check: `plan-phase.md` or SKILL.md says the plan phase takes the project lead's own model at spawn.\n\nA4. Reading check: `plan-phase.md` says its scouts, spec writer and council advocate are unnamed, run in the foreground, and that several scouts can go in one message. Yes or no.\n\nA5. `grep -nE \"^#+ (Scout|Write the spec|Sweep for preference questions|Choose the shape|Write the split)\" skills/project-lead/references/plan-phase.md` finds all five. The same grep on `SKILL.md`, `simple-path.md` and `full-path.md` finds none of them. `grep -rn` for each moved section name across `skills/`, `agents/`, `README.md` and `CLAUDE.md` finds no pointer to the old place.\n\nA6. `grep -n \"Plan phase: done\" skills/project-lead/references/plan-phase.md` and `grep -n \"Plan phase: blocked\" skills/project-lead/references/plan-phase.md` each find a line. Reading check: SKILL.md says it reads no other text in the result.\n\nA7. Reading check: `plan-phase.md` names the `spec` and `split` stage calls of `orchestrator-report.md` for a run with `run.orchestrator` set, and `orchestrator-report.md` has no contradicting line.\n\nA8. `grep -n \"Start the run phase\" skills/project-lead/SKILL.md` finds the section. Reading check: it lists the six record files in R8, the `plan` step and the first section after the split.\n\nA9. `grep -n \"scout.md\" skills/project-lead/references/plan-phase.md skills/project-lead/references/simple-path.md skills/project-lead/references/investigation-path.md skills/project-lead/references/record-format.md` finds the file in each. `grep -n \"suite command\" skills/project-lead/references/simple-path.md` finds no pointer to \"Scout\" as the source.\n\nA10. `python3 skills/project-lead/scripts/test-crew-record.py` exits 0 and includes a case that accepts the step `plan` with detail `simple` and with detail `full`. Reading check: `plan-phase.md` puts the `plan` step in the `--then` call that holds the package adds.\n\nA11. Reading check: finding 189 holds the list of R11, and each item names its place in the record.\n\nA12. Reading check: `plan-phase.md` holds the question route of R12 in order, and SKILL.md holds the project lead session's side of it.\n\nA13. Reading check: `plan-phase.md` holds the five entry rows of R13, and `resume.md` points at `plan-phase.md` for them without a copy.\n\nA14. `grep -n \"plan-phase\\|Start the run phase\" skills/project-lead/references/resume.md` finds the three entries (plan phase, run phase, path file source). Reading check: the investigation path, the delivered window, a parked record and a complete record keep their present rules.\n\nA15. Reading check: `investigation-path.md` says the project lead session writes `scout.md`, that a fix ending dispatches the plan phase at Write the spec, and that a report ending is unchanged.\n\nA16. `python3 skills/project-lead/scripts/test-spend.py` exits 0 and includes a case for each of: a `.meta.json` naming `crew:plan-phase`, a subagent name that starts with `plan-phase`, a split-pane teammate whose `agentName",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 2
+      },
+      {
+        "path": "README.md",
+        "hunks": 5
+      },
+      {
+        "path": "agents/council-advocate.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/plan-phase.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 13
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/council.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/investigation-path.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/park.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-phase.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-review.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-commands.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-spend.py",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The change adds a new dispatched agent and restructures the project-lead workflow, and it changes the logic of crew-record.py (new `plan` step validation) and spend.py (new `plan_phase` role).",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "convention",
+        "docs",
+        "test",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/spend.py: subagent_role and root_tagged role classification (plan-phase name prefix, teammate lookups)",
+        "skills/project-lead/scripts/crew-record.py: step_cmd plan validation inside --then atomic calls; STEP_NAMES",
+        "skills/project-lead/references/plan-phase.md: re-entry table, blocked-question protocol, mirror call",
+        "skills/project-lead/SKILL.md: The plan phase / Start the run phase, and the removed sections that other files may still reference",
+        "skills/project-lead/references/resume.md: phase selection and path-file fallback for older records",
+        "skills/project-lead/references/simple-path.md and full-path.md: removed Write the split, with cross-references left dangling",
+        "agents/plan-phase.md: tools and frontmatter"
+      ],
+      "file_notes": [
+        {
+          "file": "agents/plan-phase.md",
+          "note": "new agent definition that runs the plan phase; tools list includes Agent, Write, Edit and Bash"
+        },
+        {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "note": "new reference that holds the moved scout, spec, sweep, shape and split rules, plus the record contract and the result lines"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "new `plan` step name; detail must be simple or full, and a bad detail inside a --then call must write nothing"
+        },
+        {
+          "file": "skills/project-lead/scripts/spend.py",
+          "note": "new plan_phase role by agent type or name prefix; plan-phase teammate lookups stay other_subagent"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "new tests for the plan step"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-spend.py",
+          "note": "new tests for the plan_phase role"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "new scenario and checks for the plan phase row"
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Scout, Write the spec, Sweep and Choose the shape replaced by The plan phase and Start the run phase"
+        },
+        {
+          "file": "skills/project-lead/references/resume.md",
+          "note": "resume now picks the plan phase or the run phase from the record"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Write the split section moved out to plan-phase.md"
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Write the split section moved out to plan-phase.md"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new §15.189 and an edit to an earlier entry"
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "docs update"
+        },
+        {
+          "file": "README.md",
+          "note": "docs update"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "documents scout.md and the plan step"
+        },
+        {
+          "file": "skills/project-lead/references/investigation-path.md",
+          "note": "takes over the scouting; the fix ending now dispatches the plan phase"
+        }
+      ],
+      "summary": "The change splits the project lead's run in two. A new dispatched agent, `crew:plan-phase`, does the scouting, spec, preference sweep and split. The project lead session then starts the run phase from the record alone. It adds a `plan` step to the step log and a `plan_phase` cost role. It also adds `scout.md` to the record, and it moves the plan rules out of SKILL.md, simple-path.md and full-path.md into plan-phase.md. Resume now chooses the phase from the record."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The change adds a new dispatched agent and restructures the project-lead workflow, and it changes the logic of crew-record.py (new `plan` step validation) and spend.py (new `plan_phase` role).",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1581,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14204,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014304,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 10287,
+              "cacheCreationInputTokens": 13713,
+              "webSearchRequests": 0,
+              "costUSD": 0.1128294,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1142598
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/plan-phase.md",
+            "start_line": 95,
+            "end_line": 96,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "On an investigation fix ending, the plan phase makes a second `spec` stage call, although the project lead session already made one while it diagnosed.",
+            "evidence": "With `run.orchestrator` set, make the `spec` stage call when you start the\nspec, as `orchestrator-report.md` says.",
+            "suggested_fix": "Skip the `spec` stage call when `diagnosis.md` exists, or say that a repeated stage call is harmless.",
+            "explanation": "orchestrator-report.md has the investigation path make `spec` while it diagnoses. A plan phase that enters at Write the spec with `diagnosis.md` present then sends the same stage again.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 24642,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14202,
+              "outputTokens": 16,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014282,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 2413,
+              "cacheReadInputTokens": 175383,
+              "cacheCreationInputTokens": 21571,
+              "webSearchRequests": 0,
+              "costUSD": 0.2559606,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1207,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.25738880000000003
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6862,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14224,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014324000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 505,
+              "cacheReadInputTokens": 34127,
+              "cacheCreationInputTokens": 15106,
+              "webSearchRequests": 0,
+              "costUSD": 0.1377894,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 110,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1392218
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/plan-phase.md",
+            "start_line": 38,
+            "end_line": 44,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "When the sweep decided no question, the `sweep` step is written only in the split's mirror call, so a re-entry after the sweep finds no `sweep` entry and repeats the sweep.",
+            "evidence": "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |",
+            "explanation": "The re-entry table cannot tell a finished no-question sweep from an unstarted one, so it re-runs launch checks and the sweep; this is harmless but can repeat asks or the launch-check call.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8264,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 43470,
+              "outputTokens": 16,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.004355,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 1052,
+              "cacheReadInputTokens": 10589,
+              "cacheCreationInputTokens": 42983,
+              "webSearchRequests": 0,
+              "costUSD": 0.1835149,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 756,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1878699
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4989,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14204,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014304,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 308,
+              "cacheReadInputTokens": 10481,
+              "cacheCreationInputTokens": 13713,
+              "webSearchRequests": 0,
+              "costUSD": 0.1179682,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 54,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1193986
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/plan-phase.md",
+            "start_line": 29,
+            "end_line": 40,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The re-entry table and the blocked-question route are new behaviours with no seeded test in this diff, and the description lists them as unexercised.",
+            "evidence": "| a `sweep` entry in `run.steps`, and no package | \"Choose the shape\" |",
+            "explanation": "A wrong row order or a lost answer after a park would break resume with no test failing. A seeded record test of the entry rows could check this.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4531,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14212,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014312,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 525,
+              "cacheReadInputTokens": 11256,
+              "cacheCreationInputTokens": 13725,
+              "webSearchRequests": 0,
+              "costUSD": 0.0612796,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 269,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0627108
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "start_line": 29,
+          "end_line": 40,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The re-entry table and the blocked-question route are new behaviours with no seeded test in this diff, and the description lists them as unexercised.",
+          "evidence": "| a `sweep` entry in `run.steps`, and no package | \"Choose the shape\" |",
+          "explanation": "A wrong row order or a lost answer after a park would break resume with no test failing. A seeded record test of the entry rows could check this.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| a `sweep` entry in `run.steps`, and no package | \"Choose the shape\" |"
+          ],
+          "rationale": "The re-entry table is new, and the description lists the blocked route and the plan-phase resume as unexercised. It is an agent instruction file that unit tests cannot exercise, and the description discloses the gap, so the finding only restates it.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| a `sweep` entry in `run.steps`, and no package | \"Choose the shape\" |",
+            "3. End with `Plan phase: blocked <index>`.",
+            "Read `state.json`, then take the first row that matches, from the top:"
+          ],
+          "rationale": "The claim is true: the diff adds the re-entry table and the blocked-question route as new behaviour with no test. But both are prose instructions for an agent, so no script runs them and a seeded record test has nothing to check. The PR description already lists both as unexercised under \"Known gaps\", so the finding only repeats it.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| a `sweep` entry in `run.steps`, and no package | \"Choose the shape\" |",
+            "3. End with `Plan phase: blocked <index>`.",
+            "Read `state.json`, then take the first row that matches, from the top:"
+          ],
+          "rationale": "The claim is true: the diff adds the re-entry table and the blocked-question route as new behaviour with no test. But both are prose instructions for an agent, so no script runs them and a seeded record test has nothing to check. The PR description already lists both as unexercised under \"Known gaps\", so the finding only repeats it.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "start_line": 38,
+          "end_line": 44,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "When the sweep decided no question, the `sweep` step is written only in the split's mirror call, so a re-entry after the sweep finds no `sweep` entry and repeats the sweep.",
+          "evidence": "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |",
+          "explanation": "The re-entry table cannot tell a finished no-question sweep from an unstarted one, so it re-runs launch checks and the sweep; this is harmless but can repeat asks or the launch-check call.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |",
+            "Add the\nsweep's step entry only when the sweep decided no question"
+          ],
+          "rationale": "The file says the no-question sweep's `sweep` entry is written only in the split's mirror call, so a re-entry before the split finds none and repeats the sweep. This is a deliberate design with a cheap, harmless repeat, so it is not worth posting.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |",
+            "Add the\nsweep's step entry only when the sweep decided no question",
+            "- You decided none: the sweep makes no write. Chain `--then step sweep\n  --detail none` to the split's first call (`plan-phase.md`'s \"Write the\n  split\")."
+          ],
+          "rationale": "The claim is correct. When the sweep decides no question, its `sweep` entry is written only in the split's mirror call, so a plan phase that stops between the sweep and that call re-enters at the sweep. This is a deliberate design choice, carried over from autonomy-contract.md. The repeat costs only a launch-check rerun and a sweep that finds nothing again, and answered asks stay settled, so it does no real harm and is not worth a comment.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |",
+            "Add the\nsweep's step entry only when the sweep decided no question",
+            "- You decided none: the sweep makes no write. Chain `--then step sweep\n  --detail none` to the split's first call (`plan-phase.md`'s \"Write the\n  split\")."
+          ],
+          "rationale": "The claim is correct. When the sweep decides no question, its `sweep` entry is written only in the split's mirror call, so a plan phase that stops between the sweep and that call re-enters at the sweep. This is a deliberate design choice, carried over from autonomy-contract.md. The repeat costs only a launch-check rerun and a sweep that finds nothing again, and answered asks stay settled, so it does no real harm and is not worth a comment.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "start_line": 95,
+          "end_line": 96,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "On an investigation fix ending, the plan phase makes a second `spec` stage call, although the project lead session already made one while it diagnosed.",
+          "evidence": "With `run.orchestrator` set, make the `spec` stage call when you start the\nspec, as `orchestrator-report.md` says.",
+          "suggested_fix": "Skip the `spec` stage call when `diagnosis.md` exists, or say that a repeated stage call is harmless.",
+          "explanation": "orchestrator-report.md has the investigation path make `spec` while it diagnoses. A plan phase that enters at Write the spec with `diagnosis.md` present then sends the same stage again.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "With `run.orchestrator` set, make the `spec` stage call when you start the\nspec, as `orchestrator-report.md` says.",
+            "| Investigation path | `spec` while you diagnose; then the change path's calls for a fix ending, or `closed` for a report ending |"
+          ],
+          "rationale": "The plan phase's Write the spec step makes the `spec` stage call unconditionally, while orchestrator-report.md says the investigation path already makes `spec` while diagnosing. So a fix ending likely repeats the call. The effect is probably a duplicate status report, and the code does not show whether the repeat is harmful.",
+          "score": 62,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "With `run.orchestrator` set, make the `spec` stage call when you start the\nspec, as `orchestrator-report.md` says.",
+            "| Investigation path | `spec` while you diagnose; then the change path's calls for a fix ending, or `closed` for a report ending |",
+            "item[\"stage\"] = stage\n        item[\"detail\"] = opts.get(\"detail\")\n        item[\"stage_at\"] = stamp"
+          ],
+          "rationale": "On a fix ending, a second `spec` stage call does happen, and orchestrator-report.md asks for it: it says to make the change path's calls, which include `spec`. That call only sets the same stage again and moves `stage_at` forward, so nothing goes wrong and it is not worth a comment.",
+          "score": 75,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "With `run.orchestrator` set, make the `spec` stage call when you start the\nspec, as `orchestrator-report.md` says.",
+            "| Investigation path | `spec` while you diagnose; then the change path's calls for a fix ending, or `closed` for a report ending |",
+            "item[\"stage\"] = stage\n        item[\"detail\"] = opts.get(\"detail\")\n        item[\"stage_at\"] = stamp"
+          ],
+          "rationale": "On a fix ending, a second `spec` stage call does happen, and orchestrator-report.md asks for it: it says to make the change path's calls, which include `spec`. That call only sets the same stage again and moves `stage_at` forward, so nothing goes wrong and it is not worth a comment.",
+          "score": 75,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6163251658,
+      "review_url": "https://github.com/jerridan/crew/pull/254#pullrequestreview-6163251658",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 143986757132
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9151,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 42103,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0042208,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1469,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 41616,
+            "webSearchRequests": 0,
+            "costUSD": 0.1812842,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.185505
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1581,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14204,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014304,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 10287,
+            "cacheCreationInputTokens": 13713,
+            "webSearchRequests": 0,
+            "costUSD": 0.1128294,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1142598
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4989,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14204,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014304,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 308,
+            "cacheReadInputTokens": 10481,
+            "cacheCreationInputTokens": 13713,
+            "webSearchRequests": 0,
+            "costUSD": 0.1179682,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 54,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1193986
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6862,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14224,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014324000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 505,
+            "cacheReadInputTokens": 34127,
+            "cacheCreationInputTokens": 15106,
+            "webSearchRequests": 0,
+            "costUSD": 0.1377894,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 110,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1392218
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4531,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14212,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014312,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 525,
+            "cacheReadInputTokens": 11256,
+            "cacheCreationInputTokens": 13725,
+            "webSearchRequests": 0,
+            "costUSD": 0.0612796,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 269,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0627108
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8264,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 43470,
+            "outputTokens": 16,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.004355,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1052,
+            "cacheReadInputTokens": 10589,
+            "cacheCreationInputTokens": 42983,
+            "webSearchRequests": 0,
+            "costUSD": 0.1835149,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 756,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1878699
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3238,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19235,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019329999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 437,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 18744,
+            "webSearchRequests": 0,
+            "costUSD": 0.0797867,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0817197
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4452,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19271,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019391000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 630,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 18780,
+            "webSearchRequests": 0,
+            "costUSD": 0.08186070000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 293,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08379980000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6026,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19223,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019363,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 545,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 18728,
+            "webSearchRequests": 0,
+            "costUSD": 0.1616054,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 169,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1635417
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10697,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19261,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019371,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1100,
+            "cacheReadInputTokens": 27500,
+            "cacheCreationInputTokens": 20832,
+            "webSearchRequests": 0,
+            "costUSD": 0.194172,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 499,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.19610910000000004
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 24642,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14202,
+            "outputTokens": 16,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014282,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 2413,
+            "cacheReadInputTokens": 175383,
+            "cacheCreationInputTokens": 21571,
+            "webSearchRequests": 0,
+            "costUSD": 0.2559606,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1207,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.25738880000000003
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5103,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19319,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019414,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 750,
+            "cacheReadInputTokens": 27562,
+            "cacheCreationInputTokens": 19479,
+            "webSearchRequests": 0,
+            "costUSD": 0.0881802,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 91,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0901216
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16292,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19317,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019447000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 1690,
+            "cacheReadInputTokens": 156847,
+            "cacheCreationInputTokens": 24211,
+            "webSearchRequests": 0,
+            "costUSD": 0.25891339999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 386,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2608581
+      }
+    ],
+    "total_cost_usd": 1.9425047000000002,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 41,
+      "gather": 667,
+      "scope": 16,
+      "triage": 9935,
+      "find_verify": 48271,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

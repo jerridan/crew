@@ -783,6 +783,28 @@ rc = go(c, "decide", "--finding", F1, "--owe", "p1")
 check("with --owe for the plan the reviewer meant, decide runs, and the plan and the missing plan are owed",
       rc == 0 and pr_of(c)["owed"] == ["p1", "p3"] and pr_of(c)["status"] == "decided")
 
+# ---- a slice record: its plan, with the slice list beside it ------------------
+
+c = seed(plans=("p-b",))
+goal_dir = os.path.join(c.dir, "goal-z")
+os.makedirs(goal_dir)
+json.dump({"goal_slug": "goal-z", "run": {"slices": [
+    {"id": "a", "record": "goal-z-a", "reason": "the parser", "stacks_on": None, "package": {"id": "p-a"}},
+    {"id": "b", "record": "rec", "reason": "the command on the parser", "stacks_on": "a", "package": {"id": "p-b"}}]}},
+    open(os.path.join(goal_dir, "state.json"), "w"))
+st = json.load(open(os.path.join(c.rec, "state.json")))
+st["run"].update(goal="goal-z", slice="b")
+json.dump(st, open(os.path.join(c.rec, "state.json"), "w"))
+rc = go(c, "run", "--plan", "p-b:crew:1/1")
+ins = rv(c, "plan-review-r1-instructions.md") or ""
+check("slice: the instructions hold the slice list of the goal record, after split.md and before the plan",
+      rc == 0 and 'source="slice list"' in ins
+      and ins.find("SPLIT BODY") < ins.find('source="slice list"') < ins.find("PLAN-p-b BODY"))
+check("slice: the slice list names each slice, its reason and what it stacks on",
+      "a: the parser; stacks on the default branch" in ins and "b: the command on the parser; stacks on a" in ins)
+check("slice: the plan block names its slice",
+      'source="plans/p-b.md" package="p-b" territory="crew" order="1 of 1" slice="b"' in ins)
+
 shutil.rmtree(T, ignore_errors=True)
 print("%d of %d checks passed" % (passed, total))
 sys.exit(0 if passed == total else 1)

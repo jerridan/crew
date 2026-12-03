@@ -75,6 +75,15 @@ marker) and the commits pushed after the PR went ready. The push times come
 from the repo activity API; when it gives none, the committer dates count,
 and `commits_after_ready_method` says which. A review run reads none.
 
+**A goal split into slices is one goal** (jerridan/crew#205). On a goal
+record with `run.slices`, the script prints one more block after its tables:
+the slices, the slice records found beside it (`<parent>/<record>`), their
+PRs, and the cost of the goal record's roots and every slice record's roots,
+priced together through `measure_roots`, so a session that several of the
+records name counts once. It gives the cost per PR, and one line for each
+slice whose record does not exist yet. `--write` stores only this record's
+own figure, so `crew-stats.py` counts no slice twice.
+
 The write takes `state.json.lock`, the lock `crew-record.py` takes, reads
 `state.json` again, and changes only the fields above.
 
@@ -913,6 +922,35 @@ def write_record(state_path: Path, transcript_value: dict, codex_value: dict, re
         os.replace(tmp, state_path)
 
 
+def goal_block(record: Path, state: dict) -> None:
+    """Print the goal lines of a goal record with `run.slices`: one goal, each session once."""
+    run = state.get("run") if isinstance(state.get("run"), dict) else {}
+    slices = run.get("slices")
+    if not isinstance(slices, list) or not slices:
+        return
+    named = [(sid, role, since_of(run)) for sid, role in run_roots(run)]
+    found, prs, missing = 0, 0, []
+    for entry in slices:
+        path = record.parent / str((entry or {}).get("record")) / "state.json"
+        try:
+            other = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            missing.append(str((entry or {}).get("id")))
+            continue
+        found += 1
+        orun = other.get("run") if isinstance(other.get("run"), dict) else {}
+        named += [(sid, role, since_of(orun)) for sid, role in run_roots(orun)]
+        prs += len([d for d in other.get("deliverables") or []
+                    if isinstance(d, dict) and isinstance(d.get("pr_url"), str)])
+    priced = measure_roots(named)
+    total = sum(entry["usd"] for entry in priced.values())
+    print(f"\ngoal: {len(slices)} slices, {found} slice records, {prs} PRs")
+    per = f"${total / prs:.2f} per PR" if prs else "- per PR"
+    print(f"goal: ${total:.2f} with each shared session counted once, {per}")
+    for sid in missing:
+        print(f"goal: slice {sid} has no record yet")
+
+
 def main(argv: list[str]) -> None:
     if len(argv) < 2:
         sys.exit(__doc__)
@@ -935,6 +973,7 @@ def main(argv: list[str]) -> None:
     run = state.get("run") if isinstance(state.get("run"), dict) else {}
     codex_value = codex(run)
     print(codex_line(codex_value))
+    goal_block(record, state)
     results, failures = {}, []
     if "--results" in argv:
         if run.get("kind") == "review":

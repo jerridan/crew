@@ -378,6 +378,50 @@ scenario("order-b", "b1", {"session_ids": [sid(24)]})
 scenario("order-b", "b2", {"review_session_ids": [sid(24)]})
 
 
+# A goal split into two slices (jerridan/crew#205): the goal record and two
+# slice records. The project lead session is named by all three, and each
+# slice has its own window session. And an older record with no run.steps
+# and no run.slices.
+PL_S, W_A, W_B, OLD_S = sid(40), sid(41), sid(42), sid(43)
+session(40, 6)
+session(41, 1)
+session(42, 2)
+session(43, 3)
+SLICE_LIST = [{"id": x, "record": "goal-s-" + x, "reason": "r", "stacks_on": None, "package": {"id": "p-" + x}}
+              for x in ("a", "b")]
+scenario("slices", "goal-s", {"path": "change", "session_ids": [PL_S], "slices": SLICE_LIST},
+         {"packages": []})
+for x, w in (("a", W_A), ("b", W_B)):
+    scenario("slices", "goal-s-" + x, {"path": "change", "goal": "goal-s", "slice": x, "session_ids": [PL_S],
+                                       "window": {"sessions": [{"session_id": w}]}},
+             {"deliverables": [{"id": "d1", "state": "pr-opened", "pr_url": "https://x/pull/" + x}]})
+scenario("slices", "old", {"session_ids": [OLD_S]})
+
+
+def slices_checks():
+    r, data, recs = stats("slices")
+    goals = {g["goal"]: g for g in data.get("goals", [])}
+    row = goals.get("goal-s", {})
+    check("slices: a goal record and its slice records report as one goal row",
+          r.returncode == 0 and list(goals) == ["goal-s"] and row.get("slices") == 2 and row.get("records") == 2)
+    check("slices: the goal row counts its PRs", row.get("prs") == 2)
+    check("slices: the goal cost counts the shared project lead session once",
+          near(row.get("usd"), 9) and near(data.get("usd_total"), 12))
+    check("slices: the goal row gives the cost per PR", near(row.get("usd_per_pr"), 4.5))
+    check("slices: each record keeps its own row, and a slice record names its goal",
+          recs.get("goal-s-a", {}).get("goal") == "goal-s" and recs.get("goal-s", {}).get("slices") == 2)
+    check("slices: the slice records count in no path, so the goal counts as one goal run",
+          data.get("paths") == {"change": 1, "investigation": 0, "none": 1} and data["missing"]["path"] == 1)
+    check("slices: an older record with no run.steps and no run.slices reads as before",
+          near(recs.get("old", {}).get("usd_attributed"), 3) and recs["old"].get("goal") is None
+          and recs["old"].get("slices") is None)
+    out = text("slices").stdout
+    check("slices: the text report prints the Goals with slices table",
+          "Goals with slices" in out and "goal-s" in out.split("Goals with slices")[1].split("\n\n")[1])
+    r, data, recs = stats("misc")
+    check("slices: a root with no slices prints an empty goals list", data.get("goals") == [])
+
+
 def dedup_checks():
     r, data, recs = stats("dup")
     check("dup: a message id that two roots of one run hold counts once", near(data.get("usd_total"), 7))
@@ -672,6 +716,7 @@ def main():
               any(line.split()[:2] == ["escalations", "4"] for line in out.splitlines())
               and any(line.split()[:3] == ["auto", "posts", "2"] for line in out.splitlines()))
         cost_checks()
+        slices_checks()
         dedup_checks()
         state_name_checks()
     except Exception as e:  # a crash counts as one failed check

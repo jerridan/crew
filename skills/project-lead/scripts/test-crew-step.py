@@ -2305,12 +2305,52 @@ def case_conflict_and_merged():
     check("restack: after the PR below merged, pr_base is null", deliverable(s2, "d1").get("pr_base", "x") is None)
 
 
+def case_branch_after_merge():
+    """After the PR below merged and restack wrote pr_base null, the slice with a PR needs no lower branch."""
+    d, repo, bare, goal = seed_goal("sl-aft", "goal-aft", [("s1", None, "a.txt"), ("s2", "s1", "b.txt")])
+    stack_step("slices", goal, d=d)
+    build_slice(d, repo, goal, "s1", "a.txt", "a\n")
+    build_slice(d, repo, goal, "s2", "b.txt", "b\n")
+    s1, s2 = slice_dir(goal, "s1"), slice_dir(goal, "s2")
+    b1, b2 = slice_branch(goal, "s1"), slice_branch(goal, "s2")
+    db = ghs(d)
+    db["prs"][b1]["state"] = "MERGED"
+    write(os.path.join(d, "ghs.json"), json.dumps(db))
+    g(repo, "switch", "-q", "main")
+    g(repo, "merge", "-q", "--ff-only", b1)
+    g(repo, "push", "-q", "origin", "main")
+    stack_step("branch", s2, "d1", d=d)
+    rc, out, _ = stack_step("restack", s2, "d1", d=d)
+    check("after merge: restack writes pr_base null", rc == 0 and deliverable(s2, "d1").get("pr_base", "x") is None)
+    # The merge deleted the lower branch.
+    g(repo, "switch", "-q", "main")
+    g(repo, "branch", "-q", "-D", b1)
+    rc, out, _ = stack_step("branch", s2, "d1", d=d)
+    check("after merge: branch on a slice with a PR, the lower branch deleted, exits 0 with the branch out",
+          rc == 0 and g(repo, "branch", "--show-current") == b2 and not has(out, "FAIL stacks") and not has(out, "FAIL below"))
+    check("after merge: branch keeps pr_base null", deliverable(s2, "d1").get("pr_base", "x") is None)
+    # The lower branch still exists.
+    g(repo, "branch", "-q", b1, "main")
+    g(repo, "switch", "-q", "main")
+    rc, out, _ = stack_step("branch", s2, "d1", d=d)
+    check("after merge: branch with the lower branch still there never recuts",
+          rc == 0 and g(repo, "branch", "--show-current") == b2 and not has(out, "FAIL stacks"))
+    # A second restack, with pr_base null and the lower branch gone, is already done.
+    g(repo, "branch", "-q", "-D", b1)
+    rc, out, _ = stack_step("restack", s2, "d1", d=d)
+    check("after merge: a second restack with pr_base null and no lower branch exits 0", rc == 0 and not has(out, "FAIL"))
+    # A rerun of slices after the merge.
+    rc, out, _ = stack_step("slices", goal, d=d)
+    check("after merge: a rerun of slices does not refuse a slice with pr_base null", rc == 0 and not has(out, "FAIL stacks"))
+
+
 run_case("slices: the slice records", case_slices_records)
 run_case("F1 three slices", case_three_slices)
 run_case("F2 the goal reconcile", case_reconcile_order)
 run_case("F4 a refactor slice below", case_refactor_below)
 run_case("F5 a failed link", case_link_fails)
 run_case("restack: a conflict, and a merged slice below", case_conflict_and_merged)
+run_case("branch after the slice below merged", case_branch_after_merge)
 
 
 # --- greps of the script: R17, R19, R20 ------------------------------------

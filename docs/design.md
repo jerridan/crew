@@ -11413,8 +11413,9 @@ Deliberately different:
       record with none.
     - **One call, several writes.** `crew-record.py <record-dir> <command>
       [--then <command>]...` takes one lock and one load, checks every
-      command, then writes `state.json` and only then `decisions.md`. A
-      refusal or an `--if` miss anywhere writes nothing. `init` goes first
+      command, then writes `decisions.md` and only then `state.json`, so a
+      crash between the two leaves no step entry without its decision entry
+      (the PR review's finding). A refusal or an `--if` miss anywhere writes nothing. `init` goes first
       only. The rule "write after every transition, never batched" became
       "batch only the writes due at the same moment". The project lead now
       makes one call where it made several: the record at "Take the goal"

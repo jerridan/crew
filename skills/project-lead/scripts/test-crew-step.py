@@ -723,6 +723,15 @@ check("R11 a pattern with 0 hits, exit 0", rc == 0 and "ok pattern: 0 hits" in l
 check("step log: --pattern puts the regex and its hit count in the entry",
       [x["detail"] for x in entries_of(rec, "verify")]
       == ["p1 pass, no suite, pattern TODO: 2 hits", "p1 pass, no suite, pattern NOPE_XYZ: 0 hits"])
+rc, out, _ = step("verify", rec, "p1", "--no-suite", "--pattern", "TODO\none")
+check("step log: a newline in a detail is written as \\n and the entry is written",
+      rc == 0 and [x["detail"] for x in entries_of(rec, "verify")][-1:]
+      == ["p1 pass, no suite, pattern TODO\\none: 0 hits"])
+
+d, repo, rec, base = seed_verify("vp1", ic_name="ic-none")
+rc, out, _ = step("verify", rec, "p1", "--no-suite", "--ic-branch", "--pattern", "TODO")
+check("step log: a --pattern with no diff run writes pattern <regex>: not run",
+      rc == 1 and one_entry(rec, "verify", "p1 fail, no suite, pattern TODO: not run"))
 
 COMPACTIONS = [
     {"session_id": "s1", "agent_id": "a1", "agent": "ic-alpha-r1", "trigger": "auto", "at": "2026-01-01T00:00:00Z"},
@@ -1012,6 +1021,8 @@ check("R17 worktrees.json ends as {} after a full clean-up",
       rc == 0 and wt_json(rec) == {} and not os.path.isdir(b_wt) and not os.path.isdir(dwt))
 check("R18 restore on a restored checkout is already done", "ok restore: already done" in lines(out))
 check("step log: cleanup writes its entry with the deliverable id", one_entry(rec, "cleanup", "deliverable-1"))
+check("step log: cleanup already done with checkout_restored true writes its entry in a call of its own",
+      "ok record: step cleanup" in lines(out))
 
 d, repo, bare, rec, bodyfile = seed_handover("c2", orchestrator=False)
 write(os.path.join(repo, "README"), "dirty\n")
@@ -1029,11 +1040,23 @@ rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
 check("R18 checkout_branch null does nothing and writes nothing",
       rc == 0 and has(out, "ok restore:") and deliverable(rec).get("checkout_restored") is None
       and g(repo, "branch", "--show-current") == DEL_BRANCH)
+check("step log: cleanup with no checkout_branch writes its entry in a call of its own",
+      one_entry(rec, "cleanup", "deliverable-1") and "ok record: step cleanup" in lines(out))
 
 d, repo, bare, rec, bodyfile = seed_handover("c4", orchestrator=False)
 rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
 check("R17 a run with no worktrees.json removes nothing", rc == 0 and has(out, "ok worktree-remove:")
       and wt_json(rec) is None)
+check("step log: a cleanup that switched the tree back carries its entry in the restore write",
+      one_entry(rec, "cleanup", "deliverable-1") and "ok restore: switched to main, step cleanup" in lines(out)
+      and "ok record: step cleanup" not in lines(out))
+
+d, repo, bare, rec, bodyfile = seed_handover("c5", orchestrator=False)
+g(repo, "switch", "-q", "main")
+rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
+check("step log: cleanup already done with checkout_restored unset carries its entry in the restore write",
+      rc == 0 and one_entry(rec, "cleanup", "deliverable-1") and deliverable(rec).get("checkout_restored") is True
+      and "ok restore: already done, step cleanup" in lines(out) and "ok record: step cleanup" not in lines(out))
 
 
 # --- the bot's round: pr-comments-r1 ---------------------------------------

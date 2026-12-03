@@ -11559,3 +11559,144 @@ Deliberately different:
       mode, the investigation path's fix ending and a run with an
       orchestrator. Only the seeded tests ran the new step check and the new
       role.
+190. **A project lead splits a goal into PRs, parallel or stacked —
+    2026-12-03, jerridan/crew#205.** A project lead split a large goal into
+    packages that merged back into one PR. Most of the full path existed for
+    that merge.
+    Decision: the unit of the split is a PR. One PR is the default. The plan
+    phase splits a goal only by the vertical-slice test or the risk test,
+    never by the line count. A slice that depends on no other slice is a
+    parallel PR from the default branch. A slice that depends on another is
+    stacked on it with `gh stack`. The plan phase asks nothing about the
+    split. `plan-phase.md`'s "Choose the shape" owns the rule, and
+    `slices.md` owns the run of a goal with slices.
+    - **Where a slice lives.** A council decided one record per slice. The
+      goal record holds the plan and the slice list, `run.slices`. Each slice
+      record holds one deliverable, one package, one branch, one PR, its own
+      watcher and its own window, so the delivered window keeps one PR per
+      record. The advocate argued for one goal record with one deliverable
+      per slice, as the issue's words suggest. It lost on one point: one
+      record holds single values for `run.checkout`, `run.plan_review`,
+      `run.window`, `run.watch` and `run.rounds`, and parallel slices under an
+      orchestrator run in separate sessions. Its cost point stays true:
+      `crew-stats.py` and `spend.py` now join a goal record with its slice
+      records by `run.goal`, and count each shared session once. The one
+      write that a slice session makes into the goal record is the goal-state
+      reconcile at the hand-over.
+    - **The four open questions.** (1) The fixed cost per PR: one PR stays
+      the default, and the measures below give the cost per PR. (2) The
+      rebase of a stack after a patch round runs in the window session of the
+      upper PR. `crew-step.py cleanup` on the lower record wakes it with one
+      `window-watch.py say` line, and it runs `crew-step.py restack`. No
+      session writes a window field of another record. (3) `gh stack` and
+      worktrees: two `gh stack init` calls at the same time in two worktrees
+      of one clone each made a stack in the one shared catalog, which
+      `gh-stack.lock` guards, and `gh stack rebase --no-trunk` rebased a
+      branch that a third worktree had checked out. Crew adds no lock. (4) A
+      stack merges through `gh stack merge` with its stack number, from its
+      top item, in one operation. `crew-orch.py merge` runs every merge
+      check on every unmerged item of the stack first, and refuses a lower
+      item alone. `gh stack merge` reads a bare number first as a stack
+      number, so crew never passes it a PR number.
+    - **What this removes.** The worktree per territory, the merge per
+      package, the IC teammates with the idle nudge and the stand-down, and
+      the integration step after the merges: no new run uses them. They stay
+      in `full-path.md` only to finish an older record with several packages
+      on one deliverable, which a resume must still finish. That file is the
+      one exception to "no path merges two packages into one PR". The
+      interface contract stays only for an upper slice of a stack. The
+      shared-file ban goes: each slice edits its own shared files at the
+      simple path's "Integrate". The split critic went before this change
+      (§15.185).
+    - **What the issue names that is gone or has a new number.** The split
+      critic went in §15.185. The issue's "trigger 7" was trigger 4 after
+      §15.186. This change removes it, and the triggers that stay are 1 to 5:
+      the go-ahead gate is now 4 and the plan review that cannot run is now
+      5. A missing `gh stack` joins trigger 3, and it blocks only a slice list
+      that holds a stack. The second split point of §15.189 is the slice
+      record: each slice's run phase starts from its own record. No run-phase
+      agent per slice was added. Of the three points of §15.185, the plan
+      reviewer of a slice record reads its plan with the slice list beside
+      it, its split question asks whether each slice is vertical and the
+      order is right, and an accepted refactor-first finding becomes a new
+      slice below the slice that held it (`slice add --below`).
+    - **Choices made in the build.** `restack` rebases with `gh stack rebase
+      --downstack` and pushes only its own branch with `git push
+      --force-with-lease`, because `gh stack push` pushes every branch of the
+      stack. With no orchestrator, one project lead session runs the slices
+      one at a time in slice-list order. With an orchestrator, the project
+      lead reports the slice list with `crew-orch.py slices` and ends, and
+      `slices` frees the goal item's slot. Only the last slice's PR carries
+      `Closes`. The launch check reads `gh stack --version` on every run.
+    - **The plan review of this change.** Codex found six blocking findings
+      on the four plans: a cascading rebase that pushed other slices'
+      branches, a race between two hand-overs on the goal state, a stack
+      merge that skipped the lower items' checks, a refactor-first slice that
+      could not go under an existing slice, a failed `gh stack link` that
+      counted as a hand-over, and a bare PR number that could select another
+      stack. All six were accepted and built. The prose IC then found three
+      gaps in the orchestrator code, and a fifth package fixed them.
+    - **Live runs, 2026-12-03.** Two runs on crew-fixture-string-kit, with
+      `claude --plugin-dir` at this change (dbfa6a2), Opus 5.5 for the project
+      lead, teammate mode, no orchestrator. Both goal texts asked for two
+      reviewable PRs. Each project lead chose the order itself, and neither
+      asked its principal a question.
+      - Two parallel PRs: titleCase and decodeQuery (record
+        `string-kit-titlecase-decodequery-9445`, PRs 48 and 51, both on
+        `main`). The project lead session took 62 turns, mean 145k, peak
+        212k. The run cost $6.24, with each shared session counted once: the
+        project lead $4.27, the plan phase $1.06. That is $3.12 per PR.
+      - One stack of two PRs: wordFrequency, then topWords on it (record
+        `word-frequency-top-words-b4b1`, PRs 47 and 49). PR 49's base is PR
+        47's branch, and GitHub stack 50 holds 47 and 49, bottom to top. The
+        project lead session took 62 turns, mean 134k, peak 199k. The run
+        cost $5.72: the project lead $3.87, the plan phase $0.92. That is
+        $2.86 per PR.
+      - Against §15.189: the simple path took 35 turns, mean 115k, peak 162k,
+        $3.73 for one PR, and the full path 60 turns, mean 143k, peak 205k,
+        $5.48 for one PR. Two PRs from one session cost about what one
+        full-path PR cost, and each PR cost less than one simple-path run.
+        The session holds both slices, so its peak is at the last hand-over.
+        A run-phase agent per slice would cut that growth.
+      - The patch round on PR 47: a review comment asked wordFrequency to
+        fold case. The watcher started one window session, which took 16
+        turns, mean 81k, peak 93k, $0.92. It found that PR 47 already folds
+        case and has a test for it, labelled the finding `not real`, replied,
+        and pushed nothing. So no restack ran. The comment was a poor probe,
+        and the 20-minute limit of the run ended the attempt.
+    - **Which "Done when" lines a live run showed.** Two parallel PRs and one
+      stack of two PRs, with no question about the split: the live runs
+      above, and the seeded cases `Done when: two parallel PRs` and `Done
+      when: one stack of two PRs` in `test-crew-step.py`. The launch check of
+      `gh stack`: both live runs recorded `run.gh_stack` as 0.3.0, and the
+      README names it. A patch round on the bottom PR that ends with the
+      upper PR rebased through `gh stack`: **only a seeded test showed it**,
+      the cases `Done when: a patch round on the bottom PR` and the
+      three-slice restack in `test-crew-step.py`. No path merges two packages
+      into one PR, except the one large package: the prose, read against
+      `grep -rln cherry-pick skills agents`, which lists only `full-path.md`.
+    - **The stall.** The IC that drove the live runs waited on a background
+      Bash task, then went idle. The task ended at 08:28Z with its line, and
+      that line woke neither the idle teammate nor the project lead session.
+      The project lead waited on the idle IC for 8 hours 40 minutes, until
+      the principal sent a word. An idle teammate whose only wake is its own
+      background task can wait for good. A project lead must not count on
+      such an idle: it must check the record on a timer of its own.
+    - **Routing in teammate mode.** The plan phase, a teammate, dispatched
+      its four scouts and its council advocate in the background. Their
+      hand-backs reached the project lead session, not the plan phase, and
+      one scout said its hand-back failed with "the agent that spawned you is
+      no longer running". The project lead put the reports in the record and
+      sent the paths to the plan phase. §15.189 says the plan phase's lookups
+      run in the foreground, and this one did not.
+    - **Cost read per slice record.** `spend.py` on one slice record prices
+      the whole shared project lead session, so only the goal line is a true
+      cost. The goal line also leaves out the Codex tokens of the slice
+      records, about 24k tokens for each run.
+    - **This run itself** was one PR: one deliverable with five packages on
+      the full path, because the plugin that ran it was the old one.
+    - **Unexercised.** A restack in a live run, a restack conflict, the
+      restack after the PR below merged, a stack of three, an orchestrator
+      run with slices, `crew-orch.py merge` of a live stack, a refactor-first
+      slice, a resume of a slice record in a new session, and subagent mode
+      with slices. Only the seeded tests ran each of these.

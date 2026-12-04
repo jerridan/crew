@@ -59,6 +59,13 @@ def refused(label, *args):
     check(label + ": exit 2", result.returncode == 2)
     check(label + ": a message", bool(result.stderr.strip()))
     check(label + ": no write", raw() == before)
+    return result
+
+
+def refused_with(label, word, *args):
+    """A refusal whose message names the word that caused it."""
+    result = refused(label, *args)
+    check(label + ": names " + word, word in result.stderr)
 
 
 try:
@@ -143,7 +150,7 @@ try:
     refused("--if with no =", "run", "set", "principal", "1", "--if", "park.at")
     refused("--if with bad JSON", "run", "set", "principal", "1", "--if", "park.at=bare words")
     refused("--if with no value", "run", "set", "principal", "1", "--if")
-    refused("--if on run delete", "run", "delete", "spend.flag", "--if", "orchestrator=null")
+    refused_with("--if on run delete", "--if", "run", "delete", "spend.flag", "--if", "orchestrator=null")
 
     # init --path writes run.path in the write that creates the record.
     for value in ("change", "investigation"):
@@ -183,7 +190,7 @@ try:
     rec("package", "ps", "state", "in-flight")
     refused("arm-review on a goal run", "arm-review", "--head", "abc")
     refused("deliver --review-head on a goal run", "deliver", "d1", "pr-opened", "--review-head", "abc")
-    refused("deliver --no-review on a goal run", "deliver", "d1", "pr-opened", "--no-review", "accepted-round")
+    refused_with("deliver --no-review on a goal run", "--no-review", "deliver", "d1", "pr-opened", "--no-review", "accepted-round")
     refused("integrate --review-head on a goal run", "integrate", "ps", "--review-head", "abc")
     check("deliver with no review flag writes no review_pending",
           rec("deliver", "d1", "pr-opened", "--pr-url", "u").returncode == 0
@@ -206,8 +213,8 @@ try:
     check("deliver --review-head on a review run arms the head",
           rec("deliver", "d2", "under-review", "--review-head", "ghi").returncode == 0
           and state()["run"]["review_pending"]["head"] == "ghi")
-    refused("arm-review --past-cap", "arm-review", "--head", "x", "--past-cap")
-    refused("deliver --no-review on a review run", "deliver", "d2", "under-review", "--review-head", "x",
+    refused_with("arm-review --past-cap", "--past-cap", "arm-review", "--head", "x", "--past-cap")
+    refused_with("deliver --no-review on a review run", "--no-review", "deliver", "d2", "under-review", "--review-head", "x",
             "--no-review", "accepted-round")
 
     # The go-ahead gate is off by default on a goal run (#207): a round opened
@@ -802,8 +809,132 @@ try:
     check("old record: its plan step full is kept",
           [x["detail"] for x in load(RO)["run"]["steps"] if x["step"] == "plan"] == ["full"])
 
+    # ---- An argument a form does not take exits 2 (issue 253). Each case seeds
+    # one record, copies it, shows that the form with no extra word passes on
+    # one copy, then that the extra word is named and writes nothing on another.
+    RA = os.path.join(T, "shape")
+    ENTRY = '{"id": "a", "record": "g-slug-a", "reason": "r", "stacks_on": null, "package": {"id": "p"}}'
+    SEEDS = {
+        "dl": [["deliverable", "add", '{"id": "d1"}']],
+        "dl-in-flight": [["deliverable", "add", '{"id": "d1", "state": "in-flight"}']],
+        "pkg": [["package", "add", '{"id": "p1"}']],
+        "pkg-in-flight": [["package", "add", '{"id": "p1", "state": "in-flight"}']],
+        "repo": [["run", "set", "repo", '"x"']],
+        "esc": [["escalation", "add", "t", "q"]],
+        "review": [["run", "set", "kind", '"review"']],
+        "round": [["round", "open", "r1", "--kind", "ci", "--ref", "x", "--reply-to", "y"]],
+        "gated": [["round", "open", "r1", "--kind", "ci", "--ref", "x", "--reply-to", "y", "--gated"]],
+        "delivered": [["deliverable", "add", '{"id": "d1", "state": "in-flight"}'],
+                      ["deliver", "d1", "pr-opened"]],
+        "slice": [["slice", "add", ENTRY]],
+    }
+    FORMS = [
+        (None, ["session-id", "s2"]),
+        (None, ["deliverable", "add", '{"id": "d2"}']),
+        ("dl", ["deliverable", "d1", "state", "in-flight", "--pr-url", "u"]),
+        ("dl", ["deliverable", "d1", "set", "branch", '"b"']),
+        (None, ["package", "add", '{"id": "p2"}']),
+        ("pkg", ["package", "p1", "state", "in-flight"]),
+        ("pkg", ["package", "p1", "set", "band", '"deep"']),
+        (None, ["run", "state", "blocked"]),
+        (None, ["run", "set", "principal", '"p"', "--if", 'run_state="active"']),
+        (None, ["run", "append", "session_ids", '"s2"']),
+        ("repo", ["run", "delete", "repo"]),
+        (None, ["run", "remove", "session_ids", '"s1"']),
+        (None, ["escalation", "add", "t", "q"]),
+        ("esc", ["escalation", "answer", "0", "a"]),
+        ("esc", ["escalation", "0", "set", "draft", '"x"']),
+        ("pkg-in-flight", ["integrate", "p1", "--published"]),
+        ("dl-in-flight", ["deliver", "d1", "pr-opened", "--pr-url", "u"]),
+        ("review", ["arm-review", "--head", "abc"]),
+        (None, ["decision", "precedent", "T", "--answer", "a", "--citation", "c", "--confidence", "high",
+                "--line", "Prior: p"]),
+        (None, ["decision", "council", "P", "--pending"]),
+        (None, ["round", "open", "r2", "--kind", "ci", "--ref", "x", "--reply-to", "y", "--gated"]),
+        ("round", ["round", "drop", "r1"]),
+        ("gated", ["round", "go-ahead", "r1"]),
+        ("round", ["round", "replied", "r1"]),
+        ("delivered", ["ship"]),
+        (None, ["step", "verify", "--detail", "d"]),
+        (None, ["slice", "add", ENTRY]),
+        ("slice", ["slice", "reconcile"]),
+    ]
+
+    def seeded(seed, name):
+        """A new record, seeded, then copied to <name>-good and <name>-bad-<n>."""
+        base = os.path.join(RA, name)
+        at(base, "init", "g", "g-slug", "s1")
+        for command in SEEDS.get(seed) or []:
+            at(base, *command)
+        return base
+
+    def copy_of(base, suffix):
+        d = base + "-" + suffix
+        shutil.copytree(base, d)
+        return d
+
+    for n, (seed, form) in enumerate(FORMS):
+        base = seeded(seed, "f%d" % n)
+        name = " ".join(form[:3])
+        passes("%s passes on its seeded record" % name, *form, d=copy_of(base, "good"))
+        refused_naming("%s with an extra word" % name, ["zz-extra"], *form, "zz-extra", d=copy_of(base, "bad1"))
+        refused_naming("%s with an unknown flag" % name, ["--zz-flag"], *form, "--zz-flag", d=copy_of(base, "bad2"))
+
+    # init: the extra word is refused before the record directory exists.
+    passes("init passes", "init", "g", "g-slug", "s1", d=os.path.join(RA, "init-good"))
+    for label, extra in (("an extra word", ["zz-extra"]), ("an unknown flag", ["--zz-flag"])):
+        d = os.path.join(RA, "init-bad-" + label.replace(" ", "-"))
+        result = at(d, "init", "g", "g-slug", "s1", *extra)
+        err = result.stderr.strip()
+        check("init with %s: exit 2, one line that names %s" % (label, extra[0]),
+              result.returncode == 2 and len(err.splitlines()) == 1 and extra[0] in err)
+        check("init with %s: no record directory" % label, not os.path.exists(d))
+    d = os.path.join(RA, "init-short")
+    result = at(d, "init", "g", "g-slug")
+    check("init with a missing argument: exit 2, one line, no record directory",
+          result.returncode == 2 and len(result.stderr.strip().splitlines()) == 1 and not os.path.exists(d))
+
+    # The call of issue 253 on a copy that did not know --then: an unknown word
+    # after a complete run set is refused, not dropped.
+    base = seeded(None, "bogus")
+    passes("run set repo passes", "run", "set", "repo", '"x"', d=copy_of(base, "good"))
+    refused_naming("run set with --bogus and two more words", ["--bogus"],
+                   "run", "set", "repo", '"x"', "--bogus", "step", "x", d=copy_of(base, "bad"))
+    # A --then call whose second command has an extra word writes nothing of the first.
+    refused_naming("a --then call with an extra word in its second command", ["zz-extra"],
+                   "run", "set", "repo", '"x"', "--then", "step", "verify", "zz-extra", d=copy_of(base, "then"))
+
+    # A flag before the positional words: the form reads its words in order.
+    base = seeded("repo", "order")
+    d = copy_of(base, "a")
+    passes("step with --detail before its name", "step", "--detail", "d1", "verify", d=d)
+    last = (load(d)["run"].get("steps") or [{}])[-1]
+    check("step with --detail first writes step verify, detail d1",
+          last.get("step") == "verify" and last.get("detail") == "d1")
+    passes("run with --if before set", "run", "--if", 'repo="x"', "set", "principal", '"p"', d=d)
+    check("run with --if first writes principal", load(d)["run"].get("principal") == "p")
+    refused_naming("a flag with no value before the next flag", ["--kind"],
+                   "round", "open", "r9", "--kind", "--ref", "x", "--reply-to", "y", d=copy_of(base, "b"))
+    refused_naming("a flag with no value at the end", ["--detail"], "step", "verify", "--detail", d=copy_of(base, "c"))
+    refused_naming("a flag given twice", ["--detail"],
+                   "step", "verify", "--detail", "a", "--detail", "b", d=copy_of(base, "d"))
+    passes("--line given twice passes", "decision", "precedent", "T2", "--answer", "a", "--citation", "c",
+           "--confidence", "high", "--line", "Prior: p", "--line", "Losing: l", d=copy_of(base, "e"))
+    passes("--if given twice passes", "run", "set", "principal", '"q"', "--if", 'repo="x"',
+           "--if", 'run_state="active"', d=copy_of(base, "f"))
+
+    # An unknown command and a missing argument exit 2 with one line.
+    refused_naming("an unknown run verb", ["run frob"], "run", "frob", "x", d=copy_of(base, "g"))
+    refused_naming("an unknown command", ["frob"], "frob", d=copy_of(base, "h"))
+    refused_naming("run set with a missing argument", ["run set"], "run", "set", "repo", d=copy_of(base, "i"))
+    d = copy_of(base, "j")
+    before = snap(d)
+    result = subprocess.run([sys.executable, SCRIPT, d], capture_output=True, text=True)
+    check("a record directory with no command: exit 2, one line, no write",
+          result.returncode == 2 and len(result.stderr.strip().splitlines()) == 1 and snap(d) == before)
+
     # The docstring states the checks.
-    helptext = subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True).stdout
+    helptext =subprocess.run([sys.executable, SCRIPT, "--help"], capture_output=True, text=True).stdout
     check("--help names --then and the step command",
           "--then <command>" in helptext
           and "step <path|launch-check|sweep|branch|verify|hand-over|cleanup|park|unpark>" in helptext)

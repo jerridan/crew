@@ -809,42 +809,65 @@ def claude_program():
     return os.environ.get("CREW_LAUNCHER_CLAUDE") or "claude"
 
 
+def plugin_dir():
+    """The real path of the plugin that holds this script, or None.
+
+    The root is three levels above this directory (scripts, orchestrator,
+    skills). It counts as a plugin only when it holds
+    .claude-plugin/plugin.json. A symlink resolves to its target.
+    """
+    root = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
+    if os.path.isfile(os.path.join(root, ".claude-plugin", "plugin.json")):
+        return root
+    return None
+
+
+def plugin_args():
+    """` --plugin-dir <root>`, shell-quoted, so the new session loads the
+    plugin that runs this launcher. Empty outside a plugin."""
+    root = plugin_dir()
+    return " --plugin-dir %s" % shlex.quote(root) if root else ""
+
+
 def launch_command(worktree, name, session_id, model, settings, principal, prompt_file=None):
     """The first prompt is the wait prompt, or the text of --prompt-file (a slice session's resume)."""
     if prompt_file:
         return window_command(worktree, name, session_id, model, settings, prompt_file)
-    return "cd %s && exec %s --name %s --session-id %s --model %s --settings %s %s" % (
+    return "cd %s && exec %s --name %s --session-id %s --model %s --settings %s%s %s" % (
         shlex.quote(worktree),
         shlex.quote(claude_program()),
         shlex.quote(name),
         shlex.quote(session_id),
         shlex.quote(model),
         shlex.quote(settings),
+        plugin_args(),
         shlex.quote(WAIT_PROMPT.format(p=principal)),
     )
 
 
 def window_command(cwd, name, session_id, model, settings, prompt_file):
     """The prompt is the text of the file, as the last argument."""
-    return "cd %s && exec %s --name %s --session-id %s --model %s --settings %s \"$(cat %s)\"" % (
+    return "cd %s && exec %s --name %s --session-id %s --model %s --settings %s%s \"$(cat %s)\"" % (
         shlex.quote(cwd),
         shlex.quote(claude_program()),
         shlex.quote(name),
         shlex.quote(session_id),
         shlex.quote(model),
         shlex.quote(settings),
+        plugin_args(),
         shlex.quote(prompt_file),
     )
 
 
 def resume_command(worktree, session_id, name, model, settings):
-    return "cd %s && exec %s --resume %s --name %s --model %s --settings %s" % (
+    return "cd %s && exec %s --resume %s --name %s --model %s --settings %s%s" % (
         shlex.quote(worktree),
         shlex.quote(claude_program()),
         shlex.quote(session_id),
         shlex.quote(name),
         shlex.quote(model),
         shlex.quote(settings),
+        plugin_args(),
     )
 
 

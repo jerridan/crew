@@ -805,8 +805,8 @@ lf=$(launch_file)
 LAUNCH_FILE=$lf RAN_OUT="$T/ran" PATH="$T/runbin:$PATH" bash --noprofile --norc -c "$(typed_line)"
 r=1; grep -qx 'file=gone' "$T/ran" && grep -qx "pwd=$CO/.claude/worktrees/lg1" "$T/ran" && grep -qx 'arg=--name' "$T/ran" \
   && grep -qx 'arg=lg1' "$T/ran" && grep -qx 'arg=--model' "$T/ran" && grep -qx 'arg=--session-id' "$T/ran" \
-  && grep -qx 'argc=9' "$T/ran" && [ ! -e "$lf" ] && r=0
-check 'the typed line, run in a shell: the file is gone before claude runs, with its arguments and the worktree cwd' $r
+  && grep -qx 'arg=--plugin-dir' "$T/ran" && grep -qx 'argc=11' "$T/ran" && [ ! -e "$lf" ] && r=0
+check 'the typed line, run in a shell: the file is gone before claude runs, with its arguments (--plugin-dir too) and the worktree cwd' $r
 
 reset_stub; auto_tab
 : > "$STUB_DIR/uv-fail"

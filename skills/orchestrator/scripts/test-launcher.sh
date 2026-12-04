@@ -12,6 +12,8 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 L="$here/launcher.py"
+# The plugin root of this checkout: each claude command names it with --plugin-dir.
+ROOT=$(cd "$here/../../.." && pwd -P)
 T=$(mktemp -d)
 # Each test process that may stay has its pid in $T/pids; the exit kills it.
 cleanup() {
@@ -530,8 +532,8 @@ check 'the tmux command execs claude' $(grep -sq '&& exec claude ' "$STUB_DIR/tm
 # The shell runs the command: each value reaches the claude stub as one arg.
 sh -c "$(cat "$STUB_DIR/tmux-cmd")"
 PROMPT="You are an implementer session for the orchestrator session named $PRINC. The user started you through that orchestrator. Do nothing now. A goal arrives as a cross-session message from that session. When it arrives, run the crew:project-lead skill with that goal. The orchestrator is your principal: the user gave it the authority to decide for this work, so send your questions, your escalations and your reports to it with SendMessage, not to this tab. A later message from the orchestrator can come from a new name: send to that name from then on. Answer this message with one line and then wait."
-expect_args=$(printf '%s\n' "$WT" --name review-x --session-id "$SID" --model "$MODEL" --settings '{"remoteControlAtStartup": false}' "$PROMPT")
-check 'claude runs in the worktree with --name, --session-id <session_id>, --model, the RC-off --settings and the wait prompt, quotes intact' \
+expect_args=$(printf '%s\n' "$WT" --name review-x --session-id "$SID" --model "$MODEL" --settings '{"remoteControlAtStartup": false}' --plugin-dir "$ROOT" "$PROMPT")
+check 'claude runs in the worktree with --name, --session-id <session_id>, --model, the RC-off --settings, --plugin-dir <the plugin root> and the wait prompt, quotes intact' \
   $([ "$(cat "$STUB_DIR/claude-args" 2>/dev/null)" = "$expect_args" ]; echo $?)
 
 # -- --settings and the --model default ------------------------------------
@@ -1587,8 +1589,8 @@ r=1; [ "$(field branch)" = '"worktree-rs-1"' ] && [ "$(field base)" = '"origin/m
   && [ "$(field model)" = '"opus"' ] && [ "$(field tab)" = '"tmux:%7"' ] && [ "$(field repo)" = null ] && r=0
 check 'resume: branch, base, worktree, model opus and tab' $r
 sh -c "$(cat "$STUB_DIR/tmux-cmd")"
-expect_args=$(printf '%s\n' "$RWT" --resume new-2222 --name rs-1 --model opus --settings '{"remoteControlAtStartup": false}')
-check 'resume runs claude in the worktree with --resume, --name, --model opus, the RC-off --settings, and no prompt' \
+expect_args=$(printf '%s\n' "$RWT" --resume new-2222 --name rs-1 --model opus --settings '{"remoteControlAtStartup": false}' --plugin-dir "$ROOT")
+check 'resume runs claude in the worktree with --resume, --name, --model opus, the RC-off --settings, --plugin-dir <the plugin root>, and no prompt' \
   $([ "$(cat "$STUB_DIR/claude-args" 2>/dev/null)" = "$expect_args" ]; echo $?)
 check 'resume makes no worktree and no branch' \
   $(! grep -sqE '\|worktree\|add\||(^|\|)branch\|' "$T/git.log" 2>/dev/null; echo $?)
@@ -2914,8 +2916,8 @@ check 'window session_id is a UUID4' $(python3 -c 'import sys,uuid; u=uuid.UUID(
 check 'the window command starts with cd <cwd> and execs claude' \
   $(case "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" in ("cd $WINDIR && exec claude "*|"cd '$WINDIR' && exec claude "*) echo 0 ;; (*) echo 1 ;; esac)
 sh -c "$(cat "$STUB_DIR/tmux-cmd")"
-expect_args=$(printf '%s\n' "$(cd "$WINDIR" && pwd -P)" --name rec-w1 --session-id "$WSID" --model sonnet --settings '{"remoteControlAtStartup": false}' "$WPROMPT")
-check 'claude runs in the cwd with --name, --session-id, --model, --settings and the prompt file text as the last arg, quotes intact' \
+expect_args=$(printf '%s\n' "$(cd "$WINDIR" && pwd -P)" --name rec-w1 --session-id "$WSID" --model sonnet --settings '{"remoteControlAtStartup": false}' --plugin-dir "$ROOT" "$WPROMPT")
+check 'claude runs in the cwd with --name, --session-id, --model, --settings, --plugin-dir <the plugin root> and the prompt file text as the last arg, quotes intact' \
   $([ "$(cat "$STUB_DIR/claude-args" 2>/dev/null)" = "$expect_args" ]; echo $?)
 echo '%7' > "$STUB_DIR/tmux-panes"
 run stop "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tab"])' "$T/out" 2>/dev/null)"
@@ -3010,6 +3012,89 @@ done
 
 cat "$T/git.log" >> "$T/git.log.before-window"
 mv "$T/git.log.before-window" "$T/git.log"
+
+# -- the plugin directory (issue 253) ----------------------------------------
+# Each claude command passes --plugin-dir <root>: the real path of the plugin
+# that holds the launcher.py that ran. A copy of the plugin tree, in a
+# directory whose name has a space and a quote, runs through each terminal.
+COPY="$T/run plug'in"
+mkdir -p "$COPY/.claude-plugin" "$COPY/skills/orchestrator/scripts"
+cp "$ROOT/.claude-plugin/plugin.json" "$COPY/.claude-plugin/"
+cp "$here/launcher.py" "$here/iterm2-tabs.py" "$COPY/skills/orchestrator/scripts/"
+CROOT=$(cd "$COPY" && pwd -P)
+CL="$COPY/skills/orchestrator/scripts/launcher.py"
+# runc <launcher> <args...>: run that launcher; keep stdout, stderr and the exit code.
+runc() { l=$1; shift; python3 "$l" "$@" > "$T/out" 2> "$T/err"; rc=$?; }
+# plugin_dir_is <label> <dir>: the claude stub got exactly one --plugin-dir,
+# with the value <dir>, and the prompt file text as its last argument.
+plugin_dir_is() {
+  total=$((total + 1))
+  if python3 - "$STUB_DIR/claude-args" "$2" "$WPROMPT" <<'PY'
+import sys
+a = open(sys.argv[1]).read()[:-1].split("\n")[1:]
+ok = a.count("--plugin-dir") == 1 and a[a.index("--plugin-dir") + 1] == sys.argv[2]
+sys.exit(0 if ok and "\n".join(a).endswith("\n" + sys.argv[3]) else 1)
+PY
+  then ok "$1"; else bad "$1"; fi
+}
+reset_stub
+TMUX=/tmp/t,1,0 runc "$CL" window --name pd-w1 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
+check 'window from a copy of the plugin on tmux exits 0' $([ "$rc" = 0 ]; echo $?)
+sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
+plugin_dir_is 'window on tmux, run from a copy whose path has a space and a quote, passes --plugin-dir <that copy>, as one argument' "$CROOT"
+
+reset_stub
+printf '%s\n' "$HERDR_LS" > "$STUB_DIR/herdr-ls"
+__CFBundleIdentifier=$HERDR runc "$CL" window --name pd-w2 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --group grp
+check 'window from a copy of the plugin on herdr exits 0' $([ "$rc" = 0 ]; echo $?)
+sh -c "$(python3 -c 'import json,sys
+for l in open(sys.argv[1]):
+    p = l.rstrip("\n").split("|")
+    if p[:2] == ["do", "tab.new"]: print(json.loads(p[9])[2])' "$STUB_DIR/herdr.log" 2>/dev/null)" 2>/dev/null
+plugin_dir_is 'window on herdr, run from that copy, passes --plugin-dir <that copy> in the argv command' "$CROOT"
+
+reset_stub; auto_tab
+TERM_PROGRAM=iTerm.app runc "$CL" window --name pd-w3 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --group grp
+check 'window from a copy of the plugin on iterm2 exits 0' $([ "$rc" = 0 ]; echo $?)
+f=$(launch_file)
+typed=$(typed_line)
+check 'on iterm2 the typed line only sources the launch file, and with its newline it is at most 1024 bytes' \
+  $([ -n "$f" ] && [ "$typed" = " . $f" ] && [ "$(printf '%s\n' "$typed" | wc -c | tr -d ' ')" -le 1024 ]; echo $?)
+check 'on iterm2 the launch file holds the --plugin-dir of that copy' $(grep -sqF -- "--plugin-dir " "$f"; echo $?)
+sh "$f" 2>/dev/null
+plugin_dir_is 'the iterm2 launch file, run, passes --plugin-dir <that copy> as one argument' "$CROOT"
+
+reset_stub
+TMUX=/tmp/t,1,0 runc "$CL" start --name pd-s1 --principal p --checkout "$CO"
+check 'start from that copy exits 0' $([ "$rc" = 0 ]; echo $?)
+sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
+check 'start from that copy passes --plugin-dir <that copy> to the implementer' \
+  $(python3 -c 'import sys; a = open(sys.argv[1]).read().split("\n"); i = a.index("--plugin-dir"); sys.exit(0 if a.count("--plugin-dir") == 1 and a[i + 1] == sys.argv[2] else 1)' "$STUB_DIR/claude-args" "$CROOT" 2>/dev/null; echo $?)
+reset_stub
+TMUX=/tmp/t,1,0 runc "$CL" resume --name pd-s1 --worktree "$CO/.claude/worktrees/pd-s1" --session-id sid-pd
+check 'resume from that copy exits 0' $([ "$rc" = 0 ]; echo $?)
+sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
+check 'resume from that copy passes --plugin-dir <that copy> as the last two arguments' \
+  $([ "$(tail -n 2 "$STUB_DIR/claude-args" 2>/dev/null)" = "$(printf '%s\n' --plugin-dir "$CROOT")" ]; echo $?)
+git -C "$CO" worktree remove --force "$CO/.claude/worktrees/pd-s1" > /dev/null 2>&1
+git -C "$CO" branch -q -D worktree-pd-s1 > /dev/null 2>&1
+
+# A symlink to the copy: --plugin-dir names the target, so a later change of
+# the link does not move a session that the launcher started.
+ln -s "$COPY" "$T/plugin-link"
+reset_stub
+TMUX=/tmp/t,1,0 runc "$T/plugin-link/skills/orchestrator/scripts/launcher.py" window --name pd-w4 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
+sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
+plugin_dir_is 'window run through a symlink to the copy passes --plugin-dir <the real path of the copy>' "$CROOT"
+
+# A copy of the script outside a plugin: no .claude-plugin/plugin.json above it.
+mkdir -p "$T/bare/skills/orchestrator/scripts"
+cp "$here/launcher.py" "$here/iterm2-tabs.py" "$T/bare/skills/orchestrator/scripts/"
+reset_stub
+TMUX=/tmp/t,1,0 runc "$T/bare/skills/orchestrator/scripts/launcher.py" window --name pd-w5 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
+sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
+check 'window from a copy with no .claude-plugin/plugin.json passes no --plugin-dir' \
+  $([ "$rc" = 0 ] && [ -s "$STUB_DIR/claude-args" ] && ! grep -sqx -- --plugin-dir "$STUB_DIR/claude-args"; echo $?)
 
 # -- what launcher.py never does -------------------------------------------
 check 'launcher.py imports no iterm2 module' $(! grep -sqE '^\s*(import|from) iterm2' "$L"; echo $?)

@@ -141,6 +141,12 @@ for k in sys.argv[2].split("."):
 print(json.dumps(s, sort_keys=True))
 PY
 }
+# polls <record>: how many polls the watcher has started.
+polls() { awk 'END { print NR + 0 }' "$STUB_DIR/$1/poll.log" 2>/dev/null; }
+# after_ticks <record>: wait until a whole tick starts after now. A tick reads the
+# record before its poll, so a record write is safe from a stale read only when
+# the second poll after it has started.
+after_ticks() { local n; n=$(polls "$1"); waitfor 30 "[ \"\$(polls $1)\" -ge $((n + 2)) ]"; }
 nwin() { awk -v p="window --name $1-w" 'index($0, p) == 1 { c++ } END { print c + 0 }' "$STUB_DIR/launcher.log" 2>/dev/null; }
 nlines() { if [ -e "$1" ]; then grep -c . "$1"; else echo 0; fi; }
 pid_of() { sj "$1" window.watcher.pid; }
@@ -215,7 +221,9 @@ emit main "isDraft=true"
 sleep 3
 chk 'check 2: a queued line and a passing check (no line) start no session' "$(nwin main)" 0
 rec "$R" run set window.own.pushes '["abc1234"]' > /dev/null
+after_ticks main
 emit main "push abc1234def me $TS new head"
+waitfor 30 "[ \"\$(sj main watch.head)\" = '\"abc1234def\"' ]"
 sleep 3
 chk 'check 3: a self push starts no session' "$(nwin main)" 0
 chk 'the cursor followed the self push' "$(sj main watch.head)" '"abc1234def"'
@@ -349,6 +357,7 @@ mkrec cur
 ww start "$RECS/cur" --poll 1 --quiet 2 --cap 5
 chk 'check 10: the first cursor is the PR at the time of start (head, draft, seen_ids)' "$(sj cur watch.head) $(sj cur watch.draft) $(sj cur watch.seen_ids)" '"hh1" false []'
 rec "$RECS/cur" run set window.own.ready "[\"$TS\"]" > /dev/null
+after_ticks cur
 emit cur "ready 7 - $TS the PR left draft"
 sleep 3
 chk 'check 10: the project lead own ready flip starts no session' "$(nwin cur)" 0
@@ -385,6 +394,7 @@ mkrec hold
 ww start "$RECS/hold" --poll 1 --quiet 2 --cap 5
 rec "$RECS/hold" run set window.hold true > /dev/null
 rec "$RECS/hold" run set window.own.pushes '["77aa777"]' > /dev/null
+after_ticks hold
 emit hold "push 77aa777bb me $TS new head"
 emit hold "review 601 gina $TS CHANGES_REQUESTED fix this"
 waitfor 12 "[ \"\$(nwin hold)\" -ge 1 ]"
@@ -524,6 +534,7 @@ waitfor 12 "[ \"\$(sj stale2 window.session.status)\" = '\"live\"' ]"
 for i in 1 2 3 4 5 6 7 8; do emit stale2 "push cafe000$i other $TS new head"; sleep 1; done
 # The stale cap is 4 s and the watcher wrote every second: the stale mark is due before the pushes end.
 chk 'watcher writes during a live session do not reset the stale clock' "$([ "$(sj stale2 window.session.stale_at)" != null ] && echo yes)" yes
+waitfor 30 "[ \"\$(sj stale2 watch.head)\" = '\"cafe0008\"' ]"
 chk 'those writes did land: the cursor head followed the pushes' "$(sj stale2 watch.head)" '"cafe0008"'
 
 # ---- item 4: a claim that lands while the watcher archives a done session survives

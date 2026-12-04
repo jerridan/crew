@@ -11716,6 +11716,7 @@ Deliberately different:
     of text. `tests/orch-board.test.tsx` now applies the host's check
     (`hostAccepts`: string, array or `undefined`) to the result of each tool
     call, and the old object shape fails it.
+    Version 0.1.163.
     - **Verified live once.** A session started with `claude --plugin-dir`
       called both tools. The model saw "Board pane opened for probe." and
       "Board pane closed." with no error.

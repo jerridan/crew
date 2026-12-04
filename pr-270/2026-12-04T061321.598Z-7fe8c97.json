@@ -1,0 +1,432 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 270,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Make two seeded timing checks wait for events, not for time",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/270"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "8da4b0da643430c068b67f8039e32b3df1bc0611",
+    "head": "7fe8c97257c16b8fc58d176cff791d14b51d63d5",
+    "started_at": "2026-12-04T06:13:21.598Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Make two seeded timing checks wait for events, not for time\n\n## Summary\n\nTwo seeded tests failed when other seeded tests ran on the same machine. Each one waited for a time and not for the event it needed. They now wait for the event. Only test files and the design file change.\n\n**Ticket:** [#259](https://github.com/jerridan/crew/issues/259)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` finding 192 (new). Finding 179 is an earlier finding of the same kind.\n\n### What changed, by file\n\n- `skills/delivered-window/scripts/test-window-watch.sh`: new helpers `polls` and `after_ticks`. A test that sets `window.own.pushes` or `window.own.ready` now waits for the second poll after the write before it emits the line. The check \"the cursor head followed the pushes\" and the cursor check of the self push wait for the cursor head, not for a sleep.\n- `skills/orchestrator/scripts/test-launcher.sh`: the `ps` stub prints only its extra lines when `no-claude` is set. The `wait_claude_gone` check runs on a fake clock that `sleep` moves. The check that `remove` ends before the wait for a claude compares its time with `REMOVE_END_WAIT`, read from `launcher.py`, and not with 3 seconds.\n- `docs/design.md`: finding 192, between 191 and 193.\n\n### Constraints that applied\n\n- No loaded file changes (`agents/`, `skills/*.md`, `hooks/`, manifests, `launcher.py`, `window-watch.py`), so no version bump is needed by the CLAUDE.md rule.\n- The edits to `test-launcher.sh` are small and local, so they do not conflict with the cases that #253 added.\n\n### How this was verified\n\n- Before the change, beside six loops of the other seeded tests, `test-window-watch.sh` passed 111 of 116, and the first failure was \"a self push starts no session\". Three copies of `test-launcher.sh` beside 24 busy loops passed 375, 376 and 377 of 380, all in the exit 10 checks. After the first fix, the same load gave 379 of 380 with only the 3 second check left, which is now fixed.\n- After the change, on the branch rebased on 8da4b0d, beside four loops of the other seeded tests: `test-window-watch.sh` passed 116 of 116 in ten runs in a row. `test-launcher.sh` passed 394 of 394 in ten runs, in five streams of two runs.\n- I could not reproduce the suite run of 363 of 380 or the export that did not end in ten minutes with the load of the other seeded tests alone.\n\n### Known gaps\n\nThe 1 second least timeout of a probe in the wait for a claude is still in `launcher.py`. A slow `ps` in a real launch can turn exit 10 into exit 6 there. No run has hit it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZd85Wx1z3Sg3CDhEfe\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 5
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change only edits shell tests, a test stub and a design doc to remove timing flakiness, and it touches no production code. A wrong wait or stub could still make a test pass or fail wrongly.",
+      "confidence": "medium",
+      "categories": [
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/delivered-window/scripts/test-window-watch.sh: after_ticks/polls helpers (poll.log exists and counts lines correctly)",
+        "skills/orchestrator/scripts/test-launcher.sh: ps stub no-claude short-circuit",
+        "skills/orchestrator/scripts/test-launcher.sh: REMOVE_END_WAIT sed extraction and the fake Clock replacing launcher.time",
+        "skills/orchestrator/scripts/test-launcher.sh: fake Clock must cover every time function that wait_claude_gone uses"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "Adds polls and after_ticks helpers. Tests now wait for poll events and for the cursor head, not for fixed sleeps."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "note": "The ps stub skips the real ps when no-claude is set. The remove timing check is bounded by REMOVE_END_WAIT. The wait_claude_gone test runs on a fake clock."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds finding 192, which describes the flaky tests and their fixes. Docs only."
+        }
+      ],
+      "summary": "The change makes two seeded shell tests stable under load. In test-window-watch.sh it waits for watcher poll ticks and for the cursor head, not for fixed times. In test-launcher.sh it makes the ps stub faster when no claude is expected, bounds a remove-timing check by REMOVE_END_WAIT, and runs the wait_claude_gone test on a fake clock. It also adds finding 192 to the design doc."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change only edits shell tests, a test stub and a design doc to remove timing flakiness, and it touches no production code. A wrong wait or stub could still make a test pass or fail wrongly.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1665,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7747,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007852000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 113,
+              "cacheReadInputTokens": 10261,
+              "cacheCreationInputTokens": 7254,
+              "webSearchRequests": 0,
+              "costUSD": 0.062352199999999997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 39,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0631374
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 36833,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7735,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.000784,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 18,
+              "outputTokens": 3646,
+              "cacheReadInputTokens": 227296,
+              "cacheCreationInputTokens": 24831,
+              "webSearchRequests": 0,
+              "costUSD": 0.3170992,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1524,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.31788320000000003
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6184308494,
+      "review_url": "https://github.com/jerridan/crew/pull/270#pullrequestreview-6184308494",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 144862131813
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5760,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6155,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006270000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 797,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 5666,
+            "webSearchRequests": 0,
+            "costUSD": 0.0307642,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0313912
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1665,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7747,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007852000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 113,
+            "cacheReadInputTokens": 10261,
+            "cacheCreationInputTokens": 7254,
+            "webSearchRequests": 0,
+            "costUSD": 0.062352199999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 39,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0631374
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 36833,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7735,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000784,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 18,
+            "outputTokens": 3646,
+            "cacheReadInputTokens": 227296,
+            "cacheCreationInputTokens": 24831,
+            "webSearchRequests": 0,
+            "costUSD": 0.3170992,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1524,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.31788320000000003
+      }
+    ],
+    "total_cost_usd": 0.4124118,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 55,
+      "gather": 197,
+      "triage": 6575,
+      "find_verify": 37565,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

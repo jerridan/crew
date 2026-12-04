@@ -11882,6 +11882,42 @@ Deliberately different:
       No crew run has started a window session, a waiter or an implementer
       with the flag.
 
+192. **Two seeded tests failed under load because they waited for a time —
+    2026-12-04, jerridan/crew#259.**
+    `test-window-watch.sh` and `test-launcher.sh` each failed when other
+    seeded tests ran beside them. The cause is in the two tests. No loaded
+    file changes, so the version stays.
+    - **`test-window-watch.sh`.** The watcher reads the record at the start
+      of a tick and runs its poll after that. The test set `window.own.pushes`
+      (or `window.own.ready`) and wrote the push line at once. A tick that had
+      read the record before the write then ran its poll after the line, and
+      it kept the project lead's own push as an event. One session started
+      for it, and the next checks counted 2 events, or 17 and not 16. A run
+      of the whole test beside six loops of the other seeded tests gave 111
+      of 116, with this as the first failure. The check "the cursor head
+      followed the pushes" had a second cause: it read the head 1 second
+      after the last push, and the poll that moves the head had not run yet.
+      The test now waits for the second poll after each of those writes
+      (`after_ticks`), and for the cursor head itself. Both are events and not
+      a count of seconds.
+    - **`test-launcher.sh`.** A wait for a claude on a tab gives each `ps`
+      read a timeout of the time left, with 1 second as the least. At the end
+      of the wait the stub `ps`, which ran the real `ps` and an `awk`, took
+      longer than 1 second on a busy machine, and the launcher exited 6 and
+      not 10. Three runs at the same time beside 24 busy loops gave 375, 376
+      and 377 of 380, all in the exit 10 checks. The `ps` stub now prints only
+      its extra lines when the check expects no claude. Two checks counted
+      seconds on the clock: the restart of the wait for a claude to end
+      (`wait_claude_gone`) now runs on a clock that `sleep` moves, and the
+      check that `remove` does not wait for a process that is not claude now
+      compares its time with `REMOVE_END_WAIT` and not with 3 seconds.
+    - **Not reproduced.** The suite run of 363 of 380 and the export that did
+      not end in ten minutes did not come back with the load of the other
+      seeded tests alone. The exit 10 cluster above is the nearest match.
+    - **Unexercised.** The 1 second least timeout of a probe is still in
+      `launcher.py`. A slow `ps` in a real launch can turn exit 10 into exit
+      6 there. No run has hit it.
+
 193. **The board tools return a string, not an object — 2026-12-03,
     `hooks/orch-board.tsx`, jerridan/crew#255.** Finding 184 added the tools
     `open_orch_board` and `close_orch_board`. Their `tool.call` hooks returned

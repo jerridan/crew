@@ -8,7 +8,7 @@
       "name": "crew",
       "source": "./",
       "description": "A team of agents that takes one goal to a PR ready for review — split across parallel implementers, independently reviewed, and it makes each choice you can change later and lists it in the PR for you to check",
-      "version": "0.1.162"
+      "version": "0.1.163"
     }
   ]
 }

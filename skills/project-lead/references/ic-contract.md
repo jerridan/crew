@@ -202,9 +202,9 @@ run that uses that port.
 You will sometimes hit a question this contract and your brief do not
 answer. When you do:
 
-1. `SendMessage` the project lead. Your spawn prompt names your dispatch
-   mode. In teammate mode, send to the project lead's name. In subagent
-   mode, send to `main`. Never message the human — you have no
+1. `SendMessage` the project lead, at the address `main`. A probe showed
+   that it reaches the project lead in both dispatch modes (design
+   §15.189). Never message the human — you have no
    channel to the human, and the project lead is the one who decides whether
    to escalate. When the send fails, or no project lead is reachable, treat
    the question as unanswered and record it in your report.

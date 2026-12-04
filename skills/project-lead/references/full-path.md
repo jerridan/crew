@@ -95,10 +95,9 @@ IC and never for a reviewer.
 
 An IC inherits no conversation history in either mode, so the spawn prompt
 carries all of: `ic-contract.md`'s full text, **the absolute worktree path**,
-the global constraints section, **the dispatch mode** — `ic-contract.md`'s
-"Questions" names your address by mode, and an IC cannot tell its mode on its
-own — and **every package of the territory**, in `split.md` order, each with
-its id, brief, file set, interface contract and acceptance criterion.
+the global constraints section, and **every package of the territory**, in
+`split.md` order, each with its id, brief, file set, interface contract and
+acceptance criterion.
 The standing instructions go in after the contract and before the brief, as
 `SKILL.md`'s "Standing instructions" says.
 

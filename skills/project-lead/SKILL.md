@@ -240,23 +240,29 @@ the plan review, and its reviewer comes from `Plan reviewer` alone.
 ## Every dispatch is named
 
 **This rule covers what you, the project lead, dispatch.** An agent's own
-lookup subagents — an IC's `Explore` check, or the plan phase's own
-dispatches (`plan-phase.md`) — stay unnamed: a teammate cannot spawn a
-teammate, so a name gives one of them nothing, and its result returns to its parent as an ordinary tool
-result in both dispatch modes.
+lookup subagents — an IC's `Explore` check, or the plan phase's scouts —
+stay unnamed. A name gives a lookup nothing.
 
-Every agent you dispatch, on every path, gets a `name`, unique among the
+**The plan phase is the one exception: it takes no name.** In teammate mode
+a name makes it a teammate, and the subagents of a teammate cannot hand back
+to it. Their hand-back fails, and their reports reach your session in place
+of the plan phase's (design §15.189). With no name, the plan phase is a
+background subagent in both modes, and its lookups hand back to it. This is
+a workaround for the harness, not a fix of it.
+
+Every other agent you dispatch, on every path, gets a `name`, unique among the
 agents of the current session. A resumed run is a new session — the
 previous session's agents ended with it, so a counter that restarts from 1
 here collides with nothing. The ICs' round numbers keep
 advancing across a resume because they are read from the record, which
-survives; a scout, a plan phase or a lookup keeps no such counter, and
-needs none.
+survives; a scout or a lookup keeps no such counter, and needs none.
 
 **The dispatch mode.** Whether the harness has agent teams on sets it,
 never the path or the role. Do not read the flag with `echo`: the Bash
 shell loads your profile, so it can disagree with the harness. Read the mode
-from your first dispatch in each session, a resumed one included:
+from your first named dispatch in each session, a resumed one included. On a
+change goal that is the first IC. On the investigation path it is the first
+scout. In a resumed session it is the first named dispatch after the resume.
 
 1. Dispatch it without `run_in_background`, and alone.
 2. A result that says `Spawned successfully` means teammate mode. Any other
@@ -264,10 +270,8 @@ from your first dispatch in each session, a resumed one included:
 3. Write the mode with `crew-record.py <record-dir> run set
    dispatch_modes.<session id> '"<mode>"'`.
 
-In subagent mode, that first dispatch runs in the foreground and blocks
-you until it ends. On a change goal it is the plan phase. On the
-investigation path, make it a scout. Name the mode in every spawn prompt
-after it.
+In subagent mode that first dispatch still runs in the background, and its
+result arrives as its hand-back. No spawn prompt names the mode.
 
 | | Teammate mode | Subagent mode |
 |---|---|---|
@@ -275,15 +279,15 @@ after it.
 | `run_in_background` | never: a teammate does not support it | always, after the first dispatch |
 | Its result | the final message in its idle notification | its hand-back, an `<agent-message>` turn. The harness tells every background subagent to hand back with `SubagentHandback`. A task notification follows it and carries no text. |
 | Your later message to it | `SendMessage` to its name reaches its mailbox | `SendMessage` to its name resumes it, with its context kept |
-| Its question to you | a message in this session, sent to your name | a new turn, sent to `main` |
-| Its own lookups | run in the foreground, one at a time | not yet observed (design §15.131) |
+| Its own lookups | cannot hand back to it: their reports reach your session (design §15.189) | hand back to it |
 
-Subagent mode is on trial (design §15.131). Nothing else in a path changes
-between the modes. Where a reference says idle notification, read the
-hand-back in subagent mode.
+An IC's question reaches you by the route that `ic-contract.md`'s
+"Questions" owns. Subagent mode is on trial (design §15.131). Nothing else in
+a path changes between the modes. Where a reference says idle notification,
+read the hand-back in subagent mode.
 
-**A compaction resets your own count, not the record's.** A scout, a plan
-phase, a lookup or an advocate keeps its counter only in your
+**A compaction resets your own count, not the record's.** A scout, a
+lookup or an advocate keeps its counter only in your
 own context, and a compaction of your session loses it, so a name chosen
 after one can repeat a name chosen before it. Read `run.compactions` in
 `state.json` before your first dispatch after a compaction — `k` is its
@@ -298,18 +302,19 @@ already read from the record, which a compaction does not touch.
 | Role | Name |
 |---|---|
 | Scout | `scout-<n>` |
-| Plan phase | `plan-phase-r<n>` |
-| Advocate | `advocate-c<council n>` |
+| Advocate | `advocate-c<council n>`, and `advocate-c<council n>-2` for the second advocate of that council |
 | Lookup | `lookup-<n>` |
 | IC | `ic-<package id>-r<n>` |
 
 Every `<n>` counts from 1 in this session, and is what keeps two dispatches
-of the same role from sharing a name: the question for a scout, the
-dispatch for a plan phase, and the dispatch for an IC — a fresh IC per fix round is still one package, so its
+of the same role from sharing a name: the question for a scout, and the
+dispatch for an IC — a fresh IC per fix round is still one package, so its
 round counts from that package's first dispatch, giving `r1`, `r2`, and on.
 A lookup's `<n>` counts every lookup dispatch in this session, `Explore` or
 otherwise. An advocate's id carries its council number, so a
-second council in the same run never collides with the first. The ICs' round
+second council in the same run never collides with the first. A council
+takes a second advocate only as `council.md`'s "An advocate with no report"
+says. The ICs' round
 numbers are the one exception: reading them from the record, not counting
 in-session, is what lets them keep advancing across the resume described
 above.
@@ -343,25 +348,46 @@ Dispatch `crew:plan-phase` as "Take the goal" or `investigation-path.md`
 says. It runs the scouting, the spec, the preference sweep, the shape and the
 split, as `plan-phase.md` says, and you do none of that yourself.
 
-- Name it `plan-phase-r<n>` ("Every dispatch is named").
+- Give it no name, and pass `run_in_background: true`, in both modes ("Every
+  dispatch is named" says why).
 - Pass your own model as the spawn-time `model` (`band-rubric.md`'s "The
   plan phase").
 - Its spawn prompt carries the record directory and the absolute path of
   this skill's directory. Nothing else: it reads the rest from the record.
+- Keep the agent id from the launch result. Then end your turn. Its
+  hand-back wakes you with its result.
 
 **Read the first line of its result, and no other text.** On `Plan phase:
-done`, take "Start the run phase". On `Plan phase: blocked <index>`, the plan
-phase wrote its ask and set `run_state` to `blocked`. Send each `escalations`
+done`, take "Start the run phase". Take it on this line, not on the `plan`
+step in the record: the plan phase writes that step before its last stage
+call and its hand-back. On `Plan phase: blocked <index>`, the plan
+phase wrote its ask, set `run_state` to `blocked` and stopped. Send each `escalations`
 entry with no `answer`, the way the goal arrived, and wait, as
 `autonomy-contract.md`'s "How to escalate" says. With `run.orchestrator` set,
 make the `ask` call first (`orchestrator-report.md`). Write the answer and
-`run_state` as "How to escalate" says. Then send the answer to the plan phase
-by `SendMessage`, to its name, and wait for its next line. In a new session,
-after a park or a resume, the agent is gone: dispatch a new plan phase. It
-re-enters from the record.
+`run_state` as "How to escalate" says. Then send the answer by `SendMessage`
+to the agent id, and read the result:
 
-**A result with neither line is a failed dispatch.** Dispatch a new plan
-phase once. After a second such result, escalate it to the principal.
+- `"success":true`: the plan phase goes on, with its context kept. End your
+  turn and wait for its next line.
+- `"success":false`, or you have no id: that agent cannot run. Dispatch a new
+  plan phase. It re-enters from the record, and the answered asks are settled.
+
+**A failed dispatch** is a result with neither line, or a task notification
+that says the plan phase ended with no report. Dispatch a new plan phase
+once. After a second failed dispatch, escalate it to the principal.
+
+**Never two plan phases on one record.** Dispatch a new plan phase only when
+the last one cannot run, in one of three cases:
+
+1. It handed back `blocked`, and the send to its id failed or you have no
+   id. A blocked plan phase does nothing until a message reaches it.
+2. A failed dispatch, as above.
+3. A new session, after a park or a resume. The agents of the earlier
+   session ended with it, and `resume.md` says what to dispatch.
+
+In every other case, a compaction included, wait for its hand-back or its
+task notification, and dispatch nothing. A compaction stops neither.
 
 ## Start the run phase
 

@@ -86,8 +86,10 @@ for its answer first, as above.
   The plan phase wrote the `plan` step before its last work, so the earlier
   session can have ended before that work. With `run.orchestrator` set and
   shape `slices`, that work is the `split` stage call (`plan-phase.md`'s
-  "Write the split"). Make that call again before the slice-list call below.
-  It sets the stage only, so a second call changes nothing.
+  "Write the split"). Before the slice-list call below, read the item with
+  `crew-orch.py --orch <name> show <id>`. Make the `split` stage call only
+  when the item's stage is still `spec`. `stage` sets the stage with no check
+  of order, so a call on an item past `split` moves it back.
 - **The path file of "Start the run phase" comes from the `detail` of the
   `plan` step**: `simple-path.md` for `simple`, `slices.md` for `slices`,
   and `full-path.md` for `full`. With no `plan` step, a record with more

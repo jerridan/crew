@@ -1212,6 +1212,13 @@ test('R7 a board with no events key draws no Recent block', async ($, on) => {
 const OPEN_TOOL = 'mcp__crew__open_orch_board'
 const CLOSE_TOOL = 'mcp__crew__close_orch_board'
 
+// The host accepts only a string, an array or undefined as the result of a
+// tool call (issue 255). The mock engine does not check it, so the test does.
+const hostAccepts = (r: unknown) => {
+  const v = (r as { result?: unknown }).result
+  expect(v === undefined || typeof v === 'string' || Array.isArray(v)).toBe(true)
+}
+
 const callTool = async ($: Json, tool: string, input: object = {}) => {
   await start($)
   return $.tool.call({ tool, ...input } as never)
@@ -1233,7 +1240,8 @@ test('244 the open tool opens the pane for the name in the call', async ($, on) 
   const result = await callTool($, OPEN_TOOL, { name: 'x' })
   expect(w.opens).toHaveLength(1)
   expect(w.board.map(argv => argv.slice(2))).toEqual([['--orch', 'x', 'board', '--json']])
-  expect(result).toEqual({ result: { text: 'Board pane opened for x.' }, text: 'Board pane opened for x.' })
+  hostAccepts(result)
+  expect(result).toEqual({ result: 'Board pane opened for x.', text: 'Board pane opened for x.' })
 })
 
 test('244 the open tool with no name uses CREW_ORCH', async ($, on) => {
@@ -1260,8 +1268,9 @@ test('244 in a session that draws no pane the open tool says so in one line and 
   const w = world(on, [board()])
   w.placed.value = false
   const result = (await callTool($, OPEN_TOOL, { name: 'x' })) as Json
+  hostAccepts(result)
   expect(result).toEqual({
-    result: { text: 'No surface draws panes here.' },
+    result: 'No surface draws panes here.',
     text: 'No surface draws panes here.',
   })
 })
@@ -1270,7 +1279,8 @@ test('244 the close tool closes the pane', async ($, on) => {
   const w = world(on, [board()])
   await callTool($, OPEN_TOOL, { name: 'x' })
   const result = await $.tool.call({ tool: CLOSE_TOOL } as never)
-  expect(result).toEqual({ result: { text: 'Board pane closed.' }, text: 'Board pane closed.' })
+  hostAccepts(result)
+  expect(result).toEqual({ result: 'Board pane closed.', text: 'Board pane closed.' })
   expect(w.closes).toHaveLength(1)
   expect((w.closes[0] as { id: string }).id).toBe(PANE_ID)
 })

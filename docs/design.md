@@ -11310,7 +11310,8 @@ Deliberately different:
       listed five choices under "Choices to check" in the PR body. That
       choices list stands. The run did not show the gate default: its window
       session loaded the installed plugin 0.1.156, not the plugin of the
-      run, and skipped the gate by the rule of that version (#253). A second
+      run, and skipped the gate by the rule of that version (#253, fixed by
+      §15.191). A second
       run on 2026-12-02 (PR 44 of crew-fixture-string-kit, plugin at
       285d482, its window session on the same plugin) had no Gate line. Its
       window session pushed a patch round and replied to a person's PR
@@ -11800,6 +11801,85 @@ Deliberately different:
       run with slices, `crew-orch.py merge` of a live stack, a refactor-first
       slice, a resume of a slice record in a new session, and subagent mode
       with slices. Only the seeded tests ran each of these.
+
+191. **A session that a run starts loads the plugin of the run — 2026-12-03,
+    `launcher.py`, `crew-record.py`, jerridan/crew#253.** A project lead
+    started with `claude --plugin-dir <checkout>` runs the scripts of that
+    checkout. The watcher starts each window session through
+    `launcher.py window`, and the launcher ran plain `claude`. So the window
+    session loaded the installed plugin. On 2026-12-02 two window sessions
+    loaded the installed 0.1.156. One pushed a patch round by the gate rule
+    of 0.1.156 (§15.186). The other ran the `crew-record.py` of 0.1.156,
+    which did not know `--then` and dropped the rest of the call with exit 0.
+    The installed plugin also depends on the directory: `installed_plugins.json`
+    on the owner's machine holds project-scope installs of 0.1.64, 0.1.75,
+    0.1.124 and 0.1.136 beside the user-scope install. So a session that a
+    run starts in another directory can get another version, also when the
+    run itself is on the installed plugin.
+    Decision:
+    - **The launcher passes `--plugin-dir <plugin root>`** on `start`,
+      `resume` and `window`. The root is the real path of the plugin that
+      holds the `launcher.py` that runs, three levels above the script. A
+      root with no `.claude-plugin/plugin.json` adds no flag. Each caller
+      runs the launcher of its own plugin: `window-watch.py` and
+      `crew-step.py park` by their own paths, and `crew-orch.py` by
+      `tool_cmd`, which names the script beside it. So a window session, a
+      waiter and an implementer load the plugin of the session that started
+      them. `launcher.md` owns the rule.
+    - **Rejected: a record field.** It needs a writer that knows the path,
+      which is the same script path, and `launcher.py start` has no record.
+      **Rejected: an environment variable.** `--plugin-dir` sets none, so a
+      person would set it by hand at each start. **Rejected: the flag for a
+      checkout only.** It leaves the project-scope gap above.
+    - **The plugin of a later session.** A `resume` uses the plugin of the
+      session that resumes, which can differ from the plugin of the first
+      start. `window-watch.py ensure` keeps a live watcher, and that watcher
+      keeps its own plugin and its own launcher. A dead watcher starts again
+      from the plugin of the session that calls `ensure`. The real path
+      pins the target of a symlink: a later change of the link does not
+      move a session that the launcher started. `test-launcher.sh` checks
+      the symlink case.
+    - **`crew-record.py` refuses an argument that its form does not take.**
+      Each command must have the shape of one form of the usage block. A
+      flag of another form, an unknown flag, a flag with no value, a flag
+      given twice (only `--if` and `--line` repeat), a word too many and a
+      word too few each exit 2 with one line that names the word, and the
+      call writes nothing. The check runs before `init` makes a directory.
+      A flag can stand before the other words, and the form reads those
+      words in their order. Words that no form has now exit 2 with one line,
+      not 1 with the whole usage text. This check protects the copies from
+      this version on. It cannot repair 0.1.156, which still drops an
+      unknown argument. The seeded `--bogus` case shows the new rule, and it
+      is not a reproduction of that copy. For #253 itself, the fix is that
+      the window session loads the plugin of the run.
+    - **The sessions that stay outside this change.** The Claude reviewer
+      of `plan-review.py` runs with `--setting-sources ''`, so it loads no
+      plugin, and its instructions come on stdin from the run's own script.
+      The reviewer of `review-run.py` gets its instructions from a file that
+      the run's own script writes (`--append-system-prompt-file`), and it
+      invokes no crew skill or agent. It loads the installed plugins of its
+      directory, as before. `crew-usage.py` starts `claude --restricted` only
+      to read the plan usage figures. Subagents and teammates run inside the
+      session that starts them, so they share its plugin.
+    - **The wrapper.** A real `claude` (2.1.336) loaded the plugin of the
+      flag in each case of the probe, with the user-scope 0.1.162
+      installed: the cache directory of 0.1.156 and a checkout. The debug
+      log said `Plugin "crew" from --plugin-dir overrides installed
+      version`. Two equal values loaded one plugin. Two different values
+      loaded a mix: the skills and the hooks module of the first value and
+      the agents of the last. So a `CREW_LAUNCHER_CLAUDE` wrapper that puts
+      its own `--plugin-dir` before the launcher's wins for the skills and
+      the hooks. `launcher.md` tells a wrapper not to add one. The
+      workaround of #253 is no longer needed.
+    - **A limit that this change does not fix.** A watcher runs its scripts
+      from the plugin directory that started it. When that directory goes
+      away while the watcher runs, as when an update removes an old cache
+      directory or a person removes a worktree, the polls and the launches
+      of the watcher fail. That limit existed before this change. #264 owns
+      it.
+    - **Unexercised.** Only the seeded tests and the probe ran this change.
+      No crew run has started a window session, a waiter or an implementer
+      with the flag.
 
 193. **The board tools return a string, not an object — 2026-12-03,
     `hooks/orch-board.tsx`, jerridan/crew#255.** Finding 184 added the tools

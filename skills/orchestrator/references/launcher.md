@@ -138,17 +138,32 @@ reference of the usage part owns how.
 **The tab.** The command that runs in the tab is:
 
 ```
-cd <worktree> && exec <claude> --name <name> --session-id <uuid> --model <model> --settings <json> <wait prompt>
+cd <worktree> && exec <claude> --name <name> --session-id <uuid> --model <model> --settings <json> --plugin-dir <plugin root> <wait prompt>
 ```
 
 With `--prompt-file`, the text of the file takes the place of `<wait prompt>`.
+
+**The plugin.** `<plugin root>` is the real path of the plugin that holds
+the `launcher.py` that runs: the directory three levels above the script,
+with each symlink resolved to its target. A session started with
+`claude --plugin-dir <checkout>` runs the scripts of that checkout, so each
+session that it starts loads that checkout too. A session on the installed
+plugin passes its own cache directory, so a new session in another
+directory loads the same version, not the version that its directory
+installs. When that directory holds no `.claude-plugin/plugin.json`, the
+command has no `--plugin-dir`.
 
 `<uuid>` is a new random UUID (version 4). It is the id of the new
 conversation, and the `session_id` field of the output.
 
 Every value is shell-quoted. `<claude>` is `$CREW_LAUNCHER_CLAUDE` when set,
 and `claude` otherwise. It names one program; a test or a probe sets it to a
-harmless one.
+harmless one. Do not make that program add a `--plugin-dir` of its own for
+crew. When a session gets two `--plugin-dir` values of crew with different
+paths, it loads the skills and hooks of the first one and the agents of the
+last one (Claude Code 2.1.336). A wrapper that puts its own value before the
+arguments it gets wins for the skills and hooks. Two equal values load one
+plugin.
 
 `<json>` is the `--settings` object with `"remoteControlAtStartup": false`
 added when it has no `remoteControlAtStartup` key, and
@@ -296,10 +311,12 @@ worktree>` is the real worktree path with each character outside
 **The tab.** The command that runs in the tab is:
 
 ```
-cd <worktree> && exec <claude> --resume <id> --name <name> --model <model> --settings <json>
+cd <worktree> && exec <claude> --resume <id> --name <name> --model <model> --settings <json> --plugin-dir <plugin root>
 ```
 
-It has no wait prompt. The tab rules of `start` apply whole: the tmux window,
+It has no wait prompt. `<plugin root>` is as in `start`: the plugin of the
+session that runs `resume`, which can be another plugin than at the first
+start. The tab rules of `start` apply whole: the tmux window,
 the iTerm2 helper, the `osascript` fallback, the Herdr tab, the one-tab rule,
 and on iTerm2 the typed line with its file and the process check (exit 10).
 
@@ -340,7 +357,9 @@ watcher gives no `--settings`. `crew-step.py park` (`park.md`) gives the value o
 
 **The tab.** The command that runs in the tab is the command of `start`, with
 `--cwd` for the worktree, a new `--session-id`, and the text of
-`--prompt-file` in place of the wait prompt. The tab rules of `start` apply
+`--prompt-file` in place of the wait prompt. Its `--plugin-dir` is the
+plugin of the watcher or the `crew-step.py park` that runs `window`, so a
+window session and a waiter load the plugin of the run. The tab rules of `start` apply
 whole, and on iTerm2 that includes the typed line with its file and the
 process check (exit 10).
 

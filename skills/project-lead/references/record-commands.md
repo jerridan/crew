@@ -38,7 +38,7 @@ atomic. `init` can only be the first command.
 | Exit | Meaning | You |
 |---|---|---|
 | 0 | written | go on |
-| 2 | refused: nothing written. The one stderr line names the valid values or the command to use | correct the call and run it again |
+| 2 | refused: nothing written. The one stderr line names the valid values, the command to use, or the word that the form does not take | correct the call and run it again |
 | 3 | an `--if` condition did not hold: nothing written | read the record again before you decide |
 
 In a `--then` call, exit 2 or 3 from any command writes nothing of the call,

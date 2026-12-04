@@ -321,6 +321,10 @@ cat > "$T/bin/ps" <<'STUB'
 #!/bin/bash
 D=$STUB_DIR
 [ -e "$D/ps-fail" ] && { echo "ps: stub failure" >&2; exit 1; }
+# no-claude: the launcher reads only the tty of the new tab, so the stub skips the real ps
+# and its pipe. The wait gives its last probes a timeout of 1 second, and a ps that a busy
+# machine delays past it turns exit 10 into exit 6.
+if [ -e "$D/no-claude" ]; then cat "$D/ps-extra" 2>/dev/null; exit 0; fi
 "$REAL_PS" "$@" | awk -v f="$D/ps-tty" 'BEGIN { while ((getline l < f) > 0) { split(l, a, " "); t[a[1]] = a[2] } }
   { if ($1 in t) $3 = t[$1]; print }'
 cat "$D/ps-extra" 2>/dev/null
@@ -1692,15 +1696,18 @@ check 'remove of a worktree with only an ignored file removes it' \
   $([ "$rc" = 0 ] && [ ! -e "$RM" ] && rjson 'o["removed"] is True and o["changed"] == []'; echo $?)
 
 rm_wt rm-proc
+# The call must end before the wait for a claude to end, REMOVE_END_WAIT. A busy machine
+# slows the call, so the bound is that wait and not a number of seconds.
+end_wait_ms=$(( $(sed -n 's/^REMOVE_END_WAIT = \([0-9]*\).*/\1/p' "$L") * 1000 ))
 p1=$(orphan "$RM")
 echo "$p1 ??" > "$STUB_DIR/ps-tty"
 t0=$(now_ms)
 run remove "$RM"
 t1=$(now_ms)
 r=1; [ "$rc" = 9 ] && [ "$(lines "$T/err")" = 1 ] && grep -sqF "$p1" "$T/err" && [ -d "$RM" ] && alive "$p1" \
-  && [ $((t1 - t0)) -lt 3000 ] \
+  && [ $((t1 - t0)) -lt "$end_wait_ms" ] \
   && rjson "o['removed'] is False and o['stopped'] == [] and [(k['pid'], k['tty']) for k in o['kept']] == [($p1, None)]" && r=0
-check 'remove with no flag and a no-tty process in the worktree that is not claude (a GUI editor) exits 9 in less than 3 seconds, stops nothing, and lists it in kept' $r
+check 'remove with no flag and a no-tty process in the worktree that is not claude (a GUI editor) exits 9 before the wait for a claude ends, stops nothing, and lists it in kept' $r
 run remove "$RM" --stop-processes
 r=1; [ "$rc" = 0 ] && [ ! -e "$RM" ] && ! alive "$p1" \
   && rjson "o['removed'] is True and o['kept'] == [] and [s['pid'] for s in o['stopped']] == [$p1] and 'sleep' in o['stopped'][0]['command']" && r=0
@@ -2746,23 +2753,30 @@ if c() is not False: bad.append("a failed Enter is not a confirm")
 if c() is not True or log.count("enter") != 2: bad.append("a failed Enter is tried again at the next poll")
 c, log = step(["", "no dialog"])
 if c() is not False or "enter" in log: bad.append("no dialog, no Enter")
-# wait_claude_gone: one claude stays. The step confirms 1.2 seconds in.
+# wait_claude_gone: one claude stays. The step confirms 1.2 seconds in. The clock is
+# a fake one that sleep moves, so a slow machine cannot change the seconds that the
+# wait counts.
+class Clock:
+    now = 0.0
+    def time(self): return self.now
+    monotonic = time
+    def sleep(self, s): self.now += s
+launcher.time = Clock()
 launcher.STOP_WAIT = 2
 launcher.processes = lambda: {7: {"pid": 7, "tty": "ttys1", "argv": ["claude"]}}
 calls = []
-t0 = time.time()
 def confirm():
-    calls.append(time.time() - t0)
+    calls.append(launcher.time.now)
     return calls[-1] >= 1.2
 left = launcher.wait_claude_gone("ttys1", "tmux:%7", confirm)
-took = time.time() - t0
+took = launcher.time.now
 if left != {7: ["claude"]}: bad.append("the claude that stays is in the answer")
 if not calls or calls[-1] < 1.2 or sum(1 for c in calls if c >= 1.2) != 1: bad.append("no poll calls the step after it confirmed: %r" % calls)
 if not 3.0 <= took < 4.5: bad.append("the wait starts again at the confirm: %.1f" % took)
 calls2 = []
-t0 = time.time()
+launcher.time.now = 0.0
 launcher.wait_claude_gone("ttys1", "tmux:%7", lambda: calls2.append(1) or False)
-took = time.time() - t0
+took = launcher.time.now
 if not 1.9 <= took < 3.0 or len(calls2) < 2: bad.append("a step that never confirms runs at each poll and keeps the wait: %.1f %d" % (took, len(calls2)))
 print(bad)
 sys.exit(1 if bad else 0)

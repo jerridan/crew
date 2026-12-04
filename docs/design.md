@@ -11700,3 +11700,25 @@ Deliberately different:
       run with slices, `crew-orch.py merge` of a live stack, a refactor-first
       slice, a resume of a slice record in a new session, and subagent mode
       with slices. Only the seeded tests ran each of these.
+
+193. **The board tools return a string, not an object — 2026-12-03,
+    `hooks/orch-board.tsx`, jerridan/crew#255.** Finding 184 added the tools
+    `open_orch_board` and `close_orch_board`. Their `tool.call` hooks returned
+    `{ result: { text }, text }`. The pane opened, but the host refused the
+    result: it accepts a string, an array or `undefined` there, and the hook
+    gave an object. The `as never` cast hid the type error, and the test mock
+    did not apply the host check. The model saw an error, and `/orch-board`
+    worked because `command.run` returns `{ text }`.
+    Decision: the hooks return `{ result: text, text }`. The result is a
+    string, as the engine type docs of `$.tool.register` and `tool.run` show
+    (`() => ({ result: "pong" })`), so the model reads the text itself. The
+    array of content blocks is also valid, and it adds nothing for one line
+    of text. `tests/orch-board.test.tsx` now applies the host's check
+    (`hostAccepts`: string, array or `undefined`) to the result of each tool
+    call, and the old object shape fails it.
+    - **Verified live once.** A session started with `claude --plugin-dir`
+      called both tools. The model saw "Board pane opened for probe." and
+      "Board pane closed." with no error.
+    - **Unexercised.** The check in the tests is the rule from the error
+      text and the type docs, not the host's own code. An array result was
+      not tried live.

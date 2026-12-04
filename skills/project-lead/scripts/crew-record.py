@@ -174,11 +174,15 @@ removes a round. `round go-ahead` and `round replied` stamp `go_ahead_at` and
 `replied_at` from the clock. `replied` exits 2 on a gated round that has no
 `go_ahead_at`. Each `round` form but `open` exits 2 on a round id that is
 absent, and `open` exits 2 on an id that exists.
-A flag a command does not take exits 2: `--pr-url`, `--past-cap` or
-`--no-review` on `integrate`, `--published`, `--past-cap` or `--no-review` on
-`deliver`, `--review-head`, `--no-review`, `--past-cap`, `--published` or
-`--pr-url` on `arm-review`, and a `round open`
-flag on any other `round` form.
+Each command must have the shape of one form above, or the call exits 2 and
+writes nothing. The check runs on every command of the call before `init`
+makes a directory, and the line names the word: a word that starts with
+`--` and is not a flag of that form, a flag with no value, a flag given twice
+(only `--if` and `--line` repeat), a word more than the form takes, a word
+too few, or words that no form has. So no argument is dropped in silence.
+A flag may stand before, between or after the other words: the form reads
+those words in their order. A value that is not a flag value may not start
+with `--`.
 A decision value (the title, `--answer`, `--citation`, `--line`) is one line:
 a newline exits 2. `--opened-at` must read `YYYY-MM-DDTHH:MM:SSZ` and be no
 later than the clock, or `round open` exits 2. A flag with no value exits 2.
@@ -454,8 +458,149 @@ def json_object(command: str, text: str) -> dict:
     return value
 
 
-def usage() -> None:
-    sys.exit(__doc__)
+def usage(words: list[str] | None = None) -> None:
+    """Exit 2 with one line: no form has these words."""
+    what = f"no command {' '.join(words)}" if words else "not a command"
+    die(f"{what}: crew-record.py --help prints every form")
+
+
+# The flags that take a value, and the flags that take none. A flag has the
+# same kind in every form.
+VALUED = ("--path", "--pr-url", "--if", "--review-head", "--head", "--answer", "--citation", "--confidence",
+          "--line", "--kind", "--ref", "--reply-to", "--opened-at", "--detail", "--below")
+BOOLEANS = ("--published", "--pending", "--gated", "--reconcile")
+# The flags that a form may give more than once.
+REPEATABLE = ("--if", "--line")
+
+
+def form_of(kind: str, words: list[str]):
+    """The form of a command from its words: (name, usage, flags). None for no form."""
+    first = words[0] if words else None
+    second = words[1] if len(words) > 1 else None
+    if kind == "init":
+        return "init", "<goal> <goal-slug> <session-id> [--path change|investigation]", ("--path",)
+    if kind == "session-id":
+        return "session-id", "<id>", ()
+    if kind in ("deliverable", "package"):
+        if first == "add":
+            return f"{kind} add", "<json-object>", ()
+        if second == "state":
+            flags = ("--pr-url", "--reconcile") if kind == "deliverable" else ("--reconcile",)
+            return f"{kind} <id> state", "<state>" + (" [--pr-url <url>]" if kind == "deliverable" else ""), flags
+        if second == "set":
+            return f"{kind} <id> set", "<field> <json>", ()
+        return None
+    if kind == "run":
+        if first == "state":
+            return "run state", "<state>", ("--reconcile",)
+        if first in ("set", "append"):
+            return (f"run {first}", "<dotted.field> <json> [--if <dotted.field>=<json>]...",
+                    ("--if", "--reconcile") if first == "set" else ("--if",))
+        if first == "delete":
+            return "run delete", "<dotted.field>", ()
+        if first == "remove":
+            return "run remove", "<dotted.field> <json>", ()
+        return None
+    if kind == "escalation":
+        if first == "add":
+            return "escalation add", "<trigger> <question>", ()
+        if first == "answer":
+            return "escalation answer", "<index> <answer>", ()
+        if second == "set":
+            return "escalation <index> set", "<field> <json>", ()
+        return None
+    if kind == "integrate":
+        return "integrate", "<package-id> [--review-head <sha>] [--published]", ("--review-head", "--published")
+    if kind == "deliver":
+        return ("deliver", "<deliverable-id> <deliverable-state> [--pr-url <url>] [--review-head <sha>]",
+                ("--pr-url", "--review-head"))
+    if kind == "arm-review":
+        return "arm-review", "--head <sha>", ("--head",)
+    if kind == "decision":
+        return ("decision", '<route> "<title>" --answer|--pending ... [--line "<Key>: <text>"]...',
+                ("--answer", "--citation", "--confidence", "--line", "--pending"))
+    if kind == "round":
+        if first == "open":
+            return ("round open", '<round-id> --kind <kind> --ref "<ref>" --reply-to "<where>" [--gated] '
+                    "[--opened-at <time>]", ("--kind", "--ref", "--reply-to", "--opened-at", "--gated"))
+        if first in ("drop", "go-ahead", "replied"):
+            return f"round {first}", "<round-id>", ()
+        return None
+    if kind == "ship":
+        return "ship", "", ()
+    if kind == "step":
+        return "step", '<name> [--detail "<one line>"]', ("--detail",)
+    if kind == "slice":
+        if first == "add":
+            return "slice add", "<json-object> [--below <slice-id>]", ("--below",)
+        if first == "reconcile":
+            return "slice reconcile", "", ()
+        return None
+    return None
+
+
+# The count of words that each form takes, the verb words included.
+COUNTS = {
+    "init": 3, "session-id": 1, "deliverable add": 2, "deliverable <id> state": 3, "deliverable <id> set": 4,
+    "package add": 2, "package <id> state": 3, "package <id> set": 4, "run state": 2, "run set": 3,
+    "run append": 3, "run delete": 2, "run remove": 3, "escalation add": 3, "escalation answer": 3,
+    "escalation <index> set": 4, "integrate": 1, "deliver": 2, "arm-review": 0, "decision": 2,
+    "round open": 2, "round drop": 2, "round go-ahead": 2, "round replied": 2, "ship": 0, "step": 1,
+    "slice add": 2, "slice reconcile": 1,
+}
+
+
+def shape(command: list[str]) -> list[str]:
+    """Check the shape of one command, and return it with its words first.
+
+    Every word that starts with `--` is a flag. A flag this form does not
+    take, a flag with no value, a flag given twice that is not `--if` or
+    `--line`, and a count of words that is not the form's count each exit 2
+    with one line that names the word. So no argument is dropped in silence.
+    The return value is the kind, the words in their order, then each flag
+    with its value, so a flag before a word reads as one after it.
+    """
+    kind, rest = command[0], command[1:]
+    words, flags = [], []
+    i = 0
+    while i < len(rest):
+        item = rest[i]
+        if not item.startswith("--"):
+            words.append(item)
+            i += 1
+            continue
+        if item in VALUED:
+            value = rest[i + 1] if i + 1 < len(rest) else None
+            if value in VALUED or value in BOOLEANS:
+                value = None
+            flags.append((item, value))
+            i += 1 if value is None else 2
+        else:
+            flags.append((item, None))
+            i += 1
+    form = form_of(kind, words)
+    if form is None:
+        usage([kind] + words[:2])
+    name, form_usage, allowed = form
+    seen = set()
+    for item, value in flags:
+        # `--reconcile` goes with the whole call: `take_reconcile` checks it.
+        if item not in allowed and item != "--reconcile":
+            die(f"{name} does not take {item}: it takes {name} {form_usage}".rstrip())
+        if item in VALUED and value is None:
+            die(f"{item} needs a value")
+        if item in seen and item not in REPEATABLE:
+            die(f"{name} takes {item} once")
+        seen.add(item)
+    count = COUNTS[name]
+    if len(words) > count:
+        die(f"{name} does not take {' '.join(words[count:])}: it takes {name} {form_usage}".rstrip())
+    if len(words) < count:
+        die(f"{name} needs more words: it takes {name} {form_usage}".rstrip())
+    out = [kind] + words
+    for item, value in flags:
+        out += [item] if value is None else [item, value]
+    return out
 
 
 def arg(rest: list[str], i: int) -> str:
@@ -599,13 +744,6 @@ def arm_review(run: dict, head: str | None) -> None:
     rounds = run.get("review_rounds")
     rounds = rounds if isinstance(rounds, int) and not isinstance(rounds, bool) else 0
     run["review_pending"] = {"head": head, "round": rounds + 1}
-
-
-def refuse_flags(command: str, rest: list[str], names: tuple[str, ...]) -> None:
-    """Exit 2 on a flag this command does not take, so none is dropped in silence."""
-    for name in names:
-        if name in rest:
-            die(f"{command} does not take {name}")
 
 
 def take_path(rest: list[str]) -> tuple[list[str], str | None]:
@@ -938,7 +1076,6 @@ def round_cmd(run: dict, rest: list[str]) -> None:
         return
     if verb not in ("drop", "go-ahead", "replied"):
         usage()
-    refuse_flags(f"round {verb}", rest, ("--kind", "--ref", "--reply-to", "--gated", "--opened-at"))
     if round_id not in rounds:
         die(f"no round {round_id}")
     entry = rounds[round_id]
@@ -1162,7 +1299,6 @@ def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
         else:
             usage()
     elif kind == "integrate":
-        refuse_flags("integrate", rest, ("--pr-url", "--past-cap", "--no-review"))
         pkg = find(state.get("packages", []), arg(rest, 0), "package")
         check_move(f"package {rest[0]}", pkg.get("state") or "pending", "integrated", PACKAGE_NEXT, False)
         pkg["state"] = "integrated"
@@ -1173,7 +1309,6 @@ def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
             pkg["pushed_at"] = now()
         arm_review(run, flag(rest, "--review-head"))
     elif kind == "deliver":
-        refuse_flags("deliver", rest, ("--published", "--past-cap", "--no-review"))
         dl = find(state.get("deliverables", []), arg(rest, 0), "deliverable")
         new = arg(rest, 1)
         check_value("deliverable state", new, DELIVERABLE_STATES)
@@ -1189,7 +1324,6 @@ def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
         run["run_state"] = "delivered"
         stamp_on_transition(run, before)
     elif kind == "arm-review":
-        refuse_flags("arm-review", rest, ("--review-head", "--no-review", "--published", "--pr-url", "--past-cap"))
         head = flag(rest, "--head")
         if not head:
             usage()
@@ -1269,6 +1403,8 @@ def main(argv: list[str]) -> None:
         usage()
     record = Path(argv[0])
     commands = split_commands(argv[1:])
+    # A bad shape exits 2 before `init` makes a directory.
+    commands = [shape(command) for command in commands]
     # A misplaced --reconcile exits 2 before `init` makes a directory.
     commands, reconcile = take_reconcile(commands)
     if commands[0][0] == "init":

@@ -250,8 +250,8 @@ of the plan phase's (design §15.189). With no name, the plan phase is a
 background subagent in both modes, and its lookups hand back to it. This is
 a workaround for the harness, not a fix of it.
 
-Every other agent you dispatch, on every path, gets a `name`, unique among the
-agents of the current session. A resumed run is a new session — the
+Every other agent you dispatch, on every path, gets a `name`, unique among
+the agents of the current session. A resumed run is a new session — the
 previous session's agents ended with it, so a counter that restarts from 1
 here collides with nothing. The ICs' round numbers keep
 advancing across a resume because they are read from the record, which
@@ -360,9 +360,9 @@ split, as `plan-phase.md` says, and you do none of that yourself.
 **Read the first line of its result, and no other text.** On `Plan phase:
 done`, take "Start the run phase". Take it on this line, not on the `plan`
 step in the record: the plan phase writes that step before its last stage
-call and its hand-back. On `Plan phase: blocked <index>`, the plan
-phase wrote its ask, set `run_state` to `blocked` and stopped. Send each `escalations`
-entry with no `answer`, the way the goal arrived, and wait, as
+call and its hand-back. On `Plan phase: blocked <index>`, the plan phase
+wrote its ask, set `run_state` to `blocked` and stopped. Send each
+`escalations` entry with no `answer`, the way the goal arrived, and wait, as
 `autonomy-contract.md`'s "How to escalate" says. With `run.orchestrator` set,
 make the `ask` call first (`orchestrator-report.md`). Write the answer and
 `run_state` as "How to escalate" says. Then send the answer by `SendMessage`

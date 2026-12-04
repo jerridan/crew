@@ -78,8 +78,8 @@ concession. Only that advocate takes this rule.
    and 4 of "The one form" have no case to work on. Decide on your prior.
    Complete the entry with your prior as `Answer:`, and the line `Losing: no
    case came back from two advocates`.
-3. Tell the principal where they read the run's choices. With a PR, list the
-   choice under the PR body's `## Choices to check`. On a `no change` ending
+3. Show the choice to the principal. With a PR, list it under the PR body's
+   `## Choices to check`. On a `no change` ending
    of the investigation path, which has no PR, write the same sentence in
    `reviews/diagnosis-adversary.md` in place of the case. Name it in the
    last message, beside `diagnosis.md`'s path.

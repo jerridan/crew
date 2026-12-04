@@ -526,12 +526,12 @@ export const register: Register = on => {
   on('tool.call', { tool: 'mcp__crew__open_orch_board' }, async ($, e) => {
     const name = (e as { name?: unknown }).name
     const text = await openBoard($, load, typeof name === 'string' ? name : '')
-    return { result: { text }, text } as never
+    return { result: text, text } as never
   })
   on('tool.call', { tool: 'mcp__crew__close_orch_board' }, async $ => {
     await $.ui.close({ id: PANE })
     const text = 'Board pane closed.'
-    return { result: { text }, text } as never
+    return { result: text, text } as never
   })
 
   // The board opens by itself when `crew-orch.py init` or `resume` of an

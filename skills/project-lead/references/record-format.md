@@ -371,10 +371,11 @@ of earlier splits, as history.
 
 ## `scout.md`
 
-The four scout answers, with their citations, and the suite command, each
-gate command and the setup command, word for word. The plan phase writes it
-after its scouts, and on the investigation path the project lead session
-writes it. `plan-phase.md`'s "Scout" owns its shape. The run phase reads the
+The answers to the four scout questions, with their citations, and the suite
+command, each gate command and the setup command, word for word. The plan
+phase writes it after its scouting, and on the investigation path the project
+lead session writes it. `plan-phase.md` owns its shape in "Scout", and the
+source of each answer in "Your own dispatches". The run phase reads the
 suite command from its `Suite:` line. An older record has none.
 
 ## `state.json`
@@ -568,7 +569,7 @@ run's alone. A package still `pending` or `in-flight` belongs to `ledger.md`'s
 | `goal`, `slice` | a slice record only: the goal slug of its goal record, and its slice id. `crew-step.py slices` writes both. Absent on every other record. |
 | `gh_stack` | `{ok, detail, at}`, the result of the `gh-stack` launch check. `ok` is `true` when `gh stack --version` ran, `detail` is the version or the error, and `at` an ISO-8601 UTC time. `crew-step.py launch-check` writes it. `plan-phase.md`'s "Write the split" reads it. Absent on a record from before design §15.190. |
 | `steps` | the step log: a list, one entry per step that ran, in order, each `{step, at, detail}`. `step` is one of `path`, `launch-check`, `sweep`, `plan`, `branch`, `verify`, `hand-over`, `cleanup`, `park`, `unpark`, `slices` and `restack`. `at` is an ISO-8601 UTC time that the script stamps. `detail` is one line, or `null`. `crew-record.py init --path` writes the `path` entry, with the path as `detail`, in the write that creates `state.json`. The plan phase writes `sweep` with `crew-record.py step`, chained to the sweep's last write (`autonomy-contract.md`'s "The preference sweep"). It writes `plan`, with the shape `simple` or `slices` as `detail`, in the split's mirror call, the call that adds the package or the slices (`plan-phase.md`'s "Write the split"). `crew-record.py` refuses a new `full`. An older record can hold `full`, and it reads as before (`resume.md`). So a record with packages from a run of today holds a `plan` step, and a record with packages and no `plan` step is older. Each `crew-step.py` subcommand writes its own entry: `crew-step.md`'s "The step entry" owns when it writes and the `detail` of each. `crew-record.py step` refuses an unknown name and a `detail` with a newline, and `run set`, `run append`, `run delete` and `run remove` on `steps` exit 2 and name `step`. `resume.md`, `plan-phase.md`'s "Where you enter" and `SKILL.md`'s "Start the run phase" read it, and no script does. Absent on a record from before design §15.188. |
-| `dispatch_modes` | an object keyed by session id, each value `"teammate"` or `"subagent"`: the mode `SKILL.md`'s "Every dispatch is named" read from that session's first dispatch, written with `run set dispatch_modes.<session id>`. A resumed session adds its own key, so a run that changed mode keeps both. Absent on a run from before design §15.131. |
+| `dispatch_modes` | an object keyed by session id, each value `"teammate"` or `"subagent"`: the mode `SKILL.md`'s "Every dispatch is named" read from that session's first named dispatch, written with `run set dispatch_modes.<session id>`. A resumed session adds its own key, so a run that changed mode keeps both. Absent on a run from before design §15.131. |
 | `pr` | an object, written once by `/crew:review` at the record's creation, and absent on a goal run. It holds at least `owner`, `repo`, `url`, `author`, `base_ref`, `head_ref` and `merge_base` (strings), `number` (an integer) and `cross_repository` (a boolean). |
 | `session_ids` | a list, not a single id. The project lead's own session id, read from `$CLAUDE_CODE_SESSION_ID` (see below), appended to on every `--resume`, for the same reason as `worktrees.json`'s `session_ids` below. It is also what prices the run: `spend.py` reads each id's transcript subtree (Spend below). |
 | `review_rounds` | an integer: how many review rounds this run has entered, the skeptical review's on a review run. Starts at 0, and absent means 0. It names the round whose files are `reviews/skeptical-r<n>.*`. A goal run's record from before the goal check was cut may hold a 1. |

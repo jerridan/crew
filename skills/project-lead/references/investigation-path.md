@@ -15,7 +15,7 @@ plan phase splits it as it splits any change goal (`plan-phase.md`), and
 Scout first, as `plan-phase.md`'s "Scout" says, and write `scout.md` as it
 says. On this path you dispatch the scouts yourself, so name each one as
 `SKILL.md`'s "Every dispatch is named" says. Your first scout is your first
-dispatch, and it reads the dispatch mode.
+named dispatch, and it reads the dispatch mode.
 
 ## The checklist
 
@@ -214,6 +214,9 @@ asking it to write.
 
 Rebut the case in writing on the entry's `Losing:` line, or change the
 diagnosis. A root cause you cannot defend in writing does not stand.
+
+An advocate that ends with no report gives no case to save or rebut.
+`council.md`'s "An advocate with no report" owns that case.
 
 **A diagnosis with no root cause.** Two cases end here with no root cause: a
 third return to Phase 1, and a root cause that you cannot defend against the

@@ -1,6 +1,6 @@
 ---
 name: plan-phase
-description: 'Run the plan phase of a crew project lead from the record: scout, write scout.md and the spec, decide the preference questions, choose the shape (one PR, or one slice for each PR) and write the split. Returns one line, `Plan phase: done` or `Plan phase: blocked <index>`. The project lead dispatches it once per run on a change goal, and for a fix ending of the investigation path, named as the section "Every dispatch is named" of SKILL.md says.'
+description: 'Run the plan phase of a crew project lead from the record: scout, write scout.md and the spec, decide the preference questions, choose the shape (one PR, or one slice for each PR) and write the split. Returns one line, `Plan phase: done` or `Plan phase: blocked <index>`. The project lead dispatches it once per run on a change goal, and for a fix ending of the investigation path, with no name, as the section "The plan phase" of SKILL.md says.'
 tools: Read, Write, Edit, Glob, Grep, Bash, Agent
 ---
 

@@ -50,7 +50,8 @@ a council.
    the reasoning and citations that produced the prior. An advocate that gets a
    bare answer has nothing to aim at. Name it as `SKILL.md`'s "Every dispatch
    is named" says, or give it no name in the plan phase (`plan-phase.md`). Take the model from `band-rubric.md`. Pass no
-   `reasoning_effort`.
+   `reasoning_effort`. When it ends with no report, take "An advocate with
+   no report" below.
 3. **Adjudicate at your own model**, as "How to adjudicate" says.
 4. **Rebut the case in writing, or change your answer.** To keep your prior,
    write one rebuttal of the advocate's strongest point, with a citation. A
@@ -62,6 +63,26 @@ answer you can defend best, and say in the entry that the case was close. Never
 stop the run for it. List the choice in the PR body's `## Choices to check`
 (`simple-path.md`'s "End the run"). `decisions.md` goes into the body too, so
 the entry shows the whole case.
+
+## An advocate with no report
+
+An advocate's report is its case. On a root cause, a concession with its
+citation is a report too, and "The investigation path" below says what it
+does. An advocate that ends with no report gave nothing: a task notification
+says that no report was delivered, or its final message holds no case and no
+concession. Only that advocate takes this rule.
+
+1. Dispatch one more advocate with the same brief. A project lead names it
+   as `SKILL.md`'s "Every dispatch is named" says.
+2. When that one also ends with no report, the council has failed. Steps 3
+   and 4 of "The one form" have no case to work on. Decide on your prior.
+   Complete the entry with your prior as `Answer:`, and the line `Losing: no
+   case came back from two advocates`.
+3. Tell the principal where they read the run's choices. With a PR, list the
+   choice under the PR body's `## Choices to check`. On a `no change` ending
+   of the investigation path, which has no PR, write the same sentence in
+   `reviews/diagnosis-adversary.md` in place of the case. Name it in the
+   last message, beside `diagnosis.md`'s path.
 
 ## How to adjudicate
 

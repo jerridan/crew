@@ -49,8 +49,24 @@ says what the diagnosis carries into the spec and the split.
 ## Your own dispatches
 
 Your scouts, your spec writer and a council advocate are your own lookups.
-Give them no name, and no `run_in_background`: each runs in the foreground,
-and its answer returns as its tool result. Send several scouts in one message.
+Give them no name. Send several scouts in one message.
+
+**Read each report where it arrives.** A tool result can carry the report.
+A tool result that says only that the agent launched gives its id: keep each
+id, and end your turn. Each lookup's end then wakes you, with its hand-back
+or with a task notification that says it ended with no report. Go on when
+each id has one of the two. Use no timer.
+
+**A lookup that ends with no report:**
+
+- A scout: answer its question yourself, from Read, Glob and Grep. Add the
+  line `(read by the plan phase: the scout gave no report)` under the
+  question's heading in `scout.md`. Do not dispatch the question again: a
+  second scout can fail the same way.
+- The spec writer: a `spec.md` that it left is not known to be complete.
+  Check it against "Write the spec"'s rule for when `spec.md` is done, and
+  finish it yourself. With no `spec.md`, write the spec yourself.
+- An advocate: `council.md`'s "An advocate with no report" owns what follows.
 
 ## Scout
 

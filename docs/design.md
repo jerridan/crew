@@ -11816,6 +11816,7 @@ Deliberately different:
     0.1.124 and 0.1.136 beside the user-scope install. So a session that a
     run starts in another directory can get another version, also when the
     run itself is on the installed plugin.
+    Version 0.1.165.
     Decision:
     - **The launcher passes `--plugin-dir <plugin root>`** on `start`,
       `resume` and `window`. The root is the real path of the plugin that

@@ -11510,8 +11510,9 @@ Deliberately different:
       is gone, after a park or a resume, a new plan phase re-enters from the
       record by its own table.
     - **Its own dispatches are lookups.** The scouts, the spec writer and an
-      advocate get no name and run in the foreground. A teammate cannot
-      spawn a teammate, and a lookup needs no name.
+      advocate get no name. This bullet first said that they run in the
+      foreground and that each report returns as a tool result. No run
+      showed that: "The lookups' hand-back" below says what runs.
     - **The investigation path** keeps its scouting and its diagnosis in the
       project lead session, which writes `scout.md`. A fix ending dispatches
       the plan phase, which enters at the spec. A report ending is
@@ -11535,7 +11536,9 @@ Deliberately different:
       session started the run phase from the record and reached the
       hand-over with no other message from the plan phase. Both records hold
       `scout.md` and a `plan` step. The project lead session dispatched the
-      plan phase at 74k in both runs.
+      plan phase at 74k in both runs. But the scouts' reports reached the
+      project lead session, not the plan phase ("The lookups' hand-back"
+      below).
       - Simple path, the `truncate` goal of the measures above (PR 45):
         the project lead session took 35 turns, mean 115k, peak 162k. The
         plan phase took 20 turns, first turn 14k, mean 52k, peak 71k. Before
@@ -11558,7 +11561,103 @@ Deliberately different:
       the plan phase, a resume into the run phase in a new session, subagent
       mode, the investigation path's fix ending and a run with an
       orchestrator. Only the seeded tests ran the new step check and the new
-      role.
+      role. Run B of "The lookups' hand-back" below later ran the plan phase
+      in subagent mode, to the first IC's planning stop.
+    - **The lookups' hand-back — 2026-12-04, jerridan/crew#258.** The plan
+      phase's scouts did not hand back to it. The change below is a
+      workaround for the harness, not a fix of it.
+      - **The fault.** All four teammate-mode fixture runs since #204 failed
+        the same way, on Claude Code 2.1.335: one run of #204, one of #205
+        and two later stack runs. The plan phase was a named
+        in-process teammate. Each `SubagentHandback` of its scouts and its
+        spec writer failed with "the agent that spawned you is no longer
+        running". The plan phase got "ended without delivering a report",
+        and read the repo itself. The reports reached the project lead's
+        transcript when a later `SendMessage` resumed a scout: 9, 9, 18 and
+        18 hand-back records (the transcript writes each one twice).
+      - **The probes**, on 2.1.336, in Sonnet sessions in tmux, with the
+        teams flag set and unset. With the flag set, a named parent is a
+        teammate, with or without `run_in_background`, and its child's
+        hand-back failed. An unnamed parent launched as a background
+        subagent, and its child's report reached it. With the flag unset, a
+        named parent is a background subagent, and its child's report
+        reached it. A named dispatch with no `run_in_background` also
+        launched in the background there.
+      - **Decision.** The project lead dispatches the plan phase with no
+        name and `run_in_background: true`, in both modes, and keeps its
+        agent id. The plan phase is then a background subagent, and its
+        lookups hand back to it. `SKILL.md`'s "Every dispatch is named" owns
+        the exception, and "The plan phase" owns the dispatch. An IC
+        teammate's own lookups have the same fault: jerridan/crew#266.
+      - **The answer to a blocked plan phase** goes by `SendMessage` to its
+        agent id. In a probe, in both modes, the send resumed the agent with
+        its context kept, and a send to an id that does not exist failed
+        with "No agent named '<id>' is reachable". On a failed send or a
+        lost id, a new plan phase re-enters from the record.
+      - **Never two plan phases on one record.** The project lead dispatches
+        a new one only when the last one cannot run: a `blocked` hand-back
+        and a failed send, a failed dispatch, or a new session. In every
+        other case, a compaction included, it waits for the hand-back or the
+        task notification. `ListAgents` is not used: it dropped a finished
+        subagent after some minutes, and no probe showed that it lists a
+        running unnamed agent.
+      - **The `plan` step is not the end of the plan phase.** The plan phase
+        writes it before the `split` stage call and its hand-back. So the
+        project lead starts the run phase on `Plan phase: done`. A resume
+        with a `plan` step makes the `split` stage call again
+        (`resume.md`).
+      - **A lookup with no report.** In a probe, in both modes, a lookup
+        that ended with no report gave its parent a task notification:
+        "The subagent ended without delivering a report through
+        SubagentHandback". The plan phase then answers a scout's question
+        itself, finishes a spec that the writer left, or takes
+        `council.md`'s "An advocate with no report": one more advocate, then
+        the prior with `Losing: no case came back from two advocates`. A
+        concession is a report and does not take that rule.
+      - **The dispatch mode** is read from the first named dispatch of each
+        session: the first IC on a change goal. No spawn prompt names it. An
+        IC sends its question to `main`. A probe agent's message to `main`
+        arrived in both modes, and in teammate mode also while the main
+        session was idle. A failed send still makes the question unanswered
+        (`ic-contract.md`).
+      - **Cost.** In the four old runs the plan phase's own reading cost
+        about $0.03 at Opus, and the four failed Haiku scouts $0.33 to $0.35
+        in each run. The scout figure is too high, because each failed scout
+        retried its hand-back 4 or 5 times. The scouts stay by decision of
+        the manager, and jerridan/crew#267 measures working scouts against
+        the plan phase's own reading on a larger repo.
+      - **Live runs, 2026-12-04.** Two runs on crew-fixture-string-kit, one
+        goal (a `reverseWords` helper), `claude --plugin-dir` at this change
+        (Claude Code 2.1.336), Opus 5.5 for the project lead. Run A had the
+        teams flag set and run B had it unset. Each run stopped at the
+        planning stop of its first IC, before the plan review and any code.
+        A transcript check gave the same result in both:
+        - The plan phase's `.meta.json` names `crew:plan-phase` with no name
+          and no teammate kind. Each of the four scouts names the plan phase
+          as its `parentAgentId`.
+        - The plan phase's transcript holds a hand-back from each scout and
+          from the spec writer, and no "ended without delivering a report".
+          No scout transcript holds "no longer running". `scout.md` holds no
+          answer that the plan phase read itself.
+        - The project lead's transcript holds the one hand-back `Plan phase:
+          done`. No user or assistant message there names a scout: a scout
+          id is only in the session's queue log.
+        - `spend.py` prices the plan phase as `plan_phase`: $0.63 in run A
+          and $0.66 in run B. The four scouts together cost $0.07 and $0.08.
+        - Run A wrote `dispatch_modes` `teammate` and run B `subagent`, from
+          the first IC.
+        - At the stop the project lead session held 25 turns, mean 96k, peak
+          121k (run A), and 19 turns, mean 85k, peak 113k (run B). The plan
+          phase took 23 turns, first turn about 7k, peak 58k and 60k.
+      - **Only a probe showed** the answer to a blocked plan phase by id, a
+        lookup with no report and its notification, an advocate's hand-back
+        to an unnamed parent, and the route to `main`, because no live IC
+        asked a question.
+      - **Unexercised.** A resume into the plan phase or the run phase under
+        the new mode rule, a council with no case, the plan phase's own
+        reading after a scout with no report, a live run with an
+        orchestrator, a live fix ending of the investigation path, and a
+        compaction in a live run.
 190. **A project lead splits a goal into PRs, parallel or stacked —
     2026-12-03, jerridan/crew#205.** A project lead split a large goal into
     packages that merged back into one PR. Most of the full path existed for
@@ -11683,12 +11782,12 @@ Deliberately different:
       background task can wait for good. A project lead must not count on
       such an idle: it must check the record on a timer of its own.
     - **Routing in teammate mode.** The plan phase, a teammate, dispatched
-      its four scouts and its council advocate in the background. Their
-      hand-backs reached the project lead session, not the plan phase, and
-      one scout said its hand-back failed with "the agent that spawned you is
-      no longer running". The project lead put the reports in the record and
-      sent the paths to the plan phase. §15.189 says the plan phase's lookups
-      run in the foreground, and this one did not.
+      its four scouts and its council advocate. Their reports reached the
+      project lead session, not the plan phase, and one scout said its
+      hand-back failed with "the agent that spawned you is no longer
+      running". The project lead put the reports in the record and sent the
+      paths to the plan phase. §15.189's "The lookups' hand-back" owns the
+      cause and the change (jerridan/crew#258).
     - **Cost read per slice record.** `spend.py` on one slice record prices
       the whole shared project lead session, so only the goal line is a true
       cost. The goal line also leaves out the Codex tokens of the slice

@@ -84,10 +84,10 @@ for its answer first, as above.
   Take `SKILL.md`'s "Start the run phase", and re-enter at the first
   unfinished work. A record with packages and no `plan` step is older.
   The plan phase wrote the `plan` step before its last work, so the earlier
-  session can have ended before that work. Its one write after the step is
-  the `split` stage call, with `run.orchestrator` set and shape `slices`
-  (`plan-phase.md`'s "Write the split"). Make that call before the slice-list
-  call below. It sets the stage only, so a second call changes nothing.
+  session can have ended before that work. With `run.orchestrator` set and
+  shape `slices`, that work is the `split` stage call (`plan-phase.md`'s
+  "Write the split"). Make that call again before the slice-list call below.
+  It sets the stage only, so a second call changes nothing.
 - **The path file of "Start the run phase" comes from the `detail` of the
   `plan` step**: `simple-path.md` for `simple`, `slices.md` for `slices`,
   and `full-path.md` for `full`. With no `plan` step, a record with more

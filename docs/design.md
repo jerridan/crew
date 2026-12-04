@@ -11604,8 +11604,9 @@ Deliberately different:
       - **The `plan` step is not the end of the plan phase.** The plan phase
         writes it before the `split` stage call and its hand-back. So the
         project lead starts the run phase on `Plan phase: done`. A resume
-        with a `plan` step makes the `split` stage call again
-        (`resume.md`).
+        with a `plan` step makes the `split` stage call only when the
+        orchestrator item is still at `spec`, because `stage` sets the stage
+        with no check of order (`resume.md`).
       - **A lookup with no report.** In a probe, in both modes, a lookup
         that ended with no report gave its parent a task notification:
         "The subagent ended without delivering a report through

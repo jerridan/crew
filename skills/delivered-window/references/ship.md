@@ -68,6 +68,13 @@ holds only the deploy's words. It runs `crew-step.py close`, and then it
 ends. A burst that holds a deploy's word and any other event starts one
 session, which closes the run as "Close a goal run" says.
 
+A close that fails starts one session with a `close-failed` event. When the
+close stopped and wrote no `run.window.close.failed`, the watcher writes it
+(`record-format.md`), and the event names the last `FAIL` line. The watcher
+does not run the close again after that session ends. A new event in the
+window starts a session as usual. The close stays open until a session runs
+`crew-step.py close` again with no `--word`.
+
 **A `deploy-failed` or `deploy-timeout` item is a notice.** Tell the
 principal, with the item's id. Keep the window open. The word stays the
 principal's. A failed deploy of a merged PR is a finding for patch mode only

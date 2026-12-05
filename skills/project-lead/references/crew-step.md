@@ -297,7 +297,7 @@ when any failed.
 | `listeners` | Prints `lsof -iTCP -sTCP:LISTEN` under `--- listeners`. The script kills nothing. |
 | `worktree-remove` | Removes each worktree that `worktrees.json` names, then deletes that entry. IC worktrees go first and the deliverable checkout goes last. Each removal runs against `run.repo` and never passes `--force`. The line is `ok worktree-remove: <path>`. A refusal prints `FAIL worktree-remove: <path>: <git's message>`, keeps that entry, and goes on to the next. A path not in `worktrees.json` is never touched. A run with no file removes nothing. |
 | `say` | A slice record only. When a slice stacks on this one and its PR is open, it wakes that PR's window session with `window-watch.py say <upper-record-dir> --from <this goal slug> "restack <upper-deliverable-id> <this-branch> <head sha>"`. The lines: `ok say: <upper id> <line>`, `ok say: <upper id>: already said` when the upper inbox holds the line, `ok say: skipped, no slice stacks on this one`, `ok say: skipped, <upper id> has no open PR`, or `FAIL say: <error>`. |
-| `restore` | With a `checkout_branch` and a clean tree, runs `switch <checkout_branch>` in `run.repo` and writes `checkout_restored: true`. With a dirty tree, writes one sentence that names why as `checkout_restored`. With `checkout_branch: null`, it does nothing. |
+| `restore` | With a `checkout_branch` and a clean tree, runs `switch <checkout_branch>` in `run.repo` and writes `checkout_restored: true`. With a dirty tree, writes one sentence that names why as `checkout_restored`. A failed switch writes the sentence `switch to <checkout_branch> failed: <error>` and fails the step. When that write fails too, the `FAIL restore` line says that `checkout_restored` was not recorded. With `checkout_branch: null`, it does nothing. |
 
 ## close
 
@@ -320,7 +320,11 @@ differs from the recorded word is a usage error too.
 Its progress is `run.window.close` (`record-format.md`). The first call
 writes it with the word. Each step that passes appends its name to `done`.
 The first step that fails prints its `FAIL` line, writes `failed`, and stops
-the call with exit 1: no later step runs, and no later write lands. A rerun
+the call with exit 1: no later step runs, and no later write lands. When the
+write of `failed` fails, the call prints `FAIL close: the failure of <step>
+was not recorded: <error>`. A close that the watcher ran and that stopped with
+no `failed` gets its `failed` from the watcher (`crew:delivered-window`'s
+`references/ship.md`). A rerun
 clears `failed`, prints `ok <step>: already done` for each step in `done`,
 and runs the rest. After the close, a rerun prints `ok close: already done`
 and makes no call.
@@ -330,7 +334,7 @@ and makes no call.
 | `stage-merged` | With `run.orchestrator`, a `merged_seen` and no `run.window.merged_stage_at`: `crew-orch.py stage <item> merged`, then writes `run.window.merged_stage_at`. Otherwise `ok stage-merged: skipped, <reason>`. |
 | `ship` | `crew-record.py ship`. It sets `run_state: complete` and stamps `completed_at`. |
 | `stage-shipped` | With `run.orchestrator`: `crew-orch.py stage <item> shipped`. |
-| `issues` | With a `merged_seen`, for each `Issue: <owner>/<repo>#<n>` line of `charter.md`: `gh issue view <n> --repo <owner>/<repo> --json state -q .state`, then `gh issue close <n> --repo <owner>/<repo> --reason completed --comment "Done in <pr_url>."` only when the state is `OPEN`. One line names each issue, closed or already closed. On a slice record, only the last slice in the goal record's `run.slices` closes an issue: every other slice prints `ok issues: skipped, not the last slice`. |
+| `issues` | With a `merged_seen`, for each `Issue: <owner>/<repo>#<n>` line of `charter.md`: `gh issue view <n> --repo <owner>/<repo> --json state -q .state`, then `gh issue close <n> --repo <owner>/<repo> --reason completed --comment "Done in <pr_url>."` only when the state is `OPEN`. One line names each issue, closed or already closed. Every line that starts with `Issue:` counts: a value that is not exactly `<owner>/<repo>#<n>`, text after the reference included, fails the step with `FAIL issues: the Issue line <value> is not <owner>/<repo>#<n>`. On a slice record, only the last slice in the goal record's `run.slices` closes an issue: every other slice prints `ok issues: skipped, not the last slice`. |
 | `spend` | `spend.py <record-dir> <run.checkout> --write --results`. An exit 1 after `written to state.json` is a failed result read only: the step passes, and each `FAIL results:` line prints under `--- results`. |
 | `listeners` | Prints `lsof -iTCP -sTCP:LISTEN` under `--- listeners`, then reads the working directory of each listening process. A process whose real working directory is in `run.checkout`, `run.repo`, a `worktree` of `worktrees.json` or the record dir is the run's, except the process that runs `close` and its parents, which include the session that called it. A Claude Code session is not the run's either: the step reads each listener's args with `ps -o pid=,args=` and skips a process whose program, the base name of its first argument, is `claude`. Every Claude Code session listens on TCP, and an orchestrator or another session often works in the repo, but a session is not a server to stop. With none of the run's, the step passes. With any, it prints `FAIL listeners: <n> processes the run started still listen: pid <pid> <command> (cwd <dir>); ...` and fails. A rerun after a `listeners` failure writes `run.window.close.listeners_told` with the clear of `failed`, and its `listeners` step passes: the session of that failure was told. The step kills nothing. `cleanup`'s `listeners` step stays a print. |
 | `worktrees` | The `worktree-remove` step of `cleanup`, then `ok worktrees: done`. A refusal prints `FAIL worktrees: <the worktree-remove failure>`. |

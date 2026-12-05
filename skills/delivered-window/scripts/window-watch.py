@@ -23,8 +23,10 @@ On a goal run, a `merged` line with a deploy poll to follow queues nothing:
 the watcher writes the orchestrator stage `merged` itself. A burst that holds
 only close events (`deployed`, `no-deploy`, or `merged` under `Deploy: none`)
 starts no session: the watcher runs `crew-step.py close`, then ends. A close
-that fails starts one session with a `close-failed` event, and a close that a
-kill stopped goes on when the watcher starts again. `next`, `done` and `stop`
+that fails starts one session with a `close-failed` event, and the watcher
+writes `failed` itself when the close did not. It does not run the close again
+after that session ends, and new events start sessions as before. A close that
+a kill stopped goes on when the watcher starts again. `next`, `done` and `stop`
 name the session that holds it. `ensure` restarts a watcher whose pid is dead.
 
 Every `state.json` write goes through `crew-record.py`. The heartbeat and the
@@ -802,12 +804,24 @@ def run_close(record, word, wj, poll):
         rec_set(record, "watcher", None)
         log("the close ended: the watcher exits")
         return True
-    failed = (win_of(load(record)).get("close") or {}).get("failed")
-    if failed:
-        start_failed(record, wj, poll)
-    else:
-        text = (done.stderr or done.stdout).strip().splitlines()
-        start_session(record, wj, poll, [event("watcher", f"close-failed close: {text[0] if text else done.returncode}")])
+    held = win_of(load(record)).get("close") or {}
+    if not held.get("failed"):
+        # The close stopped and wrote no `failed`: record it here, so that one
+        # session takes the failure and the next tick does not run the close again.
+        fails = [line[len("FAIL "):] for line in done.stdout.splitlines() if line.startswith("FAIL ")]
+        if fails:
+            step, error = fails[-1].split(":", 1)[0].strip() or "close", fails[-1]
+        else:
+            text = (done.stderr or done.stdout).strip().splitlines()
+            step, error = "close", text[0] if text else f"exit {done.returncode}"
+        failed = {"step": step, "at": now(), "error": error, "session": None}
+        if held:
+            rec_set(record, "close.failed", failed)
+        else:
+            rec_set(record, "close", {"word": word, "started_at": now(), "done": [], "failed": failed,
+                                      "ended_at": None})
+        log(f"the close wrote no failed: the watcher wrote it, step {step}")
+    start_failed(record, wj, poll)
     return False
 
 
@@ -880,6 +894,8 @@ def tick(record, ctx):
     state = load(record)
     w = win_of(state)
     sess = w.get("session")
+    closing = bool(w.get("close")) and not w["close"].get("ended_at")
+    failed = w["close"].get("failed") if closing else None
     if sess and sess.get("status") == "done":
         close_tab(sess.get("handle"))
         test_hold()
@@ -910,13 +926,12 @@ def tick(record, ctx):
             wj_write(record, wj)
     elif sess and sess.get("status") == "live":
         check_stale(record, state, sess, wj)
-    elif not sess and (w.get("close") or {}) and not w["close"].get("ended_at"):
-        failed = w["close"].get("failed")
-        if not failed:
-            if run_close(record, None, wj, poll):
-                return False
-        elif not failed.get("session"):
-            start_failed(record, wj, poll)
+    elif not sess and closing and not failed:
+        if run_close(record, None, wj, poll):
+            return False
+    elif not sess and closing and not failed.get("session"):
+        start_failed(record, wj, poll)
+    # A close whose failure session ended without the close: new events still start a session.
     elif not sess and intake:
         if not read_lines(wdir(record) / "pending.jsonl"):
             wj["first_event_at"] = wj["last_event_at"] = None
@@ -927,7 +942,7 @@ def tick(record, ctx):
         if first and (time.time() - last >= quiet or time.time() - first >= cap):
             pending = read_lines(wdir(record) / "pending.jsonl")
             words = [close_word(record, state, l) for l in pending]
-            if pending and not is_review(state) and all(words):
+            if pending and not is_review(state) and not closing and all(words):
                 wj["first_event_at"] = wj["last_event_at"] = None
                 if run_close(record, words[-1], wj, poll):
                     return False

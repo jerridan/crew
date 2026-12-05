@@ -13,7 +13,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 WW="$here/window-watch.py"
-REC_PY="$here/../../project-lead/scripts/crew-record.py"
+export REC_PY="$here/../../project-lead/scripts/crew-record.py"
 HOOK="$here/../../../hooks/session-end.py"
 T=$(mktemp -d)
 fails=0
@@ -129,8 +129,32 @@ STUB
 cat > "$FP/orchestrator/scripts/crew-orch.py" <<'STUB'
 import os, sys
 name = sys.argv[sys.argv.index("--orch") + 1] if "--orch" in sys.argv else "none"
+# While <stub>/orch-fail-<name> exists, each call fails and logs to orch-<name>.fails.
+if os.path.exists(os.path.join(os.environ["STUB_DIR"], "orch-fail-%s" % name)):
+    open(os.path.join(os.environ["STUB_DIR"], "orch-%s.fails" % name), "a").write(" ".join(sys.argv[1:]) + "\n")
+    sys.stderr.write("crew-orch: stub failure\n")
+    sys.exit(1)
 open(os.path.join(os.environ["STUB_DIR"], "orch-%s.log" % name), "a").write(" ".join(sys.argv[1:]) + "\n")
 STUB
+# A stub crew-step.py for a close that fails and writes no `failed`: it logs each
+# call to step-nofail-<record>.log. With the file step-starts-<record>, it writes
+# run.window.close on its first call, as a close whose `started` write passed;
+# without it, it writes nothing. It prints an ok line, then the FAIL line of a
+# failed record write.
+cat > "$T/step-nofail.sh" <<'STUB'
+#!/bin/bash
+n=$(basename "$2")
+echo "$*" >> "$STUB_DIR/step-nofail-$n.log"
+echo "ok close: the stub writes no failed"
+if [ -e "$STUB_DIR/step-starts-$n" ]; then
+  [ "$(grep -c . "$STUB_DIR/step-nofail-$n.log")" = 1 ] && python3 "$REC_PY" "$2" run set window.close '{"word":"merged","started_at":"2026-01-01T00:00:01Z","done":[],"failed":null,"ended_at":null}' > /dev/null
+  echo "FAIL close: stage-merged done: stub record failure"
+else
+  echo "FAIL close: started, word merged: stub record failure"
+fi
+exit 1
+STUB
+chmod +x "$T/step-nofail.sh"
 export CREW_WINDOW_STEP="$FP/project-lead/scripts/crew-step.py"
 ORCH_STUB="$FP/orchestrator/scripts/crew-orch.py"
 chmod +x "$T/bin/gh" "$T/poll.sh" "$T/launcher.sh"
@@ -729,6 +753,16 @@ chk 'A10: issues comes after ship, so run_state is complete, and no later step r
   "$(sj c10 run_state) $(sj c10 window.close.failed.step) $(sj c10 window.close.failed.session) $(sj c10 window.close.ended_at)" \
   '"complete" "issues" "c10-w1" null'
 rm -f "$STUB_DIR/issue-fail-30"
+# The session of the failure ends with a plain done: a new event still starts a session, and the close does not run again.
+V=$(views 30)
+ww done "$RECS/c10" --session c10-w1
+waitfor 8 "[ \"\$(sj c10 window.session)\" = null ]"
+ww say "$RECS/c10" --from person "is the issue closed?"
+waitfor 15 "[ \"\$(nwin c10)\" -ge 2 ]"
+sleep 2
+chk 'a failure session that ends with a plain done leaves intake on: a word starts a second session, and the close does not run again' \
+  "$(nwin c10) $(grep -c 'is the issue closed' "$RECS/c10/window/events-2.jsonl" 2>/dev/null) $(views 30) $(closes 30) $(sj c10 window.close.ended_at)" \
+  "2 1 $V 0 null"
 # A10: a ship refusal: the run cannot go complete, so the session starts before ship.
 mkclose c10s 31 "Deploy: none"
 rec "$RECS/c10s" run set delivered_at null > /dev/null
@@ -779,6 +813,54 @@ rec "$RECS/c13" run set window.merged_seen "\"$TS\"" > /dev/null
 waitfor 15 "[ \"\$(sj c13 window.merged_stage_at)\" != null ]"
 sleep 2
 chk 'a merge seen with no merged stage gets the stage once' "$(olog c13)" '--orch c13 stage it merged'
+
+# A failed merged stage call leaves merged_stage_at unset, and a later tick writes it after a success.
+mkclose c14 37
+: > "$STUB_DIR/orch-fail-c14"
+emit c14 "merged 7 - $TS the PR merged"
+waitfor 15 "[ \"\$(grep -c . $STUB_DIR/orch-c14.fails 2>/dev/null)\" -ge 2 ]"
+chk 'a failed merged stage call writes no merged_stage_at, and the next tick calls again' \
+  "$(sj c14 window.merged_stage_at) $([ "$(grep -c . "$STUB_DIR/orch-c14.fails")" -ge 2 ] && echo retried) $(olog c14 | grep -c .)" 'null retried 0'
+rm -f "$STUB_DIR/orch-fail-c14"
+waitfor 15 "[ \"\$(sj c14 window.merged_stage_at)\" != null ]"
+sleep 2
+chk 'after the call passes, a later tick writes merged_stage_at, and the stage is written once' \
+  "$([ "$(sj c14 window.merged_stage_at)" != null ] && echo set) $(olog c14)" 'set --orch c14 stage it merged'
+ww stop "$RECS/c14" --force
+
+# A close that fails and writes no failed: the watcher records failed itself and starts one session, once.
+CREW_WINDOW_STEP="$T/step-nofail.sh" mkclose c15 38 "Deploy: none"
+emit c15 "merged 7 - $TS the PR merged"
+waitfor 20 "[ \"\$(nwin c15)\" -ge 1 ]"
+sleep 2
+chk 'a close that writes no failed: the watcher writes failed with the step and the error of the last FAIL line, and the word' \
+  "$(sj c15 window.close.failed.step) $(sj c15 window.close.failed.error) $(sj c15 window.close.failed.session) $(sj c15 window.close.word)" \
+  '"close" "close: started, word merged: stub record failure" "c15-w1" "merged"'
+chk 'a close that writes no failed: one session, whose event is the FAIL line' \
+  "$(nwin c15) $(grep -c '"line": "close-failed close: close: started, word merged: stub record failure"' "$RECS/c15/window/events-1.jsonl")" '1 1'
+ww done "$RECS/c15" --session c15-w1
+waitfor 8 "[ \"\$(sj c15 window.session)\" = null ]"
+after_ticks c15
+after_ticks c15
+chk 'a close that writes no failed: after its session ends, the watcher runs no close again and starts no session' \
+  "$(grep -c . "$STUB_DIR/step-nofail-c15.log") $(nwin c15)" '1 1'
+ww stop "$RECS/c15" --force
+# The same with a close whose started write passed: the watcher writes failed into it, once.
+: > "$STUB_DIR/step-starts-c16"
+CREW_WINDOW_STEP="$T/step-nofail.sh" mkclose c16 39 "Deploy: none"
+emit c16 "merged 7 - $TS the PR merged"
+waitfor 20 "[ \"\$(nwin c16)\" -ge 1 ]"
+sleep 2
+chk 'a held close that writes no failed: the watcher writes failed into it, and one session starts with the FAIL line' \
+  "$(sj c16 window.close.failed.step) $(sj c16 window.close.failed.session) $(sj c16 window.close.word) $(nwin c16) $(grep -c '"line": "close-failed close: close: stage-merged done: stub record failure"' "$RECS/c16/window/events-1.jsonl")" \
+  '"close" "c16-w1" "merged" 1 1'
+ww done "$RECS/c16" --session c16-w1
+waitfor 8 "[ \"\$(sj c16 window.session)\" = null ]"
+after_ticks c16
+after_ticks c16
+chk 'a held close that writes no failed: after its session ends, no close runs again and no session starts' \
+  "$(grep -c . "$STUB_DIR/step-nofail-c16.log") $(nwin c16)" '1 1'
+ww stop "$RECS/c16" --force
 
 # A12: a slice record (the last slice of its goal) closes as A1 does.
 rec "$RECS/slg" init "goal slg" slg sid-slg > /dev/null

@@ -138,6 +138,34 @@ for a in sys.argv[1:]:
 os.execv(real, [real] + sys.argv[1:])
 """)
 
+# The stub lsof. STUB_LSOF is a JSON list of [pid, command, cwd], one per listening
+# process; absent, no process listens. It answers the table form, the -F form of
+# the listeners, and `-a -d cwd -p <pids> -Fn`. Like lsof, it exits 1 when it finds nothing.
+stub(os.path.join(BIN, "lsof"), """import json, os, sys
+procs = json.loads(os.environ.get("STUB_LSOF", "[]"))
+args = sys.argv[1:]
+if "-d" in args:
+    pids = args[args.index("-p") + 1].split(",")
+    found = [p for p in procs if str(p[0]) in pids]
+    for pid, cmd, cwd in found:
+        print("p%s" % pid)
+        print("fcwd")
+        print("n%s" % cwd)
+    sys.exit(0 if found else 1)
+if not procs:
+    sys.exit(1)
+if any(a.startswith("-F") for a in args):
+    for pid, cmd, cwd in procs:
+        print("p%s" % pid)
+        print("c%s" % cmd)
+        print("f5")
+        print("n*:3000")
+    sys.exit(0)
+print("COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME")
+for pid, cmd, cwd in procs:
+    print("%s %s u 5u IPv4 0x0 0t0 TCP *:3000 (LISTEN)" % (cmd, pid))
+""")
+
 
 # The stub window-watch.py logs its arguments, prints STUB_WW_OUT, and exits STUB_WW_EXIT.
 WW_STUB = """import json, os, sys
@@ -1287,6 +1315,50 @@ rc, out, _ = close(recs["s2"], d, "--word", "deployed")
 check("close: the last slice closes the issue",
       rc == 0 and [c[2] for c in issue_calls(d, "close")] == ["9"]
       and state(recs["s2"])["run"].get("run_state") == "complete")
+
+
+# The listeners step of close: a process whose working directory is the run's fails the step.
+def lsof_env(*procs):
+    return {"STUB_LSOF": json.dumps([list(p) for p in procs])}
+
+
+d, repo, rec = seed_close("cl12")
+os.makedirs(os.path.join(repo, "web"))
+ours = (4101, "node", os.path.join(repo, "web"))
+theirs = (4102, "postgres", HOME)
+rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env(ours, theirs))
+fail_line = [x for x in lines(out) if x.startswith("FAIL listeners:")]
+check("close: a listener whose cwd is in the run checkout fails the listeners step and names it",
+      rc == 1 and len(fail_line) == 1 and "4101" in fail_line[0] and "node" in fail_line[0]
+      and os.path.join(repo, "web") in fail_line[0])
+check("close: the FAIL line does not name a listener outside the run",
+      len(fail_line) == 1 and "4102" not in fail_line[0] and "postgres" not in fail_line[0])
+check("close: the listeners failure is held with step listeners, and the close stops there",
+      (wclose(rec).get("failed") or {}).get("step") == "listeners"
+      and "4101" in ((wclose(rec).get("failed") or {}).get("error") or "")
+      and "listeners" not in (wclose(rec).get("done") or []) and not has(out, "ok worktrees:")
+      and not wclose(rec).get("ended_at"))
+rc, out, _ = close(rec, d, **lsof_env(ours, theirs))
+check("close: the rerun after a listeners failure passes the step and prints the list",
+      rc == 0 and has(out, "ok listeners:") and any("4101" in x for x in section(out, "listeners"))
+      and bool(wclose(rec).get("ended_at")) and wclose(rec).get("failed") is None
+      and "listeners" in (wclose(rec).get("done") or []))
+
+d, repo, rec = seed_close("cl13")
+rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env(theirs))
+check("close: a listener outside the run passes the listeners step and is printed",
+      rc == 0 and has(out, "ok listeners:") and any("4102" in x for x in section(out, "listeners"))
+      and bool(wclose(rec).get("ended_at")))
+
+d, repo, rec = seed_close("cl14")
+rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env((4103, "vite", rec)))
+check("close: a listener whose cwd is the record dir fails the listeners step",
+      rc == 1 and any(x.startswith("FAIL listeners:") and "4103" in x for x in lines(out)))
+
+d, repo, bare, rec, bodyfile = seed_handover("cl15", orchestrator=False)
+rc, out, _ = step("cleanup", rec, "deliverable-1", log=d, **lsof_env(ours[:2] + (repo,)))
+check("cleanup: a listener in the run checkout only prints, and the listeners step passes",
+      has(out, "ok listeners:") and not has(out, "FAIL listeners:"))
 
 
 # --- the bot's round: pr-comments-r1 ---------------------------------------

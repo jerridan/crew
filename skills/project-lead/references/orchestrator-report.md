@@ -37,10 +37,11 @@ window session writes `merged` at the merge, `shipped` at the ship word, and
 Write each question with `ask <id> "<text>"` before you send it to the
 principal. `ask` prints a question id. Send the question by `SendMessage`, as
 `autonomy-contract.md`'s "Reach the principal the way the goal arrived" says,
-and name that id in it. A plan review that cannot run is such a question
-(`autonomy-contract.md`'s trigger 5): its text holds the reviewer, the cause
-and the error lines, and the three answers: "try again", another reviewer for
-this run, and a word to go on with no plan review. The answer arrives as a message, and the orchestrator
+and name that id in it. A review that cannot run, the plan review or a review
+run's skeptical review, is such a question (`autonomy-contract.md`'s trigger
+5): its text names the review, and holds the reviewer, the cause and the error
+lines, and the three answers: "try again", another reviewer for this run, and
+a word to go on with no review. The answer arrives as a message, and the orchestrator
 records it with `answer`. If no session is addressable, the failed-send rule
 of `autonomy-contract.md` holds.
 

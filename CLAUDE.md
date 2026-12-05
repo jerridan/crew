@@ -114,7 +114,7 @@ to **patch mode**: a package per group, one push, a reply per finding
 plain-language substitution of a review step have each run once, against
 the fixture repo `crew-fixture-string-kit` (§15.98). The substitution is
 removed: the `Skeptical reviewer` setting names the reviewer, Codex by
-default, and a reviewer that cannot run stops the run (§15.N). Only the
+default, and a reviewer that cannot run stops the run (§15.197). Only the
 seeded tests have run that setting and its block.
 
 **Every other run named above predates T58 through T62 and T66**, which cut

@@ -12004,10 +12004,11 @@ N. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the
     - **Check 2, round 2 carries what round 1 knew: pass.** The fix push
       `5d7d0dd` (05:44:33Z) reached the watcher as `push 5d7d0dd... new head`.
       The watcher started window session `pr-...-57-315c-w1` in tmux at
-      05:46:43Z, and it ran round 2. `reviews/skeptical-r2-run.sh` runs `codex
-      exec resume -c sandbox_mode=read-only 01a244aa-4a55-77a3-83f3-9850c47059e7
-      - < reviews/skeptical-r2-resume.md`. `run.review_sessions["skeptical-r2"]`
-      holds the same session id, `resumed_from` `"skeptical-r1"` and
+      05:46:43Z, and it ran round 2. `reviews/skeptical-r2-run.sh` runs
+      `codex exec resume -c sandbox_mode=read-only
+      01a244aa-4a55-77a3-83f3-9850c47059e7 - < reviews/skeptical-r2-resume.md`.
+      `run.review_sessions["skeptical-r2"]` holds the same session id,
+      `resumed_from` `"skeptical-r1"` and
       `fresh_reason` null. So round 2 was a resume, not a fresh launch. Round 2
       checked each round 1 finding against `5d7d0dd`. The ledger lines r1-1 to
       r1-3 each read "resolved". Round 2 replied "Resolved at 5d7d0dd." in the

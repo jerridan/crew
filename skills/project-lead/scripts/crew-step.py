@@ -1993,14 +1993,11 @@ def cmd_unpark(argv):
     return out.finish()
 
 
-# --- main -------------------------------------------------------------------
-
-
 # --- close ------------------------------------------------------------------
 
 CLOSE_WORDS = ("deployed", "no-deploy", "merged", "principal")
 CLOSE_STEPS = ("stage-merged", "ship", "stage-shipped", "issues", "spend", "listeners", "worktrees", "say", "restore")
-ISSUE_LINE = re.compile(r"^Issue:\s*(\S+)\s*$", re.M)
+ISSUE_LINE = re.compile(r"^Issue:(.*)$", re.M)
 ISSUE_REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
 
 
@@ -2060,7 +2057,9 @@ def cmd_close(argv):
             passed = False
         if not passed:
             failed = {"step": name, "at": now_iso(), "error": getattr(out, "last_fail", name), "session": None}
-            record(rec, "run", "set", "window.close.failed", json.dumps(failed))
+            written = record(rec, "run", "set", "window.close.failed", json.dumps(failed))
+            if written.returncode != 0:
+                out.fail("close", "the failure of %s was not recorded: %s" % (name, err(written)))
             return out.finish()
         if not record_step(out, rec, "%s done" % name, ["run", "append", "window.close.done", json.dumps(name)],
                            step="close"):
@@ -2132,7 +2131,7 @@ def close_issues(out, rec, did, word):
             charter = handle.read()
     except OSError:
         charter = ""
-    refs = ISSUE_LINE.findall(charter)
+    refs = [ref.strip() for ref in ISSUE_LINE.findall(charter)]
     if not refs:
         out.ok("issues", "none named")
         return True
@@ -2288,6 +2287,8 @@ CLOSE_FUNCS = {
     "restore": close_restore,
 }
 
+
+# --- main -------------------------------------------------------------------
 
 COMMANDS = {
     "launch-check": cmd_launch_check,

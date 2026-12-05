@@ -108,6 +108,18 @@ if sys.argv[1:3] == ["stack", "--version"]:
         sys.exit(1)
     print("gh stack version 0.3.0")
     sys.exit(0)
+if sys.argv[1:3] in (["issue", "view"], ["issue", "close"]):
+    # The state of issue <n> is the file issue-<n> in STUB_LOG, OPEN when absent.
+    if os.environ.get("STUB_GH_ISSUE_EXIT"):
+        sys.stderr.write("gh: issue stub error\\n")
+        sys.exit(int(os.environ["STUB_GH_ISSUE_EXIT"]))
+    path = os.path.join(os.environ["STUB_LOG"], "issue-" + sys.argv[3])
+    if sys.argv[2] == "close":
+        open(path, "w").write("CLOSED")
+        print("Closed issue " + sys.argv[3])
+    else:
+        print(open(path).read().strip() if os.path.exists(path) else "OPEN")
+    sys.exit(0)
 if sys.argv[1:3] == ["pr", "list"]:
     open_url = os.environ.get("STUB_GH_OPEN")
     print(json.dumps([{"url": open_url}] if open_url else []))
@@ -220,7 +232,7 @@ def section(out, name):
 
 
 EVIDENCE = ("log", "stat", "untracked", "criterion", "suite", "red", "pattern", "compactions",
-            "deliverable branch", "listeners", "diff")
+            "deliverable branch", "listeners", "diff", "results")
 
 
 def markers(out):
@@ -1079,6 +1091,202 @@ rc, out, _ = step("cleanup", rec, "deliverable-1", log=d)
 check("step log: cleanup already done with checkout_restored unset carries its entry in the restore write",
       rc == 0 and one_entry(rec, "cleanup", "deliverable-1") and deliverable(rec).get("checkout_restored") is True
       and "ok restore: already done, step cleanup" in lines(out) and "ok record: step cleanup" not in lines(out))
+
+
+# --- close: the close of a merged goal run (jerridan/crew#214) ---------------
+
+S_CLOSE = make_plugin("plugin-close")
+# The close's spend stub prints STUB_SPEND_OUT, so a test can give the output of a results failure.
+write(os.path.join(os.path.dirname(S_CLOSE), "spend.py"), """import json, os, sys
+with open(os.path.join(os.environ["STUB_LOG"], "spend.log"), "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+sys.stdout.write(os.environ.get("STUB_SPEND_OUT", "written to state.json\\n"))
+sys.exit(int(os.environ.get("STUB_SPEND_EXIT", "0")))
+""")
+CLOSE_STEPS = ["stage-merged", "ship", "stage-shipped", "issues", "spend", "listeners", "worktrees", "say", "restore"]
+
+
+def seed_close(name, orchestrator=True, merged=True, issues=("o/r#5",), kind=None):
+    """A delivered record whose PR merged: the state at a ship word."""
+    d, repo, bare, rec, _ = seed_handover(name, orchestrator=orchestrator)
+    rec_call(rec, "deliver", "deliverable-1", "pr-opened", "--pr-url", PR_URL)
+    if merged:
+        rec_call(rec, "run", "set", "window", json.dumps({"merged_seen": "2026-01-01T00:00:00Z"}))
+    if kind:
+        rec_call(rec, "run", "set", "kind", json.dumps(kind))
+    write(os.path.join(rec, "charter.md"), "Goal: x\n" + "".join("Issue: %s\n" % i for i in issues))
+    return d, repo, rec
+
+
+def close(rec, d, *args, **extra):
+    return step("close", rec, *args, script=S_CLOSE, log=d, **extra)
+
+
+def wclose(rec):
+    return ((state(rec).get("run") or {}).get("window") or {}).get("close") or {}
+
+
+def issue_calls(d, verb):
+    return [c for c in log_calls(d, "gh") if c[:2] == ["issue", verb]]
+
+
+d, repo, rec = seed_close("cl1", issues=("o/r#5", "o/r#6"))
+write(os.path.join(d, "issue-6"), "CLOSED")
+rc, out, _ = close(rec, d, "--word", "deployed")
+st = state(rec)
+check("close: a full close exits 0", rc == 0)
+check("close: the orchestrator gets merged, then shipped",
+      [c for c in log_calls(d, "orch")] == [["--orch", "orch-x", "stage", "item-3", "merged"],
+                                             ["--orch", "orch-x", "stage", "item-3", "shipped"]])
+check("close: run_state complete with completed_at", st["run"].get("run_state") == "complete"
+      and bool(st["run"].get("completed_at")))
+check("close: it reads each issue and closes only the open one",
+      len(issue_calls(d, "view")) == 2 and [c[2] for c in issue_calls(d, "close")] == ["5"]
+      and issue_calls(d, "close")[0][3:5] == ["--repo", "o/r"]
+      and "Done in %s." % PR_URL in issue_calls(d, "close")[0])
+check("close: spend.py runs with --write --results", log_calls(d, "spend") == [[rec, repo, "--write", "--results"]])
+check("close: run.window.close holds the word, every step done in order, and ended_at",
+      wclose(rec).get("word") == "deployed" and wclose(rec).get("done") == CLOSE_STEPS
+      and bool(wclose(rec).get("ended_at")) and wclose(rec).get("failed") is None)
+check("close: the merged stage mark is written", bool(st["run"]["window"].get("merged_stage_at")))
+check("close: one step log entry names the close and the word", one_entry(rec, "close", "deployed deliverable-1"))
+check("close: the listeners are reported and no process is stopped",
+      has(out, "ok listeners:") and "--- listeners" in lines(out))
+check("close: the step lines come in the close order",
+      [x.split(":")[0][3:] for x in lines(out) if x.startswith("ok ") and x.split(":")[0][3:] in CLOSE_STEPS]
+      == CLOSE_STEPS)
+n_gh, n_orch, n_spend = len(log_calls(d, "gh")), len(log_calls(d, "orch")), len(log_calls(d, "spend"))
+rc, out, _ = close(rec, d)
+check("close: a rerun after the close prints already done and makes no call",
+      rc == 0 and "ok close: already done" in lines(out) and len(log_calls(d, "gh")) == n_gh
+      and len(log_calls(d, "orch")) == n_orch and len(log_calls(d, "spend")) == n_spend)
+check("close: a rerun writes no second entry", one_entry(rec, "close", "deployed deliverable-1"))
+
+d, repo, rec = seed_close("cl2")
+rec_call(rec, "run", "set", "window.merged_stage_at", json.dumps("2026-01-01T00:00:00Z"))
+rc, out, _ = close(rec, d, "--word", "no-deploy")
+check("close: a merged stage the watcher wrote is not written again",
+      rc == 0 and log_calls(d, "orch") == [["--orch", "orch-x", "stage", "item-3", "shipped"]]
+      and one_entry(rec, "close", "no-deploy deliverable-1"))
+
+d, repo, rec = seed_close("cl3", orchestrator=False)
+rc, out, _ = close(rec, d, "--word", "merged")
+check("close: with no orchestrator, no stage call, and the close ends",
+      rc == 0 and log_calls(d, "orch") == [] and has(out, "ok stage-merged: skipped")
+      and one_entry(rec, "close", "merged deliverable-1"))
+
+d, repo, rec = seed_close("cl4")
+rc, out, _ = close(rec, d, "--word", "deployed",
+                   STUB_SPEND_OUT="FAIL results: %s: gh: no\nwritten to state.json\n" % PR_URL, STUB_SPEND_EXIT="1")
+check("close: a results failure is logged and the close goes on",
+      rc == 0 and ("FAIL results: %s: gh: no" % PR_URL) in section(out, "results")
+      and one_entry(rec, "close", "deployed deliverable-1"))
+
+d, repo, rec = seed_close("cl5")
+rc, out, _ = close(rec, d, "--word", "deployed", STUB_SPEND_OUT="no transcripts\n", STUB_SPEND_EXIT="1")
+check("close: a spend failure stops the close at spend",
+      rc == 1 and has(out, "FAIL spend:") and (wclose(rec).get("failed") or {}).get("step") == "spend"
+      and (wclose(rec).get("failed") or {}).get("session") is None)
+check("close: no step after the failed one runs or writes",
+      not has(out, "ok worktrees:") and not has(out, "ok restore:") and not entries_of(rec, "close")
+      and deliverable(rec).get("checkout_restored") is None and not wclose(rec).get("ended_at")
+      and "spend" not in (wclose(rec).get("done") or []))
+check("close: ship ran before the failed spend", state(rec)["run"].get("run_state") == "complete")
+
+d, repo, rec = seed_close("cl6")
+rc, out, _ = close(rec, d, "--word", "deployed", STUB_ORCH_EXIT="1")
+check("close: a failed stage call stops the close before ship",
+      rc == 1 and (wclose(rec).get("failed") or {}).get("step") == "stage-merged"
+      and state(rec)["run"].get("run_state") == "delivered" and issue_calls(d, "view") == [])
+rc, out, _ = close(rec, d)
+check("close: a rerun clears failed and ends the close from the record",
+      rc == 0 and wclose(rec).get("failed") is None and bool(wclose(rec).get("ended_at"))
+      and state(rec)["run"].get("run_state") == "complete" and len(issue_calls(d, "close")) == 1)
+
+d, repo, rec = seed_close("cl7")
+rc, out, _ = close(rec, d, "--word", "deployed", STUB_GH_ISSUE_EXIT="1")
+check("close: a failed issue read stops the close at issues, after ship",
+      rc == 1 and (wclose(rec).get("failed") or {}).get("step") == "issues"
+      and state(rec)["run"].get("run_state") == "complete" and log_calls(d, "spend") == [])
+rc, out, _ = close(rec, d)
+check("close: the rerun closes the issue once and runs no done step again",
+      rc == 0 and len(issue_calls(d, "close")) == 1
+      and [c[3:] for c in log_calls(d, "orch")].count(["stage", "item-3", "shipped"]) == 1)
+
+d, repo, rec = seed_close("cl8")
+wt = os.path.join(rec, "worktrees", "alpha")
+g(repo, "worktree", "add", "-q", wt, "-b", "crew/%s/alpha" % SLUG)
+write(os.path.join(wt, "dirty.txt"), "x\n")
+write(os.path.join(rec, "worktrees.json"), json.dumps({"ic-alpha-r1": {
+    "worktree": wt, "branch": "crew/%s/alpha" % SLUG, "session_ids": [SESSION], "orphaned": False}}))
+rc, out, _ = close(rec, d, "--word", "deployed")
+check("close: a failed worktree removal stops the close: no say, no restore, no entry",
+      rc == 1 and has(out, "FAIL worktrees:") and (wclose(rec).get("failed") or {}).get("step") == "worktrees"
+      and not has(out, "ok say:") and not has(out, "ok restore:")
+      and deliverable(rec).get("checkout_restored") is None and not entries_of(rec, "close"))
+os.remove(os.path.join(wt, "dirty.txt"))
+rc, out, _ = close(rec, d)
+check("close: the rerun removes the worktree and ends", rc == 0 and not os.path.isdir(wt) and wt_json(rec) == {})
+
+d, repo, rec = seed_close("cl9", kind="review")
+before = raw(os.path.join(rec, "state.json"))
+rc, out, err_ = close(rec, d, "--word", "merged")
+check("close: a review run is refused with exit 2 and no write",
+      rc == 2 and raw(os.path.join(rec, "state.json")) == before and log_calls(d, "gh") == [])
+
+d, repo, rec = seed_close("cl10", merged=False)
+before = raw(os.path.join(rec, "state.json"))
+rc, out, _ = close(rec, d, "--word", "deployed")
+check("close: a deploy word with no merge seen is refused with exit 2 and no write",
+      rc == 2 and raw(os.path.join(rec, "state.json")) == before)
+rc, out, _ = close(rec, d)
+check("close: no word and no close in the record is a usage error", rc == 2)
+rc, out, _ = close(rec, d, "--word", "principal")
+check("close: the principal's word with no merge closes the run and no issue",
+      rc == 0 and state(rec)["run"].get("run_state") == "complete" and issue_calls(d, "view") == []
+      and has(out, "ok issues: skipped") and one_entry(rec, "close", "principal deliverable-1"))
+rc, out, _ = close(rec, d, "--word", "bogus")
+check("close: an unknown word is a usage error", rc == 2)
+
+
+def seed_slice_close(name):
+    """A goal record with two parallel slices, and both slice records at their merge."""
+    d, repo, bare = make_repo(name)
+    root = os.path.join(d, "root")
+    goal = os.path.join(root, "gx")
+    rec_call(goal, "init", "the goal", "gx", SESSION, "--path", "change")
+    args = []
+    for sid in ("s1", "s2"):
+        entry = {"id": sid, "record": "gx-" + sid, "reason": "slice " + sid, "stacks_on": None,
+                 "package": {"id": "p-" + sid, "deliverable": "d1", "band": "standard",
+                             "file_set": ["src/%s.py" % sid], "acceptance_criterion": "true"}}
+        args += ["slice", "add", json.dumps(entry), "--then"]
+    rec_call(goal, *(args + ["step", "plan", "--detail", "slices"]))
+    recs = {}
+    for sid in ("s1", "s2"):
+        r = os.path.join(root, "gx-" + sid)
+        rec_call(r, "init", "the goal", "gx-" + sid, SESSION)
+        rec_call(r, "run", "set", "repo", json.dumps(repo))
+        rec_call(r, "run", "set", "goal", json.dumps("gx"))
+        rec_call(r, "run", "set", "slice", json.dumps(sid))
+        rec_call(r, "deliverable", "add", json.dumps({"id": "d1", "branch": "crew/gx-%s/d1" % sid, "state": "pr-opened",
+                                                     "pr_url": PR_URL}))
+        rec_call(r, "run", "state", "delivered")
+        rec_call(r, "run", "set", "window", json.dumps({"merged_seen": "2026-01-01T00:00:00Z"}))
+        write(os.path.join(r, "charter.md"), "Goal: x\nIssue: o/r#9\n")
+        recs[sid] = r
+    return d, recs
+
+
+d, recs = seed_slice_close("cl11")
+rc, out, _ = close(recs["s1"], d, "--word", "deployed")
+check("close: a slice that is not the last closes no issue",
+      rc == 0 and issue_calls(d, "view") == [] and "ok issues: skipped, not the last slice" in lines(out)
+      and state(recs["s1"])["run"].get("run_state") == "complete" and one_entry(recs["s1"], "close", "deployed d1"))
+rc, out, _ = close(recs["s2"], d, "--word", "deployed")
+check("close: the last slice closes the issue",
+      rc == 0 and [c[2] for c in issue_calls(d, "close")] == ["9"]
+      and state(recs["s2"])["run"].get("run_state") == "complete")
 
 
 # --- the bot's round: pr-comments-r1 ---------------------------------------

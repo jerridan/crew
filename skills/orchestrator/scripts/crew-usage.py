@@ -48,7 +48,8 @@ import termios
 import time
 
 AGE = 300  # seconds: a newest sample older than this gets a fresh reading
-MARGIN = 15  # points below the limit where `slowed` starts
+SLOW_FIVE = 80  # five-hour figure where `slowed` starts, whatever the limit
+SLOW_SEVEN = 90  # seven-day figure where `slowed` starts
 FORECAST_MIN = 600  # seconds between first and newest sample that a forecast needs
 REFRESH_LIMIT = 30  # seconds
 DEFAULT_LIMIT = 95.0
@@ -249,10 +250,11 @@ def level_of(d, limit, at):
     pct = five["used_pct"]
     if pct >= limit:
         return "stopped"
-    if pct >= limit - MARGIN:
+    if pct >= SLOW_FIVE:
         return "slowed"
-    hit = time_to(d, limit)
-    if hit is not None and hit < five["resets_at"]:
+    seven = d.get("seven_day")
+    # A seven-day window that has reset says nothing about the new window.
+    if seven and seven["resets_at"] > at and seven["used_pct"] >= SLOW_SEVEN:
         return "slowed"
     return "normal"
 

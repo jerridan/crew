@@ -69,6 +69,9 @@ assumes the branch is back** — do "Get the branch back" from
 On a slice record, first run `gh stack rebase --abort` in `run.checkout`
 when a rebase is open there: a `restack` that a kill stopped leaves one, and
 no switch works until it ends. The abort puts every branch back as it was.
+On any other record with a set `run.window.rebase`, first end an open rebase
+as step 1 of `merge-request.md`'s "Rebase onto the base" says: a window
+rebase that a kill stopped leaves one.
 Run `window-watch.py ensure` once too, and claim the slot, as `resume.md`
 says.
 
@@ -154,9 +157,10 @@ says.
 4b. **A window rebase did not finish**, on a goal run: `run.window.rebase`
    is set. When a `rebase conflict` escalation has no answer, the kill came
    after the ask: set `run.window.rebase` to `null` only. Otherwise run
-   `merge-request.md`'s "Rebase onto the base" again from its step 1. Its
-   step 2 recovers the stopped rebase, and the section ends with
-   `run.window.rebase` at `null`. Re-enter. **This comes before entry 5**,
+   `merge-request.md`'s "Rebase onto the base" again from its step 1. The
+   preamble ended the open rebase already. Its step 2 recovers the stopped
+   rebase, and the section ends with `run.window.rebase` at `null`.
+   Re-enter. **This comes before entry 5**,
    for the same reason as entry 4a.
 5. **The branch head is not on the remote branch**, the branch has a remote,
    no push was refused for it, and no round the gate covers has

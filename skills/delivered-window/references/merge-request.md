@@ -31,13 +31,19 @@ with a `pr_base` runs `change-request.md`'s "A restack line" instead.
 runs no plan review, no `arm-review` and no skeptical review. Its push is in
 `run.window.own.pushes`, so its echo starts no session.
 
-1. **Get the branch back**, as `change-request.md`'s "A change request"
-   says. The base is the PR's `baseRefName` (`gh pr view <pr_url> --json
-   baseRefName`). The remote is `origin`, or else the only remote.
-2. **Recover a stopped rebase.** A set `run.window.rebase` means that a kill
-   stopped an earlier rebase. Run `git rebase --abort` when a rebase is in
-   progress. When the local head is not the remote head, run `git reset
-   --keep <run.window.rebase.from>`. Keep its `remote` as the lease below.
+**A set `run.window.rebase` takes this section before any other work of the
+session.** It means that a kill stopped an earlier rebase. A rebase that is
+still open blocks every branch switch.
+
+1. **End an open rebase, then get the branch back.** When `run.window.rebase`
+   is set and a rebase is in progress in `run.checkout`, run `git rebase
+   --abort` there first. Then get the branch back, as `change-request.md`'s
+   "A change request" says. The base is the PR's `baseRefName` (`gh pr view
+   <pr_url> --json baseRefName`). The remote is `origin`, or else the only
+   remote.
+2. **Recover a stopped rebase.** When `run.window.rebase` is set and the
+   local head is not the remote head, run `git reset --keep
+   <run.window.rebase.from>`. Keep its `remote` as the lease below.
 3. **Read the remote head** with `git ls-remote <remote>
    refs/heads/<branch>`, then run `git fetch <remote> <base> <branch>`. The
    remote head is a push of a person when the three conditions of
@@ -45,7 +51,7 @@ runs no plan review, no `arm-review` and no skeptical review. Its push is in
    in place of `run.window.restack.remote`. Never overwrite it. Run `git
    merge --ff-only <remote>/<branch>` first. When that fails, ask as step 6
    says.
-4. **Record the start.** Unless step 2 found it set, write
+4. **Record the start.** Unless step 1 found it set, write
    `run.window.rebase` with `crew-record.py <record-dir> run set
    window.rebase '{"from": "<local head>", "remote": "<remote head or
    null>", "base": "<base>", "at": "<now>"}'`.

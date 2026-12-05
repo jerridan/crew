@@ -1,0 +1,179 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 274,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "An IC dispatches no lookup and loses the Agent tool",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/274"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "8dce11dc44c7c42e22164559dace09da8656ec99",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-274/2026-12-05T022048.475Z-8dce11d.json",
+      "open": [],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "08cc2821d6a4a770d4951ad00a6113cdc1b0ace2",
+    "head": "1ea42ac3261a88f1b041ec547f5317573705d7a9",
+    "started_at": "2026-12-05T02:25:24.401Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "An IC dispatches no lookup and loses the Agent tool\n\n## Summary\n\nA worker that writes code no longer starts lookup helpers of its own. Those helpers could not hand their answers back to the worker, so every one of them failed. The worker now reads the files itself.\n\n**Ticket:** [jerridan/crew#266](https://github.com/jerridan/crew/issues/266)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\ndocs/design.md section 15, findings 189 and 195. `skills/project-lead/references/ic-contract.md` owns the IC rule.\n\n### What changed, by file\n\n- `skills/project-lead/references/ic-contract.md`: the IC dispatches no lookup and no other agent, with the reason in one sentence.\n- `agents/ic.md`, `agents/ic-instructions.md`: `Agent` is off the `tools:` line.\n- `skills/project-lead/SKILL.md`: \"Every dispatch is named\" no longer names an IC's `Explore` check, and the table row \"Its own lookups\" is gone.\n- `docs/design.md`: finding 195.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.166.\n\n### Constraints that applied\n\nEach rule stays in one file: `ic-contract.md` owns it and SKILL.md points there. Version bumped in both manifests. `full-path.md` needed no change because an older record's IC follows the same contract.\n\n### How this was verified\n\nGrep of `skills/`, `agents/`, `CLAUDE.md` and `README.md` for lookup, Explore and spawn wording. No other rule needs an IC to dispatch an agent: the package review and every helper belong to the project lead.\n\n### Known gaps\n\nNo run has exercised the new rule or the shorter tool list.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZd85Wx1z3Sg3CDhEfe\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "agents/ic-instructions.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/ic.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "skip",
+    "tier_reason": "No new hunks since 8dce11d.",
+    "selected_reviewers": [],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "skipped",
+    "coverage": {
+      "reviewers_ran": [],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": null,
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [],
+    "total_cost_usd": 0,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 44,
+      "gather": 237,
+      "scope": 12,
+      "find_verify": 3,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

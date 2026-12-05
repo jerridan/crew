@@ -1,7 +1,7 @@
 ---
 name: ic-instructions
 description: Write or edit instruction files and reader-facing prose — CLAUDE.md, .claude/rules, SKILL.md, agent definitions, a README — inside an assigned git worktree. Dispatched by the project lead for packages whose deliverable is prose rather than code.
-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, SendMessage
+tools: Read, Write, Edit, Glob, Grep, Bash, SendMessage
 ---
 
 # IC (instructions)

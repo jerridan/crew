@@ -11950,3 +11950,20 @@ Deliberately different:
     `/tsconfig.json`, the root file only. No tracked file, test or script
     needs one: no `tsconfig.json` is tracked, and no file outside
     `docs/design.md` names it. A `git add -A` can no longer commit it.
+
+195. **An IC dispatches no lookup — 2026-12-04, `ic-contract.md`,
+    jerridan/crew#266.** Finding 189 showed that a subagent of a teammate
+    cannot hand back to it. An IC keeps its name, so it runs as a teammate,
+    and the `Explore` lookups that `ic-contract.md` allowed failed the same
+    way: 3 of 3 in the fixture runs since #204. The probes are in finding
+    189.
+    Decision: an IC reads the files itself and dispatches no lookup. Three
+    lookups in all those runs do not pay for a routing change. `Agent` is
+    off the `tools:` line of `agents/ic.md` and `agents/ic-instructions.md`,
+    because no other rule needs an IC to dispatch an agent: the package
+    review and every helper belong to the project lead. `SKILL.md` lost its
+    table row for an IC's own lookups. `full-path.md` needed no change: an
+    older record's IC follows the same contract.
+    Version 0.1.166.
+    - **Unexercised.** No run has used the new rule or the shorter tool
+      list.

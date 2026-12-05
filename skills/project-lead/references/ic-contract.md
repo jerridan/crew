@@ -45,11 +45,8 @@ it against your worktree.
 ### Subagents
 
 - Do not spawn another implementer, and do not spawn a reviewer.
-- You may spawn `Explore` for a read-only lookup, and no other agent type.
-  Run it in the foreground, and wait for its answer before you go on. It
-  blocks you and costs wall-clock time, so use it only when you need an
-  answer you cannot find yourself. Your own lookups stay unnamed; `SKILL.md`
-  "Every dispatch is named" says why.
+- Dispatch no lookup and no other agent. Read the files yourself. A
+  subagent of a teammate cannot hand back to it (design §15.195).
 
 ## The worktree rule
 

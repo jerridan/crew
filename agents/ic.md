@@ -1,7 +1,7 @@
 ---
 name: ic
 description: Implement one work package test-first inside an assigned git worktree, commit the failing test first and again after every green step, and report to the project lead. Dispatched by the project lead, one per package.
-tools: Read, Write, Edit, Glob, Grep, Bash, Agent, SendMessage
+tools: Read, Write, Edit, Glob, Grep, Bash, SendMessage
 ---
 
 # IC

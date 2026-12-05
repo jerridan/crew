@@ -1,0 +1,1188 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 282,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Default concurrency 2; slowed from the five-hour and seven-day figures, not a forecast",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/282"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "b551dacf9d06cad2102e38f2122e5c323e372712",
+    "head": "5912a5803f42158990513880d1c97452f6304e71",
+    "started_at": "2026-12-05T07:05:20.902Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Default concurrency 2; slowed from the five-hour and seven-day figures, not a forecast\n\n## Summary\n\nThe orchestrator now runs at most two implementers at one time by default, not three. It slows down only when the five-hour usage figure is at 80% or more, or the seven-day figure is at 90% or more. Before, a straight-line forecast of the five-hour figure could also slow it down, and on 2026-12-05 that forecast stopped new launches when only 18% of the window was used. The forecast still shows on the board as the time the plan is full, but it no longer changes the level.\n\nCloses jerridan/crew#280\n\n**Ticket:** [#280 — The default concurrency is 2, and the slow-down reads the five-hour and the seven-day figures, not a forecast](https://github.com/jerridan/crew/issues/280)\n**Type:** Bug fix\n\n## Choices to check\n\n- The two thresholds are fixed numbers, 80 for the five-hour figure and 90 for the seven-day figure. They do not move with `--limit` or `pace.limit_pct`. The issue states them as plain numbers. With a limit of 80 or less, the five-hour figure reaches `stopped` before `slowed`.\n- A seven-day figure whose window has reset counts for nothing. A stale figure of an old window is not a reason to slow down, the same as a reset five-hour window says nothing about the new one.\n\n---\n\n## Agent context\n\n### Authority\n\n- `skills/orchestrator/references/usage.md` owns the levels, the two thresholds and the reason for them.\n- `skills/orchestrator/SKILL.md` \"Concurrency\" owns the default number of implementers.\n- `skills/orchestrator/references/orchestrator-record.md` shows the record default.\n- `docs/design.md` §15 gets the new finding §15.N.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-usage.py`: `level_of` gives `slowed` at a five-hour figure of 80 or more (`SLOW_FIVE`), or a seven-day figure of 90 or more whose window has not reset (`SLOW_SEVEN`). `MARGIN` and the forecast cause are gone. `forecast()` and `time_to()` stay for `full_at`.\n- `skills/orchestrator/scripts/crew-orch.py`: a new record starts with `pace.slots.max` 2. The restore after a slow-down falls back to 2 when no `normal_max` was kept.\n- `skills/orchestrator/scripts/test-crew-usage.py`: new level checks for five-hour 79 with a forecast that reaches the limit (`normal`), 80 (`slowed`), seven-day 90, 89 and a reset seven-day window, `stopped` over `slowed`, and the `--limit 80` cases. The forecast check now expects `normal`.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: checks that a new record has `slots.max` 2. The board fixture setup and two launch tests set `max` 3 explicitly, so the fixtures under `tests/` stay unchanged.\n- `skills/orchestrator/references/usage.md`: the levels table, the margin reason, the slow-down rule and \"The level is the brake\" state the two figures, not the forecast.\n- `skills/orchestrator/SKILL.md`: the default is two implementers.\n- `skills/orchestrator/references/orchestrator-record.md`: the `pace` default and the `normal_max` fallback are 2.\n- `docs/design.md`: new finding §15.N.\n\n### Constraints that applied\n\n- The plugin `version` stays unchanged: the orchestrator assigns it when this PR is next to merge, with the §15 number.\n- One owner per rule: the other files point at `usage.md` and `SKILL.md`.\n- The record field for a principal's word to go on (the issue's \"Notes\") is out of scope.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh` exits 0.\n- `python3 skills/orchestrator/scripts/test-crew-usage.py`: 123 of 123 checks passed.\n- At the red commit 3d0eaa2, the criterion failed on the new `slots.max == 2` check, as expected.\n- `claude plugin test` with an empty `CLAUDE_CONFIG_DIR`: 76 pass, 0 fail.\n- `grep -rnE \"three implementers|limit − 15|limit - 15|forecast reaches the limit\" skills/` prints nothing.\n- A Codex plan review read the plan before code: 1 suggestion, accepted.\n\n### Known gaps\n\n- No test checks the restore fallback of 2 directly: the existing tests set `max` themselves.\n- Only the seeded tests ran the new rule. No orchestrator run has used it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/usage.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-usage.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-usage.py",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the `slowed` level logic and the default slot count in runtime scripts, which changes orchestrator behavior, with matching test changes.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-usage.py: level_of (new seven-day check, removed forecast)",
+        "skills/orchestrator/scripts/crew-orch.py: poll_usage normal_max fallback and new_state default",
+        "skills/orchestrator/scripts/test-crew-usage.py: R6 tests",
+        "skills/orchestrator/scripts/test-crew-orch.sh: tests pinned to max 3",
+        "skills/orchestrator/references/usage.md: level table"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-usage.py",
+          "note": "Replaces MARGIN with fixed SLOW_FIVE=80 and SLOW_SEVEN=90. The forecast no longer sets a level. The seven-day check requires resets_at > at, and a missing or odd seven_day shape could raise a KeyError."
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "The default slots.max goes from 3 to 2 in new_state and in the normal_max fallback. Existing records may still hold 3."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-usage.py",
+          "note": "The seed helper gains seven_resets. R6 cases are rewritten and new seven-day cases are added."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "Expectations move from 3 to 2 slots. Some tests set max to 3 explicitly to keep their old behavior."
+        },
+        {
+          "file": "skills/orchestrator/references/usage.md",
+          "note": "Documents the new thresholds and the removed forecast level."
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "The default max changes to 2."
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "The default concurrency text changes to two."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds a decision record entry."
+        }
+      ],
+      "summary": "The change makes `slowed` depend only on fixed thresholds: a five-hour figure of 80 or more, or a seven-day figure of 90 or more whose window has not reset. The forecast still gives `full_at` but sets no level. The default concurrency drops from 3 to 2 in the state initializer and the `wait` restore fallback. Docs and tests are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the `slowed` level logic and the default slot count in runtime scripts, which changes orchestrator behavior, with matching test changes.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8380,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11531,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011661,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 707,
+              "cacheReadInputTokens": 31558,
+              "cacheCreationInputTokens": 12575,
+              "webSearchRequests": 0,
+              "costUSD": 0.1210676,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 88,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1222337
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-usage.py",
+            "start_line": 255,
+            "end_line": 258,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "A `slowed` set by the seven-day figure outlasts the five-hour reset, but paused implementers still resume at the five-hour reset, so they come back while the orchestrator stays at `slowed` with `slots.max` 1.",
+            "evidence": "if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN:\n        return \"slowed\"",
+            "suggested_fix": "Have `wait` (or the pause message) also wait while the seven-day figure stays at 90 or more, or make usage.md tell paused implementers to wait for the orchestrator's word when the cause is the seven-day figure.",
+            "explanation": "In usage.md, a paused implementer waits with `crew-usage.py wait`, which exits at the five-hour reset, and then \"resumes by itself\". A seven-day `slowed` can last for days, so implementers above the one slot resume at that reset and the slow-down no longer holds them back.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 21482,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11535,
+              "outputTokens": 27,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.001167,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 2146,
+              "cacheReadInputTokens": 142485,
+              "cacheCreationInputTokens": 21308,
+              "webSearchRequests": 0,
+              "costUSD": 0.24192900000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 740,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.243096
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5996,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11531,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011656,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 428,
+              "cacheReadInputTokens": 24268,
+              "cacheCreationInputTokens": 19448,
+              "webSearchRequests": 0,
+              "costUSD": 0.16901359999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.17017919999999997
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4861,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 22695,
+              "outputTokens": 29,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0022840000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 444,
+              "cacheReadInputTokens": 32769,
+              "cacheCreationInputTokens": 33614,
+              "webSearchRequests": 0,
+              "costUSD": 0.1421809,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 229,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1444649
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3084,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11523,
+              "outputTokens": 29,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011668,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 240,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 18426,
+              "webSearchRequests": 0,
+              "costUSD": 0.1528278,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 15,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1539946
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2212,
+            "end_line": 2212,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The changed restore fallback (2 when no normal_max) has no test; the PR admits it.",
+            "evidence": "slots[\"max\"] = slots.pop(\"normal_max\", 2 if slots[\"max\"] == 1 else slots[\"max\"])",
+            "suggested_fix": "Add a wait test: slowed with max 1 and no normal_max, then a normal reading, and assert slots.max == 2.",
+            "explanation": "Existing tests set max themselves, so reverting the fallback to 3 would not fail any test.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 2605,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11527,
+              "outputTokens": 28,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011667000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 304,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 19209,
+              "webSearchRequests": 0,
+              "costUSD": 0.0801859,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.08135260000000001
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2212,
+          "end_line": 2212,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The changed restore fallback (2 when no normal_max) has no test; the PR admits it.",
+          "evidence": "slots[\"max\"] = slots.pop(\"normal_max\", 2 if slots[\"max\"] == 1 else slots[\"max\"])",
+          "suggested_fix": "Add a wait test: slowed with max 1 and no normal_max, then a normal reading, and assert slots.max == 2.",
+          "explanation": "Existing tests set max themselves, so reverting the fallback to 3 would not fail any test.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "slots[\"max\"] = slots.pop(\"normal_max\", 2 if slots[\"max\"] == 1 else slots[\"max\"])"
+          ],
+          "rationale": "The changed fallback line is real, and the PR description admits that no test covers it. The fallback only runs on a rare path (slowed with no normal_max kept), so the missing test is minor.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "slots[\"max\"] = slots.pop(\"normal_max\", 2 if slots[\"max\"] == 1 else slots[\"max\"])",
+            "expect_exit 0 worch pace set '{\"slots\": {\"busy\": 2, \"max\": 3}}'",
+            "wjcheck 's[\"pace\"][\"mode\"] == \"normal\" and s[\"pace\"][\"slots\"][\"max\"] == 3'"
+          ],
+          "rationale": "The claim holds. The wait tests set max to 3 before the slow-down, so the restore takes it from normal_max, and no test runs the new fallback of 2. The PR description already lists this as a known gap, so the finding only repeats it, and the fallback runs only on an unusual path.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "slots[\"max\"] = slots.pop(\"normal_max\", 2 if slots[\"max\"] == 1 else slots[\"max\"])",
+            "expect_exit 0 worch pace set '{\"slots\": {\"busy\": 2, \"max\": 3}}'",
+            "wjcheck 's[\"pace\"][\"mode\"] == \"normal\" and s[\"pace\"][\"slots\"][\"max\"] == 3'"
+          ],
+          "rationale": "The claim holds. The wait tests set max to 3 before the slow-down, so the restore takes it from normal_max, and no test runs the new fallback of 2. The PR description already lists this as a known gap, so the finding only repeats it, and the fallback runs only on an unusual path.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-usage.py",
+          "start_line": 255,
+          "end_line": 258,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "A `slowed` set by the seven-day figure outlasts the five-hour reset, but paused implementers still resume at the five-hour reset, so they come back while the orchestrator stays at `slowed` with `slots.max` 1.",
+          "evidence": "if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN:\n        return \"slowed\"",
+          "suggested_fix": "Have `wait` (or the pause message) also wait while the seven-day figure stays at 90 or more, or make usage.md tell paused implementers to wait for the orchestrator's word when the cause is the seven-day figure.",
+          "explanation": "In usage.md, a paused implementer waits with `crew-usage.py wait`, which exits at the five-hour reset, and then \"resumes by itself\". A seven-day `slowed` can last for days, so implementers above the one slot resume at that reset and the slow-down no longer holds them back.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN:\n        return \"slowed\""
+          ],
+          "rationale": "The seven-day cause for `slowed` is new in this PR. usage.md says paused implementers wait with `crew-usage.py wait`, which exits at the five-hour reset, and then \"resume by itself\". So when the seven-day figure caused the slow-down, implementers above the one slot resume while the orchestrator stays at `slowed`.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN:\n        return \"slowed\"",
+            "target = five[\"resets_at\"]\n    while True:\n        if now() >= target:\n            return 0",
+            "waits with `crew-usage.py wait`, which exits 0 once the stored five-hour window\nhas reset, or a later window shows in the file.",
+            "`pace.slots.normal_max`. An implementer that waits resumes by itself.",
+            "if mode not in PACE_MODES or mode == prev:\n        return []"
+          ],
+          "rationale": "The PR adds a seven-day cause for `slowed`, which can outlast a five-hour reset. Paused implementers still use `crew-usage.py wait`, which only checks the five-hour reset, and then they resume by themselves. At that reset, `poll_usage` sees the mode stay `slowed` (first `unknown`, then the seven-day `slowed`), so it makes no change and sends no wake. Implementers above `slots.max` 1 therefore restart while the slow-down should still apply.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN:\n        return \"slowed\"",
+            "target = five[\"resets_at\"]\n    while True:\n        if now() >= target:\n            return 0",
+            "waits with `crew-usage.py wait`, which exits 0 once the stored five-hour window\nhas reset, or a later window shows in the file.",
+            "`pace.slots.normal_max`. An implementer that waits resumes by itself.",
+            "if mode not in PACE_MODES or mode == prev:\n        return []"
+          ],
+          "rationale": "The PR adds a seven-day cause for `slowed`, which can outlast a five-hour reset. Paused implementers still use `crew-usage.py wait`, which only checks the five-hour reset, and then they resume by themselves. At that reset, `poll_usage` sees the mode stay `slowed` (first `unknown`, then the seven-day `slowed`), so it makes no change and sends no wake. Implementers above `slots.max` 1 therefore restart while the slow-down should still apply.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/orchestrator/scripts/crew-usage.py",
+        "start_line": 255,
+        "end_line": 258,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "A `slowed` set by the seven-day figure outlasts the five-hour reset, but paused implementers still resume at the five-hour reset, so they come back while the orchestrator stays at `slowed` with `slots.max` 1.",
+        "evidence": "if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN:\n        return \"slowed\"",
+        "suggested_fix": "Have `wait` (or the pause message) also wait while the seven-day figure stays at 90 or more, or make usage.md tell paused implementers to wait for the orchestrator's word when the cause is the seven-day figure.",
+        "explanation": "In usage.md, a paused implementer waits with `crew-usage.py wait`, which exits at the five-hour reset, and then \"resumes by itself\". A seven-day `slowed` can last for days, so implementers above the one slot resume at that reset and the slow-down no longer holds them back.",
+        "needs_context": true,
+        "fingerprint": "89f68d9017d2aafb",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN:\n        return \"slowed\"",
+            "target = five[\"resets_at\"]\n    while True:\n        if now() >= target:\n            return 0",
+            "waits with `crew-usage.py wait`, which exits 0 once the stored five-hour window\nhas reset, or a later window shows in the file.",
+            "`pace.slots.normal_max`. An implementer that waits resumes by itself.",
+            "if mode not in PACE_MODES or mode == prev:\n        return []"
+          ],
+          "rationale": "The PR adds a seven-day cause for `slowed`, which can outlast a five-hour reset. Paused implementers still use `crew-usage.py wait`, which only checks the five-hour reset, and then they resume by themselves. At that reset, `poll_usage` sees the mode stay `slowed` (first `unknown`, then the seven-day `slowed`), so it makes no change and sends no wake. Implementers above `slots.max` 1 therefore restart while the slow-down should still apply.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "seven = d.get(\"seven_day\") # A seven-day window that has reset says nothing about the new window. if seven and seven[\"resets_at\"] > at and seven[\"used_pct\"] >= SLOW_SEVEN: return \"slowed\"",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6201252846,
+      "review_url": "https://github.com/jerridan/crew/pull/282#pullrequestreview-6201252846",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "89f68d9017d2aafb",
+          "comment_id": 4809674568
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 145587639394
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6897,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9389,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009504,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 999,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 8902,
+            "webSearchRequests": 0,
+            "costUSD": 0.045728200000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0466786
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3084,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11523,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011668,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 240,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 18426,
+            "webSearchRequests": 0,
+            "costUSD": 0.1528278,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 15,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1539946
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4861,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22695,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022840000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 444,
+            "cacheReadInputTokens": 32769,
+            "cacheCreationInputTokens": 33614,
+            "webSearchRequests": 0,
+            "costUSD": 0.1421809,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 229,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1444649
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5996,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11531,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011656,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 428,
+            "cacheReadInputTokens": 24268,
+            "cacheCreationInputTokens": 19448,
+            "webSearchRequests": 0,
+            "costUSD": 0.16901359999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.17017919999999997
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2605,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11527,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011667000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 304,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 19209,
+            "webSearchRequests": 0,
+            "costUSD": 0.0801859,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08135260000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8380,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11531,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011661,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 707,
+            "cacheReadInputTokens": 31558,
+            "cacheCreationInputTokens": 12575,
+            "webSearchRequests": 0,
+            "costUSD": 0.1210676,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 88,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1222337
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2374,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 309,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10327,
+            "webSearchRequests": 0,
+            "costUSD": 0.044838699999999995,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.044838699999999995
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8454,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 900,
+            "cacheReadInputTokens": 34050,
+            "cacheCreationInputTokens": 11803,
+            "webSearchRequests": 0,
+            "costUSD": 0.119258,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 225,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 10826,
+            "outputTokens": 367,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012661000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 341,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12052410000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 21482,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11535,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001167,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 2146,
+            "cacheReadInputTokens": 142485,
+            "cacheCreationInputTokens": 21308,
+            "webSearchRequests": 0,
+            "costUSD": 0.24192900000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 740,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.243096
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7407,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9406,
+            "outputTokens": 285,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010831,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 260,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 931,
+            "cacheReadInputTokens": 31727,
+            "cacheCreationInputTokens": 10862,
+            "webSearchRequests": 0,
+            "costUSD": 0.0559427,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 154,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0570258
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16412,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9412,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009537000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1722,
+            "cacheReadInputTokens": 67587,
+            "cacheCreationInputTokens": 14708,
+            "webSearchRequests": 0,
+            "costUSD": 0.16566140000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 388,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16661510000000002
+      }
+    ],
+    "total_cost_usd": 1.3510033,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 39,
+      "gather": 262,
+      "triage": 7811,
+      "find_verify": 47405,
+      "merge": 2
+    },
+    "errors": []
+  }
+}

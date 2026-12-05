@@ -2668,7 +2668,7 @@ grep -q '^stack-rebase-word: gn-s2$' "$TMP/out" || fail "no stack rebase word: $
 [ "$(stack_words)" = 1 ] && [ "$(told_count gn-s2)" = 1 ] || fail "the item above has no stack rebase word"
 pass
 
-pair spm gm2 goal-m2 976 977 gm2-s2
+pair spw gm2 goal-m2 976 977 gm2-s2
 STEP="finalize (R9): an item above whose PR is MERGED gets no stack rebase word"
 set_pr_state 977 MERGED
 expect_exit 0 sorch finalize gm2-s1
@@ -2699,14 +2699,10 @@ pair spd gd goal-d 982 983 gd-s2
 STEP="finalize (R11): an item above that shares a file with the merged PR gets one word, the stack rebase word"
 printf 'src/shared.py\n' >"$TMP/gh/files-982.txt"
 printf 'src/shared.py\n' >"$TMP/gh/files-983.txt"
-python3 - "$CREW_RECORD_ROOT/orchestrators/spd/state.json" <<'PYD'
-import json, sys
-d = json.load(open(sys.argv[1]))
-d["items"]["gd-s1"]["group"] = "gd"
-d["items"]["gd-s2"]["group"] = "gd"
-d["groups"]["gd"] = {"title": "gd", "order": ["gd-s1", "gd-s2"]}
-json.dump(d, open(sys.argv[1], "w"))
-PYD
+expect_exit 0 sorch group add gd --title Gd
+expect_exit 0 sorch item gd-s1 set group "\"gd\""
+expect_exit 0 sorch item gd-s2 set group "\"gd\""
+expect_exit 0 sorch group gd order gd-s1,gd-s2
 expect_exit 0 sorch finalize gd-s1
 [ "$(told_count gd-s2)" = 1 ] || fail "the item above got not exactly one word: $(ls "$CREW_RECORD_ROOT/orchestrators/spd/told/")"
 [ "$(stack_words)" = 1 ] || fail "the one word is not the stack rebase word"

@@ -1211,7 +1211,7 @@ check("close: a failed issue read stops the close at issues, after ship",
 rc, out, _ = close(rec, d)
 check("close: the rerun closes the issue once and runs no done step again",
       rc == 0 and len(issue_calls(d, "close")) == 1
-      and [c[3:] for c in log_calls(d, "orch")].count(["stage", "item-3", "shipped"]) == 1)
+      and [c[2:] for c in log_calls(d, "orch")].count(["stage", "item-3", "shipped"]) == 1)
 
 d, repo, rec = seed_close("cl8")
 wt = os.path.join(rec, "worktrees", "alpha")

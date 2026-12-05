@@ -2204,6 +2204,16 @@ def ancestors():
     return pids
 
 
+def claude_sessions(pids):
+    """The pids whose program is Claude Code. Every session listens on TCP, and no session is a server to stop."""
+    found = set()
+    for line in run(["ps", "-o", "pid=,args=", "-p", ",".join(pids)]).stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) >= 2 and os.path.basename(parts[1]) == "claude":
+            found.add(parts[0])
+    return found
+
+
 def run_listeners(rec, run_state):
     """The listening processes whose working directory is inside the run: a list of (pid, command, cwd)."""
     roots = [run_state.get("checkout"), run_state.get("repo"), rec]
@@ -2228,10 +2238,10 @@ def run_listeners(rec, run_state):
             pid = line[1:]
         elif line.startswith("n") and pid:
             cwds[pid] = line[1:]
-    ours, mine = [], ancestors()
+    ours, mine, sessions = [], ancestors(), claude_sessions(procs)
     for pid, command in procs.items():
         cwd = cwds.get(pid)
-        if not cwd or pid in mine:
+        if not cwd or pid in mine or pid in sessions:
             continue
         real = os.path.realpath(cwd)
         if any(real == r or real.startswith(r.rstrip(os.sep) + os.sep) for r in roots):

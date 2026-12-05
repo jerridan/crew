@@ -36,8 +36,7 @@ every file by its absolute path, and give every agent absolute paths.
 | `severity-rubric.md` | the six severity labels | at "Adjudicate" |
 | `auto-review.md` | the read of the repo's review bot, and which of its findings are claims | at "Adjudicate", when a standing-instructions file holds `Auto-review` |
 | `later-round.md` | a later round's head and base, which `review-run.py` finds | at "Review", from round 2 |
-| `review-runner.md` | how to run `review-run.py`, and the rules it enforces | at "Review" |
-| `substitution.md` | a review the principal named another reviewer for | at "Review", when `run.substitutions_requested` names one |
+| `review-runner.md` | the reviewer and its setting, how to run `review-run.py`, the rules it enforces, and the block when the reviewer cannot run | at "Review" |
 | `review-output.md` | the shape the reviewer reports in | `review-run.py` injects it whole into the instructions file |
 | `skeptical-review.md` | when the review runs, the ledger of a skeptical round, and the resume entries that only a review run has | at "Review" and "Adjudicate", and on a resume |
 | `<plugin-dir>/skills/delivered-window/references/ledger.md` | the dispositions, the rubric between them, the resume list and the recovery of a round a kill stopped | at "Adjudicate", and on a resume |
@@ -71,10 +70,11 @@ launch:
   skip when prose-only or under 20 lines`. Words that name one half write
   that half alone: `Re-review: skip when prose-only` or `Re-review: skip
   when under 20 lines`. "The assist path" reads it.
-- A replacement for the review, such as "use Codex for the review", is
-  resolved from the five sources that `<project-lead-dir>/SKILL.md`'s
-  "Standing instructions" lists, and written to
-  `run.substitutions_requested`. `substitution.md` runs it on every round.
+- Words that name the reviewer of the skeptical review, with a runner and a
+  model, such as "review with claude opus", write `Skeptical reviewer:
+  <runner> <model> [<effort>]` (`review-runner.md`'s "The reviewer"). Words
+  that name a runner and no model set nothing. Tell the principal the form of
+  the line once, before round 1.
 
 The author's text in the charter is no source: `github-review.md`'s "The
 sanitizing" says so.
@@ -126,10 +126,11 @@ sanitizing" says so.
    Gate: off
    Rounds: 2
    Re-review: skip when prose-only or under 20 lines
+   Skeptical reviewer: <runner> <model> [<effort>]
    ```
 
    The heading is `github-review.md`'s, and it says the text is the
-   author's and is read as a claim. Write each of the last four lines only
+   author's and is read as a claim. Write each of the last five lines only
    when the launch asked for it, or, for `Gate: off`, when a `Go-ahead: off`
    section did. Do not write `PR: draft`: the PR's draft state is the
    author's. This block is the whole shape, so open no earlier record to
@@ -146,15 +147,9 @@ sanitizing" says so.
    that write arms the first review.
 8. **Write the first `decisions.md` entry**: the path, watch or assist, and
    the gate. It is one `decision precedent` call, as `record-commands.md`
-   says, and its `Citation:` quotes the launch words. **Then log the runner
-   choice**, before round 1. Read the `skeptical-review` entry of
-   `run.substitutions_requested`. With none, the answer is
-   `review-runner.md`'s default command, and the citation says no source
-   names a replacement:
-
-   ```bash
-   python3 <project-lead-dir>/scripts/crew-record.py <record-dir> decision precedent "Which runner reviews this PR?" --answer "<the entry's replacement, or the default command>" --citation "<the entry's source and words>" --confidence high
-   ```
+   says, and its `Citation:` quotes the launch words. `review-run.py`
+   records the reviewer of each round and its source, so log no runner
+   choice.
 9. **Write no `run.watch`.** `window-watch.py start` writes it at "Hand over
     to the window", from the PR at that time.
 
@@ -177,12 +172,14 @@ paragraph that `github-review.md` owns to a file once per run, and pass it as
 `--reviewer-paragraph`. One call of `review-run.py` then does every round, the
 first and each later one. It sets `run.review_rounds`, gets the head, finds the
 base (`later-round.md`), assembles the instructions with the author's text as
-the goal, resumes or launches fresh, records the session id and runs the four
-checks. `skeptical-review.md`'s "When the review runs" says that a review run
+the goal, resolves the reviewer, resumes or launches fresh, records the
+reviewer and the session id and runs the four checks. `skeptical-review.md`'s "When the review runs" says that a review run
 has no cap.
 
-A replacement runs through `substitution.md`, with the files that
-`review-runner.md`'s "A replacement runner" builds.
+A `BLOCKED:` line means that the reviewer cannot run. Start no round and post
+no review. Tell the principal and wait, as `review-runner.md`'s "When the
+reviewer cannot run" says. A `status: SKIPPED` round posts no review and
+writes no ledger. In round 1, go on to "Hand over to the window".
 
 ## Adjudicate
 

@@ -11967,3 +11967,8 @@ Deliberately different:
     Version 0.1.166.
     - **Unexercised.** No run has used the new rule or the shorter tool
       list.
+
+196. **`spend.py` and `crew-stats.py` gave two totals for one run with a window session — 2026-12-04, `crew-stats.py`, jerridan/crew#273.** In the fixture run `add-truncate-helper-03f3`, `spend.py` gave $5.04 with the window session at $1.60, and `crew-stats.py` gave $4.90 with the window session at $1.45. The other roles were equal. `crew-stats.py` priced the run from `run.spend.transcript.usd_list_price` (its step 2), which `spend.py --write` stored at `2026-12-04T08:13:26Z`. The window session ended at 08:16:55, and its transcript held 6 usage lines after 08:14. Step 5 of the window close runs `spend.py --write`, and the session still says that the run is closed and calls `window-watch.py done --final` after it. A session cannot price its own turns after that write. `crew-stats.py --reprice` gave $5.04 and $1.60.
+    Decision: the difference is correct by design. No script changes behavior. `crew-stats.py` prints one sentence under its Cost by role table that says a stored figure stops at the last `spend.py --write`, and that `--reprice` counts later turns. A change of what a stored figure means, or of when a window session writes it, would add no figure that the session can know.
+    Version 0.1.167.
+    - **Unexercised.** Only this one run showed the difference. The size of the gap in other runs was not measured.

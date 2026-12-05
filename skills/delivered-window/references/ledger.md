@@ -151,6 +151,13 @@ says.
    writes no second escalation. `crew-step.md`'s "restack" owns each rerun.
    Re-enter. **This comes before entry 5**, whose plain push the remote
    refuses for a rebased branch.
+4b. **A window rebase did not finish**, on a goal run: `run.window.rebase`
+   is set. When a `rebase conflict` escalation has no answer, the kill came
+   after the ask: set `run.window.rebase` to `null` only. Otherwise run
+   `merge-request.md`'s "Rebase onto the base" again from its step 1. Its
+   step 2 recovers the stopped rebase, and the section ends with
+   `run.window.rebase` at `null`. Re-enter. **This comes before entry 5**,
+   for the same reason as entry 4a.
 5. **The branch head is not on the remote branch**, the branch has a remote,
    no push was refused for it, and no round the gate covers has
    `go_ahead_at: null`. Add the head sha to `run.window.own.pushes` first, then push. Re-enter. **This is judged on the
@@ -234,4 +241,7 @@ somewhere else.
 | **Restack**, the rebase done, before the push | 4a, a set `run.window.restack.from` that is not the local head, or a local head in `run.window.own.pushes` that the remote head is not an ancestor of | `restack` reads the branch as already rebased, and pushes with the lease of `run.window.restack.remote` |
 | **Restack**, a resolution done, before the push | 4a, a set `run.window.restack.from` that is not the local head | `restack` runs the checks, then pushes with the lease of `run.window.restack.remote` |
 | **Restack**, the report's escalation written, before its comment | 4a, a `restack conflict` escalation with no answer and a `null` `run.window.restack.report.comment` | `restack` posts the comment once, and writes no second escalation |
+| **Rebase**, `run.window.rebase` written, the rebase open or done, before the push | 4b, a set `run.window.rebase` | "Rebase onto the base" aborts the rebase or resets to `run.window.rebase.from`, then rebases again and pushes with the lease of `run.window.rebase.remote` |
+| **Rebase**, the push done, before `run.window.rebase` is set to `null` | 4b, a set `run.window.rebase` | "Rebase onto the base" finds the branch on the base, pushes nothing and closes the rebase |
+| **Rebase**, the `rebase conflict` escalation written, before `run.window.rebase` is set to `null` | 4b, a set `run.window.rebase` and a `rebase conflict` escalation with no answer | `run.window.rebase` is set to `null`, with no second ask |
 | **Patch 2**, every accepted entry complete and the round past its gate or not gated, the reply not sent, or posted on the PR in part | 7, a `null` `replied_at` | the reply file is sent as it stands; on the PR, the marker search skips each item already answered |

@@ -100,7 +100,7 @@ the sha and the report name it expects cannot disagree (`record-format.md`'s
 4. **Write the instructions file**, and, on a later round, the resume prompt
    (`review-runner.md`).
 5. **Launch, or, on a later round, resume the reviewer of the round before**
-   (`review-runner.md`'s "The default command" and "Resume the reviewer").
+   (`review-runner.md`'s "The run command" and "Resume the reviewer").
 
 **Every `<n>` in this file is `review_pending.round`, never `review_rounds`.**
 The two agree once step 2 has run, and they do not agree before it. A cleanup
@@ -160,7 +160,7 @@ is `review_pending.round`.
    the running review owns its head, and the newer one gets its own round
    once this one is adjudicated.
 9. **`review_pending` is `null`.** Compare the branch head with the last
-   reviewed head:
+   settled head:
    - **The same** — owe nothing. Stop.
    - **Different** — an integrated head was never armed.
      `crew-record.py arm-review --head <branch head>`. Re-enter. An older
@@ -171,14 +171,15 @@ is `review_pending.round`.
    one exists: it is the hand-off between rounds. It says which findings
    already have packages, and the adjudication continues from there rather
    than starting over.
-11. **`review_pending` is set, `-result.json` is there, and no passing entry
-   exists.** Run `review-run.py` (`review-runner.md`'s "A saved attempt"). It
-   runs the four checks over that JSON before it launches anything. Passing, it
+11. **`review_pending` is set, `-result.json` or `-result.txt` is there, and
+   no passing entry exists.** Run `review-run.py` (`review-runner.md`'s "A
+   saved attempt"). It runs the four checks over that file before it launches
+   anything. Passing, it
    writes the entry, after the result-field fallback when the report file never
    landed, and you take entry 10. Failing, it retires the attempt and retries at
    launch step 2.
 12. **`review_pending` is set, the round's instructions file is there, and
-   `-result.json` is not.** The attempt died before its process
+   no result file is.** The attempt died before its process
    finished. Run `review-run.py`: it retires the attempt and retries at launch
    step 2.
 13. **`review_pending` is set and nothing for the round is on disk.** Run
@@ -187,9 +188,16 @@ is `review_pending.round`.
    reservation already exists, and arming again would advance the round on a
    head that is already owed a review.
 
-**The last reviewed head** is the `Reviewed:` line of the highest-numbered
-report in `reviews/`, and the hand-over head when no report exists yet. It is
-what tells an unarmed integrated head from a branch nothing has touched.
+**The last settled head** is the `Reviewed:` line of the highest-numbered
+report in `reviews/`, or the `skipped_head` of a higher round in
+`run.review_reviewers` that the principal skipped (`review-runner.md`'s "When
+the reviewer cannot run"). With neither, it is the hand-over head. It is what
+tells an unarmed integrated head from a branch nothing has touched. A skip
+settles its head as a report does, so the same head owes no review.
+
+**A blocked round** holds `run.review_block`. Entries 11 to 13 run
+`review-run.py`, which prints the block again and launches nothing.
+`review-runner.md`'s "When the reviewer cannot run" says what you do.
 
 **Match the sha, never the file name alone.** A report is named by its round,
 and a round that died mid-write, or that read an older head, leaves a file
@@ -198,7 +206,7 @@ ties a report to a tree.
 
 **Retiring an attempt before you retry it.** A retry reuses the round's
 names, so move the old attempt aside first rather than overwriting it — it is
-the only evidence of what went wrong. Rename whichever of the six exist,
+the only evidence of what went wrong. Rename whichever of the seven exist,
 with `<k>` one more than the highest `-attempt` already on disk for this
 round:
 
@@ -207,6 +215,7 @@ skeptical-r<n>.md               →  skeptical-r<n>-attempt<k>.md
 skeptical-r<n>-instructions.md  →  skeptical-r<n>-instructions-attempt<k>.md
 skeptical-r<n>-resume.md        →  skeptical-r<n>-resume-attempt<k>.md
 skeptical-r<n>-result.json      →  skeptical-r<n>-result-attempt<k>.json
+skeptical-r<n>-result.txt       →  skeptical-r<n>-result-attempt<k>.txt
 skeptical-r<n>-result.stderr    →  skeptical-r<n>-result-attempt<k>.stderr
 skeptical-r<n>-result.exit      →  skeptical-r<n>-result-attempt<k>.exit
 ```
@@ -281,9 +290,9 @@ entry is a defect in the list, not a case to handle somewhere else.
 | **Launch 1**, the arming | 13, nothing on disk | `review_rounds` is set to the reserved round, then the review runs at launch step 2 |
 | **Launch 2**, `review_rounds` set | 13, nothing on disk | the review runs at launch step 2, in the same round |
 | **Launch 3**, the worktree cut or moved | 13, nothing for the round on disk | the review runs at launch step 2, which checks the worktree again (`review-runner.md`) |
-| **Launch 4**, the instructions written, before the redirected command starts | 12, instructions and no JSON | the attempt is retired, then the review runs at launch step 2 |
-| **Launch 5**, the process launched and dead | 11, `-result.json` present (empty or partial; the shell's `>` redirect creates it before `claude` runs), no `-result.exit` | `review-runner.md`'s four checks run over that file; check 1 fails for the missing exit status, and the attempt is retired |
-| **Launch 5**, the process exited | 11, `-result.json` present | the four checks run over the saved JSON; passing they lead to entry 10, failing the attempt is retired |
+| **Launch 4**, the instructions written, before the redirected command starts | 12, instructions and no result file | the attempt is retired, then the review runs at launch step 2 |
+| **Launch 5**, the process launched and dead | 11, `-result.json` or `-result.txt` present (empty or partial; the shell's `>` redirect creates it before the runner starts), no `-result.exit` | `review-runner.md`'s four checks run over that file; check 1 fails for the missing exit status, and the attempt is retired |
+| **Launch 5**, the process exited | 11, `-result.json` or `-result.txt` present | the four checks run over the saved file; passing they lead to entry 10, failing the attempt is retired |
 | the four checks, before adjudicating | 10, a passing entry | the report is adjudicated |
 | **Follow-up 1**, the package `integrated` and the head armed (one write, `crew:delivered-window`'s "Take one group all the way through") | 5, the head is not on the remote | the push happens once no gated round waits; the round already runs on re-entry, since the integration write armed it |
 | **Follow-up 2**, the push | 10 to 13 for that round | the review runs, or its report is adjudicated |

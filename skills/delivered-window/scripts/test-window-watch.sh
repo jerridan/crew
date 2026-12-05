@@ -269,12 +269,14 @@ emit main "isDraft=true"
 sleep 3
 chk 'check 2: a queued line and a passing check (no line) start no session' "$(nwin main)" 0
 rec "$R" run set window.own.pushes '["abc1234"]' > /dev/null
+rounds_before=$(sj main rounds)
 after_ticks main
 emit main "push abc1234def me $TS new head"
 waitfor 30 "[ \"\$(sj main watch.head)\" = '\"abc1234def\"' ]"
 sleep 3
 chk 'check 3: a self push starts no session' "$(nwin main)" 0
 chk 'the cursor followed the self push' "$(sj main watch.head)" '"abc1234def"'
+chk 'R4: the echo of an own push (a conflict rebase) leaves run.rounds unchanged' "$(sj main rounds)" "$rounds_before"
 
 # ---- 4: one burst, one session
 for i in $(seq 1 12); do emit main "review-comment $((100 + i)) alice $TS src/f.py:$i comment $i"; done
@@ -564,6 +566,38 @@ chk 'a crew reply with the pr-review marker starts no session (the poll drops it
 emit cmt "comment 952 me $TS the principal wrote this"
 waitfor 12 "[ \"\$(nwin cmt)\" -ge 1 ]"
 chk 'a comment by the principal login starts a session' "$(nwin cmt) $(nlines "$RECS/cmt/window/events-1.jsonl")" '1 1'
+
+# ---- the conflict line and the dismissed line start a session on every run kind
+mkrec cfl
+ww start "$RECS/cfl" --poll 1 --quiet 2 --cap 5
+emit cfl "mergeable=MERGEABLE"
+sleep 3
+chk 'a mergeable= status line starts no session' "$(nwin cfl)" 0
+emit cfl "conflict 7 - $TS the PR conflicts with its base main"
+emit cfl "mergeable=CONFLICTING"
+waitfor 12 "[ \"\$(nwin cfl)\" -ge 1 ]"
+sleep 3
+chk 'a conflict line starts one session' "$(nwin cfl) $(nlines "$RECS/cfl/window/events-1.jsonl")" '1 1'
+chk 'the watcher acks the conflict line into the cursor' "$(sj cfl watch.conflict)" true
+ww stop "$RECS/cfl" --force
+
+mkrec dsm
+ww start "$RECS/dsm" --poll 1 --quiet 2 --cap 5
+emit dsm "dismissed 501@dismissed alice $TS approval on 222222222222 dismissed by the push 333333333333"
+waitfor 12 "[ \"\$(nwin dsm)\" -ge 1 ]"
+sleep 3
+chk 'a dismissed line starts one session' "$(nwin dsm) $(nlines "$RECS/dsm/window/events-1.jsonl")" '1 1'
+chk 'the watcher acks the dismissed id into seen_ids' "$(sj dsm watch.seen_ids)" '["501@dismissed"]'
+ww stop "$RECS/dsm" --force
+
+mkrec rcfl
+rec "$RECS/rcfl" run set kind '"review"' > /dev/null
+ww start "$RECS/rcfl" --poll 1 --quiet 2 --cap 5
+emit rcfl "conflict 7 - $TS the PR conflicts with its base main"
+waitfor 12 "[ \"\$(nwin rcfl)\" -ge 1 ]"
+sleep 3
+chk 'a conflict line starts one session on a review run' "$(nwin rcfl)" 1
+ww stop "$RECS/rcfl" --force
 
 # ---- an old record with held items: the watcher log names each one, once
 mkrec oldheld

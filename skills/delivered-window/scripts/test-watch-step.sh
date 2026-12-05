@@ -225,6 +225,24 @@ LINES='dequeued 7 - 2026-01-03T00:00:00Z left the merge queue'
 ack
 chk 'ack dequeued: queued false' "$(jq -c '.run.watch|[.queued,.seen_ids]' "$REC/state.json")" '[false,[]]'
 
+newack; LINES=$'conflict 7 - 2026-01-03T00:00:00Z the PR conflicts with its base main\nmergeable=CONFLICTING\nisDraft=true'
+ack
+chk 'ack conflict: conflict true, id never joins' "$(jq -c '.run.watch|[.conflict,.seen_ids]' "$REC/state.json")" '[true,[]]'
+LINES=$'mergeable=CONFLICTING\nisDraft=true'; before=$(sum); ack
+chk 'ack mergeable=CONFLICTING on a held conflict: no write' "$(sum) $rc" "$before 0"
+LINES=$'mergeable=UNKNOWN\nisDraft=true'; before=$(sum); ack
+chk 'ack mergeable=UNKNOWN: no write, the conflict stays' "$(sum) $(jq -c .run.watch.conflict "$REC/state.json")" "$before true"
+LINES=$'mergeable=\nisDraft=true'; before=$(sum); ack
+chk 'ack an empty mergeable= (a failed read): no write' "$(sum) $rc" "$before 0"
+LINES=$'mergeable=MERGEABLE\nisDraft=true'; ack
+chk 'ack mergeable=MERGEABLE: the clear read resets conflict' "$(jq -c .run.watch.conflict "$REC/state.json")" false
+newack; LINES=$'mergeable=MERGEABLE\nisDraft=true'; before=$(sum); ack
+chk 'ack mergeable=MERGEABLE with no conflict: no write' "$(sum) $rc" "$before 0"
+
+newack; LINES='dismissed 501@dismissed alice 2026-01-09T00:00:00Z approval on 222222222222 dismissed by the push 333333333333'
+ack
+chk 'ack dismissed: id joins, time does not move' "$(jq -c '.run.watch|[.seen_ids,.last_polled_at]' "$REC/state.json")" '[["501@dismissed"],"2026-01-01T00:00:00Z"]'
+
 for k in merged closed deployed no-deploy; do
   newack; LINES="$k 7 - 2026-01-03T00:00:00Z text"; before=$(sum)
   ack

@@ -281,9 +281,9 @@ RUN_FIELDS = (
     "run_state", "kind", "path", "dispatch_modes", "pr", "session_ids", "review_rounds", "review_pending",
     "unreviewed_heads", "review_results", "review_session_ids", "review_sessions", "repo", "rounds", "watch",
     "deploy", "window", "checkout", "worktree_base", "principal", "orchestrator", "park", "parks", "created_at",
-    "delivered_at", "completed_at", "spend", "escalations", "compactions", "steps_skipped", "steps_substituted",
-    "plan_review", "standing_instructions", "substitutions_requested", "instruments_used", "steps",
-    "slices", "goal", "slice", "gh_stack",
+    "delivered_at", "completed_at", "spend", "escalations", "compactions", "steps_skipped",
+    "plan_review", "standing_instructions", "instruments_used", "steps",
+    "slices", "goal", "slice", "gh_stack", "review_reviewers", "review_block", "review_block_history",
 )
 DELIVERABLE_FIELDS = (
     "id", "branch", "base", "state", "state_changed_at", "pr_url", "checkout_branch", "checkout_restored", "results",
@@ -735,7 +735,9 @@ def arm_review(run: dict, head: str | None) -> None:
     recovery and supersession (`skeptical-review.md`). A goal run owes no
     review, so a head on any other run exits 2. A record of an older goal run
     may hold `review_pending` or `unreviewed_heads`: this script leaves both
-    as they are and reads neither.
+    as they are and reads neither. A head equal to the `skipped_head` of
+    round `review_rounds` arms nothing: the principal skipped that review
+    (`review-runner.md`'s "When the reviewer cannot run").
     """
     if not head:
         return
@@ -743,6 +745,12 @@ def arm_review(run: dict, head: str | None) -> None:
         die("only a review run arms a review: this run is not a review run")
     rounds = run.get("review_rounds")
     rounds = rounds if isinstance(rounds, int) and not isinstance(rounds, bool) else 0
+    last = (run.get("review_reviewers") or {}).get(str(rounds)) if isinstance(run.get("review_reviewers"), dict) else None
+    if isinstance(last, dict) and last.get("skipped_by") and last.get("skipped_head") == head:
+        # The principal skipped the review of this head. The skip settles it,
+        # as a report would (`skeptical-review.md`'s "The last settled head").
+        print(f"no review armed: the principal skipped the review of {head} in round {rounds}")
+        return
     run["review_pending"] = {"head": head, "round": rounds + 1}
 
 

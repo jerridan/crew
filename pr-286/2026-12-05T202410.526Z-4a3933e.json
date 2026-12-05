@@ -1,0 +1,2041 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 286,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Merge a ready lower PR of a stack alone, unless the stack must land together",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/286"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "d38950d9663fb3cb6aae12027d63b337c2ca40b8",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-286/2026-12-05T195108.678Z-d38950d.json",
+      "open": [
+        "122e6e372c3204e8"
+      ],
+      "dismissed": [
+        "05cd6b6c82fc271c",
+        "63c7aacec7068d0a",
+        "e428a5ca32f99819"
+      ],
+      "fetch_failed": false
+    },
+    "base": "8aa53ade49d3a6171bfe465b545646e8da2fc101",
+    "head": "4a3933e7f5a69471319d92197c641a38de0a50e0",
+    "started_at": "2026-12-05T20:24:10.526Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Merge a ready lower PR of a stack alone, unless the stack must land together\n\n\n\n## Summary\n\nAn orchestrator now merges a ready lower PR of a stack, with every unmerged PR below it, and does not wait for the PRs above it. The PRs above stay open, and the one right above gets a word to restack onto the default branch. Before this change, a ready lower PR waited for the whole stack and kept its slot, so a queued item could not start. A stack still merges whole, from its top PR, when the plan phase marks it to land together: a stack merges whole only to prevent a half-finished feature from reaching a client, or when a lower PR alone is a breaking change that needs the whole stack.\n\nCloses #284\n\n**Ticket:** [jerridan/crew#284](https://github.com/jerridan/crew/issues/284)\n**Type:** New feature\n\n## Choices to check\n\n- **How a run knows a stack must land together:** a boolean `land_together` on each slice entry, which the plan phase sets at the split when the reason holds, and which `crew-orch.py slices` copies into each slice item. I chose it over a standing-instruction section, because the reason belongs to one goal's stack and a repo-wide section would mark stacks that need no mark.\n- **A lower PR number that is also a stack number:** `merge` refuses with exit 10 and names the top item as the way out. `gh stack merge` reads a bare number as a stack number first, and a fallback to a whole merge would merge PRs the orchestrator did not ask for.\n- **Who gets the rebase word after a partial merge:** only the open item right above the merged items, one word even when the file-sharing word names the same item. The items further up restack through the existing restack chain. Words to every item at once would start several restacks on branches that depend on each other.\n- **The window's merge word with no orchestrator stays as it is:** `merge-request.md` still merges a stack whole, from its top PR. The issue scopes the rule to the orchestrator. The README now says both cases.\n- **`skills/orchestrator/SKILL.md` stays over its 500-line body target:** it was over before this change and grows by 5 lines. Moving a subject to a reference is a separate refactor, outside this issue.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.190 (the stack merge) and the new §15.202 (this change).\n- `skills/orchestrator/SKILL.md` \"The merge\" owns the rule and its reason. `skills/orchestrator/references/orchestrator-record.md` \"`merge`\" owns the checks and refusals. `skills/project-lead/references/plan-phase.md` \"Choose the shape\" owns when the mark is set. `skills/project-lead/references/record-format.md` owns the `run.slices` field.\n\n### What changed, by file\n\n- `crew-orch.py`: `merge` of a lower item of an unmarked stack runs the checks on every unmerged item below, proves with `gh api repos/<repo>/stacks/<pr>` (HTTP 404) that the PR number names no stack, then runs one `gh stack merge <pr> --yes --<method>` and finalizes each merged item. A marked stack refuses a lower item with exit 8. `finalize` sends the stack rebase word to the open item right above, and reads that PR before any word goes out. `slices` copies `land_together`.\n- `crew-record.py`: `slice add` accepts an optional boolean `land_together` and refuses any other value with exit 2.\n- `test-crew-orch.sh`, `test-crew-record.py`: new cases for the mark, the partial merge of the middle of three items, the number clash, the marked refusal, the slots and the stack rebase word. The older whole-stack cases now carry the mark.\n- `SKILL.md`, `orchestrator-record.md`, `slices.md`, `plan-phase.md`, `record-format.md`, `README.md`: state the same rule and its reason, with one owner.\n- `docs/design.md`: §15.202. `CLAUDE.md`: one Build state paragraph. Version 0.1.172.\n\n### Constraints that applied\n\n- One rule in one file: `SKILL.md` \"The merge\" owns it; the other files state it in one sentence and point there.\n- The version moves in both manifests, to equal values.\n- No change to how a stack is created or rebased: the stack rebase word starts the existing `crew-step.py restack`.\n- No data of any employer or real run in the change.\n- ASD-STE100 and the writing-standard checklist for every prose file.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh`: all checks passed. `python3 skills/project-lead/scripts/test-crew-record.py`: 1312 of 1312 checks passed. Both at the branch head.\n- The criterion fails at the red commit ac9c3a6, and the new tests fail against the code on main (the partial merge exits 8, \"is not the top of stack\").\n- The project lead read the whole diff against the spec and the writing-standard checklist. A probe showed that the stacks endpoint answers 404 for a number that names no stack on a public repo.\n- One plan review (Codex) before code: 2 suggestions, both applied.\n\n### Known gaps\n\n- Only the seeded tests have run the mark, the partial merge, the proof read and the stack rebase word. No orchestrator run has used them, and no window session has restacked on the stack rebase word.\n- No seeded case covers the file-sharing word and the stack word naming the same item: slice items carry no group order, so `next_sharing` cannot name one without a hand edit of the record.\n\n---\n\n<details><summary>spec.md</summary>\n\n# Spec: a ready lower PR of a stack merges alone, unless the stack must land together\n\nGoal: deliver GitHub issue jerridan/crew#284. Repo: jerridan/crew (public). Charter: `charter.md` in this record.\n\n## Context\n\n- Today `crew-orch.py merge` merges a stack whole from its top item. It refuses a lower item alone with `merge order: {item} is not the top of stack #{snum}` (`skills/orchestrator/scripts/crew-orch.py:1302`). The rule is stated in `skills/orchestrator/SKILL.md:398-405`, `skills/orchestrator/references/orchestrator-record.md:484-507` and `skills/project-lead/references/slices.md:76-82`.\n- `gh stack merge <stack-number | pr-number> --yes` merges every PR of the stack up to and including the named PR. The operation is all-or-nothing. A bare number is read first as a stack number, then as a PR number (`gh stack merge --help`). Design §15.190 (`docs/design.md:11697-11701`) records that crew therefore never passes a bare PR number.\n- `finalize` (`crew-orch.py:1403`) releases the slot once per item on MERGED and sends the merge word. It sends REBASE_WORD only to the next item that shares a file (`next_sharing`). It sends no stack word.\n- A `rebase` word on an upper PR of a stack runs the window's restack (`skills/delivered-window/references/change-request.md:66-74`). `crew-step.py restack` rebases onto the default branch after the PR below merged (`crew-step.md` \"restack\", `record-format.md` `pr_base`). `deliver` (`crew-orch.py:1040`) reaches a delivered item through `window-watch.py say`.\n- The reason for the rule, in the principal's words: a stack merges whole only to prevent a half-finished feature from reaching a client, or when a lower PR alone is a breaking change that needs the whole stack.\n\n## Requirements\n\nR1. The land-together mark. A slice entry of a goal record (`run.slices[]`) takes an optional boolean field `land_together`. An absent field means false. `crew-record.py slice add` accepts the field. It refuses a value that is not a boolean, with exit 2. An entry with no such key stays valid. `crew-orch.py slices` copies the field into the `slice` object of each slice item. A rerun writes a changed value. A stack is \"marked to land together\" when any slice item of the stack carries `land_together: true`. An older item with no field is not marked.\nAcceptance criterion: `test-crew-record.py` has cases that accept true, false and an absent field, and a case that refuses a non-boolean. A `test-crew-orch.sh` case shows that `slices` writes `slice.land_together` and that a rerun updates it.\n\nR2. Who sets the mark, and why. The plan phase sets `land_together: true` on every slice of a stack when the reason holds: a lower PR alone would let a half-finished feature reach a client, or a lower PR alone is a breaking change that needs the whole stack. Otherwise the plan phase leaves the field out. The slice format of `split.md` carries one line for a stacked slice: `Lands together: yes — <reason>` or `no`. The slice JSON of the mirror call carries the field. The rule and its reason live in `skills/project-lead/references/plan-phase.md` (\"Choose the shape\" or \"Write the split\"). `slices.md` points at it.\nAcceptance criterion: checklist. `skills/project-lead/references/plan-phase.md` states when to set the mark, with the reason, the format line and the JSON field. `skills/project-lead/references/record-format.md` documents the `run.slices` field.\n\nR3. A lower item merges alone. `crew-orch.py merge <lower item>` of a stack that is not marked runs every merge check on each unmerged item below it and on the named item, as today. It then merges the PR of the named item and every unmerged PR below it with one `gh stack merge` call, and nothing above. It finalizes each merged item, bottom first. The items above stay open and unmerged.\nAcceptance criterion: a new `test-crew-orch.sh` case, which fails on main. The case has a stack of three slice items and runs `merge` of the middle item. The stub log shows one `gh stack merge` call that names the merge point of the middle PR, and no `pr merge`. The bottom and middle items are merged. The top item is not merged, and its PR stays OPEN.\n\nR4. No bare number selects the wrong stack. The partial merge never lets `gh stack merge` read the PR number as a stack number. Before the call, the script proves that the number names no stack in the repo. This proof is a GitHub read. When the read finds such a stack, or fails, `merge` refuses with exit 10 and one line. The line names the PR, the clash and the way out: merge the top item, which merges the whole stack by its stack number. A merge from the top item keeps today's call by stack number.\nAcceptance criterion: a `test-crew-orch.sh` case with a stub in which a stack has the same number as the lower PR. The result is exit 10 and no `gh stack merge` call.\n\nR5. A marked stack still merges whole. `merge <lower item>` of a stack marked to land together is refused with exit 8. The line names the mark and the top item to merge. `merge <top item>` merges the whole stack as today.\nAcceptance criterion: a `test-crew-orch.sh` case with a marked stack. The lower item is refused with exit 8, and no merge call runs. The existing whole-stack cases still pass.\n\nR6. A merged lower item frees its slot. Each item that the partial merge merged releases its slot once, as any merged item does. The items above keep their slots.\nAcceptance criterion: in the R3 case, `pace.slots.busy` drops by the count of merged items. Each merged item has `slot_released` true. The top item does not.\n\nR7. The rebase word. After a partial merge, the lowest open item above the merged items gets a stack rebase word through `deliver`. The text names the PR that merged and says that the item should restack onto the default branch. Items further up restack through the existing chain: the `cleanup` of the lower window sends its `restack` line. An item that already gets the file-sharing word from the same merge gets one word, not two.\nAcceptance criterion: in the R3 case, the told file or `say` stub of the top item holds the stack rebase word once. No other item gets it.\n\nR8. The same rule in three files, with its reason. These files state the rule:\n- `skills/orchestrator/SKILL.md` (\"The merge\", and \"Split and start\" where it states the stack rule).\n- `skills/orchestrator/references/orchestrator-record.md` (\"`merge`\", \"An item of a stack\", and the item `slice` field row).\n- `skills/project-lead/references/slices.md` (\"The closing report\" merge order, and where it speaks of the stack merge).\n\nEach file states these points: a ready lower item merges with every unmerged item below it. The items above stay open and get the rebase word. A stack marked to land together merges whole from its top. The reason is given in the principal's words. One file owns the rule. `skills/orchestrator/SKILL.md` owns the merge procedure. `orchestrator-record.md` owns the checks and refusals of the command. The other files state the rule in one sentence and point at the owner, as the \"Authority\" section of `CLAUDE.md` requires.\nAcceptance criterion: checklist. The three files agree on four points: a lower item merges with all below it; the items above stay open with the rebase word; a marked stack merges whole; the reason. No file still says \"A stack merges whole\" as the only rule. No file still says it \"refuses a lower item alone\" without a condition.\n\nR9. Housekeeping. A new design §15 finding, 15.202, records the change. It states plainly that only the seeded test has run it. The plugin version changes from 0.1.171 to 0.1.172 in both `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`. The README changes only if a section in the table of `.claude/rules/readme.md` covers this change. It likely does not: no command, flag or record file is new to a person.\nAcceptance criterion: checklist. §15.202 exists and claims no live run. Both versions equal 0.1.172. The full `test-crew-orch.sh` and `test-crew-record.py` pass.\n\n## Global constraints\n\n- Plugin version rule: `CLAUDE.md`, \"Constraints that are easy to get wrong\", first bullet.\n- Prose: ASD-STE100 and `skills/project-lead/references/writing-standard.md`, with its \"## Before you open the PR\" checklist, for every instruction file that changes.\n- One rule in one file: `CLAUDE.md`, \"Authority\".\n- Write \"project lead\" in full. Never write the bare word \"lead\".\n- Never write about a built stage as if a run exercised it (`CLAUDE.md`, \"Build state\").\n- The repo is public. Put no data of the principal's employer in a commit, a PR or a comment.\n- Draw no mermaid. Draw a diagram as text in a fenced block.\n- Do not change how a stack is created or rebased (`crew-step.py branch`, `crew-step.py restack`, `gh stack` init and link).\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are frozen. Do not edit them.\n\n## Non-goals\n\n- No change to stack creation or rebase (charter, out of scope).\n- No standing-instruction section for the mark. The mark is per goal, and the split sets it.\n- No partial \"land together\" for a part of one stack. The mark covers the whole stack.\n- No change to the merge of a plain item or of a parallel slice.\n- No live run. The seeded test is the evidence.\n\n</details>\n\n<details><summary>decisions.md</summary>\n\n## How does a run know that a stack must land together?\nRoute: preference\nAnswer: A boolean field land_together on the slice entry in run.slices, which the plan phase sets at the split on every slice of a stack when the reason holds, and which crew-orch.py slices copies into each slice item. Options: (a) a slice field set by the project lead at the split and reported with the slice list; (b) a standing-instruction section for a repo; (c) both. Chosen: (a).\nCitation: charter.md names both (a) and (b) as examples and leaves the choice to the run. The reason (a half-finished feature for a client, or a breaking lower PR) is a property of one goal's stack, which the plan phase judges when it orders the slices; a repo-wide section would mark stacks that need no mark. crew-orch.py slices already copies stacks_on from run.slices (crew-orch.py:1682-1702), so (a) adds one key on the same route.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-05T19:20:53Z\n\n## What does a partial merge do when the lower PR number is also a stack number?\nRoute: preference\nAnswer: Refuse with exit 10 and name the clash and the way out (merge the top item). Options: (a) refuse; (b) fall back to a whole-stack merge from the top; (c) pass the PR in another form. Chosen: (a).\nCitation: gh stack merge reads a bare number first as a stack number (gh stack merge --help), and design 15.190 (docs/design.md:11697-11701) made crew never pass a bare PR number for that reason. (b) merges PRs the orchestrator did not ask for; (c) has no documented form. The clash is rare, and a refusal costs one wait.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-05T19:20:53Z\n\n## Which items get the rebase word after a partial stack merge?\nRoute: preference\nAnswer: Only the lowest open item above the merged items, one word even when the file-sharing word also targets it. Options: (a) the item directly above; (b) every open item above. Chosen: (a).\nCitation: skills/delivered-window/references/change-request.md:66-74: a rebase word on an upper PR of a stack runs crew-step.py restack, and its cleanup sends the restack line to the window of the slice above, so the chain carries the rest. (b) would start several restacks at once on branches that depend on each other, and the charter puts a change to the rebase out of scope.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-05T19:20:53Z\n\n## Do the README and the window's merge-request reference change with the stack rule?\nRoute: preference\nAnswer: README.md joins p1's file set: its line 'A stack merges whole, from its top PR' becomes false, and .claude/rules/readme.md asks for the README change in the same PR. skills/delivered-window/references/merge-request.md stays: it is the window session's merge word with no orchestrator, and the issue scopes the rule to the orchestrator.\nCitation: IC ic-p1-r1 plan, 'Files outside the set'; .claude/rules/readme.md; issue #284 Desired outcome names the orchestrator skill, its record reference and slices.md\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-05T19:24:57Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 2 of 2 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-p1-r1\nFinding: F2 suggestion (reviewer: suggestion, tag: edge-case) — sent to ic-p1-r1\nTimestamp: 2026-12-05T19:25:40Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 12
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 9
+      },
+      {
+        "path": "skills/project-lead/references/plan-phase.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/slices.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes merge logic in crew-orch.py (partial stack merge, GitHub stack-number probe, finalize word delivery, slices rerun semantics) and adds a validated record field, so it needs full review.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-orch.py: stack_merge (404 proof read, target selection, top vs lower)",
+        "skills/orchestrator/scripts/crew-orch.py: finalize (stack_open_above, keep/merge_queue retry, word dedupe with next_sharing, words_sent idempotency)",
+        "skills/orchestrator/scripts/crew-orch.py: cmd_merge land_together refusal ordering before other checks",
+        "skills/orchestrator/scripts/crew-orch.py: cmd_slices rerun mutating land_together on existing items and the lost 'continue' path",
+        "skills/project-lead/scripts/crew-record.py: slice_add validation of land_together",
+        "skills/orchestrator/scripts/test-crew-orch.sh: gh stub for stacks/<n> and changed exit codes in existing tests"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "core logic: new marked/item_above helpers, partial stack merge, stack rebase word in finalize, slices handling of land_together"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "new gh stub branch, new tests for partial merge, finalize words; existing stack tests now use :lt marks and expect exit 8"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "accepts optional boolean land_together on slice add"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "tests for land_together validation"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "behavior doc for merge rule"
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "spec of merge checks, refusals, finalize"
+        },
+        {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "note": "instructs plan phase to mark land_together; split.md format line"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "documents land_together field"
+        },
+        {
+          "file": "skills/project-lead/references/slices.md",
+          "note": "docs"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "design entry §15.202"
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "docs"
+        },
+        {
+          "file": "README.md",
+          "note": "docs"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        }
+      ],
+      "summary": "Lets a ready lower PR of a stack merge alone, together with every PR below it, via one `gh stack merge <PR number>`, after proving by a 404 read that no stack has that number. A slice field `land_together` marks stacks that must still merge whole from the top. `finalize` now sends a stack rebase word to the open item right above a merged item. Docs, plan-phase guidance, record validation, tests and version are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes merge logic in crew-orch.py (partial stack merge, GitHub stack-number probe, finalize word delivery, slices rerun semantics) and adds a validated record field, so it needs full review.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The version moves from 0.1.171 to 0.1.173, but the PR description and spec R9 say 0.1.172.",
+            "evidence": "\"version\": \"0.1.173\",",
+            "suggested_fix": "Make the PR text and the version agree. If no other PR took 0.1.172, use 0.1.172 in both manifests.",
+            "explanation": "The plugin version rule asks for one bump to equal values in both manifests. Skipping 0.1.172 does not match what the spec states.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3721,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17543,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017653,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 366,
+              "cacheReadInputTokens": 10272,
+              "cacheCreationInputTokens": 17051,
+              "webSearchRequests": 0,
+              "costUSD": 0.14579040000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 88,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1475557
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1298,
+            "end_line": 1310,
+            "category": "bug",
+            "severity_estimate": "blocking",
+            "confidence": "medium",
+            "claim": "After a partial merge, the upper item may never merge: stack_merge still needs exactly one GitHub stack whose members equal every chain PR, including the PRs that already merged.",
+            "evidence": "want_prs = [i[\"pr\"][\"number\"] for i in chain if i.get(\"pr\")]",
+            "suggested_fix": "Leave landed chain items out of want_prs. Accept a PR that is in no stack once every item below it has landed, and fall back to a plain `pr merge`.",
+            "explanation": "After a partial merge the remaining item restacks onto the default branch. GitHub may then drop the merged PRs from the stack or remove the stack, so `len(found) != 1` or `members != want_prs` refuses with exit 10 every time.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1547,
+            "end_line": 1566,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "In a whole-stack merge through a merge queue, or when GitHub lags, a lower PR can read MERGED while the PR above still reads OPEN, so the item above gets a restack word for a PR that is already merging.",
+            "evidence": "return above if st == \"OPEN\" else None",
+            "suggested_fix": "Skip the stack rebase word when the merge was a whole-stack merge, or when the PR above is in a queue (queued_at_github or in_queue).",
+            "explanation": "The function treats the state OPEN as 'not merged with this stack'. In a whole-stack merge the PR above is still OPEN while it waits in the queue or before GitHub updates, so a spurious restack can start on a PR that is landing.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 33226,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17543,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017653,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 3355,
+              "cacheReadInputTokens": 102665,
+              "cacheCreationInputTokens": 29440,
+              "webSearchRequests": 0,
+              "costUSD": 0.323185,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 2228,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.32495029999999997
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1437,
+            "end_line": 1438,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The docstring says the stack rebase word goes out in place of the file-sharing rebase word, but the code drops the file-sharing word only when it names the same item as the stack word.",
+            "evidence": "in place of the file-sharing rebase word",
+            "suggested_fix": "Say: \"gets the stack rebase word; when that item would also get the file-sharing rebase word, it gets only the stack word.\"",
+            "explanation": "If `next_sharing` names a different item, both words go out (`nxt = None` runs only when `nxt[\"id\"] == above[\"id\"]`), so the docstring overstates the replacement.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8241,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17551,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017651000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 773,
+              "cacheReadInputTokens": 64930,
+              "cacheCreationInputTokens": 17919,
+              "webSearchRequests": 0,
+              "costUSD": 0.171822,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 205,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1735871
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The version is set to 0.1.173, but the change's own description and spec say 0.1.172.",
+            "evidence": "\"version\": \"0.1.173\",",
+            "explanation": "The description and spec (R9) name 0.1.172 as the version this change sets. Both manifests do match each other, so this is only a mismatch with the description. It may come from a rebase onto a later bump.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 10134,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 45417,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0045517,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1047,
+              "cacheReadInputTokens": 122183,
+              "cacheCreationInputTokens": 48142,
+              "webSearchRequests": 0,
+              "costUSD": 0.2152683,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 389,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.21982
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4687,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17543,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017653,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 389,
+              "cacheReadInputTokens": 10466,
+              "cacheCreationInputTokens": 17051,
+              "webSearchRequests": 0,
+              "costUSD": 0.1462892,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 50,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1480545
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1776,
+            "end_line": 1779,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The `slices` rerun branch that removes `land_together` when the slice entry no longer carries it has no test.",
+            "evidence": "have[\"slice\"].pop(\"land_together\", None)",
+            "suggested_fix": "Add a rerun case that deletes `land_together` from a marked entry. Assert the key is gone from the slice item, and that a later lower-item merge is not refused with exit 8.",
+            "explanation": "The rerun test only flips between true and false. It never removes the field from an entry that had it. A stack could stay marked after the plan drops the mark, and no test would fail.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1323,
+            "end_line": 1327,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The path where the partial `gh stack merge <pr>` call itself fails has no test. This covers the error message and the rule that no item is finalized.",
+            "evidence": "raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")",
+            "suggested_fix": "Make the stub fail `stack merge 962`. Assert exit 10, the `#7 to PR 962` message, and that no `merged:` line appears and no slot is released.",
+            "explanation": "The new `to PR` wording and the guarantee that a failed partial merge finalizes nothing are not exercised by the new tests.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 15162,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17541,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017641000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1704,
+              "cacheReadInputTokens": 109070,
+              "cacheCreationInputTokens": 28298,
+              "webSearchRequests": 0,
+              "costUSD": 0.141155,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 685,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1429191
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The version moves from 0.1.171 to 0.1.173, but the PR description and spec R9 say 0.1.172.",
+          "evidence": "\"version\": \"0.1.173\",",
+          "suggested_fix": "Make the PR text and the version agree. If no other PR took 0.1.172, use 0.1.172 in both manifests.",
+          "explanation": "The plugin version rule asks for one bump to equal values in both manifests. Skipping 0.1.172 does not match what the spec states.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.173\","
+          ],
+          "rationale": "Both manifests say 0.1.173, but the description and spec R9 say 0.1.172. The manifests agree with each other, and a rebase over another PR may explain the skip.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.173\","
+          ],
+          "rationale": "Both manifests set 0.1.173, while the PR text and spec R9 say 0.1.172, so the claim holds. The manifests agree with each other, so the version rule holds, and the gap is most likely a stale description after a parallel bump. Only the PR text is wrong, and the code gives no wrong result.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.173\","
+          ],
+          "rationale": "Both manifests set 0.1.173, while the PR text and spec R9 say 0.1.172, so the claim holds. The manifests agree with each other, so the version rule holds, and the gap is most likely a stale description after a parallel bump. Only the PR text is wrong, and the code gives no wrong result.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1437,
+          "end_line": 1438,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The docstring says the stack rebase word goes out in place of the file-sharing rebase word, but the code drops the file-sharing word only when it names the same item as the stack word.",
+          "evidence": "in place of the file-sharing rebase word",
+          "suggested_fix": "Say: \"gets the stack rebase word; when that item would also get the file-sharing rebase word, it gets only the stack word.\"",
+          "explanation": "If `next_sharing` names a different item, both words go out (`nxt = None` runs only when `nxt[\"id\"] == above[\"id\"]`), so the docstring overstates the replacement.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if nxt and above and nxt[\"id\"] == above[\"id\"]:\n            nxt = None",
+            "The open slice item right above a merged item of a stack gets the stack rebase word\n    in place of the file-sharing rebase word."
+          ],
+          "rationale": "The docstring says the item right above gets the stack word in place of the file-sharing word. That item is `above`, and `nxt` is cleared only when it is `above`, so the docstring is accurate. A different item named by `next_sharing` still gets its own word, and the docstring does not say otherwise.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if nxt and above and nxt[\"id\"] == above[\"id\"]:\n            nxt = None",
+            "The open slice item right above a merged item of a stack gets the stack rebase word\n    in place of the file-sharing rebase word."
+          ],
+          "rationale": "The docstring says the item right above gets the stack word in place of the file-sharing word. That item is `above`, and `nxt` is cleared only when it is `above`, so the docstring is accurate. A different item named by `next_sharing` still gets its own word, and the docstring does not say otherwise.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The version is set to 0.1.173, but the change's own description and spec say 0.1.172.",
+          "evidence": "\"version\": \"0.1.173\",",
+          "explanation": "The description and spec (R9) name 0.1.172 as the version this change sets. Both manifests do match each other, so this is only a mismatch with the description. It may come from a rebase onto a later bump.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.173\","
+          ],
+          "rationale": "The diff sets 0.1.173 from 0.1.171, while the description and spec say 0.1.172. The mismatch is real, but it is probably a rebase artifact or a harmless bump.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.173\","
+          ],
+          "rationale": "The claim holds. The change sets both manifests to 0.1.173, but the description and spec R9 say 0.1.172. Both manifests still agree with each other, and the version still moves up, so nothing works wrong. The only problem is stale text in the description, so this is not worth posting.",
+          "score": 95,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.173\","
+          ],
+          "rationale": "The claim holds. The change sets both manifests to 0.1.173, but the description and spec R9 say 0.1.172. Both manifests still agree with each other, and the version still moves up, so nothing works wrong. The only problem is stale text in the description, so this is not worth posting.",
+          "score": 95,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1776,
+          "end_line": 1779,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The `slices` rerun branch that removes `land_together` when the slice entry no longer carries it has no test.",
+          "evidence": "have[\"slice\"].pop(\"land_together\", None)",
+          "suggested_fix": "Add a rerun case that deletes `land_together` from a marked entry. Assert the key is gone from the slice item, and that a later lower-item merge is not refused with exit 8.",
+          "explanation": "The rerun test only flips between true and false. It never removes the field from an entry that had it. A stack could stay marked after the plan drops the mark, and no test would fail.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "have[\"slice\"].pop(\"land_together\", None)"
+          ],
+          "rationale": "The rerun test sets land_together to False or True on entries. No test deletes the key from an entry that had it, so the pop branch is untested.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "have[\"slice\"].pop(\"land_together\", None)",
+            "d[\"run\"][\"slices\"][0][\"land_together\"] = False",
+            "d[\"run\"][\"slices\"][2][\"land_together\"] = True",
+            "sjcheck '\"land_together\" not in s[\"items\"][\"gl-s3\"][\"slice\"]'"
+          ],
+          "rationale": "The only rerun test sets boolean values on all three entries, so the `pop` branch is never run. The absent-field check covers only the first `slices` run, not a rerun that drops an existing mark. The code itself looks correct, so this is a small coverage gap on a one-line branch.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "have[\"slice\"].pop(\"land_together\", None)",
+            "d[\"run\"][\"slices\"][0][\"land_together\"] = False",
+            "d[\"run\"][\"slices\"][2][\"land_together\"] = True",
+            "sjcheck '\"land_together\" not in s[\"items\"][\"gl-s3\"][\"slice\"]'"
+          ],
+          "rationale": "The only rerun test sets boolean values on all three entries, so the `pop` branch is never run. The absent-field check covers only the first `slices` run, not a rerun that drops an existing mark. The code itself looks correct, so this is a small coverage gap on a one-line branch.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1323,
+          "end_line": 1327,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The path where the partial `gh stack merge <pr>` call itself fails has no test. This covers the error message and the rule that no item is finalized.",
+          "evidence": "raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")",
+          "suggested_fix": "Make the stub fail `stack merge 962`. Assert exit 10, the `#7 to PR 962` message, and that no `merged:` line appears and no slot is released.",
+          "explanation": "The new `to PR` wording and the guarantee that a failed partial merge finalizes nothing are not exercised by the new tests.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "what = f\"#{snum}\" if target == snum else f\"#{snum} to PR {number}\"",
+            "raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")"
+          ],
+          "rationale": "No test in test-crew-orch.sh makes `gh stack merge` fail. The only `stack merge` assertions are for success and for refusals before the call, so the new `to PR` message is not tested.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "what = f\"#{snum}\" if target == snum else f\"#{snum} to PR {number}\"",
+            "raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")",
+            "[ ! -f \"\\$D/merge-fails\" ] || { echo \"merge refused by stub\" >&2; exit 1; }",
+            "expect_exit 0 sorch merge gp-s2 --ready \"ready 9629629: ok\""
+          ],
+          "rationale": "The new partial-merge tests only cover the proof-read refusals and the successful `stack merge 962` call. The stub's `merge-fails` flag is touched only at line 1370, for `pr merge`, so the new `#7 to PR 962` failure message is never tested. This is a real but minor coverage gap: the raise happens before the finalize loop, so the no-finalize guarantee is plain from the code.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "what = f\"#{snum}\" if target == snum else f\"#{snum} to PR {number}\"",
+            "raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")",
+            "[ ! -f \"\\$D/merge-fails\" ] || { echo \"merge refused by stub\" >&2; exit 1; }",
+            "expect_exit 0 sorch merge gp-s2 --ready \"ready 9629629: ok\""
+          ],
+          "rationale": "The new partial-merge tests only cover the proof-read refusals and the successful `stack merge 962` call. The stub's `merge-fails` flag is touched only at line 1370, for `pr merge`, so the new `#7 to PR 962` failure message is never tested. This is a real but minor coverage gap: the raise happens before the finalize loop, so the no-finalize guarantee is plain from the code.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1298,
+          "end_line": 1310,
+          "category": "bug",
+          "severity_estimate": "blocking",
+          "confidence": "medium",
+          "claim": "After a partial merge, the upper item may never merge: stack_merge still needs exactly one GitHub stack whose members equal every chain PR, including the PRs that already merged.",
+          "evidence": "want_prs = [i[\"pr\"][\"number\"] for i in chain if i.get(\"pr\")]",
+          "suggested_fix": "Leave landed chain items out of want_prs. Accept a PR that is in no stack once every item below it has landed, and fall back to a plain `pr merge`.",
+          "explanation": "After a partial merge the remaining item restacks onto the default branch. GitHub may then drop the merged PRs from the stack or remove the stack, so `len(found) != 1` or `members != want_prs` refuses with exit 10 every time.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "want_prs = [i[\"pr\"][\"number\"] for i in chain if i.get(\"pr\")]",
+            "if members != want_prs:"
+          ],
+          "rationale": "The code does compare all chain PRs, merged ones included, with the stack members. Whether GitHub drops merged PRs from a stack after a partial merge is external behavior that the repo cannot settle, so the claim stays a guess.",
+          "score": 35,
+          "severity": "unsure"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "want_prs = [i[\"pr\"][\"number\"] for i in chain if i.get(\"pr\")]",
+            "if members != want_prs:",
+            "if not isinstance(found, list) or len(found) != 1 or not isinstance(found[0], dict):",
+            "echo '[{\"id\": 77, \"number\": 7, \"open\": true, \"base\": {\"ref\": \"main\"}, \"pull_requests\": [{\"number\": 961, \"state\": \"open\"}, {\"number\": 962, \"state\": \"open\"}, {\"number\": 963, \"state\": \"open\"}]}]' >\"$TMP/gh/stacks-961.json\""
+          ],
+          "rationale": "The code does compare the stack's members with every chain PR, merged ones included. But the stack API lists a state for each member PR, which suggests GitHub keeps merged PRs in the stack, and nothing in the repo shows that GitHub drops them or removes the stack. The failure the finding describes depends on how GitHub behaves at runtime, and the repository does not settle it.",
+          "score": 30,
+          "severity": "unsure"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "want_prs = [i[\"pr\"][\"number\"] for i in chain if i.get(\"pr\")]",
+            "if members != want_prs:",
+            "if not isinstance(found, list) or len(found) != 1 or not isinstance(found[0], dict):",
+            "echo '[{\"id\": 77, \"number\": 7, \"open\": true, \"base\": {\"ref\": \"main\"}, \"pull_requests\": [{\"number\": 961, \"state\": \"open\"}, {\"number\": 962, \"state\": \"open\"}, {\"number\": 963, \"state\": \"open\"}]}]' >\"$TMP/gh/stacks-961.json\""
+          ],
+          "rationale": "The code does compare the stack's members with every chain PR, merged ones included. But the stack API lists a state for each member PR, which suggests GitHub keeps merged PRs in the stack, and nothing in the repo shows that GitHub drops them or removes the stack. The failure the finding describes depends on how GitHub behaves at runtime, and the repository does not settle it.",
+          "score": 30,
+          "severity": "unsure"
+        },
+        "passed": false,
+        "unsure": "claim",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1547,
+          "end_line": 1566,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "In a whole-stack merge through a merge queue, or when GitHub lags, a lower PR can read MERGED while the PR above still reads OPEN, so the item above gets a restack word for a PR that is already merging.",
+          "evidence": "return above if st == \"OPEN\" else None",
+          "suggested_fix": "Skip the stack rebase word when the merge was a whole-stack merge, or when the PR above is in a queue (queued_at_github or in_queue).",
+          "explanation": "The function treats the state OPEN as 'not merged with this stack'. In a whole-stack merge the PR above is still OPEN while it waits in the queue or before GitHub updates, so a spurious restack can start on a PR that is landing.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return above if st == \"OPEN\" else None",
+            "In a merge of the whole stack the item above merged too, so a fresh read of"
+          ],
+          "rationale": "The code does treat an OPEN read of the PR above as a reason to send the restack word, so a lagging or queued upper PR would get a spurious word. This needs unusual timing, because `gh stack merge` merges the stack as one operation. The cost is one extra restack word.",
+          "score": 40,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return above if st == \"OPEN\" else None",
+            "if above is None or landed(above) or above.get(\"merge\") == \"merged\":",
+            "rec.mutate(lambda st: st[\"items\"][item_id].__setitem__(\"queued_at_github\", True))",
+            "for member in chain[: chain.index(item) + 1]:\n        if not landed(rec.read()[\"items\"][member[\"id\"]]):\n            finalize(rec, member[\"id\"], sender)"
+          ],
+          "rationale": "The new `stack_open_above` reads only the PR state of the item above. It ignores `queued_at_github` and `in_queue`, which the script tracks elsewhere. So in a whole-stack merge, if the lower PR reads MERGED while the upper PR is still queued or GitHub lags, the upper PR gets a restack word it should not get. This needs a merge queue or GitHub lag, so it is an unusual path, and the reviewer cannot confirm how often it happens from the code.",
+          "score": 58,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return above if st == \"OPEN\" else None",
+            "if above is None or landed(above) or above.get(\"merge\") == \"merged\":",
+            "rec.mutate(lambda st: st[\"items\"][item_id].__setitem__(\"queued_at_github\", True))",
+            "for member in chain[: chain.index(item) + 1]:\n        if not landed(rec.read()[\"items\"][member[\"id\"]]):\n            finalize(rec, member[\"id\"], sender)"
+          ],
+          "rationale": "The new `stack_open_above` reads only the PR state of the item above. It ignores `queued_at_github` and `in_queue`, which the script tracks elsewhere. So in a whole-stack merge, if the lower PR reads MERGED while the upper PR is still queued or GitHub lags, the upper PR gets a restack word it should not get. This needs a merge queue or GitHub lag, so it is an unusual path, and the reviewer cannot confirm how often it happens from the code.",
+          "score": 58,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 1,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6205732808,
+      "review_url": "https://github.com/jerridan/crew/pull/286#pullrequestreview-6205732808",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 145815625431
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1547,
+        "end_line": 1566,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "In a whole-stack merge through a merge queue, or when GitHub lags, a lower PR can read MERGED while the PR above still reads OPEN, so the item above gets a restack word for a PR that is already merging.",
+        "evidence": "return above if st == \"OPEN\" else None",
+        "suggested_fix": "Skip the stack rebase word when the merge was a whole-stack merge, or when the PR above is in a queue (queued_at_github or in_queue).",
+        "explanation": "The function treats the state OPEN as 'not merged with this stack'. In a whole-stack merge the PR above is still OPEN while it waits in the queue or before GitHub updates, so a spurious restack can start on a PR that is landing.",
+        "needs_context": true,
+        "fingerprint": "4293a90e5f164d18",
+        "severity": "suggestion",
+        "score": 58,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return above if st == \"OPEN\" else None",
+            "if above is None or landed(above) or above.get(\"merge\") == \"merged\":",
+            "rec.mutate(lambda st: st[\"items\"][item_id].__setitem__(\"queued_at_github\", True))",
+            "for member in chain[: chain.index(item) + 1]:\n        if not landed(rec.read()[\"items\"][member[\"id\"]]):\n            finalize(rec, member[\"id\"], sender)"
+          ],
+          "rationale": "The new `stack_open_above` reads only the PR state of the item above. It ignores `queued_at_github` and `in_queue`, which the script tracks elsewhere. So in a whole-stack merge, if the lower PR reads MERGED while the upper PR is still queued or GitHub lags, the upper PR gets a restack word it should not get. This needs a merge queue or GitHub lag, so it is an unusual path, and the reviewer cannot confirm how often it happens from the code.",
+          "score": 58,
+          "severity": "suggestion"
+        },
+        "span_text": "def stack_open_above(state: dict, item: dict): \"\"\"The open slice item right above a merged item, or None. In a merge of the whole stack the item above merged too, so a fresh read of its PR decides. An item above with no PR is open. A failed read exits 10. \"\"\" above = item_above(state, item) if above is None or landed(above) or above.get(\"merge\") == \"merged\": return None if not above.get(\"pr\"): return above n = above[\"pr\"][\"number\"] out, err = run_gh([\"pr\", \"view\", str(n), \"--repo\", above[\"repo\"], \"--json\", \"state\"]) if err: raise Code(10, f\"merge gh: state of PR {n} above {item['id']} not confirmed: {err}\") try: st = json.loads(out).get(\"state\") except (ValueError, AttributeError): raise Code(10, f\"merge gh: state of PR {n}: bad output\") return above if st == \"OPEN\" else None",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1323,
+        "end_line": 1327,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The path where the partial `gh stack merge <pr>` call itself fails has no test. This covers the error message and the rule that no item is finalized.",
+        "evidence": "raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")",
+        "suggested_fix": "Make the stub fail `stack merge 962`. Assert exit 10, the `#7 to PR 962` message, and that no `merged:` line appears and no slot is released.",
+        "explanation": "The new `to PR` wording and the guarantee that a failed partial merge finalizes nothing are not exercised by the new tests.",
+        "needs_context": true,
+        "fingerprint": "c559c3878877e927",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "what = f\"#{snum}\" if target == snum else f\"#{snum} to PR {number}\"",
+            "raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")",
+            "[ ! -f \"\\$D/merge-fails\" ] || { echo \"merge refused by stub\" >&2; exit 1; }",
+            "expect_exit 0 sorch merge gp-s2 --ready \"ready 9629629: ok\""
+          ],
+          "rationale": "The new partial-merge tests only cover the proof-read refusals and the successful `stack merge 962` call. The stub's `merge-fails` flag is touched only at line 1370, for `pr merge`, so the new `#7 to PR 962` failure message is never tested. This is a real but minor coverage gap: the raise happens before the finalize loop, so the no-finalize guarantee is plain from the code.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "rc, _, err = sh([\"gh\", \"stack\", \"merge\", str(target), \"--yes\", f\"--{method}\"], timeout=GH_TIMEOUT * 10, cwd=checkout_path(repo)) if rc != 0: what = f\"#{snum}\" if target == snum else f\"#{snum} to PR {number}\" raise Code(10, f\"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}\")",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1776,
+        "end_line": 1779,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The `slices` rerun branch that removes `land_together` when the slice entry no longer carries it has no test.",
+        "evidence": "have[\"slice\"].pop(\"land_together\", None)",
+        "suggested_fix": "Add a rerun case that deletes `land_together` from a marked entry. Assert the key is gone from the slice item, and that a later lower-item merge is not refused with exit 8.",
+        "explanation": "The rerun test only flips between true and false. It never removes the field from an entry that had it. A stack could stay marked after the plan drops the mark, and no test would fail.",
+        "needs_context": false,
+        "fingerprint": "a325251bf84f7104",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "have[\"slice\"].pop(\"land_together\", None)",
+            "d[\"run\"][\"slices\"][0][\"land_together\"] = False",
+            "d[\"run\"][\"slices\"][2][\"land_together\"] = True",
+            "sjcheck '\"land_together\" not in s[\"items\"][\"gl-s3\"][\"slice\"]'"
+          ],
+          "rationale": "The only rerun test sets boolean values on all three entries, so the `pop` branch is never run. The absent-field check covers only the first `slices` run, not a rerun that drops an existing mark. The code itself looks correct, so this is a small coverage gap on a one-line branch.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "if \"land_together\" in slice_: have[\"slice\"][\"land_together\"] = slice_[\"land_together\"] else: have[\"slice\"].pop(\"land_together\", None)",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8356,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 31915,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0032015,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1218,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 31427,
+            "webSearchRequests": 0,
+            "costUSD": 0.13801819999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14121969999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3721,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17543,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017653,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 366,
+            "cacheReadInputTokens": 10272,
+            "cacheCreationInputTokens": 17051,
+            "webSearchRequests": 0,
+            "costUSD": 0.14579040000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 88,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1475557
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4687,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17543,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017653,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 389,
+            "cacheReadInputTokens": 10466,
+            "cacheCreationInputTokens": 17051,
+            "webSearchRequests": 0,
+            "costUSD": 0.1462892,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 50,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1480545
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8241,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17551,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017651000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 773,
+            "cacheReadInputTokens": 64930,
+            "cacheCreationInputTokens": 17919,
+            "webSearchRequests": 0,
+            "costUSD": 0.171822,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 205,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1735871
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10134,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 45417,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0045517,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1047,
+            "cacheReadInputTokens": 122183,
+            "cacheCreationInputTokens": 48142,
+            "webSearchRequests": 0,
+            "costUSD": 0.2152683,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 389,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.21982
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4567,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 502,
+            "cacheReadInputTokens": 17728,
+            "cacheCreationInputTokens": 9227,
+            "webSearchRequests": 0,
+            "costUSD": 0.043708800000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 9486,
+            "outputTokens": 496,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011966,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 475,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0449054
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3397,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21826,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021961000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 369,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21334,
+            "webSearchRequests": 0,
+            "costUSD": 0.0894667,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0916628
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2452,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9449,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009574000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 275,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 8957,
+            "webSearchRequests": 0,
+            "costUSD": 0.039018699999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.039976099999999994
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6346,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9502,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009617,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 718,
+            "cacheReadInputTokens": 17740,
+            "cacheCreationInputTokens": 9322,
+            "webSearchRequests": 0,
+            "costUSD": 0.0925,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 322,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0934617
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 15162,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17541,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017641000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1704,
+            "cacheReadInputTokens": 109070,
+            "cacheCreationInputTokens": 28298,
+            "webSearchRequests": 0,
+            "costUSD": 0.141155,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 685,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1429191
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6435,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9449,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009574000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 701,
+            "cacheReadInputTokens": 17687,
+            "cacheCreationInputTokens": 9414,
+            "webSearchRequests": 0,
+            "costUSD": 0.09288539999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 191,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09384279999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5623,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22090,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022215,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 581,
+            "cacheReadInputTokens": 57002,
+            "cacheCreationInputTokens": 23363,
+            "webSearchRequests": 0,
+            "costUSD": 0.1049742,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1071957
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7524,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22143,
+            "outputTokens": 385,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024068,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 361,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 725,
+            "cacheReadInputTokens": 57716,
+            "cacheCreationInputTokens": 23916,
+            "webSearchRequests": 0,
+            "costUSD": 0.10869759999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11110439999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 33226,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17543,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017653,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 3355,
+            "cacheReadInputTokens": 102665,
+            "cacheCreationInputTokens": 29440,
+            "webSearchRequests": 0,
+            "costUSD": 0.323185,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2228,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.32495029999999997
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10661,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22088,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022202999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 922,
+            "cacheReadInputTokens": 56978,
+            "cacheCreationInputTokens": 23781,
+            "webSearchRequests": 0,
+            "costUSD": 0.2201076,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 259,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2223279
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4866,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22346,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022481000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 591,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21854,
+            "webSearchRequests": 0,
+            "costUSD": 0.0937667,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 271,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0960148
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6768,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22203,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022303,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 690,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21711,
+            "webSearchRequests": 0,
+            "costUSD": 0.09418470000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 362,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09641500000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14475,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22161,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022281,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1536,
+            "cacheReadInputTokens": 123694,
+            "cacheCreationInputTokens": 29743,
+            "webSearchRequests": 0,
+            "costUSD": 0.2934428,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 290,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2956709
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 17423,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22334,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022459,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1808,
+            "cacheReadInputTokens": 119373,
+            "cacheCreationInputTokens": 28589,
+            "webSearchRequests": 0,
+            "costUSD": 0.2887866,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 649,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.29103249999999997
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 18722,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22197,
+            "outputTokens": 234,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023367,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 211,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1924,
+            "cacheReadInputTokens": 59912,
+            "cacheCreationInputTokens": 26469,
+            "webSearchRequests": 0,
+            "costUSD": 0.2622384,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1128,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2645751
+      }
+    ],
+    "total_cost_usd": 3.1462915000000002,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 47,
+      "gather": 477,
+      "scope": 18,
+      "triage": 9401,
+      "find_verify": 61268,
+      "merge": 9
+    },
+    "errors": []
+  }
+}

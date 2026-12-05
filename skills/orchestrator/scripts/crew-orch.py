@@ -1436,7 +1436,8 @@ def finalize(rec: Record, item_id: str, sender) -> list:
     `sender` is the reply address of the words. With `None` the words become handoffs.
     The open slice item right above a merged item of a stack gets the stack rebase word
     in place of the file-sharing rebase word. Its PR state is read before any word goes
-    out, so a failed read sends no word and a retry repeats none.
+    out, so a failed read sends no word and a retry repeats none. A failed read of that PR
+    puts the item back in `merge_queue` and exits 10, so the next wait poll runs `finalize` again.
     `OPEN` after a merge call is a queue at GitHub: nothing goes out, and the item stays in
     `merge_queue`. `CLOSED` releases the slot (once) and sends no word. A failed read changes
     nothing and exits 10.
@@ -1446,12 +1447,13 @@ def finalize(rec: Record, item_id: str, sender) -> list:
     if not item.get("pr"):
         raise Fail(f"item '{item_id}' has no PR")
     repo, number = item["repo"], item["pr"]["number"]
+
+    def keep(st):
+        if item_id not in st["merge_queue"]:
+            st["merge_queue"].append(item_id)
+
     out, err = run_gh(["pr", "view", str(number), "--repo", repo, "--json", "state"])
     if err:
-        def keep(st):
-            if item_id not in st["merge_queue"]:
-                st["merge_queue"].append(item_id)
-
         rec.mutate(keep)
         raise Code(10, f"merge gh: state of PR {number} not confirmed: {err}")
     try:
@@ -1494,7 +1496,13 @@ def finalize(rec: Record, item_id: str, sender) -> list:
         rec.mutate(lambda st: add_event(st, item_id, f"merged PR #{number}"))
     print(f"merged: {item_id} (PR #{number})")
     if not item.get("words_sent"):
-        above = stack_open_above(rec.read(), item)
+        try:
+            above = stack_open_above(rec.read(), item)
+        except Code:
+            # `release` took the item out of `merge_queue`. Put it back, so the next wait poll
+            # runs `finalize` again: no word has gone out and `words_sent` is still unset.
+            rec.mutate(keep)
+            raise
         word = deliver(rec, item_id, MERGE_WORD.format(n=number, item=item_id), sender, pending=True)
         show_action(rec, word)
         actions.append(word)

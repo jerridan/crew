@@ -61,9 +61,11 @@ session that ran from that directory, the run's own or not. The start time is
 before it are skipped. That count has no role split and no per-session split.
 
 **Codex is priced apart.** The tokens are `run.plan_review.tokens`, the Codex
-tokens of every plan review attempt, and the
-`usage.tokens` of each `run.steps_substituted` entry whose `replacement` names
-Codex and whose `usage` has no `usd`. The price is the `## Codex price`
+tokens of every plan review attempt, the `codex_tokens` of each
+`run.review_reviewers` round, the Codex tokens of a review run's skeptical
+rounds, and, in an older record, the `usage.tokens` of each
+`run.steps_substituted` entry whose `replacement` names Codex and whose
+`usage` has no `usd`. The price is the `## Codex price`
 section of the machine file, `~/.claude/crew/config.md`: one number, US dollars
 per million tokens. With no price the line gives the tokens and says the
 cost is not measured. The Codex cost never enters `usd_list_price`.
@@ -707,10 +709,13 @@ def codex_price() -> tuple[float | None, str | None, str | None]:
 def codex_tokens(run) -> dict:
     """The Codex tokens the record holds, by source.
 
-    `plan_review` is `run.plan_review.tokens`. `substituted` sums the
-    `usage.tokens` of each `run.steps_substituted` entry whose `replacement`
-    names Codex and whose `usage` has no `usd`: an entry with a `usd` is
-    already priced in `crew-stats.py`'s table of replaced steps.
+    `plan_review` is `run.plan_review.tokens`. `skeptical_review` sums the
+    `codex_tokens` of each `run.review_reviewers` round: the Codex tokens of
+    every attempt of a review run's skeptical round. `substituted` sums the
+    `usage.tokens` of each `run.steps_substituted` entry of an older record
+    whose `replacement` names Codex and whose `usage` has no `usd`: an entry
+    with a `usd` is already priced in `crew-stats.py`'s table of replaced
+    steps. No run writes that field now.
     """
     run = run if isinstance(run, dict) else {}
 
@@ -729,7 +734,12 @@ def codex_tokens(run) -> dict:
         if (isinstance(replacement, str) and "codex" in replacement.lower()
                 and isinstance(usage, dict) and usage.get("usd") is None):
             substituted += count(usage.get("tokens"))
-    return {"plan_review": plan_tokens, "substituted": substituted}
+    skeptical = 0
+    rounds = run.get("review_reviewers")
+    for entry in rounds.values() if isinstance(rounds, dict) else []:
+        if isinstance(entry, dict):
+            skeptical += count(entry.get("codex_tokens"))
+    return {"plan_review": plan_tokens, "substituted": substituted, "skeptical_review": skeptical}
 
 
 def codex(run, price: tuple | None = None) -> dict:

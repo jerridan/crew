@@ -602,7 +602,7 @@ def plan_review_totals(records: list[dict]) -> dict:
 
 
 # An older record names a review step that the principal replaced in plain
-# words. No run writes `steps_substituted` now (design §15.N): the reviewer of a
+# words. No run writes `steps_substituted` now (design §15.197): the reviewer of a
 # review run's skeptical round is the `Skeptical reviewer` setting, and
 # `run.review_reviewers` names it. `goal-check` is a goal run's name for the
 # step that a review run, and a goal run before T90, calls `skeptical-review`.

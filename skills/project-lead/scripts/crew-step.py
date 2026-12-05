@@ -29,7 +29,8 @@ does. `crew-orch.py`, `launcher.py` and `crew-usage.py` run from
 `<record-dir>/park/`. `slices` copies the plan files of a goal record into
 each slice record. It decides nothing that the project
 lead judges: it reads no PR body, writes no `decisions.md` entry, and
-escalates nothing.
+escalates nothing, except a `restack` conflict outside the safe class, which
+`crew-step.md`'s "restack" owns.
 
 The step log. Each subcommand but `park-helper` appends one entry to
 `run.steps` with `crew-record.py step`. `crew-step.md`'s "The step entry" owns
@@ -48,6 +49,7 @@ Python 3 standard library only.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -121,11 +123,11 @@ def run(cmd, cwd=None):
         return subprocess.CompletedProcess(cmd, 127, "", str(exc))
 
 
-def gh(args, cwd):
+def gh(args, cwd, env=None):
     """One `gh` call with its stdin closed, so no form can open a prompt or an editor."""
     try:
         return subprocess.run(["gh"] + list(args), cwd=cwd, capture_output=True, text=True,
-                              stdin=subprocess.DEVNULL)
+                              stdin=subprocess.DEVNULL, env=dict(os.environ, **env) if env else None)
     except OSError as exc:
         return subprocess.CompletedProcess(["gh"] + list(args), 127, "", str(exc))
 
@@ -1465,6 +1467,369 @@ def cmd_slices(argv):
     return out.finish()
 
 
+# The fixed trigger text of a restack conflict's escalation.
+RESTACK_TRIGGER = "restack conflict"
+# A line that a conflict marker can start, with a trailing \r removed.
+MARKER = re.compile(rb"^(<{7}( |$)|>{7}( |$)|={7}$|\|{7}( |$))")
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def git_bytes(where, *args, data=None):
+    """One git call with bytes in and out."""
+    try:
+        return subprocess.run(["git", "-C", where] + list(args), input=data, capture_output=True)
+    except OSError as exc:
+        return subprocess.CompletedProcess(args, 127, b"", str(exc).encode())
+
+
+def split_lines(blob):
+    """The lines of a blob, each with its `\\n`. A last line with no `\\n` is a line too, as git counts it."""
+    parts = blob.split(b"\n")
+    return [p + b"\n" for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
+def has_marker(blob):
+    return any(MARKER.match(line.rstrip(b"\n").rstrip(b"\r")) for line in split_lines(blob))
+
+
+def hunks(checkout, base_sha, side_sha, side):
+    """The changed regions from the base blob to a side blob, by git's own diff.
+
+    Each region is (i1, i2, c, lines): base lines [i1, i2) become `lines`, an
+    insertion at i1 when i1 == i2. `c` is git's first line number of the
+    region in the side. Only the hunk headers are read: the lines come from
+    the side blob. Return None when the diff fails.
+    """
+    diff = run(["git", "-C", checkout, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0",
+                "--diff-algorithm=myers", base_sha, side_sha])
+    if diff.returncode != 0:
+        return None
+    lines = split_lines(side)
+    found = []
+    for text in diff.stdout.splitlines():
+        m = HUNK.match(text)
+        if not m:
+            continue
+        a, b = int(m.group(1)), int(m.group(2) or "1")
+        c, d = int(m.group(3)), int(m.group(4) or "1")
+        i1 = a - 1 if b else a
+        found.append((i1, i1 + b, c, tuple(lines[c - 1:c - 1 + d] if d else ())))
+    return found
+
+
+def unsafe(one, other):
+    """True when two regions of the two sides are outside the safe class.
+
+    Safe: the two touch different base lines, and do not insert at one base
+    position. A region that changes its line count inserts at its edges, so an
+    insertion of the other side at such an edge is not safe. Equal text is not
+    an exception: the order or the count is still a choice.
+    """
+    one_ins, other_ins = one[0] == one[1], other[0] == other[1]
+    if one_ins and other_ins:
+        return one[0] == other[0]
+    if one_ins or other_ins:
+        ins, rep = (one, other) if one_ins else (other, one)
+        x = ins[0]
+        if rep[0] < x < rep[1]:
+            return True
+        return x in (rep[0], rep[1]) and len(rep[3]) != rep[1] - rep[0]
+    return one[0] < other[1] and other[0] < one[1]
+
+
+def clash(ours, theirs):
+    """The regions of `theirs` that are outside the safe class against a region of `ours`."""
+    return [t for t in theirs if any(unsafe(o, t) for o in ours)]
+
+
+def merge_regions(base, ours, theirs):
+    """Both sides' regions on the base lines, or None when two regions overlap."""
+    merged, pos = [], 0
+    for region in sorted(ours + theirs, key=lambda r: (r[0], r[1])):
+        if region[0] < pos:
+            return None
+        merged.extend(base[pos:region[0]])
+        merged.extend(region[3])
+        pos = region[1]
+    merged.extend(base[pos:])
+    return b"".join(merged)
+
+
+def line_range(region):
+    """The lines of a region in its side, 1-based."""
+    c, n = region[2], len(region[3])
+    if n == 0:
+        return "after line %d" % c
+    return "line %d" % c if n == 1 else "lines %d-%d" % (c, c + n - 1)
+
+
+def classify_conflict(checkout, path):
+    """Resolve one conflicted file of a stopped rebase, in memory.
+
+    Return {file, why, merged, mode, n}. `why` is None when every hunk is in
+    the safe class, and `merged` then holds the bytes with both sides' changes.
+    """
+    result = {"file": path, "why": None, "merged": None, "mode": None, "n": 0}
+    stages = {}
+    listed = git(checkout, "ls-files", "-u", "-z", "--", path).stdout
+    for entry in listed.split("\0"):
+        if not entry:
+            continue
+        meta = entry.partition("\t")[0].split()
+        if len(meta) == 3:
+            stages.setdefault(meta[2], []).append((meta[0], meta[1]))
+    if "1" not in stages:
+        result["why"] = "added on both sides"
+    elif "2" not in stages or "3" not in stages:
+        result["why"] = "deleted on one side"
+    elif any(len(v) != 1 for v in stages.values()) or len(stages) != 3:
+        result["why"] = "a rename"
+    if result["why"]:
+        return result
+    modes = set(stages[s][0][0] for s in "123")
+    if len(modes) != 1 or not modes <= {"100644", "100755"}:
+        result["why"] = "a mode or type change"
+        return result
+    for stage, rev in (("1", "REBASE_HEAD^"), ("2", "HEAD"), ("3", "REBASE_HEAD")):
+        at = git(checkout, "rev-parse", "--verify", "--quiet", "%s:%s" % (rev, path)).stdout.strip()
+        if at != stages[stage][0][1]:
+            result["why"] = "a rename"
+            return result
+    blobs = {}
+    for stage in "123":
+        got = git_bytes(checkout, "cat-file", "blob", stages[stage][0][1])
+        if got.returncode != 0:
+            result["why"] = "a blob git cannot read"
+            return result
+        blobs[stage] = got.stdout
+    if any(b"\0" in blob for blob in blobs.values()):
+        result["why"] = "binary"
+        return result
+    if any(has_marker(blob) for blob in blobs.values()):
+        result["why"] = "a marker-shaped line"
+        return result
+    ours = hunks(checkout, stages["1"][0][1], stages["2"][0][1], blobs["2"])
+    theirs = hunks(checkout, stages["1"][0][1], stages["3"][0][1], blobs["3"])
+    if ours is None or theirs is None:
+        result["why"] = "git diff failed"
+        return result
+    bad = clash(ours, theirs)
+    merged = None if bad else merge_regions(split_lines(blobs["1"]), ours, theirs)
+    if bad or merged is None:
+        result["why"] = ", ".join(line_range(r) for r in bad) or "overlapping hunks"
+        return result
+    result.update(merged=merged, mode=modes.pop(), n=len(ours) + len(theirs))
+    return result
+
+
+def rebase_open(checkout):
+    """(the branch ref of the open rebase, the commit it stopped on), or None."""
+    where = git(checkout, "rev-parse", "--git-path", "rebase-merge").stdout.strip()
+    path = os.path.join(checkout, where)
+    if not os.path.isdir(path):
+        return None
+    try:
+        with open(os.path.join(path, "head-name"), encoding="utf-8") as handle:
+            name = handle.read().strip()
+    except OSError:
+        return None
+    return name, git(checkout, "rev-parse", "--verify", "--quiet", "REBASE_HEAD").stdout.strip()
+
+
+def resolve_rebase(out, rec, checkout, branch, start):
+    """Resolve each stop of the rebase that failed, while every hunk is in the safe class.
+
+    `start` is the `run set` arguments of the restack's first record write,
+    which the first resolution writes. Return (resolved, None) when the rebase
+    completed, with resolved = {file: hunks}, or (resolved, report) with
+    report = {why, files} when the restack takes the report.
+    """
+    resolved, last, started = {}, None, False
+    while True:
+        stopped = rebase_open(checkout)
+        if not stopped:
+            return resolved, {"why": "the rebase stopped with no open rebase", "files": []}
+        name, commit = stopped
+        if name != "refs/heads/" + branch:
+            return resolved, {"why": "the rebase stopped on %s, a branch below this slice"
+                              % name.replace("refs/heads/", ""), "files": []}
+        if not commit or commit == last:
+            return resolved, {"why": "the rebase stopped twice on one commit", "files": []}
+        last = commit
+        files = [f for f in git(checkout, "diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0") if f]
+        if not files:
+            return resolved, {"why": "the rebase stopped on commit %s with no conflicted file" % commit[:12],
+                              "files": []}
+        results = [classify_conflict(checkout, f) for f in files]
+        if any(r["why"] for r in results):
+            return resolved, {"why": "a conflict in commit %s of this slice that is outside the safe class"
+                              % commit[:12],
+                              "files": ["%s: %s" % (r["file"], r["why"] or "every hunk is in the safe class")
+                                        for r in results]}
+        for r in results:
+            resolved[r["file"]] = resolved.get(r["file"], 0) + r["n"]
+        writes = ([] if started else start) + ["run", "set", "window.restack.resolved", json.dumps(resolved)]
+        if not record_step(out, rec, "run set window.restack.resolved", then_args(writes)):
+            return resolved, {"why": "the record write before the resolution failed", "files": []}
+        started = True
+        for r in results:
+            blob = git_bytes(checkout, "hash-object", "-w", "--stdin", data=r["merged"])
+            sha = blob.stdout.decode().strip()
+            if blob.returncode != 0 or git(checkout, "update-index", "--cacheinfo",
+                                           "%s,%s,%s" % (r["mode"], sha, r["file"])).returncode != 0 \
+                    or git(checkout, "checkout-index", "-f", "--", r["file"]).returncode != 0:
+                return resolved, {"why": "git could not stage the resolution of %s" % r["file"], "files": []}
+        if gh(["stack", "rebase", "--continue"], checkout, env={"GIT_EDITOR": "true"}).returncode == 0:
+            return resolved, None
+
+
+def then_args(writes):
+    """Join a flat list of `run set <path> <json>` triples with `--then`."""
+    args = []
+    for i in range(0, len(writes), 4):
+        args += (["--then"] if args else []) + writes[i:i + 4]
+    return args
+
+
+def scout_commands(rec, run_state):
+    """The `Suite:` and `Gate:` commands of the slice record's scout.md, else the goal record's."""
+    paths = [os.path.join(rec, "scout.md")]
+    found = goal_of(rec, run_state)
+    if found:
+        paths.append(os.path.join(found[0], "scout.md"))
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        cmds = []
+        for line in text.splitlines():
+            m = re.match(r"^(Suite|Gate):\s*(.*)$", line.strip())
+            if not m:
+                continue
+            value = m.group(2).strip().strip("`").strip()
+            if value and not value.lower().startswith("none"):
+                cmds.append((m.group(1).lower(), value))
+        return cmds
+    return []
+
+
+def restack_checks(out, rec, run_state, checkout, head, files):
+    """The checks of a resolved rebase before its push. Return None on a pass, or (why, output)."""
+    for path in sorted(files):
+        blob = git_bytes(checkout, "cat-file", "blob", "%s:%s" % (head, path))
+        if blob.returncode != 0:
+            out.fail("verify", "%s cannot be read at %s" % (path, head[:12]))
+            return "%s cannot be read after the resolution" % path, ""
+        if has_marker(blob.stdout):
+            out.fail("verify", "a conflict marker line in %s" % path)
+            return "%s holds a conflict marker line after the resolution" % path, ""
+    cmds = scout_commands(rec, run_state)
+    if not cmds:
+        out.ok("verify", "no conflict marker in %s; no suite or gate in scout.md" % ", ".join(sorted(files)))
+        return None
+    for kind, cmd in cmds:
+        code, output = shell(cmd, checkout)
+        if code != 0:
+            out.fail("verify", "%s %s: exit %d" % (kind, cmd, code))
+            out.add("verify", tail(output))
+            return "the %s `%s` failed after the resolution of %s" % (kind, cmd, ", ".join(sorted(files))), output
+        out.ok("verify", "%s %s" % (kind, cmd))
+    return None
+
+
+def put_back(checkout, branch, head, lower):
+    """Put this branch and the branches below back after a rebase that completed. Return True when all are back."""
+    git(checkout, "reset", "-q", "--keep", head)
+    for name, sha in (lower or {}).items():
+        if git(checkout, "rev-parse", name).stdout.strip() != sha:
+            git(checkout, "branch", "-f", name, sha)
+    return (git(checkout, "rev-parse", branch).stdout.strip() == head
+            and all(git(checkout, "rev-parse", n).stdout.strip() == s for n, s in (lower or {}).items()))
+
+
+def open_report(run_state, key):
+    """The report of this conflict when its escalation has no answer yet, else None."""
+    report = ((run_state.get("window") or {}).get("restack") or {}).get("report")
+    escs = run_state.get("escalations") or []
+    if not isinstance(report, dict) or report.get("key") != key:
+        return None
+    index = report.get("escalation")
+    if not isinstance(index, int) or not 0 <= index < len(escs):
+        return None
+    entry = escs[index]
+    return report if entry.get("trigger") == RESTACK_TRIGGER and entry.get("answer") is None else None
+
+
+def restack_report(out, rec, ctx, why, files, output=None):
+    """End (b): the escalation, run_state blocked and the step entry in one call, then the comment and the ask."""
+    did, branch, target = ctx["did"], ctx["branch"], ctx["target"]
+    lines = "; ".join(files)
+    question = ("Restack of %s onto %s stopped: %s.%s The PR stays on its old base, and nothing is pushed. "
+                "Answers: resolve it by hand and push the branch, or tell the window session how to resolve it."
+                % (branch, target, why, (" " + lines + ".") if lines else ""))
+    if output:
+        question += " Output: " + " / ".join(output.strip().splitlines()[-10:])
+    key = hashlib.sha256(json.dumps([did, branch, ctx["from"], target, ctx["target_head"], why, files])
+                         .encode()).hexdigest()
+    state = load_state(rec)
+    run_state = state.get("run", {})
+    report = open_report(run_state, key)
+    if report:
+        out.ok("record", "escalation %d: already open" % report["escalation"])
+        record_step(out, rec, "step restack", step_args("restack", "%s conflict" % did)
+                    + ["--then", "run", "set", "window.restack.from", "null"])
+    else:
+        index = len(run_state.get("escalations") or [])
+        report = {"key": key, "escalation": index, "comment": None, "ask": None}
+        restack = {"from": None, "report": report}
+        result = record(rec, "escalation", "add", RESTACK_TRIGGER, question,
+                        "--then", "run", "set", "run_state", json.dumps("blocked"),
+                        "--then", "run", "set", "window.restack", json.dumps(restack),
+                        "--then", *step_args("restack", "%s conflict" % did))
+        if result.returncode != 0:
+            out.fail("record", "escalation add %s: %s" % (RESTACK_TRIGGER, err(result)))
+            return
+        printed = (result.stdout.splitlines() or [""])[0].strip()
+        if printed != str(index) and printed.isdigit():
+            report["escalation"] = int(printed)
+            record_step(out, rec, "run set window.restack.report.escalation",
+                        ["run", "set", "window.restack.report.escalation", printed])
+        out.ok("record", "escalation %d %s, run_state blocked, step restack" % (report["escalation"], RESTACK_TRIGGER))
+    url = ctx["dl"].get("pr_url")
+    if report.get("comment"):
+        out.ok("comment", "%s: already posted" % report["comment"])
+    elif not url:
+        out.ok("comment", "skipped, no PR")
+    else:
+        body = ("crew-step.py restack: the rebase of this PR onto `%s` stopped: %s.%s This PR stays on its old "
+                "base, and nothing is pushed. The principal is asked to resolve it."
+                % (target, why, (" " + lines + ".") if lines else ""))
+        posted = gh(["pr", "comment", url, "--body", body], ctx["checkout"])
+        if posted.returncode != 0:
+            out.fail("comment", "gh pr comment %s: %s" % (url, err(posted)))
+        else:
+            link = (posted.stdout.strip().splitlines() or [url])[-1].strip()
+            record_step(out, rec, "run set window.restack.report.comment",
+                        ["run", "set", "window.restack.report.comment", json.dumps(link)])
+            out.ok("comment", link)
+    orch = run_state.get("orchestrator")
+    if not isinstance(orch, dict) or not orch.get("name"):
+        out.ok("ask", "skipped, no orchestrator")
+    elif report.get("ask"):
+        out.ok("ask", "%s: already asked" % report["ask"])
+    else:
+        asked = run([sys.executable, ORCH, "--orch", str(orch.get("name")), "ask", str(orch.get("item")), question])
+        if asked.returncode != 0:
+            out.fail("ask", "crew-orch.py ask %s: %s" % (orch.get("item"), err(asked)))
+        else:
+            qid = (asked.stdout.strip().splitlines() or [""])[-1].strip() or "asked"
+            record_step(out, rec, "run set window.restack.report.ask",
+                        ["run", "set", "window.restack.report.ask", json.dumps(qid)])
+            out.ok("ask", qid)
+
+
 def cmd_restack(argv):
     positional, _ = parse(argv, (), ())
     rec, did = want(positional, 2, "restack <record-dir> <deliverable-id>")
@@ -1520,43 +1885,94 @@ def cmd_restack(argv):
         return out.finish()
 
     git(checkout, "fetch", "-q", remote, branch)
-    remote_old = git(checkout, "rev-parse", "--verify", "--quiet", "%s/%s" % (remote, branch)).stdout.strip()
+    remote_now = git(checkout, "rev-parse", "--verify", "--quiet", "%s/%s" % (remote, branch)).stdout.strip()
     old_head = git(checkout, "rev-parse", branch).stdout.strip()
     old_lower = git(checkout, "rev-parse", lower_branch).stdout.strip()
+    held = stack_branches(checkout) or []
+    lower_heads = {b: git(checkout, "rev-parse", b).stdout.strip()
+                   for b in (held[:held.index(branch)] if branch in held else [lower_branch])
+                   if branch_exists(checkout, b)}
+    # A resolution that a kill stopped before its push: its record holds the heads it started from.
+    pending = (run_state.get("window") or {}).get("restack")
+    pending = pending if isinstance(pending, dict) and pending.get("from") and pending["from"] != old_head else None
+    remote_old = pending.get("remote") if pending else remote_now
+    ctx = {"did": did, "branch": branch, "target": target, "checkout": checkout, "dl": dl,
+           "from": pending["from"] if pending else old_head,
+           "target_head": git(checkout, "rev-parse", target).stdout.strip()}
+    if pending and remote_now != old_head and remote_now != remote_old:
+        # Someone pushed to this branch after the resolution began. Their push stays.
+        back = put_back(checkout, branch, pending["from"], pending.get("lower"))
+        out.fail("restack", "conflict, %s onto %s; the remote branch moved since the restack started, "
+                 "so nothing is pushed%s" % (branch, target, "" if back else ", and the branches need a person"))
+        restack_report(out, rec, ctx, "the remote branch %s moved from %s to %s after the resolution began%s"
+                       % (branch, (remote_old or "none")[:12], remote_now[:12],
+                          "" if back else "; the branches were not put back and need a person"), [])
+        return out.finish()
+
     # Only this slice and the layers below it: never a branch above this one.
     rebase = ["stack", "rebase", "--downstack"] + ([] if merged else ["--no-trunk"])
     rebased = gh(rebase, checkout)
+    resolved = {}
     if rebased.returncode != 0:
-        aborted = gh(["stack", "rebase", "--abort"], checkout)
-        heads = (git(checkout, "rev-parse", branch).stdout.strip(), git(checkout, "rev-parse", lower_branch).stdout.strip())
-        open_rebase = any(os.path.exists(git(checkout, "rev-parse", "--git-path", d).stdout.strip())
-                          for d in ("rebase-merge", "rebase-apply"))
-        if aborted.returncode != 0 or heads != (old_head, old_lower) or open_rebase:
-            out.fail("restack", "conflict, %s onto %s, and the abort did not restore every branch: %s"
-                     % (branch, target, err(aborted) if aborted.returncode != 0 else "check the heads"))
-        else:
-            out.fail("restack", "conflict, %s onto %s; the rebase is aborted and every branch is as it was"
-                     % (branch, target))
-        out.add("rebase", (rebased.stdout or "") + (rebased.stderr or ""))
-        record_step(out, rec, "step restack", step_args("restack", "%s conflict" % did))
-        return out.finish()
+        start = ["run", "set", "window.restack.from", json.dumps(ctx["from"]),
+                 "run", "set", "window.restack.lower", json.dumps(pending.get("lower") if pending else lower_heads),
+                 "run", "set", "window.restack.remote", json.dumps(remote_old or None),
+                 "run", "set", "window.restack.target", json.dumps(target),
+                 "run", "set", "window.restack.verified", "null",
+                 "run", "set", "window.restack.comment", "null"]
+        resolved, report = resolve_rebase(out, rec, checkout, branch, start)
+        if report is not None:
+            aborted = gh(["stack", "rebase", "--abort"], checkout)
+            heads = (git(checkout, "rev-parse", branch).stdout.strip(), git(checkout, "rev-parse", lower_branch).stdout.strip())
+            open_rebase = any(os.path.exists(os.path.join(checkout, git(checkout, "rev-parse", "--git-path", d)
+                                                          .stdout.strip())) for d in ("rebase-merge", "rebase-apply"))
+            if aborted.returncode != 0 or heads != (old_head, old_lower) or open_rebase:
+                out.fail("restack", "conflict, %s onto %s, and the abort did not restore every branch: %s"
+                         % (branch, target, err(aborted) if aborted.returncode != 0 else "check the heads"))
+                report["why"] += "; the abort did not restore every branch, and the branches need a person"
+            else:
+                out.fail("restack", "conflict, %s onto %s; the rebase is aborted and every branch is as it was"
+                         % (branch, target))
+            out.add("rebase", (rebased.stdout or "") + (rebased.stderr or ""))
+            restack_report(out, rec, ctx, report["why"], report["files"])
+            return out.finish()
+        for path in sorted(resolved):
+            out.ok("resolve", "%s (%d hunks)" % (path, resolved[path]))
     new_head = git(checkout, "rev-parse", branch).stdout.strip()
     out.ok("rebase", "already on %s" % target if new_head == old_head else "%s onto %s, %s" % (branch, target, new_head[:12]))
 
-    if new_head == remote_old:
+    if pending and not resolved:
+        resolved = pending.get("resolved") or {}
+    restack = (load_state(rec).get("run", {}).get("window") or {}).get("restack") or {}
+    verified = restack.get("verified") if restack.get("from") else None
+    if resolved and verified != new_head:
+        failed = restack_checks(out, rec, run_state, checkout, new_head, resolved)
+        if failed:
+            back = put_back(checkout, branch, ctx["from"], restack.get("lower") or lower_heads)
+            out.fail("restack", "conflict, %s onto %s; the resolution failed its check, and %s"
+                     % (branch, target, "every branch is as it was" if back else "the branches need a person"))
+            restack_report(out, rec, ctx, failed[0] + ("" if back else "; the branches were not put back and need a person"),
+                           ["%s: resolved" % p for p in sorted(resolved)], failed[1])
+            return out.finish()
+
+    if new_head == remote_now:
         out.ok("push", "already done")
     else:
         window = run_state.get("window") or {}
         pushes = (window.get("own") or {}).get("pushes") if isinstance(window.get("own"), dict) else None
+        verify_write = ["--then", "run", "set", "window.restack.verified", json.dumps(new_head)] if resolved else []
         if isinstance(pushes, list) and new_head in pushes:
             out.ok("record", "run.window.own.pushes holds %s: already done" % new_head[:12])
+            if verify_write and not record_step(out, rec, "run set window.restack.verified", verify_write[1:]):
+                return out.finish()
         elif isinstance(window.get("own"), dict):
             if not record_step(out, rec, "run append window.own.pushes",
-                               ["run", "append", "window.own.pushes", json.dumps(new_head)]):
+                               ["run", "append", "window.own.pushes", json.dumps(new_head)] + verify_write):
                 return out.finish()
         elif not record_step(out, rec, "run set window.own.pushes",
-                             ["run", "set", "window.own.pushes", json.dumps([new_head])]):
+                             ["run", "set", "window.own.pushes", json.dumps([new_head])] + verify_write):
             return out.finish()
+        # The lease is the remote head read before the first rebase, also on a rerun.
         pushed = git(checkout, "push", "-q", "--force-with-lease=%s:%s" % (branch, remote_old), remote, branch)
         if pushed.returncode != 0:
             out.fail("push", err(pushed))
@@ -1581,10 +1997,41 @@ def cmd_restack(argv):
                 out, rec, "deliverable %s set pr_base null" % did, ["deliverable", did, "set", "pr_base", "null"]):
             return out.finish()
 
+    if resolved:
+        restack_comment(out, rec, dl, checkout, target, new_head, resolved)
     say_up(out, rec, load_state(rec))
     if not out.failed:
-        record_step(out, rec, "step restack", step_args("restack", "%s %s onto %s" % (did, new_head[:12], target)))
+        detail = "%s %s onto %s" % (did, new_head[:12], target)
+        if resolved:
+            detail += ", resolved " + ", ".join(sorted(resolved))
+        args = step_args("restack", detail)
+        if (load_state(rec).get("run", {}).get("window") or {}).get("restack") is not None:
+            args += ["--then", "run", "set", "window.restack", "null"]
+        record_step(out, rec, "step restack", args)
     return out.finish()
+
+
+def restack_comment(out, rec, dl, checkout, target, head, resolved):
+    """End (a): one comment on this slice's PR that names the files the resolution edited."""
+    restack = (load_state(rec).get("run", {}).get("window") or {}).get("restack") or {}
+    url = dl.get("pr_url")
+    if restack.get("comment"):
+        out.ok("comment", "%s: already posted" % restack["comment"])
+        return
+    if not url:
+        out.ok("comment", "skipped, no PR")
+        return
+    files = ", ".join("`%s`" % p for p in sorted(resolved))
+    body = ("crew-step.py restack rebased this PR onto `%s` at %s. The rebase hit a conflict in %s, and the script "
+            "resolved it with no model: every hunk was in the safe class, so the change of the PR below and the "
+            "change of this PR are both kept. Check %s." % (target, head[:12], files, files))
+    posted = gh(["pr", "comment", url, "--body", body], checkout)
+    if posted.returncode != 0:
+        out.fail("comment", "gh pr comment %s: %s" % (url, err(posted)))
+        return
+    link = (posted.stdout.strip().splitlines() or [url])[-1].strip()
+    record_step(out, rec, "run set window.restack.comment", ["run", "set", "window.restack.comment", json.dumps(link)])
+    out.ok("comment", link)
 
 
 # --- park and unpark --------------------------------------------------------

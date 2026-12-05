@@ -2893,7 +2893,7 @@ def case_restack_killed():
     """A restack stopped after the resolution and before the push: the rerun checks, then pushes on the old lease."""
     c = restack_seed("rs-kill", UPPER, PATCH_SAFE)
     rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], script=S_WRAP,
-                            STUB_RECORD_FAIL="window.restack.verified")
+                            STUB_RECORD_FAIL="window.own.pushes")
     moved = g(c["repo"], "rev-parse", c["b2"])
     check("restack killed: a failed write before the push exits 1 with the branch rebased and not pushed",
           rc == 1 and moved != c["heads"][1] and g(c["bare"], "rev-parse", c["b2"]) == c["heads"][2])
@@ -2902,7 +2902,7 @@ def case_restack_killed():
           rc == 0 and has(out, "ok verify:") and g(c["bare"], "rev-parse", c["b2"]) == moved and len(posted(c)) == 1)
     # The same stop, then another push to the remote branch: the rerun pushes nothing and reports.
     c = restack_seed("rs-moved", UPPER, PATCH_SAFE)
-    stack_step("restack", c["s2"], "d1", d=c["d"], script=S_WRAP, STUB_RECORD_FAIL="window.restack.verified")
+    stack_step("restack", c["s2"], "d1", d=c["d"], script=S_WRAP, STUB_RECORD_FAIL="window.own.pushes")
     old = c["heads"][1]
     other = g(c["repo"], "commit-tree", "-p", old, "-m", "a push by a person", old + "^{tree}")
     g(c["repo"], "push", "-q", "origin", "%s:refs/heads/%s" % (other, c["b2"]))

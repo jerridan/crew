@@ -2602,6 +2602,117 @@ grep -l 'Restack your branch onto the default branch' "$SPMD"/told/gp-s3-*.md >/
 grep -q 'PR #962 of item gp-s2 merged' "$SPMD"/told/gp-s3-*.md || fail "the word does not name the merged PR"
 pass
 
+# ---------------------------------------------------------------- the word after a lower stack item merges (round pr-comments-r1)
+# pair <orch> <goal id> <slug> <lower PR> <upper PR> <upper session or ->: a stack of two. The lower PR is MERGED.
+set_pr_state() {
+  python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); d["state"] = sys.argv[2]; json.dump(d, open(sys.argv[1], "w"))' \
+    "$TMP/gh/pr-$1.json" "$2"
+}
+pair() {
+  SO=$1
+  expect_exit 0 sorch init
+  expect_exit 0 sorch item add "$2" --title "Goal $2" --repo owner/sl
+  goal_rec "$3" s1:- s2:s1
+  expect_exit 0 sorch slices "$2" "$CREW_RECORD_ROOT/$3"
+  expect_exit 0 sorch pace set '{"slots": {"busy": 2}}'
+  expect_exit 0 sorch item "$2-s1" pr "$4"
+  expect_exit 0 sorch item "$2-s1" set launch "{\"session_name\": \"$2-s1\", \"worktree\": \"$TMP/wt/$2-s1\", \"tab\": \"tmux:%1\", \"session_id\": \"sid-$2-s1\"}"
+  seed_pr "$4" 4444444444444444444444444444444444444444
+  set_pr_state "$4" MERGED
+  if [ "$5" != - ]; then
+    expect_exit 0 sorch item "$2-s2" pr "$5"
+    seed_pr "$5" 5555555555555555555555555555555555555555
+  fi
+  if [ "$6" != - ]; then
+    expect_exit 0 sorch item "$2-s2" set launch "{\"session_name\": \"$2-s2\", \"worktree\": \"$TMP/wt/$2-s2\", \"tab\": \"tmux:%2\", \"session_id\": \"sid-$2-s2\"}"
+  fi
+}
+told_count() { ls "$CREW_RECORD_ROOT/orchestrators/$SO/told/" 2>/dev/null | grep -c "^$1-" || true; }
+stack_words() { grep -l 'Restack your branch onto the default branch' "$CREW_RECORD_ROOT/orchestrators/$SO"/told/*.md 2>/dev/null | wc -l | tr -d ' '; }
+
+pair spr gr goal-r 971 972 gr-s2
+STEP="finalize (R8): a failed read of the PR above sends no word and keeps the merged item in merge_queue, and a retry sends each word once"
+rm -f "$TMP/gh/pr-972.json"
+expect_exit 10 sorch finalize gr-s1
+one_line_err
+grep -q 'state of PR 972 above gr-s1 not confirmed' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+[ "$(told_count gr-s1)" = 0 ] && [ "$(told_count gr-s2)" = 0 ] || fail "a word went out"
+sjcheck '"gr-s1" in s["merge_queue"] and not s["items"]["gr-s1"].get("words_sent")'
+sjcheck 's["pace"]["slots"]["busy"] == 1 and s["items"]["gr-s1"]["slot_released"] is True'
+seed_pr 972 5555555555555555555555555555555555555555
+expect_exit 0 sorch finalize gr-s1
+[ "$(told_count gr-s1)" = 1 ] || fail "the merge word is not sent once"
+[ "$(stack_words)" = 1 ] && [ "$(told_count gr-s2)" = 1 ] || fail "the stack rebase word is not sent once"
+sjcheck '"gr-s1" not in s["merge_queue"] and s["items"]["gr-s1"]["words_sent"] is True and s["pace"]["slots"]["busy"] == 1'
+expect_exit 0 sorch finalize gr-s1
+[ "$(told_count gr-s1)" = 1 ] && [ "$(told_count gr-s2)" = 1 ] || fail "a second finalize repeated a word"
+pass
+
+pair spb gb goal-b 973 974 gb-s2
+STEP="finalize (R8): a bad read of the PR above sends no word and keeps the merged item in merge_queue, and a retry sends each word once"
+echo 'not json' >"$TMP/gh/pr-974.json"
+expect_exit 10 sorch finalize gb-s1
+one_line_err
+grep -q 'state of PR 974: bad output' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+[ "$(told_count gb-s1)" = 0 ] && [ "$(told_count gb-s2)" = 0 ] || fail "a word went out"
+sjcheck '"gb-s1" in s["merge_queue"] and not s["items"]["gb-s1"].get("words_sent")'
+seed_pr 974 5555555555555555555555555555555555555555
+expect_exit 0 sorch finalize gb-s1
+[ "$(told_count gb-s1)" = 1 ] && [ "$(stack_words)" = 1 ] && [ "$(told_count gb-s2)" = 1 ] || fail "words are not each sent once"
+pass
+
+pair spn gn goal-n 975 - gn-s2
+STEP="finalize (R9): an item above with no PR gets the stack rebase word"
+expect_exit 0 sorch finalize gn-s1
+grep -q '^stack-rebase-word: gn-s2$' "$TMP/out" || fail "no stack rebase word: $(cat "$TMP/out")"
+[ "$(stack_words)" = 1 ] && [ "$(told_count gn-s2)" = 1 ] || fail "the item above has no stack rebase word"
+pass
+
+pair spm gm2 goal-m2 976 977 gm2-s2
+STEP="finalize (R9): an item above whose PR is MERGED gets no stack rebase word"
+set_pr_state 977 MERGED
+expect_exit 0 sorch finalize gm2-s1
+! grep -q 'stack-rebase-word' "$TMP/out" || fail "a stack rebase word went out: $(cat "$TMP/out")"
+[ "$(stack_words)" = 0 ] && [ "$(told_count gm2-s2)" = 0 ] || fail "the item above was told"
+[ "$(told_count gm2-s1)" = 1 ] || fail "no merge word"
+pass
+
+pair spc gc goal-c 978 979 gc-s2
+STEP="finalize (R9): an item above whose PR is CLOSED gets no stack rebase word"
+set_pr_state 979 CLOSED
+expect_exit 0 sorch finalize gc-s1
+! grep -q 'stack-rebase-word' "$TMP/out" || fail "a stack rebase word went out: $(cat "$TMP/out")"
+[ "$(stack_words)" = 0 ] && [ "$(told_count gc-s2)" = 0 ] || fail "the item above was told"
+[ "$(told_count gc-s1)" = 1 ] || fail "no merge word"
+pass
+
+pair sps gs goal-s 980 981 -
+STEP="finalize (R10): an item above with no session prints rebase-word-needed and holds the event"
+expect_exit 0 sorch finalize gs-s1
+grep -q '^rebase-word-needed: gs-s2 ' "$TMP/out" || fail "no rebase-word-needed line: $(cat "$TMP/out")"
+! grep -q '^stack-rebase-word' "$TMP/out" || fail "a stack rebase word went out"
+sjcheck 'any(e["item"] == "gs-s2" and "stack rebase word needs the orchestrator" in e["text"] for e in s["events"])'
+sjcheck 's["items"]["gs-s1"]["words_sent"] is True'
+pass
+
+pair spd gd goal-d 982 983 gd-s2
+STEP="finalize (R11): an item above that shares a file with the merged PR gets one word, the stack rebase word"
+printf 'src/shared.py\n' >"$TMP/gh/files-982.txt"
+printf 'src/shared.py\n' >"$TMP/gh/files-983.txt"
+python3 - "$CREW_RECORD_ROOT/orchestrators/spd/state.json" <<'PYD'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["items"]["gd-s1"]["group"] = "gd"
+d["items"]["gd-s2"]["group"] = "gd"
+d["groups"]["gd"] = {"title": "gd", "order": ["gd-s1", "gd-s2"]}
+json.dump(d, open(sys.argv[1], "w"))
+PYD
+expect_exit 0 sorch finalize gd-s1
+[ "$(told_count gd-s2)" = 1 ] || fail "the item above got not exactly one word: $(ls "$CREW_RECORD_ROOT/orchestrators/spd/told/")"
+[ "$(stack_words)" = 1 ] || fail "the one word is not the stack rebase word"
+! grep -q '^rebase-word: ' "$TMP/out" || fail "a file-sharing rebase word went out: $(cat "$TMP/out")"
+pass
+
 # ---------------------------------------------------------------- slice rerun, slot release, rejoin (p5)
 SO=srr
 expect_exit 0 sorch init

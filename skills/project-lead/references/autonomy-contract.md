@@ -246,17 +246,20 @@ principal reads every choice there and can change it before the merge.
    <round-id>])`, one entry per wake that names each gated round.
    `crew:delivered-window`'s "The go-ahead gate" owns when the gate is on,
    which rounds take it and what the ask holds.
-5. The plan review cannot run: the reviewer that the `Plan reviewer` setting
-   names is absent, the account is logged out, the quota is used, the call
-   times out, the call fails or the setting cannot run
-   (`plan-review.md`'s "When the review cannot run"). The principal chose that
-   reviewer, and no other reviewer takes its place. The ask says that the plan
-   review could not run, the reviewer, the cause and the evidence lines that
-   `plan-review.py` printed, and it offers three answers: "try again", another
-   reviewer for this run, or a word to go on with no plan review. The ICs stay
-   stopped after their plans until the answer lands. The same trigger holds for
-   a plan that no review read after round 2 (`plan-review.md`'s "The owed
-   plans"). Only the principal's word answers, and you never decide a skip.
+5. A review that a setting names a reviewer for cannot run: the plan review
+   (`Plan reviewer`, `plan-review.md`'s "When the review cannot run") or a
+   review run's skeptical review (`Skeptical reviewer`, `review-runner.md`'s
+   "When the reviewer cannot run"). The reviewer is absent, the account is
+   logged out, the quota is used, the call times out, the call fails or the
+   setting cannot run. The principal chose that reviewer, and no other
+   reviewer takes its place. The ask says which review could not run, the
+   reviewer, the cause and the evidence lines that the script printed, and it
+   offers three answers: "try again", another reviewer for this run, or a word
+   to go on with no review. Nothing that waits on the review starts until the
+   answer lands: the ICs stay stopped after their plans, and a review run
+   starts no round and posts no review. The same trigger holds for a plan that
+   no review read after round 2 (`plan-review.md`'s "The owed plans"). Only
+   the principal's word answers, and you never decide a skip.
 
 An older record can name a trigger by its number from before design §15.186
 or §15.190. Read its trigger text, not its number.

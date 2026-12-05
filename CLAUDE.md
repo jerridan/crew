@@ -103,8 +103,9 @@ or stacked with `gh stack`. Two live runs on the fixture repo made two
 parallel PRs and one stack of two PRs (§15.190). Only the seeded tests have
 run a restack, a stack merge and slices under an orchestrator. A restack
 conflict resolves the safe class with no model, or `restack` reports it with
-an escalation and a PR comment (§15.N). Only the seeded tests have run the
-resolution and the report.
+an escalation and a PR comment (§15.N). One live run on the fixture repo
+resolved a conflict and pushed the upper PR, with `restack` run by hand. Only
+the seeded tests have run the report.
 The **investigation path** takes a symptom to a diagnosis, then to a fix or to
 a report ending; both endings have run, and its evidence comes from `Explore`
 lookups alone (§15.172). A project lead writes a spec for every change goal

@@ -90,9 +90,11 @@ minutes old.
 Take the worst case: a session works and contributes no sample. The measured
 burn is 2 points a minute. In 5 minutes that is at most 10 points.
 
-The margin of the `slowed` level is 15 points. It is larger than the 10-point
-worst case. So a figure that reads below `slowed` cannot hide a limit that the
-account already crossed, unless the burn is more than 2 points a minute.
+The five-hour figure starts `slowed` at 80. That is 15 points below the
+default limit of 95, and it is larger than the 10-point worst case. So a figure
+that reads below `slowed` cannot hide a limit that the account already
+crossed, unless the burn is more than 2 points a minute. The 80 is a fixed
+number. It does not move with `--limit`.
 
 ## The fresh reading
 
@@ -138,7 +140,7 @@ defaults to 95. `check` reads no other copy of the limit. Its line carries
 | Level | Exit code | When |
 |---|---|---|
 | `normal` | 0 | below `slowed`, or with no plan limits or no figures |
-| `slowed` | 10 | the five-hour figure is at or above (limit − 15), or the forecast reaches the limit before the reset |
+| `slowed` | 10 | the five-hour figure is at or above 80 and below the limit, or the seven-day figure is at or above 90 and its window has not reset |
 | `stopped` | 20 | the five-hour figure is at or above the limit |
 | `unknown` | 30 | the stored five-hour window has reset and no reading came after it |
 
@@ -146,8 +148,12 @@ The `unknown` line is `unknown last_five_hour=<pct>% window_reset=<UTC ISO>
 sampled=<UTC ISO> age=<age> source=<source>`. It has no `five_hour=` word,
 because that word names a current figure. Every `check` line carries `age=`.
 
-The forecast is linear, from `window_first` to the newest sample. It needs at
-least 10 minutes between the two. With less, the forecast is not used.
+The two thresholds, 80 and 90, are fixed numbers. They do not move with
+`--limit` or `pace.limit_pct`. With a limit of 80 or less, the five-hour
+figure reaches `stopped` before `slowed`. A seven-day figure whose window has
+reset counts for nothing. The forecast sets no level. It gives only `full_at`:
+it is linear, from `window_first` to the newest sample, and it needs at least
+10 minutes between the two. With less, there is no `full_at`.
 
 `show --json` prints `{"five_hour": {...}, "seven_day": {...}}`, with
 `updated_at` and `source` beside it. Each window holds `used_pct`,
@@ -238,8 +244,7 @@ the mode and `slots.max` at each change of level. You write neither.
   subagent item (`subagent-items.md`). `wait` has set `slots.max` to 1. Tell
   each implementer above that number to pause: it finishes its current
   package, commits, and waits for the reset. Tell each implementer to defer optional work that starts a
-  new process on the plan, until the reset, when the forecast says the limit
-  falls before it. A push that starts a CI run is such work.
+  new process on the plan, until the reset. A push that starts a CI run is such work.
 - At `stopped`: tell each implementer to stop. It commits and starts no new
   step. Dispatch no new subagent.
 - At the reset: `wait` has set the mode to `normal` and restored `slots.max`
@@ -268,7 +273,7 @@ that starts a new process on the plan, and it never stops for an unknown level.
 slot is not a brake on burn. In one window, a single working implementer moved the five-hour figure from 61% to 82%
 in 19 minutes. A headless review run, a CI review run on the same plan, and the
 implementer's own ICs burn usage outside the slot count. The level is the
-brake: the figure itself, and the forecast.
+brake: the five-hour figure at 80, and the seven-day figure at 90.
 
 ## The limit
 

@@ -202,7 +202,7 @@ A closed entry stays in the list. An item can have more than one open entry.
 ### `pace`
 
 `pace` is `{mode, slots, limit_pct}`. It starts as `{"mode": "normal",
-"slots": {"busy": 0, "max": 3}, "limit_pct": 95}`.
+"slots": {"busy": 0, "max": 2}, "limit_pct": 95}`.
 
 | Field | Holds |
 |---|---|
@@ -211,7 +211,7 @@ A closed entry stays in the list. An item can have more than one open entry.
 | `limit_pct` | an integer, 95 by default |
 
 `slots` can also hold `normal_max`: the value of `max` before a slow-down,
-which `wait` restores at the reset (3 when it is not set). These commands
+which `wait` restores at the reset (2 when it is not set). These commands
 write `pace`: `launch` writes `slots.busy` one higher. `finalize` writes it
 one lower, once for each item, and `merge` and `wait` call `finalize` ("The
 sequence commands"). `resume` writes the count of live implementers. `wait`

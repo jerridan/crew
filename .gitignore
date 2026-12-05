@@ -1,4 +1,4 @@
 .DS_Store
 .superpowers/
 __pycache__/
-tsconfig.json
+/tsconfig.json

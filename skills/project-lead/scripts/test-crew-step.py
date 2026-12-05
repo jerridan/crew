@@ -947,6 +947,56 @@ check("an old record with draft-pr-opened reads as delivered, and the rerun writ
       rc == 0 and "ok deliver: already done" in lines(out) and len(creates(d)) == 1
       and deliverable(rec).get("state") == "draft-pr-opened")
 
+# --- hand-over: the conflict check before the PR opens (issue 261, R6) -------
+
+def move_remote(repo, branch, path, text):
+    """Commit <path> on <branch> of the remote, from the repo, and come back."""
+    here = g(repo, "branch", "--show-current")
+    if g(repo, "branch", "--list", branch):
+        g(repo, "switch", "-q", branch)
+    else:
+        g(repo, "switch", "-q", "-c", branch, "main")
+    commit(repo, path, text, "a change on " + branch)
+    g(repo, "push", "-q", "origin", branch)
+    g(repo, "switch", "-q", here)
+
+
+d, repo, bare, rec, bodyfile = seed_handover("hc1", orchestrator=False)
+move_remote(repo, "main", "src/a.py", "x = 2\n")
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+fail_line = [x for x in lines(out) if x.startswith("FAIL conflict:")]
+check("conflict: a branch that conflicts with the base exits 1 with one FAIL conflict line naming the file",
+      rc == 1 and len(fail_line) == 1 and "src/a.py" in fail_line[0] and "origin/main" in fail_line[0])
+check("conflict: no gh pr create, no push, no deliver write and no watcher",
+      creates(d) == [] and subprocess.run([REAL_GIT, "-C", bare, "rev-parse", "--verify", "-q", DEL_BRANCH],
+                                          env=ENV, capture_output=True).returncode != 0
+      and deliverable(rec).get("state") == "in-flight" and log_calls(d, "window-watch") == [])
+check("conflict: the call stops before the push step", not any(x.startswith(("ok push", "FAIL push")) for x in lines(out)))
+g(repo, "rebase", "-q", "-X", "theirs", "origin/main")
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+check("conflict: after a rebase onto the base, the rerun passes the check and opens the PR",
+      rc == 0 and "ok conflict: none with origin/main" in lines(out) and len(creates(d)) == 1)
+
+d, repo, bare, rec, bodyfile = seed_handover("hc2", orchestrator=False)
+move_remote(repo, "main", "src/other.py", "y = 1\n")
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+check("conflict: a branch behind its base with no conflict passes and opens the PR",
+      rc == 0 and "ok conflict: none with origin/main" in lines(out) and len(creates(d)) == 1)
+steps_seen = [x.split(":")[0] for x in lines(out) if x.startswith(("ok ", "FAIL "))]
+check("conflict: the check runs before push and pr",
+      all(k in steps_seen for k in ("ok conflict", "ok push", "ok pr"))
+      and steps_seen.index("ok conflict") < steps_seen.index("ok push") < steps_seen.index("ok pr"))
+
+d, repo, bare, rec, bodyfile = seed_handover("hc3", orchestrator=False)
+move_remote(repo, "lower", "src/a.py", "x = 3\n")
+st3 = state(rec)
+st3["deliverables"][0]["pr_base"] = "lower"
+write(os.path.join(rec, "state.json"), json.dumps(st3, indent=2))
+rc, out, _ = step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", log=d)
+check("conflict: a deliverable with a pr_base is checked against that branch",
+      rc == 1 and any(x.startswith("FAIL conflict:") and "origin/lower" in x for x in lines(out))
+      and creates(d) == [])
+
 d, repo, bare, rec, bodyfile = seed_handover("h2", remote=False, orchestrator=False)
 rc, out, _ = step("hand-over", rec, "deliverable-1", "--local", log=d)
 dl = deliverable(rec)

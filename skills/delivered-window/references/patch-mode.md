@@ -89,7 +89,7 @@ In order:
    asks for the whole defect class, as `simple-path.md`'s "Fix rounds" says.
    Run its "Verify before you believe", which greps for the pattern each
    finding named, run its "Fix rounds" where a check fails, then run its
-   "Integrate" in full, with the substitution "A change request" names.
+   "Integrate" in full, with the change that "A change request" names.
    On a goal run, a package integrates with no `--review-head`: a goal run
    arms no review. A review run arms every head, and `/crew:review` owns that.
    One checkout holds

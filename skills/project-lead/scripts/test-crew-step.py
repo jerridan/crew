@@ -1355,6 +1355,11 @@ rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env((4103, "vite", rec))
 check("close: a listener whose cwd is the record dir fails the listeners step",
       rc == 1 and any(x.startswith("FAIL listeners:") and "4103" in x for x in lines(out)))
 
+d, repo, rec = seed_close("cl16")
+rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env((os.getpid(), "claude", repo)))
+check("close: a listener that is an ancestor of the close (the session that runs it) passes the listeners step",
+      rc == 0 and has(out, "ok listeners:") and bool(wclose(rec).get("ended_at")))
+
 d, repo, bare, rec, bodyfile = seed_handover("cl15", orchestrator=False)
 rc, out, _ = step("cleanup", rec, "deliverable-1", log=d, **lsof_env(ours[:2] + (repo,)))
 check("cleanup: a listener in the run checkout only prints, and the listeners step passes",

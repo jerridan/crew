@@ -2194,6 +2194,16 @@ def listener_count(text):
     return "%d lines" % (len(text.splitlines()) - 1) if text else "none listening"
 
 
+def ancestors():
+    """The pids of this process and its parents: the session that runs close is not a process to stop."""
+    pids, pid = set(), os.getpid()
+    while pid > 1 and str(pid) not in pids:
+        pids.add(str(pid))
+        parent = run(["ps", "-o", "ppid=", "-p", str(pid)]).stdout.strip()
+        pid = int(parent) if parent.isdigit() else 0
+    return pids
+
+
 def run_listeners(rec, run_state):
     """The listening processes whose working directory is inside the run: a list of (pid, command, cwd)."""
     roots = [run_state.get("checkout"), run_state.get("repo"), rec]
@@ -2218,10 +2228,10 @@ def run_listeners(rec, run_state):
             pid = line[1:]
         elif line.startswith("n") and pid:
             cwds[pid] = line[1:]
-    ours = []
+    ours, mine = [], ancestors()
     for pid, command in procs.items():
         cwd = cwds.get(pid)
-        if not cwd:
+        if not cwd or pid in mine:
             continue
         real = os.path.realpath(cwd)
         if any(real == r or real.startswith(r.rstrip(os.sep) + os.sep) for r in roots):

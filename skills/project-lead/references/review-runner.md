@@ -428,7 +428,7 @@ The script runs four checks on what the process printed and on the record
 directory. All four pass, or the round takes the failure path.
 
 1. **`-result.exit` reads `0`**. For Claude, the JSON's own `is_error` is
-   false too.
+   false too. For Codex, `-result.txt` exists too.
 2. **The outcome.** Check 2 fails on outcomes, not on denials. It fails in two
    cases:
    - No report came back, from the file or from the `result` field.

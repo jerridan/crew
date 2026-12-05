@@ -10,6 +10,10 @@ the reservation. One caller uses this file: `/crew:review` on a review run
 (`run.kind: review`). It names its files `skeptical-r<n>`, with `<n>` the
 reserved round (`<record-dir>/reviews/skeptical-r<n>.md` is the report).
 
+## The reviewer
+
+Default skeptical reviewer: codex gpt-6.1-terra medium
+
 ## Run a round
 
 Run this as one Bash call, with `run_in_background: true`:

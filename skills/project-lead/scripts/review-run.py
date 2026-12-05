@@ -3,38 +3,55 @@
 recorded result, in one call.
 
 usage:
-  review-run.py <record-dir> [--reviewer-paragraph <file>]
+  review-run.py <record-dir> [--reviewer-paragraph <file>] [--allow-extra "<rule>"]
   review-run.py <record-dir> record --denials-ok true|false [same options]
-  review-run.py <record-dir> --replacement <runner name> [--reviewer-paragraph <file>]
+  review-run.py <record-dir> --principal-word "<words>" [--reviewer "<codex|claude> <model> [<effort>]"] [same options]
+  review-run.py <record-dir> skip --principal-word "<words>"
 
 `skills/project-lead/references/review-runner.md` owns how the project lead
-uses this script and what it does on each output prefix and exit status. This
-script runs a review run's skeptical review only: it refuses a goal run. The
-steps, in order: refuse a substituted round, look for a saved attempt, find
-the timeout tool, run the startup check, set `review_rounds`, cut or move the
-review worktree, resolve the round's resume and base, write the instructions file, record the
-session id, write and run `reviews/skeptical-r<n>-run.sh`, run the four
-checks, and write `run.review_results[<n>]`. A failed check retires the
-attempt and runs the round once more in the same call.
+uses this script and what it does on each output prefix and exit status. It
+also holds the line `Default skeptical reviewer: <runner> <model> <effort>`,
+which this script reads. The script holds no model name. This script runs a
+review run's skeptical review only: it refuses a goal run.
 
-`--allow-extra "<rule>"` adds one read-only rule to the allow list, and may
-repeat. `--replacement` builds the files of a round that a replacement runner
-reviews and stops: no startup check, no session id, no launch. It exits 0 with
-`status: BUILT`.
+The steps, in order: stop at an open block, look for a saved attempt, resolve
+the reviewer (the principal's answer, then the charter's `Skeptical reviewer:`
+line, then the `Skeptical reviewer` section of the repo file, then of the
+machine file, then the default line), check that the runner exists, find the
+timeout tool, run the startup check, set `review_rounds`, cut or move the
+review worktree, resolve the round's resume and base, write the instructions
+file, record the reviewer and the session id, write and run
+`reviews/skeptical-r<n>-run.sh`, run the four checks, and write
+`run.review_results[<n>]`. A failed check retires the attempt and runs the
+round once more in the same call. The runner is `codex` (`codex exec`, with a
+read-only sandbox) or `claude` (`claude -p`).
+
+A reviewer that cannot run is never a skip, and no other reviewer takes its
+place. The script writes `run.review_block` with the cause (`setting`,
+`absent`, `not logged in`, `quota`, `timeout` or `failed`), the evidence and
+the time, adds it to `run.review_block_history`, and prints the words for the
+principal. From a blocked record, a run needs `--principal-word`: it is the
+principal's "try again", and with `--reviewer` the principal's word to use
+another reviewer for this run. `skip --principal-word` closes the round with
+no review, on the principal's word.
+
+`--allow-extra "<rule>"` adds one read-only rule to the allow list of a
+Claude reviewer, and may repeat.
 
 The reviewer blocks are files in `references/reviewer-blocks/`. This script
 reads them at run time and keeps no copy.
 
 Exit status, and the line that starts the output:
-  0   PASSED
-  10  `ESCALATE:`        the startup check failed four times, the review
-                         worktree path belongs to another run, or the round
-                         failed twice
+  0   PASSED, or SKIPPED after `skip`
+  10  `ESCALATE:`        the review worktree path belongs to another run, or
+                         the worktree cannot be cut or moved
   12  `CANNOT VERIFY:`   the report holds a `Cannot verify` line: judge it,
                          then run `record`
-  13  `REFUSED:`         the run is not a review run, no review is pending, or
-                         the principal named a replacement for this step
+  13  `REFUSED:`         the run is not a review run, no review is pending, an
+                         answer has no `--principal-word`, or the review is
+                         not blocked
   14  `RECORD ERROR:`    a `crew-record.py` call failed
+  22  `BLOCKED:`         the reviewer cannot run: tell the principal and wait
 
 The last lines are the summary: `round`, `report`, `exit`, `denials_ok`,
 `report_ok`, `denied`, each `fallback:` and `retry:` taken, and `status`.
@@ -64,22 +81,30 @@ REFS = HERE.parent / "references"
 BLOCKS = REFS / "reviewer-blocks"
 RECORD = HERE / "crew-record.py"
 
-OK, ESCALATE, CANNOT, REFUSED, ERROR = 0, 10, 12, 13, 14
+OK, ESCALATE, CANNOT, REFUSED, ERROR, BLOCKED = 0, 10, 12, 13, 14, 22
 STATUS = {OK: "PASSED", ESCALATE: "ESCALATE", CANNOT: "CANNOT-VERIFY",
-          REFUSED: "REFUSED", ERROR: "RECORD-ERROR"}
+          REFUSED: "REFUSED", ERROR: "RECORD-ERROR", BLOCKED: "BLOCKED"}
 
 PROMPT = ("Review the finished change on this detached head, following every instruction in your system prompt. "
           "Write your report to the absolute path your instructions name.")
 ALLOW = ("Read,Glob,Grep,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git rev-parse *),"
          "Bash(npm view *),Bash(npm ls *),Bash(pnpm ls *),Bash(pnpm why *),Bash(yarn why *),Bash(pip show *),"
          "Edit(//%s/reviews/**)")
-MODEL = ("opus", 2700)
+# The cap of one reviewer process, in seconds, for both runners.
+CAP = 2700
+# The effort of a runner when the setting names none. These are not model names.
+EFFORTS = {"codex": "medium", "claude": "high"}
+WORD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*$")
+REVIEWER_TITLE = "Skeptical review: which reviewer runs?"
+SKIP_TITLE = "Skeptical review: does the round go on with no review?"
+CHARTER_KEYS = ("Base:", "Assist:", "Gate:", "Rounds:", "Re-review:", "PR:", "Skeptical reviewer:")
 VERDICT = re.compile(r"^Verdict: (accepted|patch round needed)$")
 COUNT = re.compile(r"^Blocking count: \d+$")
 RETIRE = [("skeptical-r{n}.md", "skeptical-r{n}-attempt{k}.md"),
           ("skeptical-r{n}-instructions.md", "skeptical-r{n}-instructions-attempt{k}.md"),
           ("skeptical-r{n}-resume.md", "skeptical-r{n}-resume-attempt{k}.md"),
           ("skeptical-r{n}-result.json", "skeptical-r{n}-result-attempt{k}.json"),
+          ("skeptical-r{n}-result.txt", "skeptical-r{n}-result-attempt{k}.txt"),
           ("skeptical-r{n}-result.stderr", "skeptical-r{n}-result-attempt{k}.stderr"),
           ("skeptical-r{n}-result.exit", "skeptical-r{n}-result-attempt{k}.exit")]
 
@@ -135,6 +160,8 @@ class Round:
         self.noprompt = False
         self.prev_head = None
         self.plan = {}
+        self.reviewer = None
+        self.runner = None
 
     def load(self):
         return json.loads((self.rec / "state.json").read_text(encoding="utf-8"))
@@ -183,11 +210,8 @@ def basics(ctx):
     if run.get("kind") != "review":
         raise Stop(REFUSED, ["REFUSED: this run is not a review run. A goal run has no headless review, and this "
                              "script runs a review run's skeptical review only."])
-    ctx.runner = ctx.args.replacement or "claude"
-    for entry in [] if ctx.args.replacement else run.get("substitutions_requested") or []:
-        if isinstance(entry, dict) and entry.get("step") == "skeptical-review":
-            raise Stop(REFUSED, ["REFUSED: the principal named a replacement for the skeptical review. This script "
-                                 "runs the default runner only. Run the replacement as substitution.md says."])
+    # An older record can hold `run.substitutions_requested`. It is history:
+    # the reviewer comes from the setting's sources (`review-runner.md`).
     pending = run.get("review_pending")
     if not isinstance(pending, dict) or not pending.get("head") or not pending.get("round"):
         raise Stop(REFUSED, ["REFUSED: run.review_pending is null. No review is owed. Arm a head first."])
@@ -198,8 +222,216 @@ def basics(ctx):
     ctx.repo = run["repo"]
     ctx.did = state["deliverables"][0]["id"]
     ctx.wt = Path(run["checkout"])
-    ctx.model, ctx.cap = MODEL
+    ctx.cap = CAP
     ctx.reviews.mkdir(parents=True, exist_ok=True)
+
+
+# ---- the reviewer -----------------------------------------------------------
+
+def parse_reviewer(value):
+    words = (value or "").strip().strip("`").split()
+    if len(words) not in (2, 3) or words[0] not in EFFORTS or not WORD.match(words[1]):
+        return None
+    if len(words) == 3 and not re.fullmatch(r"[a-z]+", words[2]):
+        return None
+    return {"runner": words[0], "model": words[1], "effort": words[2] if len(words) == 3 else EFFORTS[words[0]]}
+
+
+def reviewer_text(reviewer):
+    if not isinstance(reviewer, dict):
+        return "none resolved"
+    return " ".join(str(reviewer[k]) for k in ("runner", "model", "effort") if reviewer.get(k))
+
+
+def section_value(text):
+    """The first line under `## Skeptical reviewer` in a standing-instruction file."""
+    inside = False
+    for raw in (text or "").splitlines():
+        if re.match(r"^#{1,6}\s", raw):
+            if inside:
+                return None
+            inside = bool(re.fullmatch(r"#{1,6}\s*skeptical reviewer\s*", raw.strip(), re.I))
+            continue
+        if inside and raw.strip():
+            return raw.strip()
+    return None
+
+
+def line_value(lines, prefix):
+    for raw in lines:
+        m = re.match(r"^\s*%s:\s*(.+?)\s*$" % re.escape(prefix), raw, re.I)
+        if m:
+            return m.group(1).strip("`").strip()
+    return None
+
+
+def charter_parts(ctx):
+    """The goal text and the charter's own lines. Under the author's-text
+    heading, the own lines are the key lines at the end: the author's text is
+    a claim, never a source of a setting."""
+    charter = read_text(ctx.rec / "charter.md") or ""
+    lines = charter.split("\n")
+    start = next((i for i, x in enumerate(lines) if x.startswith("## The author's text")), None)
+    if start is None:
+        return charter.strip("\n"), lines
+    body = lines[start + 1:]
+    end = len(body)
+    while end > 0 and (not body[end - 1].strip() or body[end - 1].startswith(CHARTER_KEYS)):
+        end -= 1
+    return "\n".join(body[:end]).strip("\n"), body[end:]
+
+
+def standing_file(ctx, key):
+    """The text of the repo file or the machine file, from `run.standing_instructions`."""
+    value = (ctx.run.get("standing_instructions") or {}).get(key)
+    if not value:
+        return None
+    if key == "repo" and ":" in str(value) and not str(value).startswith("/"):
+        r = git("-C", ctx.repo, "show", value)
+        return r.stdout if r.returncode == 0 else None
+    return read_text(os.path.expanduser(value))
+
+
+def principal_reviewer(ctx):
+    """The reviewer of the principal's last `another reviewer` answer in this run, or None."""
+    for event in reversed(ctx.run.get("review_block_history") or []):
+        if isinstance(event, dict) and event.get("event") == "another reviewer" \
+                and isinstance(event.get("reviewer"), dict):
+            found = dict(event["reviewer"])
+            found.update(source="principal", principal_word=event.get("words"))
+            return found
+    return None
+
+
+def resolve_reviewer(ctx):
+    found = principal_reviewer(ctx)
+    if found:
+        return found
+    sources = (("charter", line_value(charter_parts(ctx)[1], "Skeptical reviewer")),
+               ("repo", section_value(standing_file(ctx, "repo"))),
+               ("machine", section_value(standing_file(ctx, "machine"))),
+               ("default", line_value((read_text(REFS / "review-runner.md") or "").split("\n"),
+                                      "Default skeptical reviewer")))
+    for source, value in sources:
+        if value:
+            parsed = parse_reviewer(value)
+            if parsed is None:
+                block(ctx, "setting", "the %s source names the skeptical reviewer `%s`, and the script runs only "
+                                      "`<codex|claude> <model> [<effort>]`" % (source, value))
+            parsed["source"] = source
+            return parsed
+    block(ctx, "setting", "no source names a skeptical reviewer, and review-runner.md has no "
+                          "`Default skeptical reviewer:` line")
+
+
+def write_reviewer(ctx):
+    """Write `run.review_reviewers[<n>]` at a launch. The Codex tokens of the
+    round's earlier attempts stay in the sum."""
+    before = (ctx.run.get("review_reviewers") or {}).get(str(ctx.n))
+    before = before if isinstance(before, dict) else {}
+    entry = {k: ctx.reviewer.get(k) for k in ("runner", "model", "effort", "source")}
+    if ctx.reviewer.get("source") == "principal":
+        entry["principal_word"] = ctx.reviewer.get("principal_word")
+    entry.update(at=now(), codex_tokens=int(before.get("codex_tokens") or 0))
+    ctx.run_set("review_reviewers.%d" % ctx.n, entry)
+
+
+# ---- the block and the principal's answers ----------------------------------
+
+def word_of(ctx):
+    return " ".join((ctx.args.principal_word or "").split())
+
+
+def block_lines(ctx, b):
+    me = "python3 %s %s" % (shlex.quote(str(HERE / "review-run.py")), shlex.quote(str(ctx.rec)))
+    return ["BLOCKED: %s. The skeptical review of round %s could not run. Reviewer: %s. The record holds "
+            "`run.review_block`. Tell the principal now: the skeptical review could not run, the reviewer, the "
+            "cause, and the evidence below. Under an orchestrator, write the same words as a question for the "
+            "principal. Start no round and post no review. Wait for the principal. The principal has three "
+            "answers. \"Try again\": run `%s --principal-word \"<the principal's words>\"` with your other options. "
+            "Another reviewer for this run: add `--reviewer \"<codex|claude> <model> [<effort>]\"` to that command. "
+            "Go on with no review of this round: run `%s skip --principal-word \"<the principal's words>\"`. "
+            "Evidence: %s" % (b.get("cause"), b.get("round"), reviewer_text(b.get("reviewer")), me, me,
+                              one_line(b.get("evidence") or "", 300))]
+
+
+def block(ctx, cause, evidence, tail=()):
+    rv = ctx.reviewer
+    reviewer = {k: rv.get(k) for k in ("runner", "model", "effort", "source")} if isinstance(rv, dict) else None
+    b = {"round": ctx.n, "reviewer": reviewer, "cause": cause, "evidence": one_line(evidence),
+         "blocked_at": now()}
+    event = {"at": b["blocked_at"], "event": "blocked", "round": ctx.n, "cause": cause, "evidence": b["evidence"],
+             "reviewer": reviewer}
+    ctx.crew("run", "set", "review_block", json.dumps(b), "--then", "run", "append", "review_block_history",
+             json.dumps(event))
+    raise Stop(BLOCKED, block_lines(ctx, b) + list(tail))
+
+
+def gate(ctx):
+    """Stop at an open block, or take the principal's answer to it."""
+    b = ctx.run.get("review_block")
+    word = word_of(ctx)
+    if not isinstance(b, dict):
+        if ctx.args.mode == "skip" or ctx.args.reviewer or ctx.args.principal_word:
+            raise Stop(REFUSED, ["REFUSED: the review is not blocked. `skip`, `--reviewer` and `--principal-word` "
+                                 "answer a block, and only the principal gives them."])
+        return
+    if ctx.args.mode == "record":
+        raise Stop(REFUSED, ["REFUSED: the review is blocked, so no result waits for a judgment. Wait for the "
+                             "principal."])
+    if ctx.args.mode == "skip" or ctx.args.reviewer:
+        if not word:
+            raise Stop(REFUSED, ["REFUSED: an answer to a block needs the principal's own words in "
+                                 "--principal-word. You never decide a skip, a retry or another reviewer. Wait "
+                                 "for the principal."])
+    if not word:
+        raise Stop(BLOCKED, block_lines(ctx, b))
+    if ctx.args.mode == "skip":
+        skip(ctx, b, word)
+    answer(ctx, word)
+
+
+def answer(ctx, word):
+    """The principal's "try again", or another reviewer for this run."""
+    reviewer = None
+    if ctx.args.reviewer:
+        reviewer = parse_reviewer(ctx.args.reviewer)
+        if reviewer is None:
+            raise Stop(REFUSED, ["REFUSED: --reviewer must read `<codex|claude> <model> [<effort>]`: %s"
+                                 % one_line(ctx.args.reviewer, 80)])
+    if any(ctx.p(suffix).exists() for suffix in (".md", "-instructions.md", "-resume.md", "-result.json",
+                                                 "-result.txt", "-result.stderr", "-result.exit")):
+        retire_attempt(ctx)
+    event = {"at": now(), "event": "another reviewer" if reviewer else "try again", "round": ctx.n, "words": word}
+    if reviewer:
+        event["reviewer"] = reviewer
+        ctx.decision(REVIEWER_TITLE, "%s, for this run" % reviewer_text(reviewer), word,
+                     ["Round: %d" % ctx.n])
+    ctx.crew("run", "set", "review_block", "null", "--then", "run", "append", "review_block_history",
+             json.dumps(event))
+    ctx.event("retry", "the blocked attempt is retired, and round %d runs again on the principal's word" % ctx.n)
+
+
+def skip(ctx, b, word):
+    """Close the round with no review, on the principal's word."""
+    n = ctx.n
+    entry = (ctx.run.get("review_reviewers") or {}).get(str(n))
+    entry = dict(entry) if isinstance(entry, dict) else dict(b.get("reviewer") or {})
+    at = now()
+    entry.update(skipped_by="principal", skipped_word=word, skipped_at=at, skipped_head=ctx.head)
+    event = {"at": at, "event": "skip", "round": n, "words": word}
+    argv = ["run", "set", "review_reviewers.%d" % n, json.dumps(entry),
+            "--then", "run", "set", "review_block", "null",
+            "--then", "run", "append", "review_block_history", json.dumps(event),
+            "--then", "run", "set", "review_pending", "null"]
+    rounds = ctx.run.get("review_rounds")
+    if not isinstance(rounds, int) or isinstance(rounds, bool) or rounds < n:
+        argv += ["--then", "run", "set", "review_rounds", str(n)]
+    ctx.crew(*argv)
+    ctx.decision(SKIP_TITLE, "go on with no review of round %d, on the principal's word" % n, word,
+                 ["Round: %d" % n, "Cause: %s" % b.get("cause")])
+    raise Stop(OK, ["SKIPPED: round %d has no review, on the principal's word. No reviewer read %s. Post no "
+                    "review for this round, and write no ledger for it." % (n, ctx.head)], "SKIPPED")
 
 
 # ---- steps 1 and 2: the timeout tool and the startup check ------------------
@@ -214,7 +446,7 @@ def find_timeout(ctx):
 
 
 def startup_check(ctx):
-    cmd = ["claude", "--version"]
+    cmd = [ctx.runner, "--version"]
     if ctx.tool:
         cmd = [ctx.tool, "15"] + cmd
     fault = ""
@@ -229,9 +461,8 @@ def startup_check(ctx):
         if attempt < 3:
             ctx.event("retry", "startup check fault (%s), attempt %d of 4" % (fault, attempt + 1))
             time.sleep(ctx.args.startup_interval)
-    raise Stop(ESCALATE, ["ESCALATE: the startup check `%s` failed four times, three retries at %s seconds: %s. "
-                          "No round launched, so nothing was recorded." % (" ".join(cmd), ctx.args.startup_interval,
-                                                                            fault)])
+    block(ctx, "failed", "the startup check `%s` failed four times, three retries at %s seconds: %s. No round "
+                         "launched." % (" ".join(cmd), ctx.args.startup_interval, fault))
 
 
 # ---- step 3: the round table ------------------------------------------------
@@ -301,21 +532,33 @@ def prepare_worktree(ctx):
 
 # ---- steps 5 and 6: the round, its resume and its base ----------------------
 
-def prev_head_of(ctx):
-    text = read_text(ctx.p(".md", ctx.n - 1))
+def head_of(ctx, k):
+    text = read_text(ctx.p(".md", k))
     m = re.match(r"Reviewed: (\S+)", text or "")
     return m.group(1) if m else None
+
+
+def last_reported(ctx):
+    """The highest round below this one whose report names its head, or None.
+    A round the principal skipped has no report."""
+    for k in range(ctx.n - 1, 0, -1):
+        if head_of(ctx, k):
+            return k
+    return None
 
 
 def resolve_round(ctx, force=None):
     run = ctx.run
     base = ctx.deliverable().get("base")
     plan = {"resume": False, "fresh_reason": None, "base": base, "prev_head": None, "ancestor": False,
-            "session": None}
+            "session": None, "last": None}
     if ctx.n > 1:
-        prev_round = "skeptical-r%d" % (ctx.n - 1)
-        prev_head = prev_head_of(ctx)
+        prev = ctx.n - 1
+        prev_round = "skeptical-r%d" % prev
+        last = last_reported(ctx)
+        prev_head = head_of(ctx, last) if last else None
         entry = (run.get("review_sessions") or {}).get(prev_round)
+        prior = (run.get("review_reviewers") or {}).get(str(prev))
         wt = str(ctx.wt)
         ancestor = bool(prev_head) and git("-C", wt, "merge-base", "--is-ancestor", prev_head, ctx.head).returncode == 0
         reasons = []
@@ -323,6 +566,15 @@ def resolve_round(ctx, force=None):
             reasons.append("no session recorded for %s" % prev_round)
         elif entry.get("runner") != ctx.runner:
             reasons.append("the runner of %s is %s, not %s" % (prev_round, entry.get("runner"), ctx.runner))
+        elif not entry.get("session_id"):
+            reasons.append("no session id recorded for %s" % prev_round)
+        if not isinstance(prior, dict):
+            reasons.append("no reviewer recorded for round %d" % prev)
+        elif prior.get("model") != ctx.reviewer.get("model"):
+            reasons.append("the model of round %d is %s, not %s" % (prev, prior.get("model"),
+                                                                     ctx.reviewer.get("model")))
+        if last != prev:
+            reasons.append("round %d has no report" % prev)
         if not ancestor:
             reasons.append("previous head %s is not an ancestor of the pending head" % prev_head)
         if glob.glob(str(ctx.reviews / ("skeptical-r%d-resume-attempt*.md" % ctx.n))):
@@ -334,7 +586,7 @@ def resolve_round(ctx, force=None):
         mb = git("-C", wt, "merge-base", ctx.head, "origin/%s" % pr.get("base_ref")).stdout.strip()
         new_base = prev_head if (resume and mb == base) else (mb or base)
         plan.update(resume=resume, fresh_reason="; ".join(reasons) or None, prev_head=prev_head, ancestor=ancestor,
-                    session=entry if resume else None, base=new_base)
+                    session=entry if resume else None, base=new_base, last=last)
         if new_base != base:
             ctx.crew("deliverable", ctx.did, "set", "base", json.dumps(new_base))
     ctx.plan = plan
@@ -342,53 +594,52 @@ def resolve_round(ctx, force=None):
 
 
 def goal_text(ctx):
-    charter = read_text(ctx.rec / "charter.md") or ""
-    lines = charter.split("\n")
-    start = next((i for i, x in enumerate(lines) if x.startswith("## The author's text")), None)
-    if start is None:
-        return charter.strip("\n")
-    body = lines[start + 1:]
-    keys = ("Base:", "Assist:", "Gate:", "Rounds:", "Re-review:", "PR:")
-    end = len(body)
-    while end > 0 and (not body[end - 1].strip() or body[end - 1].startswith(keys)):
-        end -= 1
-    return "\n".join(body[:end]).strip("\n")
+    return charter_parts(ctx)[0]
 
 
 def standing_text(ctx):
-    si = ctx.run.get("standing_instructions") or {}
+    return [text for text in (standing_file(ctx, "repo"), standing_file(ctx, "machine")) if text]
+
+
+def earlier_replies(ctx, last):
+    """The ledger of every round before the last one with a report, oldest
+    first: each reply file, and one line for a round the principal skipped."""
     out = []
-    repo = si.get("repo")
-    if repo:
-        if ":" in str(repo) and not str(repo).startswith("/"):
-            r = git("-C", ctx.repo, "show", repo)
-            text = r.stdout if r.returncode == 0 else None
-        else:
-            text = read_text(os.path.expanduser(repo))
-        if text:
-            out.append(text)
-    machine = si.get("machine")
-    if machine:
-        text = read_text(os.path.expanduser(machine))
-        if text:
-            out.append(text)
-    return out
+    rounds = ctx.run.get("review_reviewers") or {}
+    for k in range(1, ctx.n):
+        if k == last:
+            continue
+        entry = rounds.get(str(k)) if isinstance(rounds, dict) else None
+        if isinstance(entry, dict) and entry.get("skipped_by"):
+            out.append("Round %d: skipped by the principal. No review ran." % k)
+            continue
+        reply = read_text(ctx.p("-reply.md", k))
+        if reply and (last is None or k < last):
+            out.append("Round %d:\n\n%s" % (k, reply.strip("\n")))
+    return "\n\n".join(out)
 
 
 def later_block(ctx):
     plan = ctx.plan
-    n = ctx.n
-    prev_round = "skeptical-r%d" % (n - 1)
+    last = plan.get("last")
     mapping = {"<previous head sha>": plan["prev_head"] or "unknown", "<base>": plan["base"]}
     reading = fill((BLOCKS / ("reading-delta.md" if plan["ancestor"] else "reading-whole.md")).read_text(), mapping)
-    reply = ctx.p("-reply.md", n - 1)
-    if reply.exists():
+    reply = ctx.p("-reply.md", last) if last else None
+    if reply and reply.exists():
         line, content = (BLOCKS / "reply-line.md").read_text(), reply.read_text()
     else:
-        line, content = (BLOCKS / "no-reply-line.md").read_text(), read_text(ctx.p(".md", n - 1)) or ""
-    frame = (BLOCKS / "later-round.md").read_text()
+        line, content = (BLOCKS / "no-reply-line.md").read_text(), (read_text(ctx.p(".md", last)) if last else "") or ""
+    paragraphs = (BLOCKS / "later-round.md").read_text().split("\n\n")
+    earlier = earlier_replies(ctx, last)
+    at = next((i for i, x in enumerate(paragraphs) if x.strip() == "<earlier replies>"), None)
+    if at is not None:
+        if earlier:
+            paragraphs[at] = earlier
+        else:
+            del paragraphs[at - 1:at + 1]
+    frame = "\n\n".join(paragraphs)
     frame = frame.replace("<reading paragraph>", reading.strip("\n")).replace("<reply line>", line.strip("\n"))
-    return frame.replace("<reply file>", content.strip("\n")).strip("\n") + "\n", prev_round
+    return frame.replace("<reply file>", content.strip("\n")).strip("\n") + "\n"
 
 
 def build_instructions(ctx):
@@ -403,20 +654,20 @@ def build_instructions(ctx):
     parts.append(block.replace("<goal text>", goal_text(ctx)))
     later = None
     if ctx.n > 1:
-        later, _ = later_block(ctx)
+        later = later_block(ctx)
         parts.append(fill(later, {k: v for k, v in mapping.items() if k in ("<pending head sha>", "<absolute output path>")}))
     if ctx.args.reviewer_paragraph:
         text = read_text(ctx.args.reviewer_paragraph)
         if text is None:
             raise Stop(REFUSED, ["REFUSED: the reviewer paragraph file %s is missing" % ctx.args.reviewer_paragraph])
         parts.append(text)
-    replacement = fill((BLOCKS / "replacement-sentence.md").read_text(), {"<absolute output path>": out_path})
-    if ctx.args.replacement:
-        parts.append(replacement)
+    codex_sentence = fill((BLOCKS / "codex-sentence.md").read_text(), {"<absolute output path>": out_path})
+    if ctx.runner == "codex":
+        parts.append(codex_sentence)
     ctx.p("-instructions.md").write_text("\n".join(x if x.endswith("\n") else x + "\n" for x in parts), encoding="utf-8")
     if plan["resume"]:
         skeleton = (BLOCKS / "resume-prompt.md").read_text()
-        sentence = replacement.strip("\n") if ctx.args.replacement else \
+        sentence = codex_sentence.strip("\n") if ctx.runner == "codex" else \
             "Write your whole report to %s before you finish." % out_path
         skeleton = fill(skeleton, {"<previous head sha>": plan["prev_head"], "<pending head sha>": ctx.head,
                                    "<output sentence>": sentence,
@@ -428,8 +679,12 @@ def build_instructions(ctx):
 # ---- step 8: the session id -------------------------------------------------
 
 def new_session(ctx):
+    """A Claude round's session id, recorded before the launch. A Codex round
+    records its session after the run (`codex_session`)."""
     plan = ctx.plan
     n = ctx.n
+    if ctx.runner == "codex":
+        return plan["session"]["session_id"] if plan["resume"] else None
     if plan["resume"]:
         sid = plan["session"]["session_id"]
         entry = {"runner": "claude", "session_id": sid, "resumed_from": "skeptical-r%d" % (n - 1),
@@ -452,22 +707,82 @@ def new_session(ctx):
     return sid
 
 
+def prompt_lines(ctx):
+    """Every line of this round's instructions and resume prompt. The Codex
+    runner echoes the prompt to stderr, so a match on the output skips them."""
+    text = (read_text(ctx.p("-instructions.md")) or "") + "\n" + (read_text(ctx.p("-resume.md")) or "")
+    return {x.strip() for x in text.split("\n") if x.strip()}
+
+
+def own_lines(ctx):
+    """The runner's own output lines, with no prompt line: stderr, and the
+    `result` text of a Claude reviewer's JSON."""
+    lines = (read_text(ctx.p("-result.stderr")) or "").split("\n")
+    raw = read_text(ctx.p("-result.json"))
+    if raw:
+        try:
+            data = json.loads(raw)
+            lines += str((data or {}).get("result") or "").split("\n") if isinstance(data, dict) else []
+        except ValueError:
+            lines += raw.split("\n")
+    prompt = prompt_lines(ctx)
+    return [x for x in lines if x.strip() and x.strip() not in prompt]
+
+
+def codex_session(ctx):
+    """After a Codex run: add its token count to the round, and record its session."""
+    n = ctx.n
+    lines = (read_text(ctx.p("-result.stderr")) or "").split("\n")
+    value = None
+    for i, line in enumerate(lines):
+        if line.strip() == "tokens used":
+            value = lines[i + 1] if i + 1 < len(lines) else ""
+    digits = re.sub(r"[^0-9]", "", value or "")
+    if digits:
+        entry = dict((ctx.run.get("review_reviewers") or {}).get(str(n)) or {})
+        entry["codex_tokens"] = int(entry.get("codex_tokens") or 0) + int(digits)
+        ctx.run_set("review_reviewers.%d" % n, entry)
+    plan = ctx.plan
+    if plan["resume"]:
+        entry = {"runner": "codex", "session_id": plan["session"]["session_id"],
+                 "resumed_from": "skeptical-r%d" % (n - 1), "fresh_reason": None}
+    else:
+        prompt = prompt_lines(ctx)
+        sid = next((x.strip()[len("session id:"):].strip() for x in lines
+                    if x.strip().startswith("session id:") and x.strip() not in prompt), None)
+        entry = {"runner": "codex", "session_id": sid or None, "resumed_from": None,
+                 "fresh_reason": plan["fresh_reason"] if n > 1 else None}
+    ctx.run_set("review_sessions.skeptical-r%d" % n, entry)
+
+
 # ---- step 9: the run script -------------------------------------------------
 
 def run_script(ctx, sid):
-    n = ctx.n
     q = shlex.quote
+    rv = ctx.reviewer
     prefix = "%s %d " % (ctx.tool, ctx.cap) if ctx.tool else ""
-    allow = ",".join([ALLOW % str(ctx.rec).lstrip("/")] + list(ctx.args.allow_extra or []))
-    tail = "--append-system-prompt-file %s --allowedTools %s" % (q(str(ctx.p("-instructions.md"))), q(allow))
-    out = "> %s 2> %s; echo $? > %s" % (q(str(ctx.p("-result.json"))), q(str(ctx.p("-result.stderr"))),
-                                          q(str(ctx.p("-result.exit"))))
-    if ctx.plan["resume"]:
-        cmd = "cd %s && %sclaude -p --resume %s --model %s --effort high --output-format json %s < %s %s" % (
-            q(str(ctx.wt)), prefix, q(sid), ctx.model, tail, q(str(ctx.p("-resume.md"))), out)
+    if ctx.runner == "codex":
+        out = "> %s 2> %s; echo $? > %s" % (q(str(ctx.p("-result.txt"))), q(str(ctx.p("-result.stderr"))),
+                                              q(str(ctx.p("-result.exit"))))
+        if ctx.plan["resume"]:
+            cmd = "cd %s && %scodex exec resume -c sandbox_mode=read-only %s - < %s %s" % (
+                q(str(ctx.wt)), prefix, q(sid), q(str(ctx.p("-resume.md"))), out)
+        else:
+            cmd = "cd %s && %scodex exec --sandbox read-only -m %s -c model_reasoning_effort=%s -C %s - < %s %s" % (
+                q(str(ctx.wt)), prefix, q(rv["model"]), q(rv["effort"]), q(str(ctx.wt)),
+                q(str(ctx.p("-instructions.md"))), out)
     else:
-        cmd = "cd %s && printf '%%s\\n' \"%s\" | %sclaude -p --model %s --effort high --output-format json " \
-              "--session-id %s %s %s" % (q(str(ctx.wt)), PROMPT, prefix, ctx.model, q(sid), tail, out)
+        allow = ",".join([ALLOW % str(ctx.rec).lstrip("/")] + list(ctx.args.allow_extra or []))
+        tail = "--append-system-prompt-file %s --allowedTools %s" % (q(str(ctx.p("-instructions.md"))), q(allow))
+        out = "> %s 2> %s; echo $? > %s" % (q(str(ctx.p("-result.json"))), q(str(ctx.p("-result.stderr"))),
+                                              q(str(ctx.p("-result.exit"))))
+        if ctx.plan["resume"]:
+            cmd = "cd %s && %sclaude -p --resume %s --model %s --effort %s --output-format json %s < %s %s" % (
+                q(str(ctx.wt)), prefix, q(sid), q(rv["model"]), q(rv["effort"]), tail, q(str(ctx.p("-resume.md"))), out)
+        else:
+            cmd = "cd %s && printf '%%s\\n' \"%s\" | %sclaude -p --model %s --effort %s --output-format json " \
+                  "--session-id %s %s %s" % (q(str(ctx.wt)), PROMPT, prefix, q(rv["model"]), q(rv["effort"]), q(sid),
+                                             tail, out)
     path = ctx.p("-run.sh")
     path.write_text(cmd + "\n", encoding="utf-8")
     return path
@@ -485,41 +800,54 @@ def retire_attempt(ctx):
     return k
 
 
-def launch(ctx):
-    """Steps 1 to 9 for one launch, with the resume fallback. Returns nothing."""
-    ctx.plan = resolve_round(ctx)
+def run_once(ctx):
     build_instructions(ctx)
+    write_reviewer(ctx)
     sid = new_session(ctx)
     script = run_script(ctx, sid)
     subprocess.run(["bash", str(script)])
+    if ctx.runner == "codex":
+        codex_session(ctx)
+
+
+def fault_cause(ctx, code):
+    """The cause of a block that a non-zero exit names, or None for a plain failure."""
+    if code == 124:
+        return "timeout"
+    if code in (None, 0):
+        return None
+    text = " ".join(own_lines(ctx)[-20:]).lower()
+    if re.search(r"usage limit|rate limit", text):
+        return "quota"
+    if re.search(r"not logged in|invalid api key|please run /login\b", text):
+        return "not logged in"
+    return None
+
+
+def exit_code(ctx):
+    text = read_text(ctx.p("-result.exit"))
+    return int(text.strip()) if text and text.strip().lstrip("-").isdigit() else None
+
+
+def launch(ctx):
+    """Steps 5 to 9 for one launch, with the resume fallback. Returns nothing."""
+    ctx.plan = resolve_round(ctx)
+    run_once(ctx)
     if ctx.plan["resume"]:
-        code = read_text(ctx.p("-result.exit"))
-        if code is None or code.strip() != "0":
-            status = (code or "none").strip()
+        code = exit_code(ctx)
+        if code != 0 and not fault_cause(ctx, code):
+            status = "none" if code is None else str(code)
             retire_attempt(ctx)
             ctx.event("fallback", "the resume exited %s, so the round launches fresh" % status)
             ctx.plan = resolve_round(ctx, force="resume exited %s" % status)
-            build_instructions(ctx)
-            sid = new_session(ctx)
-            script = run_script(ctx, sid)
-            subprocess.run(["bash", str(script)])
-
-
-def build_replacement(ctx):
-    """The files of a round that a replacement runner reviews. Nothing launches."""
-    round_table(ctx)
-    prepare_worktree(ctx)
-    plan = resolve_round(ctx)
-    build_instructions(ctx)
-    lines = ["instructions: %s" % ctx.p("-instructions.md"), "worktree: %s" % ctx.wt, "base: %s" % plan["base"]]
-    if plan["resume"]:
-        lines += ["resume prompt: %s" % ctx.p("-resume.md"), "resume session: %s" % plan["session"]["session_id"]]
-    else:
-        lines.append("resume prompt: none. fresh_reason: %s" % plan["fresh_reason"])
-    raise Stop(OK, lines, "BUILT")
+            run_once(ctx)
 
 
 def run_round(ctx):
+    ctx.reviewer = resolve_reviewer(ctx)
+    ctx.runner = ctx.reviewer["runner"]
+    if not shutil.which(ctx.runner):
+        block(ctx, "absent", "command -v %s printed nothing" % ctx.runner)
     find_timeout(ctx)
     startup_check(ctx)
     round_table(ctx)
@@ -551,29 +879,42 @@ def evaluate(ctx):
     n = ctx.n
     reasons = []
     cannot = []
-    code_text = read_text(ctx.p("-result.exit"))
-    code = int(code_text.strip()) if code_text and code_text.strip().lstrip("-").isdigit() else None
-    raw = read_text(ctx.p("-result.json"))
-    try:
-        data = json.loads(raw) if raw else None
-        data = data if isinstance(data, dict) else None
-    except ValueError:
-        data = None
+    codex = ctx.runner == "codex"
+    code = exit_code(ctx)
+    data = None
+    if not codex:
+        raw = read_text(ctx.p("-result.json"))
+        try:
+            data = json.loads(raw) if raw else None
+            data = data if isinstance(data, dict) else None
+        except ValueError:
+            data = None
     stderr = read_text(ctx.p("-result.stderr")) or ""
-    ev = {"exit": code, "denied": denied_list(data), "denials_ok": False, "report_ok": False, "prev_mismatch": False}
+    ev = {"exit": code, "denied": "not applicable: codex" if codex else denied_list(data), "denials_ok": False,
+          "report_ok": False, "prev_mismatch": False, "cause": fault_cause(ctx, code)}
     if code is None:
         reasons.append("the exit file is missing")
     elif code != 0:
         reasons.append("exit %d%s" % (code, " (the timeout cap stopped it)" if code == 124 else ""))
-    if data is None:
+    if codex:
+        if read_text(ctx.p("-result.txt")) is None:
+            reasons.append("the result text is missing")
+    elif data is None:
         reasons.append("the result JSON is missing or not JSON")
     elif data.get("is_error"):
         reasons.append("is_error is true in the result JSON")
-    if (data is None or not str(data.get("result") or "").strip()) and "Input must be provided" in stderr:
+    if not codex and (data is None or not str(data.get("result") or "").strip()) and "Input must be provided" in stderr:
         reasons.append("the prompt never reached the child (Input must be provided)")
         ctx.noprompt = True
     report_path = ctx.p(".md")
     text = read_text(report_path)
+    if text is None and codex:
+        out = read_text(ctx.p("-result.txt")) or ""
+        m = re.search(r"^Reviewed: (\S+)[^\n]*\n", out, re.M)
+        if m and pair_at_end(out[m.start():]):
+            body = out[m.end():].strip("\n")
+            report_path.write_text("Reviewed: %s\nSource: codex output\n\n%s\n" % (m.group(1), body), encoding="utf-8")
+            text = read_text(report_path)
     if text is None and data is not None:
         result = str(data.get("result") or "").strip()
         if pair_at_end(result):
@@ -645,11 +986,12 @@ def failure_path(ctx, ev, reasons):
         lines.append("Command: " + (read_text(ctx.p("-run.sh")) or "").strip())
     if ev and ev.get("prev_mismatch"):
         restore_previous(ctx)
-    ctx.decision(title, "escalate: the second failure" if prior else "retire the attempt and run the round once more",
-                 "reviews/skeptical-r%d-result.json and its siblings" % n, lines)
+    ctx.decision(title, "block: the second failure" if prior else "retire the attempt and run the round once more",
+                 "reviews/skeptical-r%d-result.* and its siblings" % n, lines)
     if prior:
-        raise Stop(ESCALATE, ["ESCALATE: the review could not produce a report. Round %d failed a second time: %s. "
-                              "Hand over what the branch holds." % (n, "; ".join(reasons))])
+        tail = own_lines(ctx)[-20:]
+        block(ctx, "failed", "the review could not produce a report. Round %d failed a second time: %s. %s"
+              % (n, "; ".join(reasons), " ".join(" ".join(tail).split())[-300:]), tail)
     k = retire_attempt(ctx)
     results = dict(ctx.run.get("review_results") or {})
     if str(n) in results:
@@ -673,6 +1015,12 @@ def settle(ctx, judged=None):
     """Check the attempt on disk and act on the outcome."""
     ev = evaluate(ctx)
     ctx.summary.update(exit=ev["exit"], denials_ok=ev["denials_ok"], report_ok=ev["report_ok"], denied=ev["denied"])
+    if ev["cause"]:
+        tail = own_lines(ctx)[-20:]
+        evidence = " ".join(" ".join(tail).split())[-600:] or "the runner exited %s with no output" % ev["exit"]
+        if ev["cause"] == "timeout":
+            evidence = "result.exit holds 124: the cap of %d seconds stopped the reviewer. %s" % (ctx.cap, evidence)
+        block(ctx, ev["cause"], evidence, tail)
     if ev["reasons"]:
         return failure_path(ctx, ev, ev["reasons"])
     if judged is False:
@@ -692,6 +1040,19 @@ def settle(ctx, judged=None):
     write_entry(ctx, ev, True)
 
 
+def saved_reviewer(ctx):
+    """The reviewer of the round's saved attempt, from `run.review_reviewers[<n>]`.
+    The checks of a saved attempt read the files of the runner that made them."""
+    entry = (ctx.run.get("review_reviewers") or {}).get(str(ctx.n))
+    if isinstance(entry, dict) and entry.get("runner") in EFFORTS:
+        ctx.reviewer = dict(entry)
+        ctx.runner = entry["runner"]
+    elif ctx.p("-result.txt").exists() and not ctx.p("-result.json").exists():
+        ctx.runner = "codex"
+    else:
+        ctx.runner = "claude"
+
+
 def saved_attempt(ctx):
     """Return True when a saved attempt settled the round with no launch."""
     results = ctx.run.get("review_results") or {}
@@ -701,7 +1062,7 @@ def saved_attempt(ctx):
         ctx.event("fallback", "a passing result for round %d is already recorded, so nothing launches" % ctx.n)
         ctx.summary.update(exit=rr.get("exit"), denials_ok=True, report_ok=True, denied=rr.get("denied", []))
         return True
-    if ctx.p("-result.json").exists():
+    if ctx.p("-result.json").exists() or ctx.p("-result.txt").exists():
         ctx.event("fallback", "a saved result for round %d is on disk, so the checks run over it before any launch"
                   % ctx.n)
         settle(ctx)
@@ -735,24 +1096,25 @@ def finish(ctx, code, lines, word=None):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("record_dir")
-    ap.add_argument("mode", nargs="?", choices=["run", "record"], default="run")
+    ap.add_argument("mode", nargs="?", choices=["run", "record", "skip"], default="run")
     ap.add_argument("--reviewer-paragraph")
     ap.add_argument("--denials-ok", choices=["true", "false"])
-    ap.add_argument("--replacement")
+    ap.add_argument("--principal-word", help="the principal's own words, for an answer to a block")
+    ap.add_argument("--reviewer", help="another reviewer for this run: \"<codex|claude> <model> [<effort>]\"")
     ap.add_argument("--allow-extra", action="append")
     ap.add_argument("--startup-interval", type=float, default=60.0)
     args = ap.parse_args(argv)
     ctx = Round(args)
     try:
         basics(ctx)
+        gate(ctx)
+        saved_reviewer(ctx)
         if args.mode == "record":
             if args.denials_ok is None:
                 raise Stop(REFUSED, ["REFUSED: record needs --denials-ok true|false"])
-            if not ctx.p("-result.json").exists():
+            if not (ctx.p("-result.json").exists() or ctx.p("-result.txt").exists()):
                 raise Stop(REFUSED, ["REFUSED: no saved result for round %d. Run the script without `record`." % ctx.n])
             settle(ctx, judged=(args.denials_ok == "true"))
-        elif args.replacement:
-            build_replacement(ctx)
         elif not saved_attempt(ctx):
             run_round(ctx)
             settle(ctx)

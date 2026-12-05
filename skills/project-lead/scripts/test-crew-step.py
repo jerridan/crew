@@ -2163,6 +2163,8 @@ if args[:1] == ["stack"]:
         db["saved"] = None
         done(text="rebased")
     if sub == "rebase" and "--continue" in args:
+        if os.environ.get("STUB_GH_CONTINUE_EXIT"):
+            done(int(os.environ["STUB_GH_CONTINUE_EXIT"]), err="continue refused by stub")
         saved = db.get("saved")
         if not saved or not saved.get("at"):
             done(1, err="no rebase in progress")
@@ -3192,11 +3194,9 @@ def case_resolve_loop():
     c = restack_seed("rs-stage", UPPER, PATCH_SAFE)
     rc, out, _ = stack_step_git("restack", c["s2"], "d1", d=c["d"], STUB_GIT_REFUSE="--cacheinfo")
     reported("restack failed stage write", c, rc, out, "could not stage")
-    # Two stops on one commit: a pre-commit hook refuses the continue.
+    # Two stops on one commit: the continue fails and leaves the rebase where it was.
     c = restack_seed("rs-twice", UPPER, PATCH_SAFE)
-    write(os.path.join(c["repo"], ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n")
-    os.chmod(os.path.join(c["repo"], ".git", "hooks", "pre-commit"), 0o755)
-    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], STUB_GH_CONTINUE_EXIT="3")
     reported("restack two stops on one commit", c, rc, out, "twice on one commit")
 
 
@@ -3220,9 +3220,10 @@ def case_report_reruns():
           rc == 1 and has(out, "FAIL comment:") and g(c["bare"], "rev-parse", c["b2"]) == head and not posted(c))
     rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
     rc3, out3, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
-    check("restack failed resolution comment: the rerun posts it once and writes the step entry",
+    detail = "d1 %s onto %s, resolved README.md" % (head[:12], c["b1"])
+    check("restack failed resolution comment: the rerun posts it once and writes the step entry once",
           rc == 0 and rc3 == 0 and len(posted(c)) == 1
-          and one_entry(c["s2"], "restack", "d1 %s onto %s, resolved README.md" % (head[:12], c["b1"])))
+          and len([x for x in entries_of(c["s2"], "restack") if x.get("detail") == detail]) == 1)
 
 
 def case_put_back():

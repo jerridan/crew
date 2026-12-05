@@ -119,7 +119,8 @@ the deploy never showed. Decide it as `ship.md` says.
 **A `ready` line produces one sentence** in your next message to the
 principal, that the PR is ready for review, **and nothing else.** Crew never
 marks a PR ready: the PR opens ready, or, under `PR: draft`, the principal
-marks it.
+marks it. The poll of the flip checks the PR for a conflict with its base
+again, and a conflict gives its own `conflict` line (`pr-watch.md`).
 
 **A `push` line is sorted by its sha.** A `push` is a notice when its sha
 equals `run.watch.head`, or, on a review run, `run.review_pending.head` or the

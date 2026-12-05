@@ -11,7 +11,8 @@ usage:
 as `SKILL.md`'s "The deploy watch" says, then runs the poll in deploy mode.
 With `--setup-only` it writes `run.deploy` and returns, and `window-watch.py`
 polls. `ack` makes the cursor write for a batch of poll lines: a `conflict`
-line sets `conflict`, and the status line `mergeable=MERGEABLE` clears it. A record from
+line sets `conflict`, and a `push` line, a `ready` line and the status line
+`mergeable=MERGEABLE` clear it. A record from
 before the watch dropped its held items can have a `held` list in
 `run.watch`: the first `ack` prints each item on stdout and removes the key.
 The watcher runs `cursor`, `deploy --setup-only` and `ack`.
@@ -237,6 +238,10 @@ def cmd_ack(a):
             new["draft"] = False
         elif k == "push":
             new["head"] = str(it["id"])
+        # A held conflict belongs to one head and one draft state. A later
+        # `conflict` line in the batch holds it again.
+        if k in ("ready", "push") and new.get("conflict"):
+            new["conflict"] = False
         elif k == "queued":
             new["queued"] = True
         elif k == "dequeued":

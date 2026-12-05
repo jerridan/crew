@@ -101,11 +101,21 @@ A `conflict` line is for an open PR whose `mergeable` reads `CONFLICTING`
 while the watch does not hold it as conflicting. It carries the PR number as
 its id, the time of the poll and no author. Its id never goes into
 `seen_ids`: the conflict state stops a repeat. The script starts from
-`run.watch.conflict` and keeps the state from poll to poll. A read of
-`MERGEABLE` clears it with no line, so a later conflict prints again.
+`run.watch.conflict` and keeps the state from poll to poll. A conflict that
+stays on the same head prints once. Three events clear the state with no
+line, so a later conflict prints again:
+
+- A read of `MERGEABLE`.
+- A new head, the poll's `push` line. A rebase and a later merge to the base
+  can make the new head conflict again.
+- The flip out of draft, the poll's `ready` line. The poll of the flip prints
+  a `conflict` line when `mergeable` reads `CONFLICTING`, so the conflict is
+  rebased before a person reviews the PR.
+
 GitHub computes `mergeable` lazily: `UNKNOWN` and a failed read change
-nothing. A `merged` or `closed` PR prints no `conflict` line. The line has
-this form:
+nothing. A `merged` or `closed` PR prints no `conflict` line. The one
+`gh pr view` read that gives the state of the PR also gives `mergeable`. The
+line has this form:
 
 ```
 conflict <pr-number> - <poll time> the PR conflicts with its base <baseRefName>
@@ -119,7 +129,10 @@ repos/<owner>/<repo>/issues/<n>/timeline`. An event counts only when its
 reviews read gives the reviewer and the review's `commit_id`. The id is
 `<review id>@dismissed`, because the review's own id is already in `seen_ids`
 from its `review` line. It joins `seen_ids`, so it prints once. The time is
-the time of the event:
+the time of the event. The poll reads the own login and the timeline only
+when the reviews read shows a `DISMISSED` review that can still print a line:
+its `<review id>@dismissed` is not in `seen_ids`, and the next list does not
+leave it out.
 
 ```
 dismissed <review-id>@dismissed <reviewer> <time> approval on <review commit12> dismissed by the push <dismissal commit12>
@@ -146,6 +159,7 @@ write reads it.
 - A dismissed approval of the principal's own `gh` login, of a login that
   ends in `[bot]`, of a review that ends in the `pr-review` marker, or on the
   current head. With no own login read, the poll prints no `dismissed` line.
+- A `review_dismissed` event older than `run.watch.last_polled_at`.
 
 ## The first cursor
 
@@ -173,8 +187,10 @@ passes every line of the batch, also a `queued` line and a draft change. A
 window session never runs it. The reported ids join `seen_ids`.
 `last_polled_at` moves to the newest time among the reported `review` and
 `comment` items. `draft` goes to `false` after a `ready` line, and `head`
-moves on a `push` line. `conflict` goes to `true` after a `conflict` line,
-and to `false` after `mergeable=MERGEABLE`. The call also writes `run.deploy.ended` for a
+moves on a `push` line. `conflict` goes to `false` after a `push` line, a
+`ready` line or `mergeable=MERGEABLE`, and to `true` after a `conflict` line.
+The lines apply in order, so a `conflict` line after a `push` line in one
+batch holds the conflict. The call also writes `run.deploy.ended` for a
 `deploy-failed` or `deploy-timeout` line.
 
 ## The deploy poll

@@ -29,7 +29,7 @@ names a question the script cannot answer. You answer it.
 Evidence follows the step lines. Each block opens with a line `--- <name>`.
 The markers are `--- log`, `--- stat`, `--- untracked`, `--- criterion`,
 `--- suite`, `--- red`, `--- pattern`, `--- compactions`,
-`--- deliverable branch`, `--- listeners`, `--- rebase`, `--- results` and,
+`--- deliverable branch`, `--- listeners`, `--- rebase`, `--- verify`, `--- results` and,
 with `verify --diff`, `--- diff`.
 
 | Exit code | Meaning |
@@ -58,7 +58,8 @@ the work of its step passed.
   later failure can exit 1 with the entry written: the watcher start, the
   start of the park helper, or the waiter stop or the orchestrator write of
   `unpark`.
-- `restack` writes its entry on a pass and on a conflict.
+- `restack` writes its entry on a pass and on a conflict. On a conflict it
+  writes the entry in the one call that writes the escalation.
 - `close` writes its entry in its last write, when every close step passed.
 - No entry is written on a usage error (exit 2), a failed launch check, a
   failed `branch`, a refused push or PR in `hand-over`, a failed `cleanup`,
@@ -72,7 +73,7 @@ the work of its step passed.
 | `hand-over` | `<deliverable-id> <pr-url>`, or `<deliverable-id> local`. It writes no separate `cleanup` entry |
 | `cleanup` | `<deliverable-id>` |
 | `slices` | `<n> slice records`, in the goal record |
-| `restack` | `<deliverable-id> <head12> onto <target>`, or `<deliverable-id> conflict` |
+| `restack` | `<deliverable-id> <head12> onto <target>`, then `, resolved <file>[, <file>]` when the resolution resolved a conflict, or `<deliverable-id> conflict` |
 | `close` | `<word> <deliverable-id>` |
 | `park` | the `--reason` value |
 | `unpark` | the `--by` text, or `null` |
@@ -395,17 +396,109 @@ steps in order and stops at the first `FAIL`:
 | `below` | `ok below: <lower-branch>, slice <id>`, or `ok below: <lower-branch> merged, onto <trunk>` when the PR below merged. |
 | `stack` | The `stack` step of `branch`, which registers the stack again when the local catalog lacks it. |
 | `rebase` | `gh stack rebase --downstack --no-trunk`, or `gh stack rebase --downstack` when the PR below merged. It moves this branch and the branches below it, never a branch above. `ok rebase: <branch> onto <target>, <head12>`, or `ok rebase: already on <target>`. |
-| `restack` | On a conflict: `gh stack rebase --abort`, then `FAIL restack: conflict, <branch> onto <target>; the rebase is aborted and every branch is as it was`, with the rebase output under `--- rebase`. The step entry `<deliverable-id> conflict` is written. |
-| `record` | Writes the new head to `run.window.own.pushes`, before the push. |
+| `resolve` | Only on a conflict. "The resolution" below. One `ok resolve: <file> (<n> hunks)` line for each file it resolved, after the rebase completed. `<n>` counts the changed regions of both sides that it kept. |
+| `verify` | Only after a resolution. "The checks" below. `ok verify: <suite or gate> <command>` for each command, or `ok verify: no conflict marker in <files>; no suite or gate in scout.md`. `FAIL verify: ...` takes the report, with the output under `--- verify`. |
+| `restack` | When the rebase did not complete: `gh stack rebase --abort`, then `FAIL restack: conflict, <branch> onto <target>; the rebase is aborted and every branch is as it was`, with the rebase output under `--- rebase`. A failed check prints `FAIL restack: conflict, <branch> onto <target>; the resolution failed its check, and every branch is as it was`. Then "The report" below. |
+| `record` | Writes the new head to `run.window.own.pushes`, before the push. After a resolution, the same call writes `run.window.restack.verified`. |
 | `push` | `git push --force-with-lease=<branch>:<the remote head before the rebase> <remote> <branch>`: only this branch. `ok push: <branch> to <remote>`, or `ok push: already done`. |
 | `base` | After the PR below merged: `gh pr edit <url> --base <trunk>` when the PR's base is not the trunk, `ok base: <url> on <trunk>`, then `deliverable <id> set pr_base null`. |
+| `comment` | Only after a resolution: one `gh pr comment` on this slice's PR. It names the resolved files, and says that the change of the PR below and the change of this PR are both kept. `ok comment: <comment url>`. |
 | `say` | The `say` step of `cleanup`, for the slice above this one. |
-| `record` | `ok record: step restack`. |
+| `record` | `ok record: step restack`. The same call sets `run.window.restack` to `null`. |
 
-The rebase and the abort go through `gh stack`. The push does not, because
-`gh stack push` pushes every branch of the stack. A rerun after a kill
-rebases nothing twice: it reads the branch as already on its target, and
-pushes a head that the remote lacks.
+The rebase, the continue and the abort go through `gh stack`. The push does
+not, because `gh stack push` pushes every branch of the stack.
+
+### The resolution
+
+At each stop of the rebase, the script reads the conflicted files. It
+resolves them only when the stop is a commit of this slice's own branch, and
+only when every file is in the safe class. A file is in the safe class when
+all of these hold:
+
+- Each of its three stages exists, at one path, with one regular file mode.
+  So a file added on both sides, a delete/modify, a rename and a mode change
+  are outside it.
+- No stage is binary, and no stage holds a marker-shaped line: a line that
+  starts with seven `<`, `>` or `|` and then a space or the line end, or a
+  line of exactly seven `=`.
+- Each hunk of the side below and each hunk of this slice touch different
+  base lines, by `git diff -U0` from the base blob.
+- The two sides do not insert at one base position, also with equal text.
+- An insertion next to a hunk of the other side is safe only when that hunk
+  keeps its line count. A hunk that changes its line count inserts at its
+  edges.
+
+The script then writes both sides' changes on the base lines, with no model.
+It stages the result with `git update-index` and runs `gh stack rebase
+--continue` with `GIT_EDITOR=true`. Before the first stage write it records
+`run.window.restack` (`record-format.md`'s `window.restack` row). Any file
+outside the class, at any stop, takes the report.
+
+### The checks
+
+After a rebase that the resolution completed, and before the push:
+
+1. Each resolved file holds no marker-shaped line at the new head.
+2. The `Suite:` and `Gate:` commands run in `run.checkout`, in order. They
+   come from the slice record's `scout.md`, or else from the goal record's.
+   A value that starts with `none` runs nothing. No `Setup:` line runs.
+
+A failed check puts this branch back with `git reset --keep`, and each
+branch below that moved with `git branch -f`. Then it takes the report.
+
+### The report
+
+The report is the end of every conflict that the resolution does not
+finish. In the same `restack` call:
+
+1. One `crew-record.py` call writes `escalation add "restack conflict"
+   <question>`, `run_state` `blocked`, `run.window.restack` with its
+   `report`, and the step entry `<deliverable-id> conflict`. `ok record:
+   escalation <index> restack conflict, run_state blocked, step restack`.
+2. One `gh pr comment` on this slice's PR names the same files and line
+   ranges. `ok comment: <comment url>`, or `FAIL comment: ...`.
+3. When `run.orchestrator` is set, `crew-orch.py ask <item> <question>`.
+   `ok ask: <question id>`, `FAIL ask: ...`, or `ok ask: skipped, no
+   orchestrator`.
+
+The question names the branch, the target and the cause. It names each
+conflicted file with the line ranges, in this slice's commit, of each hunk
+outside the safe class, or with its cause, such as `binary`. It names the
+two answers: resolve it by hand and push the branch, or tell the window
+session how to resolve it. After a failed check it holds the last 10 lines
+of the output. When the abort did not put every branch back, the question
+says that the branches need a person.
+
+A failed comment or ask does not undo the escalation, and the call exits 1.
+
+### A rerun
+
+A rerun rebases nothing twice. It reads the branch as already on its target,
+and pushes a head that the remote lacks.
+
+- **The same conflict, while its escalation has no answer.** The report's
+  `key` is a hash of the deliverable, the branch, its head before the
+  rebase, the target, the target's head and the causes. With an equal `key`,
+  the rerun writes no escalation, no `run_state` and no ask: `ok record:
+  escalation <index>: already open`. It posts the comment only when
+  `report.comment` is `null`, and asks only when `report.ask` is `null`.
+  Another conflict writes a new escalation, comment and ask. The open one
+  stays.
+- **A resolution that stopped before its push.** `run.window.restack.from`
+  is set and is not the local head. The rerun runs the checks, unless
+  `verified` is the head. It pushes with the lease of
+  `run.window.restack.remote`, the remote head before the first rebase.
+- **The remote branch moved after the resolution began.** The remote head is
+  neither the local head nor `run.window.restack.remote`. The rerun pushes
+  nothing, and keeps that push. It puts this branch back to
+  `run.window.restack.from`, and takes the report.
+- **A resolution pushed with no comment.** `run.window.restack.comment` is
+  `null`: the rerun posts it.
+
+Exit 0 means the branch is on its target and pushed, with or without a
+resolution. Exit 1 means a `FAIL` line, the report among them. Exit 2 is a
+usage error.
 
 ## park
 

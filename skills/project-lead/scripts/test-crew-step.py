@@ -164,7 +164,22 @@ if any(a.startswith("-F") for a in args):
 print("COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME")
 for pid, cmd, cwd in procs:
     print("%s %s u 5u IPv4 0x0 0t0 TCP *:3000 (LISTEN)" % (cmd, pid))
-""")
+""".replace("for pid, cmd, cwd in", "for pid, cmd, cwd, *_ in"))
+
+# The stub ps answers `-o pid=,args= -p <pids>` from STUB_LSOF: the fourth field of an
+# entry is its args, and the command is the args when it has none. Every other call
+# goes to the real ps, so the ancestors of the close stay real.
+REAL_PS = shutil.which("ps")
+stub(os.path.join(BIN, "ps"), """import json, os, sys
+args = sys.argv[1:]
+if "-o" in args and "args=" in args[args.index("-o") + 1]:
+    pids = args[args.index("-p") + 1].split(",")
+    for entry in json.loads(os.environ.get("STUB_LSOF", "[]")):
+        if str(entry[0]) in pids:
+            print("%%s %%s" %% (entry[0], entry[3] if len(entry) > 3 else entry[1]))
+    sys.exit(0)
+os.execv(%r, [%r] + args)
+""" % (REAL_PS, REAL_PS))
 
 
 # The stub window-watch.py logs its arguments, prints STUB_WW_OUT, and exits STUB_WW_EXIT.
@@ -1359,6 +1374,21 @@ d, repo, rec = seed_close("cl16")
 rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env((os.getpid(), "claude", repo)))
 check("close: a listener that is an ancestor of the close (the session that runs it) passes the listeners step",
       rc == 0 and has(out, "ok listeners:") and bool(wclose(rec).get("ended_at")))
+
+# A Claude Code session lists its version as its command; its args start with `claude`.
+def claude_session(repo):
+    return (4104, "2.1.337", repo, "claude --name x --session-id s1 --model opus")
+
+
+d, repo, rec = seed_close("cl17")
+rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env(claude_session(repo)))
+check("close: a Claude Code session whose cwd is in the run checkout passes the listeners step",
+      rc == 0 and has(out, "ok listeners:") and bool(wclose(rec).get("ended_at")))
+d, repo, rec = seed_close("cl18")
+rc, out, _ = close(rec, d, "--word", "deployed", **lsof_env(claude_session(repo), (4105, "node", repo, "node server.js")))
+fail_line = [x for x in lines(out) if x.startswith("FAIL listeners:")]
+check("close: beside a Claude Code session, a listener that is not Claude Code still fails the step",
+      rc == 1 and len(fail_line) == 1 and "4105" in fail_line[0] and "4104" not in fail_line[0])
 
 d, repo, bare, rec, bodyfile = seed_handover("cl15", orchestrator=False)
 rc, out, _ = step("cleanup", rec, "deliverable-1", log=d, **lsof_env(ours[:2] + (repo,)))

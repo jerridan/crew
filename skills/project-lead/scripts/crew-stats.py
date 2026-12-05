@@ -1466,6 +1466,9 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
              if role not in spend.ROLES]
     rows.append(["total", money(roles["usd"]), rate(roles["usd"], roles["usd"])])
     print(table(["role", "usd", "share"], rows))
+    if roles["runs"]:
+        print("\nA stored figure stops at the last `spend.py --write` of its run, so the turns of a window "
+              "session after that write are not in it. `--reprice` counts them.")
 
     if shared_rows:
         print("\nShared sessions (each counts one time in every total)\n")

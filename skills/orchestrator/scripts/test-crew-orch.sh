@@ -617,7 +617,9 @@ cases = [
     ("waits on a, b", item(waits=["a", "b"]), "waits on stops can merge"),
     ("waits on a", item(waits=["a"], merge_state="DIRTY"), "waits on before conflict"),
     ("conflict", item(merge_state="DIRTY"), "conflict, DIRTY"),
-    ("conflict", item(merge_state="BEHIND", checks="fail"), "conflict before ci failing"),
+    ("conflict", item(merge_state="DIRTY", checks="fail"), "conflict before ci failing"),
+    ("behind", item(merge_state="BEHIND"), "behind, BEHIND: no conflict"),
+    ("behind", item(merge_state="BEHIND", checks="fail"), "behind before ci failing"),
     ("ci failing", item(merge_state="BLOCKED", checks="fail", is_draft=True), "ci failing before draft"),
     ("ci pending", item(merge_state="BLOCKED", checks="pending", is_draft=True), "ci pending before draft"),
     ("draft", item(is_draft=True, review_decision="CHANGES_REQUESTED"), "draft before changes requested"),
@@ -2818,6 +2820,9 @@ grep -q '^sl1 rejoin: ' "$TMP/out" || fail "no rejoin: $(cat "$TMP/out")"
 ! grep -q 'send-goal' "$TMP/out" || fail "send-goal printed: $(cat "$TMP/out")"
 pass
 # ---------------------------------------------------------------- issue 261: the live mergeable check of merge
+# Every conflicting PR is seeded as GitHub gives it: mergeStateStatus DIRTY
+# with mergeable CONFLICTING. The refresh of merge stores DIRTY, so the merge
+# value is `conflict` before the live read.
 corch2() { python3 "$ORCH_PY" --orch cfo "$@"; }
 CFD="$CREW_RECORD_ROOT/orchestrators/cfo"
 cfjcheck() {
@@ -2829,7 +2834,12 @@ sys.exit(0 if eval(sys.argv[2]) else 1)
 PYC
 }
 mreads() { grep -c "^mergeable $1 " "$TMP/gh/mergeable.log" 2>/dev/null || echo 0; }
+told_n() { find "$CFD/told" -name "$1-*.md" 2>/dev/null | wc -l | tr -d ' '; }
+conflicting() { flip_pr "$1" 'd["mergeStateStatus"] = "DIRTY"; d["mergeable"] = "CONFLICTING"'; }
 export CREW_ORCH_MERGEABLE_WAIT=0
+K1A=9919919919919919919919919919919919919919
+K1B=991b991b991b991b991b991b991b991b991b991b
+K1C=991c991c991c991c991c991c991c991c991c991c
 expect_exit 0 corch2 init
 for i in k1 k2 k3; do expect_exit 0 corch2 item add $i --title "Conflict $i" --repo owner/cf; done
 expect_exit 0 corch2 item k1 set launch '{"session_name": "sess-k1", "worktree": "/x/k1"}'
@@ -2837,33 +2847,67 @@ expect_exit 0 corch2 item k3 set launch '{"session_name": "sess-k3", "worktree":
 expect_exit 0 corch2 item k1 pr 991
 expect_exit 0 corch2 item k2 pr 992
 expect_exit 0 corch2 item k3 pr 993
-seed_pr 991 9919919919919919919919919919919919919919
+seed_pr 991 $K1A
 seed_pr 992 9929929929929929929929929929929929929929 SUCCESS REVIEW_REQUIRED
 seed_pr 993 9939939939939939939939939939939939939939 PENDING
-flip_pr 991 'd["mergeable"] = "CONFLICTING"'
-flip_pr 992 'd["mergeable"] = "CONFLICTING"'
+conflicting 991
+conflicting 992
 flip_pr 993 'd["mergeable"] = "MERGEABLE"'
 printf '# Crew\n\n## Merge\n\nPost the link in the review channel.\n' | python3 -c 'import base64,json,sys; print(json.dumps({"content": base64.b64encode(sys.stdin.read().encode()).decode(), "encoding": "base64"}))' >"$TMP/gh/contents.json"
 
-STEP="261 a conflicting PR with a Merge section exits 12, prints no section, and sends the rebase word"
+STEP="261 a stored DIRTY with a live CONFLICTING exits 12, not 3, prints no Merge section, and sends the rebase word"
 expect_exit 12 corch2 merge k1 --ready "ready 9919919: ok"
 one_line_err
 grep -q '^crew-orch: merge conflict: ' "$TMP/err" || fail "bad stderr: $(cat "$TMP/err")"
+! grep -q 'merge record' "$TMP/err" || fail "the record check refused a conflict: $(cat "$TMP/err")"
 grep -q 'conflicts with its base' "$TMP/err" || fail "the line does not name the conflict: $(cat "$TMP/err")"
 ! grep -q 'merge-section' "$TMP/out" || fail "the Merge section printed: $(cat "$TMP/out")"
 ! grep -q 'Post the link' "$TMP/out" || fail "the Merge section text printed: $(cat "$TMP/out")"
 grep -q 'send-to: sess-k1' "$TMP/out" || fail "no send-to line for the rebase word: $(cat "$TMP/out")"
 grep -qi 'rebase' "$CFD/told/k1-1.md" || fail "the rebase word is not recorded in told"
+cfjcheck 's["items"]["k1"]["merge"] == "conflict"'
+cfjcheck 's["items"]["k1"]["conflict_word"]["head"] == "'$K1A'"'
 cfjcheck 'any(e["item"] == "k1" and "rebase" in e["text"] for e in s["events"])'
 ! grep -q 'pr merge 991' "$TMP/gh/calls.log" || fail "gh pr merge ran"
 pass
 
-STEP="261 UNKNOWN then MERGEABLE reads again, then prints the Merge section"
+STEP="261 a second merge on the same conflicting head sends and records no second word, and exits 12 naming the first"
+: >"$TMP/out"
+expect_exit 12 corch2 merge k1 --ready "ready 9919919: ok"
+one_line_err
+grep -q '^crew-orch: merge conflict: the PR conflicts with its base; the rebase word for head 991991991991 already went out at ' "$TMP/err" \
+  || fail "the line does not name the earlier word: $(cat "$TMP/err")"
+grep -q 'waits for sess-k1 (send-to)' "$TMP/err" || fail "the line does not give the earlier delivery: $(cat "$TMP/err")"
+! grep -q 'send-to:' "$TMP/out" || fail "a second send-to printed: $(cat "$TMP/out")"
+[ "$(told_n k1)" -eq 1 ] || fail "a second told file: $(ls "$CFD/told")"
+cfjcheck 'len(s["items"]["k1"]["told"]) == 1'
+cfjcheck 'len([h for h in s["handoffs"] if h["item"] == "k1"]) == 1'
+cfjcheck 'len([e for e in s["events"] if e["item"] == "k1" and "rebase" in e["text"]]) == 1'
+pass
+
+STEP="261 a conflict on a new head sends a new rebase word"
+flip_pr 991 'd["headRefOid"] = "'$K1B'"'
+expect_exit 12 corch2 merge k1
+grep -q '^crew-orch: merge conflict: the PR conflicts with its base; the rebase word waits for sess-k1 (send-to)' "$TMP/err" \
+  || fail "bad stderr: $(cat "$TMP/err")"
+[ "$(told_n k1)" -eq 2 ] || fail "no told file for the new head: $(ls "$CFD/told")"
+cfjcheck 's["items"]["k1"]["conflict_word"]["head"] == "'$K1B'"'
 expect_exit 0 corch2 handoff clear k1
-flip_pr 991 'd["mergeable"] = "MERGEABLE"'
+pass
+
+STEP="261 a stored DIRTY with a live MERGEABLE is pending, exit 11, not 3, and sends no word"
+printf 'MERGEABLE\n' >"$TMP/gh/mergeable-seq-991"
+expect_exit 11 corch2 merge k1
+one_line_err
+grep -q '^crew-orch: merge pending: .*MERGEABLE' "$TMP/err" || fail "bad stderr: $(cat "$TMP/err")"
+[ "$(told_n k1)" -eq 2 ] || fail "a word went out: $(ls "$CFD/told")"
+pass
+
+STEP="261 after the rebase the refresh reads CLEAN; UNKNOWN then MERGEABLE reads again, then prints the Merge section"
+flip_pr 991 'd["headRefOid"] = "'$K1C'"; d["mergeStateStatus"] = "CLEAN"; d["mergeable"] = "MERGEABLE"'
 printf 'UNKNOWN\n' >"$TMP/gh/mergeable-seq-991"
 before=$(mreads 991)
-expect_exit 9 corch2 merge k1 --ready "ready 9919919: ok"
+expect_exit 9 corch2 merge k1 --ready "ready 991c991: ok"
 grep -q 'Post the link in the review channel' "$TMP/out" || fail "the Merge section did not print: $(cat "$TMP/out")"
 [ "$(( $(mreads 991) - before ))" -eq 2 ] || fail "expected two mergeable reads: $(cat "$TMP/gh/mergeable.log")"
 pass
@@ -2871,7 +2915,7 @@ pass
 STEP="261 a mergeable that stays UNKNOWN after three reads is pending, exit 11"
 printf 'UNKNOWN\nUNKNOWN\nUNKNOWN\n' >"$TMP/gh/mergeable-seq-991"
 before=$(mreads 991)
-expect_exit 11 corch2 merge k1 --ready "ready 9919919: ok"
+expect_exit 11 corch2 merge k1 --ready "ready 991c991: ok"
 grep -q '^crew-orch: merge pending: .*UNKNOWN' "$TMP/err" || fail "bad stderr: $(cat "$TMP/err")"
 [ "$(( $(mreads 991) - before ))" -eq 3 ] || fail "expected three mergeable reads: $(cat "$TMP/gh/mergeable.log")"
 ! grep -q 'Post the link' "$TMP/out" || fail "the Merge section printed on UNKNOWN"
@@ -2889,7 +2933,7 @@ STEP="261 a queued merge that finds a conflict wakes with exit 12 and keeps the 
 expect_exit 0 corch2 refresh
 expect_exit 0 corch2 merge k3 --ready "ready 9939939: ok" --when-green
 cfjcheck 's["merge_queue"] == ["k3"]'
-flip_pr 993 'd["statusCheckRollup"][0]["status"] = "COMPLETED"; d["statusCheckRollup"][0]["conclusion"] = "SUCCESS"; d["mergeable"] = "CONFLICTING"'
+flip_pr 993 'd["statusCheckRollup"][0]["status"] = "COMPLETED"; d["statusCheckRollup"][0]["conclusion"] = "SUCCESS"; d["mergeStateStatus"] = "DIRTY"; d["mergeable"] = "CONFLICTING"'
 expect_exit 0 corch2 wait --interval 0.05 --polls 3
 grep -q '^wake merge-failed k3: exit 12 merge conflict: .*sess-k3' "$TMP/out" || fail "no merge-failed wake with the word: $(cat "$TMP/out")"
 grep -q '^wake send k3: send-to sess-k3' "$TMP/out" || fail "no send wake for the rebase word: $(cat "$TMP/out")"
@@ -2897,6 +2941,65 @@ grep -qi 'rebase' "$CFD/told/k3-1.md" || fail "the rebase word is not recorded i
 cfjcheck 's["merge_queue"] == []'
 ! grep -q 'pr merge 993' "$TMP/gh/calls.log" || fail "gh pr merge ran on a conflict"
 pass
+
+STEP="261 a conflict on a delivered item sends the rebase word by say once, and the line names the delivery"
+expect_exit 0 corch2 item add k4 --title "Conflict k4" --repo owner/cf
+expect_exit 0 corch2 item k4 pr 994
+seed_pr 994 9949949949949949949949949949949949949949
+conflicting 994
+mkdir -p "$CREW_RECORD_ROOT/goal-k4"
+echo '{"run": {"run_state": "delivered", "orchestrator": {"name": "cfo", "item": "k4"}}}' >"$CREW_RECORD_ROOT/goal-k4/state.json"
+: >"$TMP/watch.log"
+expect_exit 12 corch2 merge k4 --ready "ready 9949949: ok" --from boss
+one_line_err
+grep -q '^crew-orch: merge conflict: the PR conflicts with its base; the rebase word went to k4 by say$' "$TMP/err" \
+  || fail "bad stderr: $(cat "$TMP/err")"
+grep -q '^said: k4$' "$TMP/out" || fail "no said line: $(cat "$TMP/out")"
+[ "$(grep -c -- '--item cfo/k4 --from boss ' "$TMP/watch.log")" -eq 1 ] || fail "not one say: $(cat "$TMP/watch.log")"
+expect_exit 12 corch2 merge k4 --ready "ready 9949949: ok" --from boss
+grep -q 'already went out at .*: the rebase word went to k4 by say$' "$TMP/err" || fail "bad stderr: $(cat "$TMP/err")"
+[ "$(grep -c -- '--item cfo/k4 ' "$TMP/watch.log")" -eq 1 ] || fail "a second say: $(cat "$TMP/watch.log")"
+[ "$(told_n k4)" -eq 1 ] || fail "a second told file: $(ls "$CFD/told")"
+pass
+
+STEP="261 a conflict on the lower item of a stack exits 12 with the item tag and sends the word to the lower item"
+expect_exit 0 corch2 item add ks1 --title "Stack low" --repo owner/cf
+expect_exit 0 corch2 item add ks2 --title "Stack top" --repo owner/cf
+expect_exit 0 corch2 item ks1 set launch '{"session_name": "sess-ks1", "worktree": "/x/ks1"}'
+expect_exit 0 corch2 item ks2 set launch '{"session_name": "sess-ks2", "worktree": "/x/ks2"}'
+expect_exit 0 corch2 item ks1 pr 995
+expect_exit 0 corch2 item ks2 pr 996
+seed_pr 995 9959959959959959959959959959959959959959
+seed_pr 996 9969969969969969969969969969969969969969
+conflicting 995
+python3 - "$CFD/orchestrator.json" <<'PYK' || fail "cannot seed the stack"
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["items"]["ks1"]["slice"] = {"record": "goal-ks-s1", "goal": "ks", "stacks_on": None}
+d["items"]["ks2"]["slice"] = {"record": "goal-ks-s2", "goal": "ks", "stacks_on": "ks1"}
+d["items"]["ks1"]["ready"] = {"sha": "9959959", "line": "ready 9959959: ok", "at": "2026-12-01T10:00:00Z"}
+json.dump(d, open(sys.argv[1], "w"))
+PYK
+expect_exit 12 corch2 merge ks2 --ready "ready 9969969: ok"
+one_line_err
+grep -q '^crew-orch: merge conflict: ks1: the PR conflicts with its base; the rebase word waits for sess-ks1 (send-to)$' "$TMP/err" \
+  || fail "bad stderr: $(cat "$TMP/err")"
+grep -q 'send-to: sess-ks1' "$TMP/out" || fail "no send-to for the lower item: $(cat "$TMP/out")"
+[ "$(told_n ks1)" -eq 1 ] || fail "no word to the lower item: $(ls "$CFD/told")"
+[ "$(told_n ks2)" -eq 0 ] || fail "a word went to the top item: $(ls "$CFD/told")"
+! grep -q 'stack merge\|pr merge 99[56]' "$TMP/gh/calls.log" || fail "a merge ran"
+pass
 unset CREW_ORCH_MERGEABLE_WAIT
+
+STEP="261 the merge_checks docstring numbers the checks as orchestrator-record.md does"
+python3 - "$ORCH_PY" <<'PYD' || fail "the docstring does not say checks 2 to 10 with conflict as check 8"
+import ast, sys
+tree = ast.parse(open(sys.argv[1]).read())
+doc = next(ast.get_docstring(n) for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "merge_checks")
+sys.exit(0 if "Checks 2 to 10" in doc and "`conflict` check, check 8" in doc else 1)
+PYD
+grep -q '^| 8 | `conflict` | 12 |' "$REPO/skills/orchestrator/references/orchestrator-record.md" || fail "check 8 is not conflict"
+grep -q '^| 10 | `merge-section` | 9 |' "$REPO/skills/orchestrator/references/orchestrator-record.md" || fail "check 10 is not merge-section"
+pass
 
 echo "all checks passed"

@@ -2980,6 +2980,7 @@ d["items"]["ks2"]["slice"] = {"record": "goal-ks-s2", "goal": "ks", "stacks_on":
 d["items"]["ks1"]["ready"] = {"sha": "9959959", "line": "ready 9959959: ok", "at": "2026-12-01T10:00:00Z"}
 json.dump(d, open(sys.argv[1], "w"))
 PYK
+: >"$TMP/gh/calls.log"
 expect_exit 12 corch2 merge ks2 --ready "ready 9969969: ok"
 one_line_err
 grep -q '^crew-orch: merge conflict: ks1: the PR conflicts with its base; the rebase word waits for sess-ks1 (send-to)$' "$TMP/err" \

@@ -1,0 +1,1470 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 282,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Default concurrency 2; slowed from the five-hour and seven-day figures, not a forecast",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/282"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "5912a5803f42158990513880d1c97452f6304e71",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-282/2026-12-05T070520.902Z-5912a58.json",
+      "open": [],
+      "dismissed": [
+        "89f68d9017d2aafb"
+      ],
+      "fetch_failed": false
+    },
+    "base": "b551dacf9d06cad2102e38f2122e5c323e372712",
+    "head": "88518df9cf94ba9ad59595f6abe6bdd7f2afa91c",
+    "started_at": "2026-12-05T07:17:05.967Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Default concurrency 2; slowed from the five-hour and seven-day figures, not a forecast\n\n## Summary\n\nThe orchestrator now runs at most two implementers at one time by default, not three. It slows down only when the five-hour usage figure is at 80% or more, or the seven-day figure is at 90% or more. Before, a straight-line forecast of the five-hour figure could also slow it down, and on 2026-12-05 that forecast stopped new launches when only 18% of the window was used. The forecast still shows on the board as the time the plan is full, but it no longer changes the level.\n\nCloses jerridan/crew#280\n\n**Ticket:** [#280 — The default concurrency is 2, and the slow-down reads the five-hour and the seven-day figures, not a forecast](https://github.com/jerridan/crew/issues/280)\n**Type:** Bug fix\n\n## Choices to check\n\n- The two thresholds are fixed numbers, 80 for the five-hour figure and 90 for the seven-day figure. They do not move with `--limit` or `pace.limit_pct`. The issue states them as plain numbers. With a limit of 80 or less, the five-hour figure reaches `stopped` before `slowed`.\n- A seven-day figure whose window has reset counts for nothing. A stale figure of an old window is not a reason to slow down, the same as a reset five-hour window says nothing about the new one.\n\n---\n\n## Agent context\n\n### Authority\n\n- `skills/orchestrator/references/usage.md` owns the levels, the two thresholds and the reason for them.\n- `skills/orchestrator/SKILL.md` \"Concurrency\" owns the default number of implementers.\n- `skills/orchestrator/references/orchestrator-record.md` shows the record default.\n- `docs/design.md` §15 gets the new finding §15.N.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-usage.py`: `level_of` gives `slowed` at a five-hour figure of 80 or more (`SLOW_FIVE`), or a seven-day figure of 90 or more whose window has not reset (`SLOW_SEVEN`). `MARGIN` and the forecast cause are gone. `forecast()` and `time_to()` stay for `full_at`.\n- `skills/orchestrator/scripts/crew-orch.py`: a new record starts with `pace.slots.max` 2. The restore after a slow-down falls back to 2 when no `normal_max` was kept.\n- `skills/orchestrator/scripts/test-crew-usage.py`: new level checks for five-hour 79 with a forecast that reaches the limit (`normal`), 80 (`slowed`), seven-day 90, 89 and a reset seven-day window, `stopped` over `slowed`, and the `--limit 80` cases. The forecast check now expects `normal`.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: checks that a new record has `slots.max` 2. The board fixture setup and two launch tests set `max` 3 explicitly, so the fixtures under `tests/` stay unchanged.\n- `skills/orchestrator/references/usage.md`: the levels table, the margin reason, the slow-down rule and \"The level is the brake\" state the two figures, not the forecast.\n- `skills/orchestrator/SKILL.md`: the default is two implementers.\n- `skills/orchestrator/references/orchestrator-record.md`: the `pace` default and the `normal_max` fallback are 2.\n- `docs/design.md`: new finding §15.N.\n\n### Constraints that applied\n\n- The plugin `version` stays unchanged: the orchestrator assigns it when this PR is next to merge, with the §15 number.\n- One owner per rule: the other files point at `usage.md` and `SKILL.md`.\n- The record field for a principal's word to go on (the issue's \"Notes\") is out of scope.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh` exits 0.\n- `python3 skills/orchestrator/scripts/test-crew-usage.py`: 123 of 123 checks passed.\n- At the red commit 3d0eaa2, the criterion failed on the new `slots.max == 2` check, as expected.\n- `claude plugin test` with an empty `CLAUDE_CONFIG_DIR`: 76 pass, 0 fail.\n- `grep -rnE \"three implementers|limit − 15|limit - 15|forecast reaches the limit\" skills/` prints nothing.\n- A Codex plan review read the plan before code: 1 suggestion, accepted.\n\n### Known gaps\n\n- No test checks the restore fallback of 2 directly: the existing tests set `max` themselves.\n- Only the seeded tests ran the new rule. No orchestrator run has used it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/usage.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-usage.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-usage.py",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the usage-level logic (slowed thresholds, seven-day rule) and the default slot concurrency in code, with matching test and doc changes.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-usage.py: level_of (seven-day check, resets_at > at, missing seven_day handling)",
+        "skills/orchestrator/scripts/crew-orch.py: poll_usage normal_max fallback and new_state default max 2",
+        "skills/orchestrator/scripts/test-crew-usage.py: R6 tests and seed seven_resets",
+        "skills/orchestrator/references/usage.md: resume-word behaviour at slowed/reset vs. what the code does",
+        "skills/orchestrator/scripts/test-crew-orch.sh: tests needing max 3 set explicitly"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-usage.py",
+          "note": "Replaces MARGIN and the forecast-driven slowed with fixed 80 (five-hour) and 90 (seven-day) thresholds; forecast no longer sets a level."
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "Default pace.slots.max 3 -> 2, and the normal_max fallback at the reset 3 -> 2."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-usage.py",
+          "note": "R6 tests rewritten for the new thresholds; seed gains a seven_resets argument."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "Expectations changed to max 2; some tests set max 3 explicitly to keep their scenarios."
+        },
+        {
+          "file": "skills/orchestrator/references/usage.md",
+          "note": "Level table and the orchestrator instructions changed: the pause ends on a resume word, not at the reset."
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "Default slot numbers updated to 2."
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "Default concurrency text 3 -> 2."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New decision entry 200."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump."
+        }
+      ],
+      "summary": "The change drops the forecast as a trigger for the `slowed` level. `slowed` now starts at a fixed five-hour figure of 80 or a seven-day figure of 90, and a seven-day window that has reset is ignored. The default concurrency goes from 3 to 2 slots in the code, the docs and the tests. Paused implementers now wait for the orchestrator's resume word instead of resuming at the reset. The change also bumps the plugin version."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the usage-level logic (slowed thresholds, seven-day rule) and the default slot concurrency in code, with matching test and doc changes.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6480,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5733,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005858,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 462,
+              "cacheReadInputTokens": 25760,
+              "cacheCreationInputTokens": 5554,
+              "webSearchRequests": 0,
+              "costUSD": 0.05884,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 115,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0594258
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/references/usage.md",
+            "start_line": 268,
+            "end_line": 270,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "usage.md now says a paused implementer waits only for the orchestrator's resume word, but autonomy-contract.md and park.md, which the diff does not change, still make a project lead that got a usage-window pause arm `crew-usage.py wait` and resume by itself when it exits 0 at the five-hour reset.",
+            "evidence": "It takes your pause message as a plain pause and\nwaits for your resume word (`park.md`'s pause row).",
+            "suggested_fix": "Update autonomy-contract.md (the 'pause message from the principal for the usage window' paragraph and the 'resume with no word' sentence) and park.md's rows 27, 28 and 74 so that a usage-window pause from the orchestrator ends only on the resume word.",
+            "explanation": "park.md's pause row says the session wakes on \"`wait` exits 0 when the pause was for the usage window\", and autonomy-contract.md says \"When `wait` exits while you wait in place, resume with no word from the principal\". So implementers resume at the reset with no resume word, even during a seven-day `slowed`, and that breaks the new rule.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 14112,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5735,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005855,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 1446,
+              "cacheReadInputTokens": 82490,
+              "cacheCreationInputTokens": 9588,
+              "webSearchRequests": 0,
+              "costUSD": 0.12216199999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 359,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.12274750000000001
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/park.md",
+            "start_line": 74,
+            "end_line": 74,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "park.md still ends a usage-window pause when `wait` exits 0 at the reset, but usage.md now says a paused implementer starts again only on the orchestrator's resume word.",
+            "evidence": "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+            "suggested_fix": "Make the resume word the only end of an orchestrator pause, and drop the `wait`/`--until` path for the usage-window pause in rows 27–28 and in line 62.",
+            "explanation": "The new usage.md text says \"The pause does not end at the reset\" and \"A paused implementer starts again only on that word\", which contradicts this wake rule. The new usage.md text also points at park.md's pause row.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9467,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5733,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005853,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 943,
+              "cacheReadInputTokens": 42567,
+              "cacheCreationInputTokens": 7360,
+              "webSearchRequests": 0,
+              "costUSD": 0.0862774,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 208,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.08686269999999999
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/references/usage.md",
+            "start_line": 247,
+            "end_line": 248,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The deferral of optional work still ends 'until the reset', although the same edit says a seven-day slowed outlasts the reset.",
+            "evidence": "new process on the plan, until the reset. A push that starts a CI run is such work.",
+            "suggested_fix": "Say the deferral lasts until the resume word.",
+            "explanation": "The pause now ends at the resume word because seven-day slowed outlasts the reset, so the defer-until-reset rule is inconsistent with it.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 12070,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 19319,
+              "outputTokens": 29,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0019464,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1467,
+              "cacheReadInputTokens": 101808,
+              "cacheCreationInputTokens": 21272,
+              "webSearchRequests": 0,
+              "costUSD": 0.10995480000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 436,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11190120000000002
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1708,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5735,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005855,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 79,
+              "cacheReadInputTokens": 10453,
+              "cacheCreationInputTokens": 5244,
+              "webSearchRequests": 0,
+              "costUSD": 0.0456306,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0462161
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 3969,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5743,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005863,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 355,
+              "cacheReadInputTokens": 27712,
+              "cacheCreationInputTokens": 5836,
+              "webSearchRequests": 0,
+              "costUSD": 0.0296732,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 149,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0302595
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/references/park.md",
+          "start_line": 74,
+          "end_line": 74,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "park.md still ends a usage-window pause when `wait` exits 0 at the reset, but usage.md now says a paused implementer starts again only on the orchestrator's resume word.",
+          "evidence": "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+          "suggested_fix": "Make the resume word the only end of an orchestrator pause, and drop the `wait`/`--until` path for the usage-window pause in rows 27–28 and in line 62.",
+          "explanation": "The new usage.md text says \"The pause does not end at the reset\" and \"A paused implementer starts again only on that word\", which contradicts this wake rule. The new usage.md text also points at park.md's pause row.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |"
+          ],
+          "rationale": "park.md line 74 still lets `wait` exit 0 end a usage-window pause. usage.md (lines 246 and 255) says the pause does not end at the reset and that a paused implementer starts only on the resume word. The two files disagree, though park.md may describe a different pause case.",
+          "score": 60,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+            "| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |",
+            "package, commits, and waits for your resume word. The pause does not end at",
+            "A paused implementer starts again only on that word.",
+            "(`autonomy-contract.md`). It takes your pause message as a plain pause and",
+            "waits for your resume word (`park.md`'s pause row). At its own `stopped`, it"
+          ],
+          "rationale": "The changed usage.md says an implementer paused at `slowed` restarts only on the orchestrator's resume word, while park.md still ends a usage-window pause when `wait` exits 0. usage.md's \"plain pause\" wording partly settles this, but park.md lines 27–28 still send a usage-window pause message down the `wait`/`--until` path.",
+          "score": 66,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+            "| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |",
+            "package, commits, and waits for your resume word. The pause does not end at",
+            "A paused implementer starts again only on that word.",
+            "(`autonomy-contract.md`). It takes your pause message as a plain pause and",
+            "waits for your resume word (`park.md`'s pause row). At its own `stopped`, it"
+          ],
+          "rationale": "The changed usage.md says an implementer paused at `slowed` restarts only on the orchestrator's resume word, while park.md still ends a usage-window pause when `wait` exits 0. usage.md's \"plain pause\" wording partly settles this, but park.md lines 27–28 still send a usage-window pause message down the `wait`/`--until` path.",
+          "score": 66,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/references/usage.md",
+          "start_line": 247,
+          "end_line": 248,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The deferral of optional work still ends 'until the reset', although the same edit says a seven-day slowed outlasts the reset.",
+          "evidence": "new process on the plan, until the reset. A push that starts a CI run is such work.",
+          "suggested_fix": "Say the deferral lasts until the resume word.",
+          "explanation": "The pause now ends at the resume word because seven-day slowed outlasts the reset, so the defer-until-reset rule is inconsistent with it.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "new process on the plan, until the reset. A push that starts a CI run is such work.",
+            "The pause does not end at\n  the reset, because a seven-day `slowed` outlasts it."
+          ],
+          "rationale": "The same bullet says the pause does not end at the reset because a seven-day slowed outlasts it, yet the deferral still says 'until the reset'. This is a mild inconsistency. For a seven-day slowed, 'the reset' could mean the five-hour reset, so the wording is ambiguous more than wrong.",
+          "score": 62,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "package, commits, and waits for your resume word. The pause does not end at",
+            "the reset, because a seven-day `slowed` outlasts it. Tell each implementer to defer optional work that starts a",
+            "new process on the plan, until the reset. A push that starts a CI run is such work.",
+            "| `slowed` | 10 | the five-hour figure is at or above 80 and below the limit, or the seven-day figure is at or above 90 and its window has not reset |"
+          ],
+          "rationale": "The changed bullet says the pause does not end at the reset because a seven-day `slowed` lasts past it. The next sentence, in the same bullet, still tells implementers to defer optional work such as CI pushes only \"until the reset\". So under a seven-day `slowed`, that work would start again while the level is still `slowed`. The PR added this mismatch: it removed the forecast qualifier and added the seven-day reason.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "package, commits, and waits for your resume word. The pause does not end at",
+            "the reset, because a seven-day `slowed` outlasts it. Tell each implementer to defer optional work that starts a",
+            "new process on the plan, until the reset. A push that starts a CI run is such work.",
+            "| `slowed` | 10 | the five-hour figure is at or above 80 and below the limit, or the seven-day figure is at or above 90 and its window has not reset |"
+          ],
+          "rationale": "The changed bullet says the pause does not end at the reset because a seven-day `slowed` lasts past it. The next sentence, in the same bullet, still tells implementers to defer optional work such as CI pushes only \"until the reset\". So under a seven-day `slowed`, that work would start again while the level is still `slowed`. The PR added this mismatch: it removed the forecast qualifier and added the seven-day reason.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/references/usage.md",
+          "start_line": 268,
+          "end_line": 270,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "usage.md now says a paused implementer waits only for the orchestrator's resume word, but autonomy-contract.md and park.md, which the diff does not change, still make a project lead that got a usage-window pause arm `crew-usage.py wait` and resume by itself when it exits 0 at the five-hour reset.",
+          "evidence": "It takes your pause message as a plain pause and\nwaits for your resume word (`park.md`'s pause row).",
+          "suggested_fix": "Update autonomy-contract.md (the 'pause message from the principal for the usage window' paragraph and the 'resume with no word' sentence) and park.md's rows 27, 28 and 74 so that a usage-window pause from the orchestrator ends only on the resume word.",
+          "explanation": "park.md's pause row says the session wakes on \"`wait` exits 0 when the pause was for the usage window\", and autonomy-contract.md says \"When `wait` exits while you wait in place, resume with no word from the principal\". So implementers resume at the reset with no resume word, even during a seven-day `slowed`, and that breaks the new rule.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "It takes your pause message as a plain pause and\nwaits for your resume word (`park.md`'s pause row)."
+          ],
+          "rationale": "usage.md now says a paused implementer waits only for the resume word. park.md's pause row (line 74) still says `wait` exits 0 ends a usage-window pause. Line 28 still arms `wait` for that pause. autonomy-contract.md line 389 still says to resume with no word. The PR did not change these files.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "It takes your pause message as a plain pause and\nwaits for your resume word (`park.md`'s pause row).",
+            "package, commits, and waits for your resume word. The pause does not end at\n  the reset, because a seven-day `slowed` outlasts it.",
+            "When `wait` exits while you wait in place, resume with no word from the\nprincipal, and arm the `watch` again.",
+            "At exit 20 (`stopped`), and on a pause message from the principal for the\nusage window, do this:",
+            "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+            "| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |"
+          ],
+          "rationale": "The change rewrote usage.md so that a paused implementer waits only for the orchestrator's resume word. It left autonomy-contract.md and park.md as they were. Those files still tell a project lead that gets a usage-window pause to arm `crew-usage.py wait` and to resume on its own when `wait` exits 0 at the five-hour reset. The pause row in park.md, which usage.md now cites, also says this. So during a seven-day `slowed`, implementers would start again at the reset, which defeats the rule this change adds.",
+          "score": 92,
+          "severity": "blocking"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "It takes your pause message as a plain pause and\nwaits for your resume word (`park.md`'s pause row).",
+            "package, commits, and waits for your resume word. The pause does not end at\n  the reset, because a seven-day `slowed` outlasts it.",
+            "When `wait` exits while you wait in place, resume with no word from the\nprincipal, and arm the `watch` again.",
+            "At exit 20 (`stopped`), and on a pause message from the principal for the\nusage window, do this:",
+            "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+            "| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |"
+          ],
+          "rationale": "The change rewrote usage.md so that a paused implementer waits only for the orchestrator's resume word. It left autonomy-contract.md and park.md as they were. Those files still tell a project lead that gets a usage-window pause to arm `crew-usage.py wait` and to resume on its own when `wait` exits 0 at the five-hour reset. The pause row in park.md, which usage.md now cites, also says this. So during a seven-day `slowed`, implementers would start again at the reset, which defeats the rule this change adds.",
+          "score": 92,
+          "severity": "blocking"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would request changes",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/orchestrator/references/usage.md",
+        "start_line": 268,
+        "end_line": 270,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "usage.md now says a paused implementer waits only for the orchestrator's resume word, but autonomy-contract.md and park.md, which the diff does not change, still make a project lead that got a usage-window pause arm `crew-usage.py wait` and resume by itself when it exits 0 at the five-hour reset.",
+        "evidence": "It takes your pause message as a plain pause and\nwaits for your resume word (`park.md`'s pause row).",
+        "suggested_fix": "Update autonomy-contract.md (the 'pause message from the principal for the usage window' paragraph and the 'resume with no word' sentence) and park.md's rows 27, 28 and 74 so that a usage-window pause from the orchestrator ends only on the resume word.",
+        "explanation": "park.md's pause row says the session wakes on \"`wait` exits 0 when the pause was for the usage window\", and autonomy-contract.md says \"When `wait` exits while you wait in place, resume with no word from the principal\". So implementers resume at the reset with no resume word, even during a seven-day `slowed`, and that breaks the new rule.",
+        "needs_context": false,
+        "fingerprint": "a8d11dac3620c49c",
+        "severity": "blocking",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "It takes your pause message as a plain pause and\nwaits for your resume word (`park.md`'s pause row).",
+            "package, commits, and waits for your resume word. The pause does not end at\n  the reset, because a seven-day `slowed` outlasts it.",
+            "When `wait` exits while you wait in place, resume with no word from the\nprincipal, and arm the `watch` again.",
+            "At exit 20 (`stopped`), and on a pause message from the principal for the\nusage window, do this:",
+            "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+            "| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |"
+          ],
+          "rationale": "The change rewrote usage.md so that a paused implementer waits only for the orchestrator's resume word. It left autonomy-contract.md and park.md as they were. Those files still tell a project lead that gets a usage-window pause to arm `crew-usage.py wait` and to resume on its own when `wait` exits 0 at the five-hour reset. The pause row in park.md, which usage.md now cites, also says this. So during a seven-day `slowed`, implementers would start again at the reset, which defeats the rule this change adds.",
+          "score": 92,
+          "severity": "blocking"
+        },
+        "span_text": "An implementer's own project lead acts alone only at `stopped` (`autonomy-contract.md`). It takes your pause message as a plain pause and waits for your resume word (`park.md`'s pause row). At its own `stopped`, it",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6201314032,
+      "review_url": "https://github.com/jerridan/crew/pull/282#pullrequestreview-6201314032",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "a8d11dac3620c49c",
+          "comment_id": 4809724230
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 145590758265
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/orchestrator/references/usage.md",
+        "start_line": 247,
+        "end_line": 248,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The deferral of optional work still ends 'until the reset', although the same edit says a seven-day slowed outlasts the reset.",
+        "evidence": "new process on the plan, until the reset. A push that starts a CI run is such work.",
+        "suggested_fix": "Say the deferral lasts until the resume word.",
+        "explanation": "The pause now ends at the resume word because seven-day slowed outlasts the reset, so the defer-until-reset rule is inconsistent with it.",
+        "needs_context": false,
+        "fingerprint": "089d2e16db3a8805",
+        "severity": "suggestion",
+        "score": 80,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "package, commits, and waits for your resume word. The pause does not end at",
+            "the reset, because a seven-day `slowed` outlasts it. Tell each implementer to defer optional work that starts a",
+            "new process on the plan, until the reset. A push that starts a CI run is such work.",
+            "| `slowed` | 10 | the five-hour figure is at or above 80 and below the limit, or the seven-day figure is at or above 90 and its window has not reset |"
+          ],
+          "rationale": "The changed bullet says the pause does not end at the reset because a seven-day `slowed` lasts past it. The next sentence, in the same bullet, still tells implementers to defer optional work such as CI pushes only \"until the reset\". So under a seven-day `slowed`, that work would start again while the level is still `slowed`. The PR added this mismatch: it removed the forecast qualifier and added the seven-day reason.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "span_text": "the reset, because a seven-day `slowed` outlasts it. Tell each implementer to defer optional work that starts a new process on the plan, until the reset. A push that starts a CI run is such work.",
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/references/park.md",
+        "start_line": 74,
+        "end_line": 74,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "park.md still ends a usage-window pause when `wait` exits 0 at the reset, but usage.md now says a paused implementer starts again only on the orchestrator's resume word.",
+        "evidence": "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+        "suggested_fix": "Make the resume word the only end of an orchestrator pause, and drop the `wait`/`--until` path for the usage-window pause in rows 27–28 and in line 62.",
+        "explanation": "The new usage.md text says \"The pause does not end at the reset\" and \"A paused implementer starts again only on that word\", which contradicts this wake rule. The new usage.md text also points at park.md's pause row.",
+        "needs_context": false,
+        "fingerprint": "ae44b65d57cf1466",
+        "severity": "suggestion",
+        "score": 66,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+            "| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |",
+            "package, commits, and waits for your resume word. The pause does not end at",
+            "A paused implementer starts again only on that word.",
+            "(`autonomy-contract.md`). It takes your pause message as a plain pause and",
+            "waits for your resume word (`park.md`'s pause row). At its own `stopped`, it"
+          ],
+          "rationale": "The changed usage.md says an implementer paused at `slowed` restarts only on the orchestrator's resume word, while park.md still ends a usage-window pause when `wait` exits 0. usage.md's \"plain pause\" wording partly settles this, but park.md lines 27–28 still send a usage-window pause message down the `wait`/`--until` path.",
+          "score": 66,
+          "severity": "suggestion"
+        },
+        "span_text": "| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7364,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10566,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010691000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1102,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 10079,
+            "webSearchRequests": 0,
+            "costUSD": 0.0514662,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0525353
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1708,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5735,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005855,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 79,
+            "cacheReadInputTokens": 10453,
+            "cacheCreationInputTokens": 5244,
+            "webSearchRequests": 0,
+            "costUSD": 0.0456306,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0462161
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6480,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5733,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005858,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 462,
+            "cacheReadInputTokens": 25760,
+            "cacheCreationInputTokens": 5554,
+            "webSearchRequests": 0,
+            "costUSD": 0.05884,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 115,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0594258
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3969,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5743,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005863,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 355,
+            "cacheReadInputTokens": 27712,
+            "cacheCreationInputTokens": 5836,
+            "webSearchRequests": 0,
+            "costUSD": 0.0296732,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 149,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0302595
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9467,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5733,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005853,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 943,
+            "cacheReadInputTokens": 42567,
+            "cacheCreationInputTokens": 7360,
+            "webSearchRequests": 0,
+            "costUSD": 0.0862774,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 208,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08686269999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 12070,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19319,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019464,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1467,
+            "cacheReadInputTokens": 101808,
+            "cacheCreationInputTokens": 21272,
+            "webSearchRequests": 0,
+            "costUSD": 0.10995480000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 436,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11190120000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 14112,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5735,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005855,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1446,
+            "cacheReadInputTokens": 82490,
+            "cacheCreationInputTokens": 9588,
+            "webSearchRequests": 0,
+            "costUSD": 0.12216199999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 359,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12274750000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3172,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13948,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014073,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 355,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 13457,
+            "webSearchRequests": 0,
+            "costUSD": 0.0578187,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.059226
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7196,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5567,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005702,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 870,
+            "cacheReadInputTokens": 24249,
+            "cacheCreationInputTokens": 6380,
+            "webSearchRequests": 0,
+            "costUSD": 0.03665689999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 241,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0372271
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4985,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14157,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014272,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 588,
+            "cacheReadInputTokens": 22400,
+            "cacheCreationInputTokens": 14503,
+            "webSearchRequests": 0,
+            "costUSD": 0.06614,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06756720000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7669,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13934,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014054000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 826,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 13439,
+            "webSearchRequests": 0,
+            "costUSD": 0.1249134,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 348,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12631879999999998
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12488,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14159,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014269,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1327,
+            "cacheReadInputTokens": 41840,
+            "cacheCreationInputTokens": 16272,
+            "webSearchRequests": 0,
+            "costUSD": 0.165108,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 403,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1665349
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 17161,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5569,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005699,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1785,
+            "cacheReadInputTokens": 23578,
+            "cacheCreationInputTokens": 6965,
+            "webSearchRequests": 0,
+            "costUSD": 0.09615960000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 621,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0967295
+      }
+    ],
+    "total_cost_usd": 1.0635516,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 41,
+      "gather": 364,
+      "scope": 23,
+      "triage": 8464,
+      "find_verify": 36387,
+      "merge": 8
+    },
+    "errors": []
+  }
+}

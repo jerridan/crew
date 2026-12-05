@@ -2741,8 +2741,8 @@ def restack_seed(name, upper, patch, base=TABLE, three=False, scout=None, orch=F
     g(repo, "push", "-q", "origin", b1)
     stack_step("cleanup", s1, "d1", d=d)
     stack_step("branch", s2, "d1", d=d)
-    if scout is not None:
-        write(os.path.join(s2, "scout.md"), scout)
+    # A resolution runs the suite of scout.md, and a resolution with no Suite command takes the report.
+    write(os.path.join(s2, "scout.md"), "# Scout\n\nSuite: true\n" if scout is None else scout)
     if orch:
         rec_call(s2, "run", "set", "orchestrator", json.dumps({"name": "o1", "item": "t1-s2"}))
     return {"d": d, "repo": repo, "bare": bare, "goal": goal, "s2": s2, "b1": b1, "b2": b2, "fix": fix,
@@ -2935,6 +2935,317 @@ def case_safe_class_unit():
           mod.clash([(3, 6, 4, fixed)], [(4, 4, 5, top)]) != [])
 
 
+# --- restack: the patch round of PR #283 ------------------------------------
+#
+# A seed with any files and commits per slice. Each commit is a list of ops:
+# ("w", path, bytes), ("rm", path), ("mv", old, new) or ("x", path) for a mode change.
+
+def apply_ops(repo, ops, msg):
+    for op in ops:
+        if op[0] == "w":
+            path = os.path.join(repo, op[1])
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(op[2])
+        elif op[0] == "rm":
+            g(repo, "rm", "-q", op[1])
+        elif op[0] == "mv":
+            g(repo, "mv", op[1], op[2])
+        elif op[0] == "x":
+            os.chmod(os.path.join(repo, op[1]), 0o755)
+    g(repo, "add", "-A")
+    g(repo, "commit", "-qm", msg)
+    return g(repo, "rev-parse", "HEAD")
+
+
+def ops_seed(name, slices, patch, target="s2", scout=None, orch=False):
+    """A stack of slices built from ops, then a patch round on s1. `slices` is (sid, under, [commit ops]).
+
+    The checkout ends on the target slice's branch. Return the parts, as restack_seed does.
+    """
+    d, repo, bare, goal = seed_goal(name, "goal-" + name, [(sid, under, "f-" + sid) for sid, under, _ in slices])
+    stack_step("slices", goal, d=d)
+    for sid, under, commits in slices:
+        rec = slice_dir(goal, sid)
+        stack_step("branch", rec, "d1", d=d)
+        rec_call(rec, "deliverable", "d1", "state", "in-flight")
+        for i, ops in enumerate(commits):
+            apply_ops(repo, ops, "slice %s commit %d" % (sid, i + 1))
+        write(os.path.join(rec, "handover.md"), "## Findings not on GitHub\n\nnone\n")
+        body = os.path.join(d, "body-%s.md" % sid)
+        write(body, "Body of %s.\n" % sid)
+        stack_step("hand-over", rec, "d1", "--body", body, "--title", "Slice " + sid, d=d)
+    s1, b1 = slice_dir(goal, "s1"), slice_branch(goal, "s1")
+    stack_step("branch", s1, "d1", d=d)
+    fix = apply_ops(repo, patch, "the patch round below")
+    g(repo, "push", "-q", "origin", b1)
+    stack_step("cleanup", s1, "d1", d=d)
+    rec = slice_dir(goal, target)
+    stack_step("branch", rec, "d1", d=d)
+    write(os.path.join(rec, "scout.md"), "# Scout\n\nSuite: true\n" if scout is None else scout)
+    if orch:
+        rec_call(rec, "run", "set", "orchestrator", json.dumps({"name": "o1", "item": "t1-" + target}))
+    b2 = slice_branch(goal, target)
+    return {"d": d, "repo": repo, "bare": bare, "goal": goal, "s2": rec, "b1": b1, "b2": b2, "fix": fix,
+            "url2": deliverable(rec, "d1").get("pr_url"),
+            "heads": (g(repo, "rev-parse", b1), g(repo, "rev-parse", b2), g(bare, "rev-parse", b2)),
+            "all": {sid: g(repo, "rev-parse", slice_branch(goal, sid)) for sid, _, _ in slices}}
+
+
+def stack_step_git(*args, d, **extra):
+    """stack_step with the stub git on PATH too, so STUB_GIT_REFUSE can refuse one git call."""
+    return step(*args, log=d, PATH=BIN_STACK + os.pathsep + BIN + os.pathsep + ENV.get("PATH", ""),
+                STUB_GHS=os.path.join(d, "ghs.json"), **extra)
+
+
+def no_open_rebase(c):
+    return not any(os.path.exists(os.path.join(c["repo"], ".git", x)) for x in ("rebase-merge", "rebase-apply"))
+
+
+def reported(label, c, rc, out, cause):
+    """The short checks of the report end: one escalation that names the cause, no push, no open rebase."""
+    esc = restack_escalations(c)
+    check(label + ": the report end, with one escalation that names " + cause,
+          rc == 1 and len([x for x in lines(out) if x.startswith("FAIL restack: conflict")]) == 1
+          and len(esc) == 1 and cause in esc[0].get("question", "")
+          and state(c["s2"])["run"].get("run_state") == "blocked" and len(posted(c)) == 1)
+    check(label + ": no push, every head unchanged and no open rebase",
+          heads_of(c) == c["heads"] and no_open_rebase(c) and g(c["repo"], "branch", "--show-current") == c["b2"])
+
+
+LINES10 = b"".join(b"line %d\n" % i for i in range(1, 11))
+
+
+def case_restack_suite_source():
+    """Item 1: the first scout.md that names a Suite command gives the checks; no Suite command takes the report."""
+    marker = os.path.join(T, "rs-goal-suite", "goal-suite-ran")
+    c = restack_seed("rs-goal-suite", UPPER, PATCH_SAFE, scout="# Scout\n\nGate: none\n")
+    write(os.path.join(c["goal"], "scout.md"), "# Scout\n\nSuite: touch %s\n" % marker)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack suite source: a slice scout.md with no Suite line runs the goal record's suite, then pushes",
+          rc == 0 and os.path.exists(marker) and ("ok verify: suite touch %s" % marker) in lines(out)
+          and g(c["bare"], "rev-parse", c["b2"]) == g(c["repo"], "rev-parse", c["b2"]))
+    c = restack_seed("rs-no-suite", UPPER, PATCH_SAFE, scout="# Scout\n\nSuite: none\nGate: true\n")
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack no suite: no ok verify line when no suite ran",
+          not any(x.startswith("ok verify") for x in lines(out)) and has(out, "FAIL verify:"))
+    end_b("restack no suite", c, rc, out, ["README.md", "no Suite command"])
+
+
+def case_restack_latin1():
+    """Item 2: a Latin-1 file in the safe class resolves, and a suite that prints it does not crash the call."""
+    base = b"caf\xe9\n\n| fn | what |\n|---|---|\n| na\xefve | counts |\n| sort | sorts |\n"
+    upper = base.replace(b"| na\xefve | counts |\n", b"| na\xefve | counts |\n| top | the top \xe9 |\n")
+    patch = base.replace(b"| na\xefve | counts |\n", b"| na\xefve | counts each |\n")
+    c = ops_seed("rs-latin1", [("s1", None, [[("w", "README.md", base)]]),
+                               ("s2", "s1", [[("w", "README.md", upper)]])],
+                 [("w", "README.md", patch)], scout="# Scout\n\nSuite: cat README.md\n")
+    rc, out, err = stack_step("restack", c["s2"], "d1", d=c["d"])
+    pushed = subprocess.run([REAL_GIT, "-C", c["bare"], "show", "%s:README.md" % c["b2"]], env=ENV,
+                            capture_output=True).stdout
+    check("restack Latin-1: the conflict resolves and pushes both changes, with no crash and no open rebase",
+          rc == 0 and "ok resolve: README.md (2 hunks)" in lines(out) and "Traceback" not in err
+          and pushed == patch.replace(b"counts each |\n", b"counts each |\n| top | the top \xe9 |\n")
+          and no_open_rebase(c))
+
+
+def case_restack_no_remote():
+    """Item 3: a rerun after a kill, with no remote branch, pushes with a lease that wants no remote ref."""
+    c = restack_seed("rs-noremote", UPPER, PATCH_SAFE)
+    g(c["bare"], "branch", "-D", c["b2"])
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], script=S_WRAP, STUB_RECORD_FAIL="window.own.pushes")
+    restack = (state(c["s2"])["run"].get("window") or {}).get("restack") or {}
+    check("restack no remote: the kill leaves window.restack.remote null",
+          rc == 1 and "remote" in restack and restack["remote"] is None)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    head = g(c["repo"], "rev-parse", c["b2"])
+    check("restack no remote: the rerun pushes the branch, with no false report",
+          rc == 0 and g(c["bare"], "rev-parse", c["b2"]) == head and head != c["heads"][1]
+          and not restack_escalations(c) and "moved" not in out and "None" not in out)
+
+
+def case_restack_person_push():
+    """Item 4: a person's push is never overwritten, on a first run or on a rerun after the report."""
+    c = restack_seed("rs-moved2", UPPER, PATCH_SAFE)
+    stack_step("restack", c["s2"], "d1", d=c["d"], script=S_WRAP, STUB_RECORD_FAIL="window.own.pushes")
+    old = c["heads"][1]
+    other = g(c["repo"], "commit-tree", "-p", old, "-m", "a push by a person", old + "^{tree}")
+    g(c["repo"], "push", "-q", "origin", "%s:refs/heads/%s" % (other, c["b2"]))
+    stack_step("restack", c["s2"], "d1", d=c["d"])
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack person push: a rerun after the report pushes nothing and writes no second escalation or comment",
+          rc == 1 and g(c["bare"], "rev-parse", c["b2"]) == other and g(c["repo"], "rev-parse", c["b2"]) == old
+          and len(restack_escalations(c)) == 1 and len(posted(c)) == 1)
+    c = restack_seed("rs-person", UPPER, PATCH_SAFE)
+    old = c["heads"][1]
+    other = g(c["repo"], "commit-tree", "-p", old, "-m", "a push by a person", old + "^{tree}")
+    g(c["repo"], "push", "-q", "origin", "%s:refs/heads/%s" % (other, c["b2"]))
+    c["heads"] = (c["heads"][0], c["heads"][1], other)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    reported("restack person push", c, rc, out, other[:12])
+    check("restack person push: the call rebases nothing", not any(x.startswith("ok rebase") for x in lines(out)))
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack person push: a rerun pushes nothing and posts no second comment",
+          rc == 1 and heads_of(c) == c["heads"] and len(restack_escalations(c)) == 1 and len(posted(c)) == 1)
+    # Entry 4a: a clean rebase killed before its push. The rerun pushes it.
+    c = restack_seed("rs-cleankill", UPPER, TABLE.replace("# Roadmap\n", "# The roadmap\n"))
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], script=S_WRAP, STUB_RECORD_FAIL="window.own.pushes")
+    moved = g(c["repo"], "rev-parse", c["b2"])
+    rc2, out2, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack clean kill: the rerun of a clean rebase killed before its push pushes it",
+          rc == 1 and moved != c["heads"][1] and rc2 == 0 and g(c["bare"], "rev-parse", c["b2"]) == moved
+          and not restack_escalations(c))
+
+
+def case_restack_pass_after_report():
+    """Item 5: a rerun that passes after a report answers the escalation and sets run_state back to delivered."""
+    c = restack_seed("rs-after", UPPER, PATCH_SAFE, scout="# Scout\n\nSuite: false\n")
+    stack_step("restack", c["s2"], "d1", d=c["d"])
+    before = state(c["s2"])["run"].get("run_state")
+    write(os.path.join(c["s2"], "scout.md"), "# Scout\n\nSuite: true\n")
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    esc = restack_escalations(c)
+    head = g(c["repo"], "rev-parse", c["b2"])
+    check("restack pass after report: the rerun pushes, answers the escalation and sets run_state delivered",
+          before == "blocked" and rc == 0 and g(c["bare"], "rev-parse", c["b2"]) == head
+          and len(esc) == 1 and "resolved by a restack rerun at %s" % head[:12] in (esc[0].get("answer") or "")
+          and state(c["s2"])["run"].get("run_state") == "delivered"
+          and (state(c["s2"])["run"].get("window") or {}).get("restack") is None)
+
+
+def case_restack_unsafe_causes():
+    """Item 6: added on both sides, delete/modify, a rename, a mode change and binary each take the report."""
+    readme = [("w", "README.md", TABLE.encode())]
+    numbered = LINES10.replace(b"line 1\n", b"line one\n")
+    second = LINES10.replace(b"line 2\n", b"line two\n")
+    cases = [
+        ("added on both sides", "rs-addadd", [], [("w", "y.txt", b"upper\n")], [("w", "y.txt", b"lower\n")]),
+        ("deleted on one side", "rs-delmod", [("w", "x.txt", LINES10)], [("w", "x.txt", second)], [("rm", "x.txt")]),
+        ("a rename", "rs-rename", [("w", "x.txt", LINES10)], [("w", "x.txt", second)],
+         [("mv", "x.txt", "y.txt"), ("w", "y.txt", numbered)]),
+        ("a mode or type change", "rs-mode", [("w", "x.txt", LINES10)], [("w", "x.txt", second)],
+         [("w", "x.txt", numbered), ("x", "x.txt")]),
+        ("binary", "rs-binary", [("w", "x.bin", b"\0a\n\0b\n\0c\n")], [("w", "x.bin", b"\0a\n\0B\n\0c\n")],
+         [("w", "x.bin", b"\0A\n\0b\n\0c\n")]),
+    ]
+    for cause, name, base, upper, patch in cases:
+        c = ops_seed(name, [("s1", None, [readme + base]), ("s2", "s1", [upper])], patch)
+        rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+        reported("restack unsafe " + cause, c, rc, out, cause)
+
+
+def case_merge_regions_unit():
+    """Item 7: merge_regions on the regions of hunks, from a real git diff."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("crew_step_m", S)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    d, repo, _ = make_repo("merge-unit", remote=False)
+
+    def blob(data):
+        return subprocess.run([REAL_GIT, "-C", repo, "hash-object", "-w", "--stdin"], input=data, env=ENV,
+                              capture_output=True).stdout.decode().strip()
+
+    def merge(base, ours, theirs):
+        b, o, t = blob(base), blob(ours), blob(theirs)
+        ho, ht = mod.hunks(repo, b, o, ours), mod.hunks(repo, b, t, theirs)
+        if ho is None or ht is None or mod.clash(ho, ht):
+            return None
+        return mod.merge_regions(mod.split_lines(base), ho, ht)
+
+    base = b"a\nb\nc\nd\ne\nf\n"
+    check("merge_regions: several hunks of both sides keep every change",
+          merge(base, b"a\nB\nc\nd\ne\nF\n", b"a\nb\nc\nD\ne\nf\n") == b"a\nB\nc\nD\ne\nF\n")
+    check("merge_regions: a deletion of the first line, with a change below",
+          merge(base, b"b\nc\nd\ne\nf\n", b"a\nb\nC\nd\ne\nf\n") == b"b\nC\nd\ne\nf\n")
+    check("merge_regions: a file with no final newline keeps none",
+          merge(b"a\nb\nc", b"A\nb\nc", b"a\nb\nC") == b"A\nb\nC")
+    check("merge_regions: CRLF line ends stay CRLF",
+          merge(b"a\r\nb\r\nc\r\nd\r\n", b"A\r\nb\r\nc\r\nd\r\n", b"a\r\nb\r\nc\r\nD\r\n") == b"A\r\nb\r\nc\r\nD\r\n")
+
+
+def case_resolve_loop():
+    """Item 8: two stops in two commits, a stop on a branch below, a failed stage write, two stops on one commit."""
+    sort = "| sortWords | sorts |\n"
+    base = TABLE.replace(sort, "| a | a |\n| b | b |\n" + sort)
+    patch = base.replace(ROW, ROW_FIXED).replace(sort, "| sortWords | sorts in order |\n")
+    one = base.replace(ROW, ROW + TOP)
+    two = one.replace(sort, sort + "| last | the last |\n")
+    c = ops_seed("rs-two", [("s1", None, [[("w", "README.md", base.encode())]]),
+                            ("s2", "s1", [[("w", "README.md", one.encode())], [("w", "README.md", two.encode())]])],
+                 [("w", "README.md", patch.encode())])
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    want = patch.replace(ROW_FIXED, ROW_FIXED + TOP).replace("sorts in order |\n", "sorts in order |\n| last | the last |\n")
+    check("restack two stops: both commits resolve, and the push holds every change",
+          rc == 0 and has(out, "ok resolve: README.md") and g_raw(c["bare"], "show", "%s:README.md" % c["b2"]) == want
+          and len(g(c["bare"], "rev-list", "%s..%s" % (c["b1"], c["b2"])).split()) == 2)
+    # A stop on the branch below: restack of the top slice, whose lower slice conflicts with the patch.
+    c = ops_seed("rs-below", [("s1", None, [[("w", "README.md", TABLE.encode())]]),
+                              ("s2", "s1", [[("w", "README.md", UPPER.encode())]]),
+                              ("s3", "s2", [[("w", "c.txt", b"c\n")]])],
+                 [("w", "README.md", PATCH_SAFE.encode())], target="s3")
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    reported("restack stop below", c, rc, out, "a branch below this slice")
+    check("restack stop below: the lower branch is as it was",
+          g(c["repo"], "rev-parse", slice_branch(c["goal"], "s2")) == c["all"]["s2"])
+    # A failed stage write.
+    c = restack_seed("rs-stage", UPPER, PATCH_SAFE)
+    rc, out, _ = stack_step_git("restack", c["s2"], "d1", d=c["d"], STUB_GIT_REFUSE="--cacheinfo")
+    reported("restack failed stage write", c, rc, out, "could not stage")
+    # Two stops on one commit: a pre-commit hook refuses the continue.
+    c = restack_seed("rs-twice", UPPER, PATCH_SAFE)
+    write(os.path.join(c["repo"], ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n")
+    os.chmod(os.path.join(c["repo"], ".git", "hooks", "pre-commit"), 0o755)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    reported("restack two stops on one commit", c, rc, out, "twice on one commit")
+
+
+def case_report_reruns():
+    """Item 9: a failed ask and its rerun; a resolved push whose comment failed, and its rerun."""
+    c = restack_seed("rs-askfail", TABLE.replace(ROW, "| wordFrequency | counts words, case-blind |\n"),
+                     PATCH_SAFE, orch=True)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], STUB_ORCH_EXIT="1")
+    asks = lambda: [x for x in log_calls(c["d"], "orch") if "ask" in x]
+    check("restack failed ask: FAIL ask, and the escalation stays", rc == 1 and has(out, "FAIL ask:")
+          and len(restack_escalations(c)) == 1 and len(asks()) == 1)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], STUB_OUT_ORCH="q9")
+    check("restack failed ask: the rerun asks once and posts no second comment",
+          has(out, "ok ask: q9") and len(asks()) == 2 and len(posted(c)) == 1 and len(restack_escalations(c)) == 1)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], STUB_OUT_ORCH="q10")
+    check("restack failed ask: a third run asks no more", len(asks()) == 2 and has(out, "ok ask: q9: already asked"))
+    c = restack_seed("rs-comfail", UPPER, PATCH_SAFE)
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"], STUB_GH_COMMENT_EXIT="1")
+    head = g(c["repo"], "rev-parse", c["b2"])
+    check("restack failed resolution comment: the push is done, FAIL comment, exit 1",
+          rc == 1 and has(out, "FAIL comment:") and g(c["bare"], "rev-parse", c["b2"]) == head and not posted(c))
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    rc3, out3, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack failed resolution comment: the rerun posts it once and writes the step entry",
+          rc == 0 and rc3 == 0 and len(posted(c)) == 1
+          and one_entry(c["s2"], "restack", "d1 %s onto %s, resolved README.md" % (head[:12], c["b1"])))
+
+
+def case_put_back():
+    """Item 10: a failed check puts a lower branch back with branch -f, or says that the branches need a person."""
+    slices = [("s1", None, [[("w", "README.md", TABLE.encode())]]),
+              ("s2", "s1", [[("w", "b.txt", b"b\n")]]),
+              ("s3", "s2", [[("w", "README.md", UPPER.encode())]])]
+    c = ops_seed("rs-putback", slices, [("w", "README.md", PATCH_SAFE.encode())], target="s3",
+                 scout="# Scout\n\nSuite: false\n")
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("put_back: a failed check puts the moved lower branch back with branch -f",
+          rc == 1 and g(c["repo"], "rev-parse", slice_branch(c["goal"], "s2")) == c["all"]["s2"]
+          and g(c["repo"], "rev-parse", c["b2"]) == c["heads"][1] and has(out, "FAIL restack: conflict")
+          and "every branch is as it was" in out)
+    c = ops_seed("rs-putback2", slices, [("w", "README.md", PATCH_SAFE.encode())], target="s3",
+                 scout="# Scout\n\nSuite: false\n")
+    rc, out, _ = stack_step_git("restack", c["s2"], "d1", d=c["d"], STUB_GIT_REFUSE=c["all"]["s2"])
+    esc = restack_escalations(c)
+    check("put_back: a branch that cannot go back says that the branches need a person",
+          rc == 1 and "the branches need a person" in out and len(esc) == 1
+          and "need a person" in esc[0].get("question", "") and g(c["bare"], "rev-parse", c["b2"]) == c["heads"][2])
+
+
 run_case("slices: the slice records", case_slices_records)
 run_case("F1 three slices", case_three_slices)
 run_case("F2 the goal reconcile", case_reconcile_order)
@@ -2950,6 +3261,16 @@ run_case("restack: an identical row", case_restack_identical)
 run_case("restack: a marker-shaped line", case_restack_marker_shaped)
 run_case("restack: a failed suite", case_restack_suite_fails)
 run_case("restack: a killed resolution", case_restack_killed)
+run_case("restack: the suite source", case_restack_suite_source)
+run_case("restack: a Latin-1 file", case_restack_latin1)
+run_case("restack: no remote branch", case_restack_no_remote)
+run_case("restack: a person's push", case_restack_person_push)
+run_case("restack: a pass after a report", case_restack_pass_after_report)
+run_case("restack: the causes outside the safe class", case_restack_unsafe_causes)
+run_case("merge_regions: the unit checks", case_merge_regions_unit)
+run_case("restack: the resolve loop", case_resolve_loop)
+run_case("restack: the reruns of the report", case_report_reruns)
+run_case("restack: put_back", case_put_back)
 
 
 # --- greps of the script: R17, R19, R20 ------------------------------------

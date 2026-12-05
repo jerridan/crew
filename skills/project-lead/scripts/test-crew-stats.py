@@ -550,6 +550,9 @@ def cost_checks():
     check("text: the Results table says a committer-date count is an estimate",
           "Results" in out and "estimate" in out)
     check("text: the fields old records lack print", "Fields old records lack" in out)
+    note = out.split("Cost by role")[1].split("\n\n")[2] if "Cost by role" in out else ""
+    check("text: a note after the role table says a stored figure stops at its last write and --reprice counts later turns",
+          "stored" in note and "--reprice" in note)
     check("text: the Codex rows print the dollars", "Codex" in out and "2.00" in out.split("\nCodex")[1])
     machine_price(None)
     r, data, recs = stats("planphase")

@@ -1483,6 +1483,11 @@ def git_bytes(where, *args, data=None):
         return subprocess.CompletedProcess(args, 127, b"", str(exc).encode())
 
 
+def safe_text(text):
+    """Text that the record and GitHub can take: a byte that was not UTF-8 becomes an escape such as `\\udce9`."""
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def split_lines(blob):
     """The lines of a blob, each with its `\\n`. A last line with no `\\n` is a line too, as git counts it."""
     parts = blob.split(b"\n")
@@ -1633,7 +1638,7 @@ def rebase_open(checkout):
     if not os.path.isdir(path):
         return None
     try:
-        with open(os.path.join(path, "head-name"), encoding="utf-8") as handle:
+        with open(os.path.join(path, "head-name"), encoding="utf-8", errors="surrogateescape") as handle:
             name = handle.read().strip()
     except OSError:
         return None
@@ -1673,7 +1678,8 @@ def resolve_rebase(out, rec, checkout, branch):
         for r in results:
             resolved[r["file"]] = resolved.get(r["file"], 0) + r["n"]
         if not record_step(out, rec, "run set window.restack.resolved",
-                           ["run", "set", "window.restack.resolved", json.dumps(resolved)]):
+                           ["run", "set", "window.restack.resolved",
+                            json.dumps({safe_text(k): v for k, v in resolved.items()})]):
             return resolved, {"why": "the record write before the resolution failed", "files": []}
         for r in results:
             blob = git_bytes(checkout, "hash-object", "-w", "--stdin", data=r["merged"])
@@ -1821,6 +1827,7 @@ def restack_report(out, rec, ctx, why, files, output=None):
                 % (branch, target, why, (" " + lines + ".") if lines else ""))
     if output:
         question += " Output: " + " / ".join(output.strip().splitlines()[-10:])
+    question = safe_text(question)
     key = hashlib.sha256(json.dumps([did, branch, ctx["from"], target, ctx["target_head"], why, files])
                          .encode()).hexdigest()
     state = load_state(rec)
@@ -1856,7 +1863,7 @@ def restack_report(out, rec, ctx, why, files, output=None):
         body = ("crew-step.py restack: the rebase of this PR onto `%s` stopped: %s.%s This PR stays on its old "
                 "base, and nothing is pushed. The principal is asked to resolve it."
                 % (target, why, (" " + lines + ".") if lines else ""))
-        posted = gh(["pr", "comment", url, "--body", body], ctx["checkout"])
+        posted = gh(["pr", "comment", url, "--body", safe_text(body)], ctx["checkout"])
         if posted.returncode != 0:
             out.fail("comment", "gh pr comment %s: %s" % (url, err(posted)))
         else:
@@ -2069,7 +2076,7 @@ def cmd_restack(argv):
         detail = "%s %s onto %s" % (did, new_head[:12], target)
         if resolved:
             detail += ", resolved " + ", ".join(sorted(resolved))
-        args = step_args("restack", detail)
+        args = step_args("restack", safe_text(detail))
         now = load_state(rec).get("run", {})
         if (now.get("window") or {}).get("restack") is not None:
             args += ["--then", "run", "set", "window.restack", "null"]
@@ -2092,7 +2099,7 @@ def restack_comment(out, rec, dl, checkout, target, head, resolved):
     body = ("crew-step.py restack rebased this PR onto `%s` at %s. The rebase hit a conflict in %s, and the script "
             "resolved it with no model: every hunk was in the safe class, so the change of the PR below and the "
             "change of this PR are both kept. Check %s." % (target, head[:12], files, files))
-    posted = gh(["pr", "comment", url, "--body", body], checkout)
+    posted = gh(["pr", "comment", url, "--body", safe_text(body)], checkout)
     if posted.returncode != 0:
         out.fail("comment", "gh pr comment %s: %s" % (url, err(posted)))
         return

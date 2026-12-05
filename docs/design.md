@@ -11940,3 +11940,5 @@ Deliberately different:
     - **Unexercised.** The check in the tests is the rule from the error
       text and the type docs, not the host's own code. An array result was
       not tried live.
+
+194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.** A session started with `claude --plugin-dir <checkout>` writes an untracked `tsconfig.json` that extends `./.claude-plugin/types/tsconfig.json`. Four cases showed it (the work on #255, the branch of PR 268, and a fixture run), and a later `claude plugin test` run did not write it again. Decision: `.gitignore` ignores the root `tsconfig.json`. No tracked file, test or script needs one: no `tsconfig.json` is tracked, and no file outside `docs/design.md` names it. A `git add -A` can no longer commit it.

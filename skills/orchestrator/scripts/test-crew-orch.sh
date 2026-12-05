@@ -2903,6 +2903,15 @@ grep -q '^crew-orch: merge pending: .*MERGEABLE' "$TMP/err" || fail "bad stderr:
 [ "$(told_n k1)" -eq 2 ] || fail "a word went out: $(ls "$CFD/told")"
 pass
 
+STEP="261 right after the rebase push GitHub reads the merge state UNKNOWN: pending, exit 11, not 3 blocked"
+flip_pr 991 'd["headRefOid"] = "'$K1C'"; d["mergeStateStatus"] = "UNKNOWN"; d["mergeable"] = "UNKNOWN"'
+printf 'UNKNOWN\n' >"$TMP/gh/mergeable-seq-991"
+expect_exit 11 corch2 merge k1 --ready "ready 991c991: ok"
+one_line_err
+grep -q '^crew-orch: merge pending: .*merge state' "$TMP/err" || fail "bad stderr: $(cat "$TMP/err")"
+rm -f "$TMP/gh/mergeable-seq-991"
+pass
+
 STEP="261 after the rebase the refresh reads CLEAN; UNKNOWN then MERGEABLE reads again, then prints the Merge section"
 flip_pr 991 'd["headRefOid"] = "'$K1C'"; d["mergeStateStatus"] = "CLEAN"; d["mergeable"] = "MERGEABLE"'
 printf 'UNKNOWN\n' >"$TMP/gh/mergeable-seq-991"

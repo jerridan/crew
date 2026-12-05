@@ -189,7 +189,7 @@ seeded tests have run them, and no crew run has used them.
 
 The orchestrator launcher is built (§15.140). One probe started a review
 session with it in tmux, and its iTerm2 start opened no tab (§15.N). Its Herdr support ran only against
-that test and one probe (§15.153).
+its seeded test and one probe (§15.153).
 
 `crew-step.py` is built: it runs the set-up, the verification of a package,
 the hand-over and the cleanup in one call each (`crew-step.md`). The run

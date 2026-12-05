@@ -12,7 +12,32 @@ reserved round (`<record-dir>/reviews/skeptical-r<n>.md` is the report).
 
 ## The reviewer
 
+The reviewer is one line, `<runner> <model> [<effort>]`. `<runner>` is `codex`
+(`codex exec`, with a read-only sandbox) or `claude` (`claude -p`, with the
+allow list of "The permissions the review needs"). With no effort, `codex`
+takes `medium` and `claude` takes `high`. The script reads the line from the
+first source that has one:
+
+| Source | Where |
+|---|---|
+| `principal` | the principal's answer "another reviewer" to a block in this run ("When the reviewer cannot run"). It holds for every later round of the run |
+| `charter` | the line `Skeptical reviewer: <value>` among the charter's own lines, after the author's text. `/crew:review` writes it from the launch words |
+| `repo` | the first line under `## Skeptical reviewer` in `.claude/crew.md`, read from the PR's base branch |
+| `machine` | the first line under `## Skeptical reviewer` in `~/.claude/crew/config.md` |
+| `default` | the line below |
+
 Default skeptical reviewer: codex gpt-6.1-terra medium
+
+The script holds no model name: it reads the default from the line above. A
+setting is the principal's choice made before the run, so a setting that
+names Claude is no fallback, and it runs with no question. The script runs no
+other reviewer when this one cannot run.
+
+The script writes the reviewer of each launch to `run.review_reviewers[<n>]`,
+with its source, before the run script starts. `record-format.md`'s
+`review_reviewers` row owns the field. An older record can hold
+`run.substitutions_requested`. It is history: the script reads no reviewer
+from it.
 
 ## Run a round
 
@@ -25,8 +50,8 @@ python3 <project-lead-dir>/scripts/review-run.py <record-dir> [--reviewer-paragr
 - `--reviewer-paragraph` is the file that holds `github-review.md`'s reviewer
   paragraph, which you write once per run, with the five rubric paragraphs
   filled in.
-- `--allow-extra` adds one read-only rule to the allow list, such as
-  `Bash(cargo tree *)`. Repeat the option for each rule.
+- `--allow-extra` adds one read-only rule to the allow list of a Claude
+  reviewer, such as `Bash(cargo tree *)`. Repeat the option for each rule.
 
 The completion notification carries the output. On the normal path this one
 call takes the round from the arming to the recorded `review_results` entry,
@@ -37,9 +62,11 @@ line that named it:
 | Output line | Exit | You |
 |---|---|---|
 | `status: PASSED` | 0 | `run.review_results[<n>]` is written. Run `spend.py` (`autonomy-contract.md`), then adjudicate |
-| `ESCALATE:` | 10 | Escalate to the principal with the line, as `autonomy-contract.md` says. The script launched nothing, or the round failed twice. A review worktree path that another run holds is also this line |
+| `status: SKIPPED` | 0 | The `skip` answer closed the round with no review ("When the reviewer cannot run") |
+| `BLOCKED:` | 22 | The reviewer cannot run, and the record holds the block. Do what "When the reviewer cannot run" says |
+| `ESCALATE:` | 10 | Escalate to the principal with the line, as `autonomy-contract.md` says. A review worktree path that another run holds, or a worktree that cannot be cut or moved, is this line. The script launched nothing |
 | `CANNOT VERIFY:` | 12 | The report holds a `Cannot verify` line, and the script wrote no entry. Read each printed line. Decide whether it bears on the verdict. Run the printed `record --denials-ok true` command when no line does. Run it with `false` when one does: the script then takes the failure path below |
-| `REFUSED:` | 13 | The run is not a review run, no review is owed, or the principal named a replacement for this step. For a replacement, run `substitution.md` and "A replacement runner" below |
+| `REFUSED:` | 13 | The run is not a review run, no review is owed, an answer to a block has no `--principal-word` or a `--reviewer` that does not parse, or the review is not blocked and the call gave an answer |
 | `RECORD ERROR:` | 14 | A `crew-record.py` call failed. Fix the cause, then run the command again |
 
 A `notice:` line asks for one message to the principal. A `fallback:` or
@@ -53,43 +80,46 @@ what is on disk first (see "A saved attempt").
 
 In this order. Each step prints a line when it fails or falls back.
 
-1. **It refuses a substituted round.** A `run.substitutions_requested` entry
-   for the step stops it (`REFUSED:`). The entry names `skeptical-review`. A
-   run that is not a review run is refused too.
-2. **It finds the timeout tool and runs the startup check**, before every
+1. **It stops at an open block**, or takes the principal's answer to it
+   ("When the reviewer cannot run"). A run that is not a review run is
+   refused.
+2. **It reads a saved attempt** of the round ("A saved attempt").
+3. **It resolves the reviewer** ("The reviewer"), and checks that the
+   runner exists with `command -v <runner>`. It runs no login check and
+   reads no credential file.
+4. **It finds the timeout tool and runs the startup check**, before every
    round ("The startup check and the cap").
-3. **It sets the round**, by the table in `skeptical-review.md`'s "When the
+5. **It sets the round**, by the table in `skeptical-review.md`'s "When the
    review runs".
-4. **It cuts or moves the review worktree** ("Never review in the run's own
+6. **It cuts or moves the review worktree** ("Never review in the run's own
    checkout").
-5. **It resolves the round**: whether it resumes, and the base. On a later
+7. **It resolves the round**: whether it resumes, and the base. On a later
    round it also writes the base to the deliverable ("Resume the reviewer").
-6. **It writes the instructions file** ("Reviewer instructions").
-7. **It records the session id**, then writes and runs the run script
-   ("Record the review's session id" and "The default command").
-8. **It runs the four checks and writes the result**, or takes the failure
-   path ("Check the review before you read it").
+8. **It writes the instructions file** ("Reviewer instructions").
+9. **It records the reviewer and the session id**, then writes and runs the
+   run script ("Record the review's session id" and "The run command").
+10. **It runs the four checks and writes the result**, or takes the failure
+    path ("Check the review before you read it").
 
 ### The startup check and the cap
 
 **Check that the runner starts, before every round.** `timeout` is GNU
-coreutils, as `substitution.md`'s "Running it" says. The script uses
-whichever of `timeout` and `gtimeout` it finds, and every `timeout` in this
-file reads as that one. For the default runner, the check is `timeout 15 claude --version`. A
-non-zero exit or a timeout is an environment fault. The script retries it
-three times at one-minute intervals, then prints `ESCALATE:`, as
-`autonomy-contract.md`'s "Retry an environment fault" says. A round that never
-launched is no failed review, so the failure path below does not count it: the
-script writes no `review_results` entry and no failure decision.
+coreutils. On macOS it comes from Homebrew, as `timeout` or `gtimeout`. The
+script uses whichever it finds, and every `timeout` in this file reads as that
+one. The check is `timeout 15 <runner> --version`. A non-zero exit or a
+timeout is an environment fault. The script retries it three times at
+one-minute intervals, as `autonomy-contract.md`'s "Retry an environment
+fault" says. A fourth fault is a block with the cause `failed`. A round that
+never launched is no failed review, so the failure path below does not count
+it: the script writes no `review_results` entry and no failure decision.
 
 **With neither tool**, the script prints one sentence that names the missing
-tool, runs `claude --version` with no cap, and launches the round without the
-`timeout` prefix.
+tool, runs `<runner> --version` with no cap, and launches the round without
+the `timeout` prefix.
 
-**Every `claude -p` command runs under `timeout <cap>`**, with the cap of its
-run kind. A capped process exits 124, and check 1 takes that to the failure
-path. A replacement runs its own check, as `substitution.md`'s "Running it"
-says.
+**Every reviewer command runs under `timeout <cap>`**, for both runners. The
+cap is `CAP` in the script. A capped process exits 124, and that is a block
+with the cause `timeout`.
 
 ### Never review in the run's own checkout
 
@@ -205,6 +235,18 @@ parts, in this order:
    file. The rubric's paragraphs are in the reviewer paragraph. A fresh launch and a resume both get the
    later-round block, whatever made the round launch fresh. Its reading
    instruction replaces part 3's for that round.
+5. For a Codex reviewer, the Codex sentence last. A read-only sandbox cannot
+   write the report file, so the sentence tells the reviewer to return the
+   whole report as its final message. It replaces the block's rule that
+   returns the report only when the write is denied.
+
+**The later-round block carries the ledger of every earlier round.** A
+reviewer that launches fresh lost what the earlier rounds knew, and a finding
+that the project lead declined comes back with no reason. So the block holds
+the reply file of every earlier round, oldest first, then the reply file of
+the last round with a report, or that report when it had no finding to
+answer. A round that the principal skipped has no report: the block names it
+in one line, and the round before it is the last round with a report.
 
 **The blocks are files**, in `skills/project-lead/references/reviewer-blocks/`,
 and each one is in that one file only. The script reads them at run time and
@@ -217,21 +259,19 @@ fills the brackets:
 | `reading-delta.md`, `reading-whole.md` | the two reading paragraphs. The delta paragraph is for a previous head that is an ancestor of the pending head. The whole paragraph is for a previous head that is not |
 | `reply-line.md`, `no-reply-line.md` | the line before the reply file, and the line before the previous report, for a round whose report had no finding to answer |
 | `resume-prompt.md` | the prompt of a resumed round |
-| `replacement-sentence.md` | the one sentence a replacement runner gets in addition ("A replacement runner") |
-
-**A replacement receives this same file**, plus that one sentence
-(`substitution.md`). The sentence replaces the block's rule that returns the
-report only when the write is denied.
+| `codex-sentence.md` | the one sentence a Codex reviewer gets in addition (part 5 above) |
 
 ### Resume the reviewer
 
 Round 1 launches fresh. Every later round resumes the
 reviewer session of the round before it, so the reviewer keeps what it read
-and does not inspect the whole PR again. The script resumes when all three of
+and does not inspect the whole PR again. The script resumes when all four of
 these hold:
 
-- `run.review_sessions[skeptical-r<n-1>]` exists, and its `runner` is the
-  runner this round uses.
+- `run.review_sessions[skeptical-r<n-1>]` exists, with a `session_id`, and
+  its `runner` is the runner this round uses.
+- `run.review_reviewers[<n-1>]` exists, and its `model` is the model this
+  round uses.
 - The head round `<n-1>` reviewed, the `Reviewed:` line of
   `reviews/skeptical-r<n-1>.md`, is an ancestor of the pending head. A
   force-push, and a round on another deliverable, fail this check.
@@ -239,8 +279,9 @@ these hold:
   attempt means a resume of this round failed once, and the round now launches
   fresh.
 
-Otherwise it launches fresh, and writes the condition that failed to
-`fresh_reason`. It takes the session id from the record, never from a
+Both runners resume: Claude with `claude -p --resume`, Codex with `codex exec
+resume` ("The run command"). Otherwise the round launches fresh, and writes
+the condition that failed to `fresh_reason`. It takes the session id from the record, never from a
 runner's `--last`. It resolves the resume and the base together, as
 `later-round.md`'s "Find the base of a later round" says, and writes the base
 to the deliverable before it renders any file. The resume prompt and the
@@ -257,43 +298,62 @@ the attempt, writes `fresh_reason: "resume exited <status>"`, recomputes the
 base as for a round that is not resumed, writes it to `deliverable.base`, and
 renders both files again. That launch is not the failure path's retry. A
 resume that exits 0 and fails a check takes the failure path, and its retry
-launches fresh because the retired resume attempt fails the third condition.
+launches fresh because the retired resume attempt fails the last condition.
+A resume that exits 124, or whose output names the quota or a logged-out
+account, launches nothing fresh: it is a block ("When the reviewer cannot
+run").
 
 This rule is for a review run's skeptical review alone. The plan review of a
 goal run starts a fresh process in each round (design §15.108).
 
 ### Record the review's session id
 
-The script writes the ids before the launch, so a review killed halfway still
-prices into the run. A fresh round gets a new uuid from `uuidgen`, and the
-script appends it to `run.review_session_ids`. A resumed round appends none.
-The script writes `run.review_sessions[skeptical-r<n>]` too:
+A Claude round writes its id before the launch, so a review killed halfway
+still prices into the run. A fresh Claude round gets a new uuid from
+`uuidgen`, and the script appends it to `run.review_session_ids`. A resumed
+round appends none.
+
+A Codex round writes its id after the run. The script takes it from the
+`session id:` line of `-result.stderr`, and skips each line that the prompt
+holds, because Codex echoes the prompt there. With no such line it writes
+`session_id: null`, and the next round launches fresh. **A Codex id never goes
+in `run.review_session_ids`**: `spend.py` prices Claude sessions alone. The
+script adds the Codex token count, the integer after the last `tokens used`
+line of `-result.stderr`, to `run.review_reviewers[<n>].codex_tokens`.
+
+For both runners the script writes `run.review_sessions[skeptical-r<n>]`:
 `runner`, `session_id`, `resumed_from` and `fresh_reason`. A retry overwrites
 the entry. `record-format.md`'s `review_session_ids` and `review_sessions`
 rows own both fields.
 
-`spend.py` prices those transcripts into the run, and `crew-stats.py` reports
-them. **Never put one in `run.session_ids`**: `hooks/session-end.py` marks the
+`spend.py` prices the Claude transcripts into the run, and `crew-stats.py`
+reports them. **Never put one in `run.session_ids`**: `hooks/session-end.py` marks the
 whole run `interrupted` when an id in that field ends, so a finished review
 would fake a dead run (design §15.90h).
 
-### The default command
+### The run command
 
 The script writes the command to `reviews/skeptical-r<n>-run.sh` with every
 value as a literal, then runs it with `bash`. A worktree-isolated session
 refuses the command typed whole, because it names git in a compound form, and
-it allows the script (design §15.126). Four rules hold for the command:
+it allows the script (design §15.126). The command runs in the review
+worktree, with the model and the effort of the reviewer line:
 
-- **It runs under `timeout <cap>`.** A capped process exits 124. The skeptical
-  review takes the stronger model and the longer cap. `MODEL` in the script
-  holds the pair. A separate
+| Runner | Fresh | Resumed |
+|---|---|---|
+| `claude` | `claude -p --model <model> --effort <effort> --output-format json --session-id <id>`, the instructions file as `--append-system-prompt-file`, the allow list as `--allowedTools`, and the prompt on stdin | `claude -p --resume <id>` with the same flags and no `--session-id`, the resume prompt on stdin |
+| `codex` | `codex exec --sandbox read-only -m <model> -c model_reasoning_effort=<effort> -C <worktree> -`, the instructions file on stdin | `codex exec resume -c sandbox_mode=read-only <id> -`, the resume prompt on stdin |
+
+Four rules hold for the command:
+
+- **It runs under `timeout <cap>`.** A capped process exits 124. A separate
   process with its own model and effort flag keeps the review's cost apart
   from `band-rubric.md`'s pick for the run's own ICs (design §15.94c).
-- **The default runner gets a cap, and a replacement gets an alarm.**
-  `claude -p --output-format json` prints nothing until it exits, so a
-  no-output alarm would kill a healthy default run.
-- **The prompt rides on stdin, never as a positional argument.**
-  `--allowedTools` takes a variadic list, so a prompt placed after it is read
+- **No output alarm.** `claude -p --output-format json` prints nothing until
+  it exits, so a no-output alarm would kill a healthy run. The cap alone
+  stops a hung reviewer.
+- **The prompt rides on stdin, never as a positional argument.** For
+  Claude, `--allowedTools` takes a variadic list, so a prompt placed after it is read
   as one more tool name, and the process exits 1 with "Input must be provided
   either through stdin or as a prompt argument" (design §15.98b). A resumed
   round pipes the resume prompt file instead.
@@ -304,12 +364,19 @@ it allows the script (design §15.126). Four rules hold for the command:
 
 **Every piece of evidence goes to the record**, and the checks read it from
 there, so a session that dies between the exit and the checks finds the same
-evidence a live one had. `-result.json` is the JSON the process printed, and
-it holds the report when the fallback applies. `-result.stderr` is the
-runner's own error output. `-result.exit` is the process's own exit status,
-the same protocol the replacement runner uses (`substitution.md`).
+evidence a live one had. For Claude, `-result.json` is the JSON the process
+printed, and it holds the report when the fallback applies. For Codex,
+`-result.txt` is what the process printed on stdout: its last message, which
+is the report. `-result.stderr` is the runner's own error output, and for
+Codex its progress, its session id and its token count. `-result.exit` is the
+process's own exit status, for both runners.
 
 ### The permissions the review needs
+
+**A Codex reviewer runs in a read-only sandbox.** It reads the worktree and
+runs read-only commands, and it can write nothing: no code edit and no report
+file. The script transcribes its report ("Check the review before you read
+it"). The rest of this section is for a Claude reviewer.
 
 **Without an allow list the review returns nothing.** Under default headless
 permissions every command the review has to run, and its report write, are
@@ -349,10 +416,11 @@ show`), and one `Edit` rule for the report.
 
 ## Check the review before you read it
 
-The script runs four checks on the JSON the process printed and on the record
+The script runs four checks on what the process printed and on the record
 directory. All four pass, or the round takes the failure path.
 
-1. **`-result.exit` reads `0`**, and the JSON's own `is_error` is false.
+1. **`-result.exit` reads `0`**. For Claude, the JSON's own `is_error` is
+   false too.
 2. **The outcome.** Check 2 fails on outcomes, not on denials. It fails in two
    cases:
    - No report came back, from the file or from the `result` field.
@@ -362,10 +430,11 @@ directory. All four pass, or the round takes the failure path.
    Only you can judge the second case, so the script stops with `CANNOT
    VERIFY:` and writes no entry (the table above). A report with no suite
    output passes, because no round runs a suite. Every other denial passes this
-   check. The script writes the `tool_input` of each denial in
+   check. For Claude, the script writes the `tool_input` of each denial in
    `permission_denials` to `denied`, and reads each entry by its `tool_name`
    and `tool_input` and no more, because the shape of an entry is not
-   documented.
+   documented. A Codex reviewer reports no denials, so `denied` is the
+   string `"not applicable: codex"`.
 3. **The report file exists** at the output path, or the fallback below
    supplied it.
 4. **Its last two lines are the verdict pair**, and its first line is
@@ -373,21 +442,35 @@ directory. All four pass, or the round takes the failure path.
    the previous round's report must also still open with its own `Reviewed:`
    sha, the previous head sha that the resume prompt names.
 
-**A hung runner fails the round, by check 1.** After the default command,
-`-result.exit` reads 124: the `timeout` cap stopped it. After a replacement,
-`-result.exit` reads 124 and `-result.stderr` ends with `watchdog: no output
-for 600 seconds`: the alarm killed it.
+**A hung runner blocks the run.** `-result.exit` reads 124: the `timeout` cap
+stopped it. That is the cause `timeout` ("When the reviewer cannot run"), and
+the round takes no retry.
 
 **The result is in the record.** The script writes `run.review_results[<n>] =
 {exit, denials_ok, report_ok, denied, at}` (`record-format.md`'s
 `review_results` row). A resumed session adjudicates a report only when that
 entry exists and passes. With no entry it runs the script again, which runs the
-four checks over the saved JSON ("A saved attempt"). When you adjudicate, read
+four checks over the saved result ("A saved attempt"). When you adjudicate, read
 `denied` beside the report. A finding that rests on a denied command is
 unverified.
 
-**When the report file is missing, the script reads `result` in the saved
-JSON.** A reviewer denied its report write prints the report there. When that
+**A Codex report comes from `-result.txt`.** The read-only sandbox denies
+the report write, so the script transcribes the text from its first
+`Reviewed:` line to the end, when that text ends with the verdict pair. It
+writes the file in this layout:
+
+```
+Reviewed: <sha>
+Source: codex output
+
+<the text after the Reviewed: line>
+```
+
+A text with no `Reviewed:` line or no verdict pair gives no report, and check
+3 fails.
+
+**When a Claude report file is missing, the script reads `result` in the
+saved JSON.** A reviewer denied its report write prints the report there. When that
 text ends with the verdict pair, the script writes the file in this layout, so
 every report on disk opens the same way, and prints a `fallback:` line:
 
@@ -421,9 +504,14 @@ on. The current round still fails and reruns fresh.
    It does not increment `run.review_rounds` for the retry, because no review
    happened.
 
-A second failure prints `ESCALATE:`, and you escalate to the principal
-(`autonomy-contract.md`): say the review could not produce a report, and hand
-over what the branch holds.
+A second failure is a block with the cause `failed` ("When the reviewer
+cannot run"). The evidence names the reasons of the second failure.
+
+**A non-zero exit that names its cause blocks at once**, with no retry. The
+script reads the last 20 lines of the runner's own output and skips each line
+that the prompt holds. A usage limit or a rate limit is the cause `quota`. A
+logged-out account is `not logged in`. A retry of either costs a run and
+changes nothing.
 
 **A prompt that never reached the child is a failed launch.** The signs are
 an empty `result` in `-result.json`, or an empty file, and `Input must be
@@ -437,64 +525,85 @@ The script reads the round's files before it launches anything:
 
 - **A passing `review_results[<n>]` entry and the report file.** It prints a
   `fallback:` line, launches nothing and ends with `status: PASSED`.
-- **A `-result.json` and no passing entry.** It runs the four checks over that
-  JSON. Passing, it writes the entry. Failing, it takes the failure path.
-  Either way it launches no reviewer before the checks. A review already paid
-  for is never spent twice.
-- **An instructions file and no `-result.json`.** The attempt died before its
+- **A `-result.json` or a `-result.txt`, and no passing entry.** It runs the
+  four checks over that file, with the runner of `review_reviewers[<n>]`.
+  Passing, it writes the entry. Failing, it takes the failure path. Either way
+  it launches no reviewer before the checks. A review already paid for is
+  never spent twice.
+- **An instructions file and no result file.** The attempt died before its
   process finished. It retires the attempt and launches the round.
 - **Nothing on disk.** It launches the round.
 
 `skeptical-review.md`'s resume list says which entry sends a resumed session
 here.
 
-## A replacement runner
+## When the reviewer cannot run
 
-A round whose `run.substitutions_requested` names a replacement runs through
-`substitution.md`. `review-run.py` refuses it, and it builds the same files
-for a replacement:
+**A review that cannot run is never a skip**, and no other reviewer takes its
+place. The principal chose the reviewer. The script writes the block and names
+one cause:
 
-```
-python3 <project-lead-dir>/scripts/review-run.py <record-dir> --replacement <runner name> [--reviewer-paragraph <file>]
-```
+| Cause | When |
+|---|---|
+| `setting` | no source gives a line the script can run, or a source gives a runner other than `codex` and `claude` |
+| `absent` | `command -v <runner>` prints nothing |
+| `timeout` | `-result.exit` holds 124 |
+| `quota` | `-result.exit` is non-zero, and the runner's own last 20 lines name a usage limit or a rate limit |
+| `not logged in` | `-result.exit` is non-zero, and those lines say the account is not logged in, or ask for `/login` |
+| `failed` | the startup check failed four times, or the round failed its checks twice |
 
-With `--replacement` the script sets the round, cuts the worktree, resolves the round and writes the instructions file. Then it stops. It runs no
-startup check, writes no session id and runs no reviewer. It writes the
-worktree, the instructions file with the replacement sentence added, and, for
-a later round of a review run that resumes, the resume prompt. It prints
-`status: BUILT`, the paths, and `fresh_reason` or the session id to resume.
-The runner of a resume is the `<runner name>`. Run the replacement as
-`substitution.md` says. Then run the checks of this file: check 1 reads
-`-result.exit`, check 2 sets `denied` to `"not applicable: <runner>"`, and
-checks 3 and 4 hold word for word. The failure path, the retirement and the
-fallback layout hold for the replacement too.
+The script writes `run.review_block` with the round, the reviewer, the cause,
+the evidence and the time, adds the block to `run.review_block_history`, and
+exits 22 with `BLOCKED:`. The words carry the evidence lines, so the principal
+reads the real error whatever cause the script chose. It writes no
+`review_results` entry. Then you do three things:
 
-**A resumed session** reads the resume list of `skeptical-review.md` with
-`-result.txt` and `-result.exit` standing in for `-result.json` wherever
-entries 11 and 12 name it.
+1. **Tell the principal**, the way `autonomy-contract.md`'s trigger 5 says.
+   Say that the skeptical review could not run, the reviewer, the cause, and
+   the evidence lines that the script printed. Say the three answers below.
+   Under an orchestrator, the same words go to the orchestrator as a question
+   for the principal (`orchestrator-report.md`).
+2. **Stop the run.** Start no round, post no review, and dispatch nothing.
+3. **Wait** for the principal.
 
-**The startup check of a replacement.** `substitution.md`'s "Running it" names
-the check, such as `timeout 15 codex --version`. "The startup check and the
-cap" owns the timeout tool, the retries and the escalation for it.
+A run of the script with no `--principal-word` on a blocked record launches
+nothing. It prints the open block again and exits 22. So a resumed session
+that runs the script finds the block. When an open escalation already holds
+the ask, wait for its answer and send nothing new.
 
-**The resume of a replacement** keeps the run script of `substitution.md` and
-changes its `codex exec` line:
+The principal has three answers. Each command takes the principal's own words,
+copied, and adds them to `run.review_block_history`. **You never decide a
+skip, a retry or another reviewer yourself, for any cause.**
 
-```
-codex exec resume -c sandbox_mode=read-only <session id> - \
-  < "$r-resume.md" > "$r-result.txt" 2> "$r-result.stderr" &
-```
+- **"Try again"** runs the round again:
 
-**Record a replacement's session** in `run.review_sessions[skeptical-r<n>]`,
-with `crew-record.py <record-dir> run set review_sessions.skeptical-r<n>
-'<json>'`, after the run. A resumed round writes `resumed_from:
-"skeptical-r<n-1>"` and `fresh_reason: null`. A round that launches fresh
-writes `resumed_from: null`, and `fresh_reason` names the condition that
-failed, or `null` on round 1. The replacement prints `session id: <uuid>` on
-stderr. Take it from `sed -n 's/^session id: //p'
-<record-dir>/reviews/skeptical-r<n>-result.stderr | head -1`. With no such
-line, write no entry, and the next round launches fresh. Never put this id in
-`run.review_session_ids`: `spend.py` prices Claude sessions alone.
+  ```
+  python3 <project-lead-dir>/scripts/review-run.py <record-dir> --principal-word "<the principal's words>" [--reviewer-paragraph <file>] [--allow-extra "<rule>"]
+  ```
+
+  The script retires the files of the blocked attempt, clears the block and
+  runs the round. It can block again.
+- **Another reviewer for this run** is the same command with `--reviewer
+  "<codex|claude> <model> [<effort>]"`. The record names that reviewer with
+  the source `principal` and the words, and a `decisions.md` entry
+  `Skeptical review: which reviewer runs?` quotes them. Every later round of
+  the run keeps that reviewer.
+- **A word to go on with no review of this round:**
+
+  ```
+  python3 <project-lead-dir>/scripts/review-run.py <record-dir> skip --principal-word "<the principal's words, copied>"
+  ```
+
+  It marks `run.review_reviewers[<n>]` skipped by the principal, with the
+  words and the head it settles, clears the block and `review_pending`, and
+  writes one `decisions.md` entry that quotes the principal. It writes no
+  `review_results` entry, and prints `status: SKIPPED`. Post no review for
+  that round and write no ledger for it: no reviewer read the head. A later
+  arming of the same head arms nothing, because the skip settled it
+  (`skeptical-review.md`'s "The last settled head").
+
+`skip`, or `--reviewer`, with no `--principal-word` exits 13. So does an
+answer on a record that is not blocked.
 
 ## After the round
 

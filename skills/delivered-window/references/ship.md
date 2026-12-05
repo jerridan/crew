@@ -84,14 +84,19 @@ Do these steps when your events hold the word, in a goal run:
 1. Run `python3 <project-lead-dir>/scripts/crew-step.py close <record-dir>
    --word <word>`. `<word>` is `deployed`, `no-deploy`, `merged` (a merge
    under `Deploy: none`) or `principal`. The call writes the stages, sets
-   `run_state: complete`, closes the issues, prices the run, prints the
+   `run_state: complete`, closes the issues, prices the run, checks the
    listening processes and removes the worktrees. On a slice record, only
    the last slice in slice-list order closes an issue.
 2. On a `FAIL` line, fix its cause, then run the call again with no
    `--word`. It runs only the steps that did not pass. Escalate a cause you
    cannot fix, as `autonomy-contract.md`'s "How to escalate" says.
-3. Stop each listening process that the run started, as `simple-path.md`'s
-   "End the run" says. The call stops none.
+   A `FAIL listeners` line names each listening process whose working
+   directory is in the run, by pid, command and working directory. Stop
+   each one that the run started. Tell the principal of each one that you do
+   not stop, with its pid and command. Then run the call again: its
+   `listeners` step passes.
+3. Read the list under `--- listeners`. Stop each process there that the run
+   started, as `simple-path.md`'s "End the run" says. The call stops none.
 4. Say the run is closed and this session can be. After a `deployed` item,
    first say that the deploy succeeded. Name the environment or the workflow
    and the item's id. After a `no-deploy` item or a merge under `none`, first
@@ -102,7 +107,8 @@ Do these steps when your events hold the word, in a goal run:
 
 **A `close-failed <step>: <error>` event** says that the watcher's close
 stopped at that step. `run.window.close` holds the steps that passed. Fix the
-cause, then run step 1 again with no `--word`, and go on at step 3.
+cause as step 2 says, then run step 1 again with no `--word`, and go on at
+step 3.
 
 ## Close a review run
 

@@ -128,6 +128,7 @@ D="$CREW_RECORD_ROOT/orchestrators/fleet"
 [ -f "$D/plan.md" ] || fail "no plan.md"
 [ -d "$D/told" ] || fail "no told/"
 [ -f "$D/orchestrator.lock" ] || fail "no lock file"
+jcheck 's["pace"]["slots"]["max"] == 2'
 pass
 
 STEP="AC1 a second init exits non-zero and changes nothing"
@@ -338,9 +339,9 @@ orch board >"$TMP/board"
 grep -E '^ *Plan ' "$TMP/board" >/dev/null && fail "Plan block with no crew-usage.py"
 expect_exit 2 orch pace set '{"mode": "fast"}'
 expect_exit 0 orch pace set '{"mode": "slowed", "slots": {"busy": 2}}'
-jcheck 's["pace"] == {"mode": "slowed", "slots": {"busy": 2, "max": 3}, "limit_pct": 95}'
+jcheck 's["pace"] == {"mode": "slowed", "slots": {"busy": 2, "max": 2}, "limit_pct": 95}'
 orch board >"$TMP/board"
-grep -E 'SLOWED: 2 of 3 slots' "$TMP/board" >/dev/null || fail "no SLOWED line with no Plan block"
+grep -E 'SLOWED: 2 of 2 slots' "$TMP/board" >/dev/null || fail "no SLOWED line with no Plan block"
 pass
 
 STEP="AC9 a stub crew-usage.py beside a copy of the script: the 5h line"
@@ -354,7 +355,7 @@ print(json.dumps({"five_hour": {"used_pct": 68, "resets_at": $reset, "full_at": 
                   "seven_day": {"used_pct": 31, "resets_at": $(( reset + 3 * 86400 ))}}))
 EOF
 python3 "$TMP/copy/crew-orch.py" --orch fleet board >"$TMP/board" || fail "board from the copy failed"
-grep -E '^ *Plan +5h .*68%.*SLOWED: 2 of 3 slots' "$TMP/board" >/dev/null || fail "no 5h line: $(cat "$TMP/board")"
+grep -E '^ *Plan +5h .*68%.*SLOWED: 2 of 2 slots' "$TMP/board" >/dev/null || fail "no 5h line: $(cat "$TMP/board")"
 grep -E '7d .*31%' "$TMP/board" >/dev/null || fail "no 7d line"
 pass
 
@@ -1136,7 +1137,7 @@ expect_exit 0 orch5 inbox add decision --item export "Two parts open the video d
 expect_exit 0 orch5 ask loner "Keep the old export?"
 expect_exit 0 orch5 route q1 principal
 expect_exit 0 orch5 inbox add idea "No test asserts button order. New ticket?"
-expect_exit 0 orch5 pace set '{"mode": "slowed", "slots": {"busy": 2}}'
+expect_exit 0 orch5 pace set '{"mode": "slowed", "slots": {"busy": 2, "max": 3}}'
 python3 - "$CREW_RECORD_ROOT/orchestrators/fixture/orchestrator.json" "$NOW" <<'PY'
 import json, sys, time
 p, now = sys.argv[1], int(sys.argv[2])

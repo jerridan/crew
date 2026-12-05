@@ -265,13 +265,16 @@ fills the brackets:
 
 Round 1 launches fresh. Every later round resumes the
 reviewer session of the round before it, so the reviewer keeps what it read
-and does not inspect the whole PR again. The script resumes when all four of
+and does not inspect the whole PR again. The script resumes when all five of
 these hold:
 
 - `run.review_sessions[skeptical-r<n-1>]` exists, with a `session_id`, and
   its `runner` is the runner this round uses.
 - `run.review_reviewers[<n-1>]` exists, and its `model` is the model this
   round uses.
+- Round `<n-1>` has a report: `reviews/skeptical-r<n-1>.md` opens with a
+  `Reviewed:` line. A round that the principal skipped has no report, so the
+  next round launches fresh.
 - The head round `<n-1>` reviewed, the `Reviewed:` line of
   `reviews/skeptical-r<n-1>.md`, is an ancestor of the pending head. A
   force-push, and a round on another deliverable, fail this check.
@@ -319,7 +322,12 @@ holds, because Codex echoes the prompt there. With no such line it writes
 `session_id: null`, and the next round launches fresh. **A Codex id never goes
 in `run.review_session_ids`**: `spend.py` prices Claude sessions alone. The
 script adds the Codex token count, the integer after the last `tokens used`
-line of `-result.stderr`, to `run.review_reviewers[<n>].codex_tokens`.
+line of `-result.stderr`, to `run.review_reviewers[<n>].codex_tokens`. It
+writes the token sum and the session entry in one call. Before a Codex
+launch, it deletes the entry of an earlier attempt of the round. Thus an
+absent entry means that the tokens of the attempt on disk are not counted.
+A saved Codex attempt with no entry gets both writes before its checks
+("A saved attempt"). Its `fresh_reason` says that the reason is not known.
 
 For both runners the script writes `run.review_sessions[skeptical-r<n>]`:
 `runner`, `session_id`, `resumed_from` and `fresh_reason`. A retry overwrites
@@ -508,10 +516,21 @@ A second failure is a block with the cause `failed` ("When the reviewer
 cannot run"). The evidence names the reasons of the second failure.
 
 **A non-zero exit that names its cause blocks at once**, with no retry. The
-script reads the last 20 lines of the runner's own output and skips each line
-that the prompt holds. A usage limit or a rate limit is the cause `quota`. A
+script reads the last 20 of the runner's own error lines, and skips each line
+that the prompt holds. It never reads the review text or the output of a
+command that the reviewer ran, because those can quote any words. The error
+lines are these:
+
+- Claude: every line of `-result.stderr`, and the `result` of
+  `-result.json` only when its `is_error` is true.
+- Codex: each line of `-result.stderr` that starts with `ERROR:` or
+  `Error:`, and that the report on stdout does not hold. Codex writes its
+  progress, its messages and its command output to stderr, so the other
+  lines are not its own errors.
+
+A usage limit or a rate limit in those lines is the cause `quota`. A
 logged-out account is `not logged in`. A retry of either costs a run and
-changes nothing.
+changes nothing. Any other non-zero exit takes the failure path.
 
 **A prompt that never reached the child is a failed launch.** The signs are
 an empty `result` in `-result.json`, or an empty file, and `Input must be
@@ -527,6 +546,8 @@ The script reads the round's files before it launches anything:
   `fallback:` line, launches nothing and ends with `status: PASSED`.
 - **A `-result.json` or a `-result.txt`, and no passing entry.** It runs the
   four checks over that file, with the runner of `review_reviewers[<n>]`.
+  A Codex attempt with no `review_sessions[skeptical-r<n>]` entry first gets
+  its token count and its session entry ("Record the review's session id").
   Passing, it writes the entry. Failing, it takes the failure path. Either way
   it launches no reviewer before the checks. A review already paid for is
   never spent twice.
@@ -548,7 +569,7 @@ one cause:
 | `setting` | no source gives a line the script can run, or a source gives a runner other than `codex` and `claude` |
 | `absent` | `command -v <runner>` prints nothing |
 | `timeout` | `-result.exit` holds 124 |
-| `quota` | `-result.exit` is non-zero, and the runner's own last 20 lines name a usage limit or a rate limit |
+| `quota` | `-result.exit` is non-zero, and the runner's last 20 error lines name a usage limit or a rate limit |
 | `not logged in` | `-result.exit` is non-zero, and those lines say the account is not logged in, or ask for `/login` |
 | `failed` | the startup check failed four times, or the round failed its checks twice |
 

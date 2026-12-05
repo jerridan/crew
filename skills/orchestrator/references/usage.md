@@ -243,13 +243,16 @@ the mode and `slots.max` at each change of level. You write neither.
 - At `slowed`: start no new implementer, and dispatch no new subagent for a
   subagent item (`subagent-items.md`). `wait` has set `slots.max` to 1. Tell
   each implementer above that number to pause: it finishes its current
-  package, commits, and waits for the reset. Tell each implementer to defer optional work that starts a
+  package, commits, and waits for your resume word. The pause does not end at
+  the reset, because a seven-day `slowed` outlasts it. Tell each implementer to defer optional work that starts a
   new process on the plan, until the reset. A push that starts a CI run is such work.
 - At `stopped`: tell each implementer to stop. It commits and starts no new
   step. Dispatch no new subagent.
 - At the reset: `wait` has set the mode to `normal` and restored `slots.max`
   to the number that it held before the slow-down, which `wait` kept in
-  `pace.slots.normal_max`. An implementer that waits resumes by itself.
+  `pace.slots.normal_max`. The wake line says `reset level=normal`. Send the
+  resume word to each paused implementer, up to the restored `slots.max`.
+  A paused implementer starts again only on that word.
 - At `unknown`: treat it as `slowed`. `wait` sets the mode to `slowed` and
   `slots.max` to 1, and its wake line says `level=unknown`. Do not treat it as
   `stopped`: no figure shows that the limit is near, and a stop with no figure
@@ -263,7 +266,8 @@ the mode and `slots.max` at each change of level. You write neither.
   `normal`.
 
 An implementer's own project lead acts alone only at `stopped`
-(`autonomy-contract.md`). It treats your pause message like `stopped`. It
+(`autonomy-contract.md`). It takes your pause message as a plain pause and
+waits for your resume word (`park.md`'s pause row). At its own `stopped`, it
 waits with `crew-usage.py wait`, which exits 0 once the stored five-hour window
 has reset, or a later window shows in the file. With no figures it exits 1 at
 once. At exit 30 (`unknown`) it goes on as at `slowed`: it defers optional work

@@ -160,7 +160,9 @@ fixed or declined, and why. It pushes, and replies to each one on the PR,
 with no go-ahead from you. You can still send findings from anywhere
 else, and they get the same treatment.
 After a merge, crew watches GitHub for the deploy of the merge commit. When
-that deploy succeeds, the run closes with no word from you. With no deploy
+that deploy succeeds, the run closes with no word from you. The watcher
+closes it and opens no window session, unless something else landed at the
+same time. With no deploy
 configured and no GitHub deployment, a repo with no deploy or release workflow
 closes 2 minutes after the merge, unless the merged PR added or renamed a
 workflow file. One with such a workflow but no run closes 10 minutes after the

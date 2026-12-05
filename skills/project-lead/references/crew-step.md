@@ -29,8 +29,8 @@ names a question the script cannot answer. You answer it.
 Evidence follows the step lines. Each block opens with a line `--- <name>`.
 The markers are `--- log`, `--- stat`, `--- untracked`, `--- criterion`,
 `--- suite`, `--- red`, `--- pattern`, `--- compactions`,
-`--- deliverable branch`, `--- listeners`, `--- rebase` and, with `verify
---diff`, `--- diff`.
+`--- deliverable branch`, `--- listeners`, `--- rebase`, `--- results` and,
+with `verify --diff`, `--- diff`.
 
 | Exit code | Meaning |
 |---|---|
@@ -59,6 +59,7 @@ the work of its step passed.
   start of the park helper, or the waiter stop or the orchestrator write of
   `unpark`.
 - `restack` writes its entry on a pass and on a conflict.
+- `close` writes its entry in its last write, when every close step passed.
 - No entry is written on a usage error (exit 2), a failed launch check, a
   failed `branch`, a refused push or PR in `hand-over`, a failed `cleanup`,
   a `slices` call with a `FAIL` line, or an `unpark` with no park.
@@ -72,6 +73,7 @@ the work of its step passed.
 | `cleanup` | `<deliverable-id>` |
 | `slices` | `<n> slice records`, in the goal record |
 | `restack` | `<deliverable-id> <head12> onto <target>`, or `<deliverable-id> conflict` |
+| `close` | `<word> <deliverable-id>` |
 | `park` | the `--reason` value |
 | `unpark` | the `--by` text, or `null` |
 
@@ -296,6 +298,48 @@ when any failed.
 | `worktree-remove` | Removes each worktree that `worktrees.json` names, then deletes that entry. IC worktrees go first and the deliverable checkout goes last. Each removal runs against `run.repo` and never passes `--force`. The line is `ok worktree-remove: <path>`. A refusal prints `FAIL worktree-remove: <path>: <git's message>`, keeps that entry, and goes on to the next. A path not in `worktrees.json` is never touched. A run with no file removes nothing. |
 | `say` | A slice record only. When a slice stacks on this one and its PR is open, it wakes that PR's window session with `window-watch.py say <upper-record-dir> --from <this goal slug> "restack <upper-deliverable-id> <this-branch> <head sha>"`. The lines: `ok say: <upper id> <line>`, `ok say: <upper id>: already said` when the upper inbox holds the line, `ok say: skipped, no slice stacks on this one`, `ok say: skipped, <upper id> has no open PR`, or `FAIL say: <error>`. |
 | `restore` | With a `checkout_branch` and a clean tree, runs `switch <checkout_branch>` in `run.repo` and writes `checkout_restored: true`. With a dirty tree, writes one sentence that names why as `checkout_restored`. With `checkout_branch: null`, it does nothing. |
+
+## close
+
+```
+crew-step.py close <record-dir> [--word deployed|no-deploy|merged|principal]
+```
+
+It closes a goal run whose work shipped: the watcher runs it on a burst that
+holds only the deploy's ship words, and a window session runs it on the word
+in any other burst (`crew:delivered-window`'s `references/ship.md`). `--word`
+names the word: a `deployed` or `no-deploy` line, a `merged` line under
+`Deploy: none`, or the principal's word.
+
+It is a usage error, exit 2 with no write, on a `run.kind: review` record,
+on a record with no single deliverable, on a word other than those four, and
+on a first call with no `--word`. A first call with a word other than
+`principal` needs `run.window.merged_seen`. A rerun with a `--word` that
+differs from the recorded word is a usage error too.
+
+Its progress is `run.window.close` (`record-format.md`). The first call
+writes it with the word. Each step that passes appends its name to `done`.
+The first step that fails prints its `FAIL` line, writes `failed`, and stops
+the call with exit 1: no later step runs, and no later write lands. A rerun
+clears `failed`, prints `ok <step>: already done` for each step in `done`,
+and runs the rest. After the close, a rerun prints `ok close: already done`
+and makes no call.
+
+| Step | What it does |
+|---|---|
+| `stage-merged` | With `run.orchestrator`, a `merged_seen` and no `run.window.merged_stage_at`: `crew-orch.py stage <item> merged`, then writes `run.window.merged_stage_at`. Otherwise `ok stage-merged: skipped, <reason>`. |
+| `ship` | `crew-record.py ship`. It sets `run_state: complete` and stamps `completed_at`. |
+| `stage-shipped` | With `run.orchestrator`: `crew-orch.py stage <item> shipped`. |
+| `issues` | With a `merged_seen`, for each `Issue: <owner>/<repo>#<n>` line of `charter.md`: `gh issue view <n> --repo <owner>/<repo> --json state -q .state`, then `gh issue close <n> --repo <owner>/<repo> --reason completed --comment "Done in <pr_url>."` only when the state is `OPEN`. One line names each issue, closed or already closed. On a slice record, only the last slice in the goal record's `run.slices` closes an issue: every other slice prints `ok issues: skipped, not the last slice`. |
+| `spend` | `spend.py <record-dir> <run.checkout> --write --results`. An exit 1 after `written to state.json` is a failed result read only: the step passes, and each `FAIL results:` line prints under `--- results`. |
+| `listeners` | The `listeners` step of `cleanup`. It kills nothing and never fails. |
+| `worktrees` | The `worktree-remove` step of `cleanup`, then `ok worktrees: done`. A refusal prints `FAIL worktrees: <the worktree-remove failure>`. |
+| `say` | The `say` step of `cleanup`, on a slice record. Otherwise `ok say: skipped, not a slice record`. |
+| `restore` | The `restore` step of `cleanup`. |
+
+The last write sets `run.window.close.ended_at` and writes the step entry, in
+one call. `ship` comes before `spend`, so `spend.transcript.measured_at`
+lands after `completed_at`.
 
 ## slices
 

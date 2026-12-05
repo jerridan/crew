@@ -10,8 +10,10 @@ Prints cost per package by band, fix rounds by band, councils and their spend, e
 counts, the finding labels the reviewers proposed per review kind, the review
 catch rate, the steps that older records skipped by rule, a `kind` column
 (`review` for a run of `/crew:review`, `goal` otherwise), the untouched-draft
-rate, the review steps the principal replaced with a runner of their own, and
-the goal checks: how many ran, how many found a goal miss, how many
+rate, the reviewer of each skeptical round of a review run with the source of
+its setting ("Skeptical reviewers", from `run.review_reviewers`), the review
+steps that the principal of an older record replaced with a runner of their
+own, and the goal checks: how many ran, how many found a goal miss, how many
 blocking findings those reports held, and how many were accepted.
 The untouched-draft rate is the share of the answered go-ahead drafts that the
 principal approved as they stood: over the escalations that carry `draft`, the
@@ -24,7 +26,7 @@ out of the `escalations` count, and `read_drafts` skips them because the skill
 writes their `draft_changed` as `null`. The last two are a skeptical round that
 posted with no wait (`crew:delivered-window`'s "The go-ahead gate"); the script
 counts those as `auto_posts`, per run and in the totals.
-A replaced step is not a Claude session, so `spend.py` cannot price it: its
+An older record's replaced step is not a Claude session, so `spend.py` cannot price it: its
 cost prints as `unmeasured` unless the record's `usage` object carries a
 dollar figure, and a `usage.tokens` count with no dollar figure prints in its
 own `tokens` column instead. Design §8 asks for these numbers to turn the
@@ -224,12 +226,12 @@ RETIRED_KINDS = {"package review", "deliverable review", "spec critic", "split c
 # a review's inputs and its adjudication, and every file of a retried attempt,
 # which a retry renames with an `-attempt<k>` infix. A retired attempt produced
 # no usable report, so counting it would deflate the catch rate.
-# `-result.txt` and `-result.exit` are a replacement runner's stand-ins for
-# `-result.json` (`record-format.md`, T61). `-result.stderr` is the default
-# runner's own stderr, redirected there beside its `-result.json`
-# (`review-runner.md`'s "The default command"). `-resume.md` is a later
-# round's resume prompt (`review-runner.md`'s "Resume the reviewer"), and
-# `-run.sh` a replacement's run script (`substitution.md`). Their
+# `-result.txt` is a Codex reviewer's output in place of the Claude
+# reviewer's `-result.json`, and `-result.exit` the exit status of either
+# (`record-format.md`). `-result.stderr` is the runner's own stderr
+# (`review-runner.md`'s "The run command"). `-resume.md` is a later round's
+# resume prompt (`review-runner.md`'s "Resume the reviewer"), and `-run.sh`
+# the run script of a round. Their
 # `-attempt<k>` forms are caught by ATTEMPT below.
 COMPANION_SUFFIXES = ("-instructions.md", "-reply.md", "-resume.md", "-run.sh", "-result.json", "-result.txt",
                       "-result.exit", "-result.stderr")
@@ -599,10 +601,12 @@ def plan_review_totals(records: list[dict]) -> dict:
     return totals
 
 
-# The principal may name another runner for a review step, and only for these
-# (`substitution.md`). `goal-check` is a goal run's name for the step that a
-# review run, and a goal run before T90, calls `skeptical-review`. The step
-# ran, so it is not a skipped step and it never reaches the table above.
+# An older record names a review step that the principal replaced in plain
+# words. No run writes `steps_substituted` now (design §15.N): the reviewer of a
+# review run's skeptical round is the `Skeptical reviewer` setting, and
+# `run.review_reviewers` names it. `goal-check` is a goal run's name for the
+# step that a review run, and a goal run before T90, calls `skeptical-review`.
+# The step ran, so it is not a skipped step and it never reaches the table above.
 SUBSTITUTABLE_STEPS = ["spec-critic", "goal-check", "skeptical-review"]
 
 
@@ -659,6 +663,26 @@ def read_steps_substituted(name: str, run: dict, skips: list) -> list:
             "usd": usd,
             "tokens": usage_tokens(usage) if usd is None else None,
         })
+    return rows
+
+
+def read_skeptical_reviewers(run: dict) -> list:
+    """The reviewer of each skeptical round, from `run.review_reviewers`, by round.
+
+    Each row is `{round, reviewer, source, skipped}`. `reviewer` is the line
+    `<runner> <model> <effort>`. `skipped` is true for a round the principal
+    skipped: no reviewer read it. An older record has no such field and gives
+    no row.
+    """
+    rounds = run.get("review_reviewers")
+    rows = []
+    for key, entry in sorted((rounds or {}).items() if isinstance(rounds, dict) else [],
+                             key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0):
+        if not isinstance(entry, dict) or not str(key).isdigit():
+            continue
+        line = " ".join(str(entry.get(k)) for k in ("runner", "model", "effort") if entry.get(k))
+        rows.append({"round": int(key), "reviewer": line or "unknown", "source": entry.get("source") or "unknown",
+                     "skipped": bool(entry.get("skipped_by"))})
     return rows
 
 
@@ -1159,6 +1183,7 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
         "compactions": len(as_list(run.get("compactions"))),
         "steps_skipped": read_steps_skipped(record.name, run, skips),
         "steps_substituted": read_steps_substituted(record.name, run, skips),
+        "skeptical_reviewers": read_skeptical_reviewers(run),
         "plan_review": read_plan_review(record.name, run, skips),
         "reviews": reviews,
         "catch": catch,
@@ -1597,7 +1622,19 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
                  plan["untagged"]["accepted"]])
     print(table(["tag", "findings", "accepted"], rows))
 
-    # A replaced step ran, so its report is on disk and the catch rate above
+    # The reviewer of each skeptical round of a review run, with the source of
+    # its setting. A round the principal skipped counts apart: no reviewer read it.
+    reviewer_rows = [row for r in records for row in r.get("skeptical_reviewers") or []]
+    if reviewer_rows:
+        print("\nSkeptical reviewers\n")
+        groups = {}
+        for row in reviewer_rows:
+            group = groups.setdefault((row["reviewer"], row["source"]), {"ran": 0, "skipped": 0})
+            group["skipped" if row["skipped"] else "ran"] += 1
+        print(table(["reviewer", "source", "rounds run", "rounds skipped by the principal"],
+                    [[reviewer, source, g["ran"], g["skipped"]] for (reviewer, source), g in sorted(groups.items())]))
+
+    # An older record's replaced step ran, so its report is on disk and the catch rate above
     # counts it. What no other table holds is what the replacement cost: the
     # runner is not a Claude session, so `spend.py` prices none of it (T61).
     substitutions = [row for r in records for row in r["steps_substituted"]]

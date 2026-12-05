@@ -86,5 +86,6 @@ Each slice has its own PR body and its own `## Choices to check`, as
 Send it once, after the last hand-over, the way the goal arrived
 (`autonomy-contract.md`). It names every PR, with its slice and its reason,
 and the merge order: the slice-list order, a stack bottom first through `gh
-stack merge`, and a stack marked to land together whole, from its top PR. It carries each slice's own closing items of `simple-path.md`'s
-"End the run" too.
+stack merge`, and a stack marked to land together whole, from its top PR.
+It carries each slice's own closing items of `simple-path.md`'s "End the
+run" too.

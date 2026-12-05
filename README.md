@@ -528,8 +528,11 @@ patches the branch at once, and each finding gets a reply that says what
 changed or why the run disagreed. It pushes and replies with no go-ahead from
 you, unless the go-ahead gate is on. When a push changes a PR with a stacked
 PR above it, the window session of the PR above rebases that PR with `gh
-stack` and pushes it. A stack merges whole, from its top PR, through `gh
-stack merge`.
+stack` and pushes it. A stack merges through `gh stack merge`. An
+orchestrator merges a ready lower PR of a stack with every PR below it, and
+the PRs above stay open. A stack that the split marks to land together merges
+whole, from its top PR. With no orchestrator, a stack merges whole, from its
+top PR.
 
 A question with no precedent that is hard to reverse goes to a council. The project lead states its own answer, one advocate argues against it, and the project lead rebuts the case or changes its answer. It decides, and lists the choice in the PR body. A question about what you want is never debated: the project lead decides it on its recommendation, and lists it in the PR body too.
 

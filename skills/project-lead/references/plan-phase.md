@@ -164,6 +164,17 @@ line: each slice stacks on at most one slice, and at most one slice stacks on
 it. Order the slice list so that each slice comes after the slice it stacks
 on.
 
+**Mark a stack that must land together.** By default an orchestrator merges a
+ready lower slice of a stack before the slices above it
+(`skills/orchestrator/SKILL.md`'s "The merge"). Mark the stack to land
+together when one of two reasons holds, in the principal's words:
+
+- a lower PR alone would let a half-finished feature reach a client;
+- a lower PR alone is a breaking change that needs the whole stack.
+
+A marked stack merges whole, from its top PR. Mark every slice of the stack,
+with `land_together: true` in the mirror call. Otherwise, leave the field out.
+
 Ask the principal nothing about the split. This section writes nothing to
 the record. The `plan` step of the split's mirror call records the shape, and
 the project lead session reads that step to pick the path file. So every
@@ -193,6 +204,7 @@ into every IC spawn prompt.
 Reason: <one line: the vertical-slice test or the risk test, and what it shows>
 Order: <k> of <n>
 Stacks on: <slice-id> | the default branch
+Lands together: yes — <reason> | no     (a slice of a stack only)
 
 ### Package <package-id>
 
@@ -208,7 +220,8 @@ Acceptance criterion: <executable test, or the checklist path>
 ```
 
 Shape `simple` writes `## Deliverable <deliverable-id> — <title>` in place of
-the slice heading, and no `Reason`, `Order` or `Stacks on` line.
+the slice heading, and no `Reason`, `Order`, `Stacks on` or `Lands together`
+line. A parallel slice writes no `Lands together` line.
 
 **The rules the format carries:**
 
@@ -237,9 +250,10 @@ vertical slice and whether the order is right (`plan-review.md`).
 
 **`state.json` wins over `split.md`.** Each package's `id`, `territory`,
 `band`, `file_set`, `interface_contract` and `acceptance_criterion` hold the
-same values in both, and each slice's `id`, `reason` and `stacks_on` hold the
-same values in `run.slices`. When the two disagree, rewrite `split.md` to
-match. `split.md` adds the global constraints and the band justifications.
+same values in both, and each slice's `id`, `reason`, `stacks_on` and
+`land_together` hold the same values in `run.slices`. `Lands together: no`
+is a slice with no `land_together` field. When the two disagree, rewrite
+`split.md` to match. `split.md` adds the global constraints and the band justifications.
 
 **A stack needs `gh stack`.** When the slice list holds a stack and
 `run.gh_stack.ok` is not `true`, the launch check failed for it: ask the
@@ -258,8 +272,9 @@ crew-record.py <record-dir> package add '<json>' [--then step sweep --detail non
 
 Shape `slices` adds one slice for each section of `split.md`, in order, into
 this record, the goal record. Each `<json>` is `{"id", "record", "reason",
-"stacks_on", "package"}`: `record` is `<goal-slug>-<slice-id>`, `stacks_on`
-a slice id or `null`, and `package` the JSON that `package add` takes:
+"stacks_on", "package"}`, with `"land_together": true` on each slice of a
+marked stack: `record` is `<goal-slug>-<slice-id>`, `stacks_on` a slice id or
+`null`, and `package` the JSON that `package add` takes:
 
 ```
 crew-record.py <record-dir> slice add '<json>' [--then slice add '<json>']... [--then step sweep --detail none] --then step plan --detail slices

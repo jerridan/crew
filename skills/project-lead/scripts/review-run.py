@@ -312,6 +312,9 @@ def resolve_reviewer(ctx):
                ("machine", section_value(standing_file(ctx, "machine"))),
                ("default", line_value((read_text(REFS / "review-runner.md") or "").split("\n"),
                                       "Default skeptical reviewer")))
+    # A setting block names no reviewer: the setting gave none. `saved_reviewer`
+    # can leave an earlier attempt's reviewer here, and `block` reads it.
+    ctx.reviewer = None
     for source, value in sources:
         if value:
             parsed = parse_reviewer(value)
@@ -684,6 +687,10 @@ def new_session(ctx):
     plan = ctx.plan
     n = ctx.n
     if ctx.runner == "codex":
+        # An earlier attempt's entry goes, so an absent entry means this
+        # attempt's tokens and session are not recorded yet (`saved_codex_session`).
+        if "skeptical-r%d" % n in (ctx.run.get("review_sessions") or {}):
+            ctx.crew("run", "delete", "review_sessions.skeptical-r%d" % n)
         return plan["session"]["session_id"] if plan["resume"] else None
     if plan["resume"]:
         sid = plan["session"]["session_id"]
@@ -729,6 +736,34 @@ def own_lines(ctx):
     return [x for x in lines if x.strip() and x.strip() not in prompt]
 
 
+ERROR_PREFIX = re.compile(r"^(?:\x1b\[[0-9;]*m)*(?:ERROR|Error):")
+
+
+def error_lines(ctx):
+    """The runner's own error lines, with no prompt line, no review text and no
+    command output. Claude: stderr, and the JSON `result` only when `is_error`
+    is true. Codex: the stderr lines that start with its error prefix `ERROR:`
+    (an error event) or `Error:` (a fatal exit), and that the report on stdout
+    does not hold. Codex writes its messages and command output to stderr too."""
+    stderr = (read_text(ctx.p("-result.stderr")) or "").split("\n")
+    prompt = prompt_lines(ctx)
+    if ctx.runner == "codex":
+        report = {x.strip() for x in (read_text(ctx.p("-result.txt")) or "").split("\n") if x.strip()}
+        lines = [x for x in stderr if ERROR_PREFIX.match(x.strip()) and x.strip() not in report]
+    else:
+        lines = list(stderr)
+        raw = read_text(ctx.p("-result.json"))
+        if raw:
+            try:
+                data = json.loads(raw)
+            except ValueError:
+                data = None
+                lines += raw.split("\n")
+            if isinstance(data, dict) and data.get("is_error") is True:
+                lines += str(data.get("result") or "").split("\n")
+    return [x for x in lines if x.strip() and x.strip() not in prompt]
+
+
 def codex_session(ctx):
     """After a Codex run: add its token count to the round, and record its session."""
     n = ctx.n
@@ -738,10 +773,10 @@ def codex_session(ctx):
         if line.strip() == "tokens used":
             value = lines[i + 1] if i + 1 < len(lines) else ""
     digits = re.sub(r"[^0-9]", "", value or "")
+    tokens = None
     if digits:
-        entry = dict((ctx.run.get("review_reviewers") or {}).get(str(n)) or {})
-        entry["codex_tokens"] = int(entry.get("codex_tokens") or 0) + int(digits)
-        ctx.run_set("review_reviewers.%d" % n, entry)
+        tokens = dict((ctx.run.get("review_reviewers") or {}).get(str(n)) or {})
+        tokens["codex_tokens"] = int(tokens.get("codex_tokens") or 0) + int(digits)
     plan = ctx.plan
     if plan["resume"]:
         entry = {"runner": "codex", "session_id": plan["session"]["session_id"],
@@ -752,7 +787,31 @@ def codex_session(ctx):
                     if x.strip().startswith("session id:") and x.strip() not in prompt), None)
         entry = {"runner": "codex", "session_id": sid or None, "resumed_from": None,
                  "fresh_reason": plan["fresh_reason"] if n > 1 else None}
-    ctx.run_set("review_sessions.skeptical-r%d" % n, entry)
+    # One atomic write: the session entry marks the tokens as counted, so a
+    # settle of the saved attempt never adds them a second time.
+    argv = ["run", "set", "review_sessions.skeptical-r%d" % n, json.dumps(entry)]
+    if tokens is not None:
+        argv += ["--then", "run", "set", "review_reviewers.%d" % n, json.dumps(tokens)]
+    ctx.crew(*argv)
+
+
+def saved_codex_session(ctx):
+    """A Codex attempt on disk whose session ended before `codex_session` ran:
+    record its tokens and its session now. The plan comes from the files, as
+    the launch is over: a `-resume.md` means the round resumed the session of
+    round <n-1>."""
+    n = ctx.n
+    if ctx.runner != "codex" or "skeptical-r%d" % n in (ctx.run.get("review_sessions") or {}):
+        return
+    resume = ctx.p("-resume.md").exists()
+    prev = (ctx.run.get("review_sessions") or {}).get("skeptical-r%d" % (n - 1))
+    if resume and not (isinstance(prev, dict) and prev.get("session_id")):
+        resume = False
+    ctx.plan = {"resume": resume, "session": prev if resume else None,
+                "fresh_reason": "not known: the session ended before the script recorded the round"}
+    codex_session(ctx)
+    ctx.event("fallback", "the saved Codex attempt of round %d had no session record, so its tokens and its "
+                          "session are recorded now" % n)
 
 
 # ---- step 9: the run script -------------------------------------------------
@@ -816,7 +875,7 @@ def fault_cause(ctx, code):
         return "timeout"
     if code in (None, 0):
         return None
-    text = " ".join(own_lines(ctx)[-20:]).lower()
+    text = " ".join(error_lines(ctx)[-20:]).lower()
     if re.search(r"usage limit|rate limit", text):
         return "quota"
     if re.search(r"not logged in|invalid api key|please run /login\b", text):
@@ -1065,6 +1124,7 @@ def saved_attempt(ctx):
     if ctx.p("-result.json").exists() or ctx.p("-result.txt").exists():
         ctx.event("fallback", "a saved result for round %d is on disk, so the checks run over it before any launch"
                   % ctx.n)
+        saved_codex_session(ctx)
         settle(ctx)
         return True
     if ctx.p("-instructions.md").exists():
@@ -1114,6 +1174,7 @@ def main(argv):
                 raise Stop(REFUSED, ["REFUSED: record needs --denials-ok true|false"])
             if not (ctx.p("-result.json").exists() or ctx.p("-result.txt").exists()):
                 raise Stop(REFUSED, ["REFUSED: no saved result for round %d. Run the script without `record`." % ctx.n])
+            saved_codex_session(ctx)
             settle(ctx, judged=(args.denials_ok == "true"))
         elif not saved_attempt(ctx):
             run_round(ctx)

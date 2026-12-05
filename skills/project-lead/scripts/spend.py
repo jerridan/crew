@@ -60,13 +60,13 @@ session that ran from that directory, the run's own or not. The start time is
 `run.created_at`, which `crew-record.py init` writes; files last modified
 before it are skipped. That count has no role split and no per-session split.
 
-**Codex is priced apart.** The tokens are `run.plan_review.tokens`, the Codex
-tokens of every plan review attempt, the `codex_tokens` of each
-`run.review_reviewers` round, the Codex tokens of a review run's skeptical
-rounds, and, in an older record, the `usage.tokens` of each
-`run.steps_substituted` entry whose `replacement` names Codex and whose
-`usage` has no `usd`. The price is the `## Codex price`
-section of the machine file, `~/.claude/crew/config.md`: one number, US dollars
+**Codex is priced apart.** The tokens come from three sources:
+`run.plan_review.tokens`, the Codex tokens of every plan review attempt; the
+`codex_tokens` of each `run.review_reviewers` round, the Codex tokens of a
+review run's skeptical rounds; and, in an older record, the `usage.tokens`
+of each `run.steps_substituted` entry whose `replacement` names Codex and
+whose `usage` has no `usd`. The price is the `## Codex price` section of the
+machine file, `~/.claude/crew/config.md`: one number, US dollars
 per million tokens. With no price the line gives the tokens and says the
 cost is not measured. The Codex cost never enters `usd_list_price`.
 

@@ -1350,7 +1350,9 @@ def restore_step(out, rec, repo, did, then=None):
     switched = git(repo, "switch", target)
     if switched.returncode != 0:
         sentence = "switch to %s failed: %s" % (target, err(switched))
-        record(rec, "deliverable", did, "set", "checkout_restored", json.dumps(sentence))
+        written = record(rec, "deliverable", did, "set", "checkout_restored", json.dumps(sentence))
+        if written.returncode != 0:
+            sentence += "; checkout_restored was not recorded: %s" % err(written)
         out.fail("restore", sentence)
         return False, False
     return restore("switched to %s" % target, "true")

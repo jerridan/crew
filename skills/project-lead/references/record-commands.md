@@ -88,8 +88,10 @@ the reconciliation that `resume.md` owns.
 | a package's `ic_name`, `base`, `fix_rounds_used`, `nudges_used`, `pushed_at` | `package <id> set` | a string, a sha, an integer, an integer, an ISO-8601 UTC time |
 | a deliverable's `checkout_branch`, `checkout_restored` | `deliverable <id> set` | a branch or `null`; `true` or one sentence |
 
-A review run's own fields are `kind`, `pr`, `substitutions_requested` and
-`steps_substituted`. Their rows in `record-format.md` give their shapes.
+A review run's own fields that you write are `kind` and `pr`. Their rows in
+`record-format.md` give their shapes. `scripts/review-run.py` writes the
+reviewer fields: `review_reviewers`, `review_block` and
+`review_block_history`.
 
 ## The decision forms
 

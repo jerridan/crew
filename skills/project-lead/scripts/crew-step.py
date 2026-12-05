@@ -9,6 +9,7 @@ usage:
   crew-step.py hand-over <record-dir> <deliverable-id> --body <file> --title <t>
   crew-step.py hand-over <record-dir> <deliverable-id> --local
   crew-step.py cleanup <record-dir> <deliverable-id>
+  crew-step.py close <record-dir> [--word deployed|no-deploy|merged|principal]
   crew-step.py slices <goal-record-dir>
   crew-step.py restack <record-dir> <deliverable-id>
   crew-step.py park <record-dir> --reason usage|pause|question --next "<text>" [--until <epoch>] [--by <name>] [--delay <seconds>]
@@ -89,6 +90,7 @@ class Out:
 
     def fail(self, step, detail):
         self.failed = True
+        self.last_fail = "%s: %s" % (step, detail)
         print("FAIL %s: %s" % (step, detail), flush=True)
 
     def line(self, text):
@@ -1253,14 +1255,35 @@ def cleanup(out, rec, did, then=None):
     run_state = state.get("run", {})
     repo = run_state.get("repo")
     checkout = run_state.get("checkout") or repo
-    dl = find(state.get("deliverables"), did) or {}
+    spend_step(out, rec, checkout)
+    listeners_step(out)
+    worktrees_step(out, rec, repo, did)
+    say_up(out, rec, state)
+    return restore_step(out, rec, repo, did, then=then)[1]
 
-    spent = run([sys.executable, SPEND, rec, checkout, "--write"])
+
+def spend_step(out, rec, checkout, results=False):
+    """`spend.py --write`, with `--results` at the close. Return True when the spend was written.
+
+    With `--results`, an exit 1 after `written to state.json` is a failed
+    result read only: its `FAIL results:` lines go under `--- results`, and
+    the step passes.
+    """
+    spent = run([sys.executable, SPEND, rec, checkout, "--write"] + (["--results"] if results else []))
     if spent.returncode == 0:
         out.ok("spend", "written")
-    else:
-        out.fail("spend", err(spent))
+        return True
+    if results and spent.returncode == 1 and "written to state.json" in (spent.stdout or ""):
+        fails = [line for line in spent.stdout.splitlines() if line.startswith("FAIL results:")]
+        out.ok("spend", "written; %d result reads failed" % len(fails))
+        out.add("results", "\n".join(fails))
+        return True
+    out.fail("spend", err(spent))
+    return False
 
+
+def listeners_step(out):
+    """Print the listening processes. It stops none: no script can tell whose a process is."""
     listening = run(["lsof", "-iTCP", "-sTCP:LISTEN", "-n", "-P"])
     text = listening.stdout.strip()
     if text:
@@ -1268,7 +1291,12 @@ def cleanup(out, rec, did, then=None):
     else:
         out.ok("listeners", "none")
     out.add("listeners", text)
+    return True
 
+
+def worktrees_step(out, rec, repo, did):
+    """Remove each worktree of worktrees.json. Return True when none failed."""
+    ok = True
     wt = load_worktrees(rec)
     if wt is None:
         out.ok("worktree-remove", "no worktrees.json")
@@ -1290,28 +1318,31 @@ def cleanup(out, rec, did, then=None):
                 out.ok("worktree-remove", "%s: already gone" % path)
             else:
                 out.fail("worktree-remove", "%s: %s" % (path, err(removed)))
+                ok = False
+    return ok
 
-    say_up(out, rec, state)
 
+def restore_step(out, rec, repo, did, then=None):
+    """Switch the checkout back to `checkout_branch`. Return (passed, took the step entry)."""
+    dl = find(load_state(rec).get("deliverables"), did) or {}
     target = dl.get("checkout_branch")
     if not target:
         out.ok("restore", "no checkout_branch")
-        return False
+        return True, False
     take = bool(then) and not out.failed
 
     def restore(label, value):
         args = ["deliverable", did, "set", "checkout_restored", value]
         if take:
             args, label = args + ["--then"] + then, label + ", step " + then[1]
-        record_step(out, rec, label, args, step="restore")
-        return take
+        return record_step(out, rec, label, args, step="restore"), take
 
     current = git(repo, "branch", "--show-current").stdout.strip()
     if current == target:
         if dl.get("checkout_restored") is not True:
             return restore("already done", "true")
         out.ok("restore", "already done")
-        return False
+        return True, False
     dirty = [line for line in git(repo, "status", "--porcelain", "--untracked-files=no").stdout.splitlines() if line]
     if dirty:
         sentence = "dirty tree, %d files modified" % len(dirty)
@@ -1321,7 +1352,7 @@ def cleanup(out, rec, did, then=None):
         sentence = "switch to %s failed: %s" % (target, err(switched))
         record(rec, "deliverable", did, "set", "checkout_restored", json.dumps(sentence))
         out.fail("restore", sentence)
-        return False
+        return False, False
     return restore("switched to %s" % target, "true")
 
 
@@ -1964,12 +1995,224 @@ def cmd_unpark(argv):
 
 # --- main -------------------------------------------------------------------
 
+
+# --- close ------------------------------------------------------------------
+
+CLOSE_WORDS = ("deployed", "no-deploy", "merged", "principal")
+CLOSE_STEPS = ("stage-merged", "ship", "stage-shipped", "issues", "spend", "listeners", "worktrees", "say", "restore")
+ISSUE_LINE = re.compile(r"^Issue:\s*(\S+)\s*$", re.M)
+ISSUE_REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
+
+
+def now_iso():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def cmd_close(argv):
+    positional, opts = parse(argv, ("--word",), ())
+    (rec,) = want(positional, 1, "close <record-dir> [--word deployed|no-deploy|merged|principal]")
+    word = opts.get("--word")
+    if word is not None and word not in CLOSE_WORDS:
+        raise Usage("--word must be one of %s: got %s" % (", ".join(CLOSE_WORDS), word))
+    state = load_state(rec)
+    run_state = state.get("run") or {}
+    if run_state.get("kind") == "review":
+        raise Usage("a review run closes in its window session, not with close")
+    dl = one_deliverable(state)
+    if not dl:
+        raise Usage("close needs a record with one deliverable")
+    win = run_state.get("window") or {}
+    held = win.get("close")
+    out = Out()
+    if held and held.get("ended_at"):
+        out.ok("close", "already done")
+        return out.finish()
+    if held:
+        if word and word != held.get("word"):
+            raise Usage("the record holds a close with the word %s: run close with no --word" % held.get("word"))
+        word = held.get("word")
+        if held.get("failed") and not record_step(out, rec, "failed cleared", ["run", "set", "window.close.failed",
+                                                                              "null"], step="close"):
+            return out.finish()
+    else:
+        if not word:
+            raise Usage("the record holds no close: pass --word")
+        if word != "principal" and not win.get("merged_seen"):
+            raise Usage("the record holds no merge (run.window.merged_seen): the word %s needs one" % word)
+        held = {"word": word, "started_at": now_iso(), "done": [], "failed": None, "ended_at": None}
+        if not record_step(out, rec, "started, word %s" % word, ["run", "set", "window.close", json.dumps(held)],
+                           step="close"):
+            return out.finish()
+    done = list(held.get("done") or [])
+    did = dl.get("id")
+    for name in CLOSE_STEPS:
+        if name in done:
+            out.ok(name, "already done")
+            continue
+        try:
+            passed = CLOSE_FUNCS[name](out, rec, did, word)
+        except (Usage, OSError, ValueError) as exc:
+            out.fail(name, str(exc))
+            passed = False
+        if not passed:
+            failed = {"step": name, "at": now_iso(), "error": getattr(out, "last_fail", name), "session": None}
+            record(rec, "run", "set", "window.close.failed", json.dumps(failed))
+            return out.finish()
+        if not record_step(out, rec, "%s done" % name, ["run", "append", "window.close.done", json.dumps(name)],
+                           step="close"):
+            return out.finish()
+    record_step(out, rec, "ended, step close", ["run", "set", "window.close.ended_at", json.dumps(now_iso()),
+                                               "--then"] + step_args("close", "%s %s" % (word, did)), step="close")
+    return out.finish()
+
+
+def close_state(rec):
+    state = load_state(rec)
+    return state, state.get("run") or {}
+
+
+def orch_stage(out, rec, name, stage):
+    _, run_state = close_state(rec)
+    orch = run_state.get("orchestrator")
+    if not orch:
+        out.ok(name, "skipped, no orchestrator")
+        return True
+    call = ["stage", str(orch.get("item")), stage]
+    result = run([sys.executable, ORCH, "--orch", str(orch.get("name"))] + call)
+    if result.returncode != 0:
+        out.fail(name, "%s: %s" % (" ".join(call), err(result)))
+        return False
+    out.ok(name, " ".join(call))
+    return True
+
+
+def close_stage_merged(out, rec, did, word):
+    _, run_state = close_state(rec)
+    win = run_state.get("window") or {}
+    if not run_state.get("orchestrator"):
+        out.ok("stage-merged", "skipped, no orchestrator")
+        return True
+    if win.get("merged_stage_at"):
+        out.ok("stage-merged", "skipped, written at the merge")
+        return True
+    if not win.get("merged_seen"):
+        out.ok("stage-merged", "skipped, no merge")
+        return True
+    if not orch_stage(out, rec, "stage-merged", "merged"):
+        return False
+    return record_step(out, rec, "merged_stage_at", ["run", "set", "window.merged_stage_at", json.dumps(now_iso())],
+                       step="close")
+
+
+def close_ship(out, rec, did, word):
+    return record_step(out, rec, "run_state complete", ["ship"], step="ship")
+
+
+def close_stage_shipped(out, rec, did, word):
+    return orch_stage(out, rec, "stage-shipped", "shipped")
+
+
+def close_issues(out, rec, did, word):
+    state, run_state = close_state(rec)
+    if not (run_state.get("window") or {}).get("merged_seen"):
+        out.ok("issues", "skipped, the PR has no merge")
+        return True
+    found = goal_of(rec, run_state)
+    if found:
+        slices = (found[1].get("run") or {}).get("slices") or []
+        if not slices or slices[-1].get("id") != found[2].get("id"):
+            out.ok("issues", "skipped, not the last slice")
+            return True
+    try:
+        with open(os.path.join(rec, "charter.md"), encoding="utf-8") as handle:
+            charter = handle.read()
+    except OSError:
+        charter = ""
+    refs = ISSUE_LINE.findall(charter)
+    if not refs:
+        out.ok("issues", "none named")
+        return True
+    url = (find(state.get("deliverables"), did) or {}).get("pr_url")
+    said = []
+    for ref in refs:
+        m = ISSUE_REF.match(ref)
+        if not m:
+            out.fail("issues", "the Issue line %s is not <owner>/<repo>#<n>" % ref)
+            return False
+        repo_name, n = m.groups()
+        viewed = gh(["issue", "view", n, "--repo", repo_name, "--json", "state", "-q", ".state"], None)
+        if viewed.returncode != 0:
+            out.fail("issues", "gh issue view %s: %s" % (ref, err(viewed)))
+            return False
+        if viewed.stdout.strip() != "OPEN":
+            said.append("%s already %s" % (ref, viewed.stdout.strip().lower() or "closed"))
+            continue
+        closed = gh(["issue", "close", n, "--repo", repo_name, "--reason", "completed", "--comment",
+                     "Done in %s." % url], None)
+        if closed.returncode != 0:
+            out.fail("issues", "gh issue close %s: %s" % (ref, err(closed)))
+            return False
+        said.append("closed %s" % ref)
+    out.ok("issues", "; ".join(said))
+    return True
+
+
+def close_spend(out, rec, did, word):
+    _, run_state = close_state(rec)
+    return spend_step(out, rec, run_state.get("checkout") or run_state.get("repo"), results=True)
+
+
+def close_listeners(out, rec, did, word):
+    return listeners_step(out)
+
+
+def close_worktrees(out, rec, did, word):
+    _, run_state = close_state(rec)
+    if not worktrees_step(out, rec, run_state.get("repo"), did):
+        out.fail("worktrees", out.last_fail)
+        return False
+    out.ok("worktrees", "done")
+    return True
+
+
+def close_say(out, rec, did, word):
+    state, run_state = close_state(rec)
+    if not goal_of(rec, run_state):
+        out.ok("say", "skipped, not a slice record")
+        return True
+    before = out.failed
+    out.failed = False
+    say_up(out, rec, state)
+    ok = not out.failed
+    out.failed = before or out.failed
+    return ok
+
+
+def close_restore(out, rec, did, word):
+    _, run_state = close_state(rec)
+    return restore_step(out, rec, run_state.get("repo"), did)[0]
+
+
+CLOSE_FUNCS = {
+    "stage-merged": close_stage_merged,
+    "ship": close_ship,
+    "stage-shipped": close_stage_shipped,
+    "issues": close_issues,
+    "spend": close_spend,
+    "listeners": close_listeners,
+    "worktrees": close_worktrees,
+    "say": close_say,
+    "restore": close_restore,
+}
+
+
 COMMANDS = {
     "launch-check": cmd_launch_check,
     "branch": cmd_branch,
     "verify": cmd_verify,
     "hand-over": cmd_hand_over,
     "cleanup": cmd_cleanup,
+    "close": cmd_close,
     "slices": cmd_slices,
     "restack": cmd_restack,
     "park": cmd_park,

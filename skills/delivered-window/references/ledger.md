@@ -137,15 +137,16 @@ says.
    - The preamble aborted its open rebase.
    - The local head is in `run.window.own.pushes`, and the remote branch head
      is not an ancestor of it: the rebase finished and the push did not.
-   - `run.window.restack.from` is set and is not the local head: a resolution
-     finished and the push did not.
+   - `run.window.restack.from` is set and is not the local head: a rebase,
+     with or without a resolution, finished and the push did not.
    - A `restack conflict` escalation has no answer, and
      `run.window.restack.report.comment` is `null`: a report stopped before
      its comment.
 
    Run `crew-step.py restack` and `cleanup` again, as
    `crew:delivered-window`'s "A restack line" says. The rerun rebases nothing
-   twice and pushes the head the remote lacks. After a resolution it runs the
+   twice and pushes the head the remote lacks. It never pushes over a push of
+   a person: it reports that push instead. After a resolution it runs the
    checks before the push. After a report it posts the missing comment and
    writes no second escalation. `crew-step.md`'s "restack" owns each rerun.
    Re-enter. **This comes before entry 5**, whose plain push the remote
@@ -230,7 +231,7 @@ somewhere else.
 | **Gate**, the answer recorded, `go_ahead_at` not yet written | 1a, an answered escalation, or 2 to 6 for a package the answer added | the answer is finished and `go_ahead_at` written, then re-entry takes entry 5 |
 | **Gate**, `go_ahead_at` written, before the push | 5, the head is not on the remote | the push happens, then re-entry takes entry 7 |
 | **Restack**, the rebase open | the preamble's abort, then 4a | every branch is put back, and `restack` runs again |
-| **Restack**, the rebase done, before the push | 4a, a local head in `run.window.own.pushes` that the remote head is not an ancestor of | `restack` reads the branch as already rebased, and pushes |
+| **Restack**, the rebase done, before the push | 4a, a set `run.window.restack.from` that is not the local head, or a local head in `run.window.own.pushes` that the remote head is not an ancestor of | `restack` reads the branch as already rebased, and pushes with the lease of `run.window.restack.remote` |
 | **Restack**, a resolution done, before the push | 4a, a set `run.window.restack.from` that is not the local head | `restack` runs the checks, then pushes with the lease of `run.window.restack.remote` |
 | **Restack**, the report's escalation written, before its comment | 4a, a `restack conflict` escalation with no answer and a `null` `run.window.restack.report.comment` | `restack` posts the comment once, and writes no second escalation |
 | **Patch 2**, every accepted entry complete and the round past its gate or not gated, the reply not sent, or posted on the PR in part | 7, a `null` `replied_at` | the reply file is sent as it stands; on the PR, the marker search skips each item already answered |

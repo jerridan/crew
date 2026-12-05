@@ -395,16 +395,19 @@ steps in order and stops at the first `FAIL`:
 | `branch` | `ok branch: <branch> in <checkout>`. `FAIL branch: <branch> is not checked out in <checkout>: get the branch back first`, or `FAIL branch: dirty tree in <checkout>`. |
 | `below` | `ok below: <lower-branch>, slice <id>`, or `ok below: <lower-branch> merged, onto <trunk>` when the PR below merged. |
 | `stack` | The `stack` step of `branch`, which registers the stack again when the local catalog lacks it. |
+| `remote` | `git ls-remote` reads this branch's head on the remote, not the remote-tracking ref, which can be stale. A branch that the remote does not have has no remote head, which the record holds as `null`. `FAIL remote: git ls-remote ...` stops the call before any rebase. No `ok` line. |
+| `restack` | "A push of a person" below: when the remote head is not on this branch, the call takes the report before any rebase. |
+| `record` | Before the rebase, unless a restack that a kill stopped is in the record: `run.window.restack` gets `from`, `lower`, `remote` and `target`, and `null` in `resolved`, `verified` and `comment`. `ok record: run set window.restack from, lower, remote and target`. |
 | `rebase` | `gh stack rebase --downstack --no-trunk`, or `gh stack rebase --downstack` when the PR below merged. It moves this branch and the branches below it, never a branch above. `ok rebase: <branch> onto <target>, <head12>`, or `ok rebase: already on <target>`. |
 | `resolve` | Only on a conflict. "The resolution" below. One `ok resolve: <file> (<n> hunks)` line for each file it resolved, after the rebase completed. `<n>` counts the changed regions of both sides that it kept. |
-| `verify` | Only after a resolution. "The checks" below. `ok verify: <suite or gate> <command>` for each command, or `ok verify: no conflict marker in <files>; no suite or gate in scout.md`. `FAIL verify: ...` takes the report, with the output under `--- verify`. |
+| `verify` | Only after a resolution. "The checks" below. `ok verify: <suite or gate> <command>` for each command that ran. `FAIL verify: ...` takes the report, with the output under `--- verify`. No `ok verify` line prints when no suite ran. |
 | `restack` | When the rebase did not complete: `gh stack rebase --abort`, then `FAIL restack: conflict, <branch> onto <target>; the rebase is aborted and every branch is as it was`, with the rebase output under `--- rebase`. A failed check prints `FAIL restack: conflict, <branch> onto <target>; the resolution failed its check, and every branch is as it was`. Then "The report" below. |
 | `record` | Writes the new head to `run.window.own.pushes`, before the push. After a resolution, the same call writes `run.window.restack.verified`. |
-| `push` | `git push --force-with-lease=<branch>:<the remote head before the rebase> <remote> <branch>`: only this branch. `ok push: <branch> to <remote>`, or `ok push: already done`. |
+| `push` | `git push --force-with-lease=<branch>:<the remote head before the rebase> <remote> <branch>`: only this branch. With no remote head, the lease is `<branch>:` with an empty value, which refuses the push when the remote branch exists. `ok push: <branch> to <remote>`, or `ok push: already done`. |
 | `base` | After the PR below merged: `gh pr edit <url> --base <trunk>` when the PR's base is not the trunk, `ok base: <url> on <trunk>`, then `deliverable <id> set pr_base null`. |
 | `comment` | Only after a resolution: one `gh pr comment` on this slice's PR. It names the resolved files, and says that the change of the PR below and the change of this PR are both kept. `ok comment: <comment url>`. |
 | `say` | The `say` step of `cleanup`, for the slice above this one. |
-| `record` | `ok record: step restack`. The same call sets `run.window.restack` to `null`. |
+| `record` | `ok record: step restack`. The same call sets `run.window.restack` to `null`. It also answers each `restack conflict` escalation that has no answer, with `resolved by a restack rerun at <head12>`, and sets `run_state` from `blocked` to `delivered` when no other escalation has no answer. The line then adds `, answered escalation <index>[, <index>]` and `, run_state delivered`. |
 
 The rebase, the continue and the abort go through `gh stack`. The push does
 not, because `gh stack push` pushes every branch of the stack.
@@ -432,8 +435,13 @@ all of these hold:
 The script then writes both sides' changes on the base lines, with no model.
 It stages the result with `git update-index` and runs `gh stack rebase
 --continue` with `GIT_EDITOR=true`. Before the first stage write it records
-`run.window.restack` (`record-format.md`'s `window.restack` row). Any file
-outside the class, at any stop, takes the report.
+the resolved files in `run.window.restack.resolved` (`record-format.md`'s
+`window.restack` row). Any file outside the class, at any stop, takes the
+report. So does a stop on a branch below this slice, a second stop on one
+commit, and a stage write that git refuses.
+
+The script reads a conflicted file as bytes, so a file in any encoding
+resolves, and a line end such as CRLF stays as it is.
 
 ### The checks
 
@@ -441,8 +449,13 @@ After a rebase that the resolution completed, and before the push:
 
 1. Each resolved file holds no marker-shaped line at the new head.
 2. The `Suite:` and `Gate:` commands run in `run.checkout`, in order. They
-   come from the slice record's `scout.md`, or else from the goal record's.
-   A value that starts with `none` runs nothing. No `Setup:` line runs.
+   come from the first `scout.md` that names a `Suite:` command: the slice
+   record's, then the goal record's. The `Gate:` commands come from the same
+   file. A value that starts with `none` is no command. No `Setup:` line
+   runs.
+3. A resolution with no `Suite:` command in either file fails the check:
+   `FAIL verify: no Suite command in the scout.md of the slice record or the
+   goal record`. A resolution that no suite ran is never pushed.
 
 A failed check puts this branch back with `git reset --keep`, and each
 branch below that moved with `git branch -f`. Then it takes the report.
@@ -485,16 +498,31 @@ and pushes a head that the remote lacks.
   `report.comment` is `null`, and asks only when `report.ask` is `null`.
   Another conflict writes a new escalation, comment and ask. The open one
   stays.
-- **A resolution that stopped before its push.** `run.window.restack.from`
-  is set and is not the local head. The rerun runs the checks, unless
+- **A restack that stopped before its push**, with or without a resolution.
+  `run.window.restack.from` is set and is not the local head. The rerun
+  writes no new `from`. After a resolution, it runs the checks, unless
   `verified` is the head. It pushes with the lease of
   `run.window.restack.remote`, the remote head before the first rebase.
-- **The remote branch moved after the resolution began.** The remote head is
-  neither the local head nor `run.window.restack.remote`. The rerun pushes
-  nothing, and keeps that push. It puts this branch back to
-  `run.window.restack.from`, and takes the report.
 - **A resolution pushed with no comment.** `run.window.restack.comment` is
   `null`: the rerun posts it.
+- **A pass after a report.** The step entry's call answers the open
+  `restack conflict` escalations and sets `run_state` back, as the last
+  `record` row says.
+
+### A push of a person
+
+A push of a person to this branch is never overwritten. Before any rebase,
+the call reads the remote head. That head is a push of a person when all of
+these hold:
+
+- It is not an ancestor of the local head.
+- It is not in `run.window.own.pushes`.
+- It is not `run.window.restack.remote` of a restack that a kill stopped.
+
+Then the call pushes nothing and rebases nothing. It puts a stopped restack
+back to `run.window.restack.from`, and takes the report. The cause names the
+remote head, so a rerun on the same heads finds the same `key`, and writes
+no second escalation, comment or ask.
 
 Exit 0 means the branch is on its target and pushed, with or without a
 resolution. Exit 1 means a `FAIL` line, the report among them. Exit 2 is a

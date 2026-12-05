@@ -102,12 +102,12 @@ display number `n` is `counters.item` after the add.
 | `waits_on` | the item ids this item waits on. Derived |
 | `launch` | the object below. `{}` until set |
 | `subagent` | `null` for an implementer item, or the object below for a subagent item. `item add` writes `null`. An item with no `subagent` key reads as `null` |
-| `slice` | a slice item only: `{record, goal, stacks_on}`. `record` is the slug of its slice record, `goal` the goal item, and `stacks_on` the item of the slice below, or `null` for the default branch. Only `slices` writes it. Every other item has no such key, and every reader treats it as absent |
+| `slice` | a slice item only: `{record, goal, stacks_on}`, and `land_together` when the slice entry holds it. `record` is the slug of its slice record, `goal` the goal item, and `stacks_on` the item of the slice below, or `null` for the default branch. `land_together` is the boolean of the slice entry in `run.slices`: a stack is marked to land together when one of its items holds `true`. An item with no `land_together` key is not marked. Only `slices` writes it. Every other item has no such key, and every reader treats it as absent |
 | `told` | a list of `{at, path}`. `path` is `told/<item>-<k>.md` |
 | `ready` | `{sha, line, at}` of the newest ready line that `merge --ready` stored, or `null` |
 | `watch` | the review and comment ids, authors and times that `wait` has seen: `{reviews, comments}`. It is the baseline of the next poll |
 | `slot_released` | `true` once the item gave back its slot. It makes the release happen once |
-| `words_sent` | `true` once the merge word and the rebase word went out |
+| `words_sent` | `true` once the merge word and the rebase words went out |
 | `merge_findings_answered` | `true` when `merge --when-green --findings-answered` queued the item. The queued merge keeps the flag. A failed queued merge and `finalize` clear it |
 | `queued_at_github` | `true` when `gh pr merge` left the PR open in the merge queue of GitHub. `wait` never runs that merge again |
 | `close_asked_at` | the time of the first `close-item` call, or `null` |
@@ -466,12 +466,12 @@ first that fails:
 | 2 | `record` | 3 | the merge value is `no PR`, `conflict`, `ci failing`, `draft`, `changes requested`, `blocked` or `closed`: waiting does not fix it |
 | 3 | `ready` | 4 | a ready line exists and its sha is not a prefix of `headRefOid` |
 | 4 | `pending` | 11 | CI runs, the PR is in a queue, or no ready line exists. With `--when-green` the command queues the item in `merge_queue` and exits 0. With `--findings-answered` as well, it stores `merge_findings_answered` |
-| 5 | `order` | 8 | an earlier item of the group order that shares a file is not merged. The check runs for the merge values `waits on` and `needs review`, so it comes before `approval` and `merge-section`. A `waits on` with no shared file exits 3 `record`. On an item of a stack, it also fails for a lower item that is neither merged nor ready, and for an item that is not the top of its stack (below) |
+| 5 | `order` | 8 | an earlier item of the group order that shares a file is not merged. The check runs for the merge values `waits on` and `needs review`, so it comes before `approval` and `merge-section`. A `waits on` with no shared file exits 3 `record`. On an item of a stack, it also fails for a lower item of a stack marked to land together, and for a lower item that is neither merged nor ready (below) |
 | 6 | `threads` | 5 | a review thread is unresolved |
 | 7 | `findings` | 6 | a review or comment outside a thread exists and no `--findings-answered` is given. It prints each as `finding: <author> <kind> <first 120 characters>`, and then `ready: <line>` |
 | 8 | `approval` | 7 | the approval is missing, or the merge value is `needs review` and no `Merge` section exists |
 | 9 | `merge-section` | 9 | a `Merge` section exists. The command prints `merge-section:` and its text, and does not merge |
-| 10 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` or `gh stack merge` fails, a fresh read cannot confirm the state, or a stack's PRs differ from its slice items |
+| 10 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` or `gh stack merge` fails, a fresh read cannot confirm the state, a stack's PRs differ from its slice items, or the PR number of a lower item can name a stack (below) |
 
 The `Merge` section comes from `.claude/crew.md` on the default branch of the
 repo, then from `$CREW_CONFIG` (the machine file, `~/.claude/crew/config.md`
@@ -482,27 +482,42 @@ by default). The method is the first of rebase, squash and merge that
 Output lines: `merge: <item> <method> <sha12>`, then the lines of `finalize`.
 
 **An item of a stack** is an item with `slice.stacks_on`, or one that another
-item's `slice.stacks_on` names. Its `merge` changes in four ways:
+item's `slice.stacks_on` names. A ready item merges with every unmerged item
+below it, and the items above stay open. A stack marked to land together
+merges whole, from its top item. `SKILL.md`'s "The merge" owns the rule and
+its reason. The `merge` of an item of a stack changes in five ways:
 
-1. The refresh reads each item below it too. Each unmerged item below must
+1. A lower item of a stack marked to land together exits 8 before any other
+   read of the stack: `merge order: <item> is in a stack marked to land
+   together; merge <top item>, which merges the whole stack`. No merge runs.
+2. The refresh reads each item below it too. Each unmerged item below must
    hold a ready line, else exit 8: `merge order: <lower item> is neither
    merged nor ready; a stack merges bottom first`.
-2. Checks 2 to 9 run on each unmerged item below, bottom first, then on the
+3. Checks 2 to 9 run on each unmerged item below, bottom first, then on the
    named item. A refusal on an item below names it after the check, such as
    `merge threads: <lower item>: ...`. A pending item below queues the named
-   item with `--when-green`. `--findings-answered` covers every item of the
-   stack, and the findings of an item below print with its id in front.
-3. `gh api repos/<repo>/stacks?pull_request=<n>` must give one stack whose
+   item with `--when-green`. `--findings-answered` covers every item that
+   merges, and the findings of an item below print with its id in front.
+4. `gh api repos/<repo>/stacks?pull_request=<n>` must give one stack whose
    PRs, bottom to top, are the PRs of the slice items of the chain, else exit
    10: `merge gh: stack #<s> holds PRs <a>, <b>; the slice items hold <a>,
-   <c>`. The named item must be the top of that stack, else exit 8: `merge
-   order: <item> is not the top of stack #<s>; merge <top item>, which merges
-   the stack up to it`.
-4. The merge is `gh stack merge <stack number> --yes --<method>`, run in the
-   repo's checkout of the `Checkouts` line, with stdin closed. A failure is
-   exit 10, `merge gh: stack merge #<s>: <error>`. Then the line `merge:
+   <c>`.
+5. The top item merges with `gh stack merge <stack number> --yes
+   --<method>`. A lower item merges with `gh stack merge <PR number> --yes
+   --<method>`, which merges every PR of the stack up to its PR.
+   `gh stack merge` reads a bare number first as a stack number. So before
+   that call, `gh api repos/<repo>/stacks/<PR number>` must answer HTTP 404.
+   When it finds a stack, the command exits 10: `merge gh: PR <n> is also
+   the number of stack #<n>, and gh stack merge reads a bare number as a
+   stack number first; merge <top item>, which merges the whole stack by its
+   stack number`. Any other failure of that read exits 10: `merge gh: cannot
+   prove that no stack has number <n>: <error>; merge <top item>, ...`.
+   Each call runs in the repo's checkout of the `Checkouts` line, with stdin
+   closed. A failure is exit 10, `merge gh: stack merge #<s>: <error>`, or
+   `merge gh: stack merge #<s> to PR <n>: <error>`. Then the line `merge:
    <item> stack <method> <sha12>`, and `finalize` for each unmerged item,
-   bottom first, then the named item.
+   bottom first, then the named item. The items above get no `finalize` and
+   keep their slots.
 
 An item in no stack merges through `gh pr merge` as above.
 
@@ -513,7 +528,7 @@ the orchestrator runs it to retry after exit 10.
 
 | State | What the command does |
 |---|---|
-| `MERGED` | releases the slot of an implementer item once (`slot_released`), appends the event `merged PR #<n>`, sends the merge word, and sends the rebase word to the next unfinished item of the group order that shares a file (`words_sent`). Prints `merged: <item> (PR #<n>)`, and `rebase-word: <item>` only when it sent a word. When it cannot send the word, it appends the event `rebase word needs the orchestrator after <id> merged` and prints `rebase-word-needed: <item> (the rebase word needs the orchestrator: <how>)`. `<how>` is `SendMessage to its subagent <name>` or `it has no session, so send it once it has one`. The orchestrator then sends the rebase word itself |
+| `MERGED` | releases the slot of an implementer item once (`slot_released`), appends the event `merged PR #<n>`, sends the merge word, and sends the rebase word to the next unfinished item of the group order that shares a file (`words_sent`). Prints `merged: <item> (PR #<n>)`, and `rebase-word: <item>` only when it sent a word. When it cannot send the word, it appends the event `rebase word needs the orchestrator after <id> merged` and prints `rebase-word-needed: <item> (the rebase word needs the orchestrator: <how>)`. `<how>` is `SendMessage to its subagent <name>` or `it has no session, so send it once it has one`. The orchestrator then sends the rebase word itself. On an item of a stack, before any word goes out, it reads the PR of the item right above: the item whose `slice.stacks_on` names it. A failed read exits 10 and sends no word. When that item is not merged and its PR is `OPEN`, or it has no PR, it gets the stack rebase word. The word names the merged PR and tells the item to restack onto the default branch with `crew-step.py restack`. When the file-sharing rebase word names the same item, only the stack rebase word goes out. Prints `stack-rebase-word: <item>`, or `rebase-word-needed: <item> (...)` when it cannot send the word. The items further up restack through the window chain of the item above |
 | `OPEN` | the merge queue of GitHub holds the PR. Prints `queued: <item> (...)`, sets `queued_at_github`, and adds the item to `merge_queue` |
 | `CLOSED` | releases the slot once, appends an event and sends no word. Prints `closed: <item> (...)` |
 

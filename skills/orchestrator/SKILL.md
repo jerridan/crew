@@ -106,8 +106,10 @@ ends its session. It runs no slice. Launch each slice item as "Launch an
 implementer" says. Its session resumes its own slice record, so send it no
 goal message. **An upper slice of a stack starts after the slice below opened
 its PR**: `launch` refuses it earlier with `launch stack` (exit 3). Launch it
-again once the board shows that PR. The goal item opens no PR. `slices`
-frees its slot. Close it with `stage <goal item> closed` once its slice
+again once the board shows that PR. A ready lower slice of a stack merges
+before the slices above it, unless the stack is marked to land together:
+"The merge" owns the rule. The goal item opens no PR. `slices` frees its
+slot. Close it with `stage <goal item> closed` once its slice
 items exist, as `resume-and-close.md`'s "The close of an item" says.
 
 Only two things wait on the principal before a split or a launch:
@@ -373,8 +375,8 @@ and `digest` prints the shared files.
    - `threads`: tell the implementer to reply in each open thread and resolve
      it.
    - `order`: wait. `wait` merges a queued PR when its turn comes, or run
-     `merge` again after the earlier item merged. On an item of a stack, the
-     line names the top item: merge that one.
+     `merge` again after the earlier item merged. On a lower item of a stack
+     marked to land together, the line names the top item: merge that one.
    - `record`: read the merge value that the line names. Act on it: a red
      check, a conflict, a draft and a requested change belong to the
      implementer.
@@ -387,22 +389,29 @@ and `digest` prints the shared files.
    - `pending` (exit 11): run `merge` again with `--when-green`.
 4. **After the merge.** The command did the rest itself: it sent the
    merge word, it sent the rebase word to the next item of the group that
-   shares a file, it freed the slot of an implementer item, and it wrote the
-   routine events. For a live item it prints each word as `send-to:` and
-   `told:`: send each with one `SendMessage`, then run `handoff clear
-   <item>`. A line `rebase-word-needed: <item> (...)` means the command sent
-   no rebase word: send it yourself, to the session or the subagent that the
-   line names. A subagent item has no implementer and no slot:
+   shares a file, it sent the stack rebase word to the open item right above
+   a merged item of a stack, it freed the slot of an implementer item, and it
+   wrote the routine events. For a live item it prints each word as
+   `send-to:` and `told:`: send each with one `SendMessage`, then run
+   `handoff clear <item>`. A line `rebase-word-needed: <item> (...)` means
+   the command sent no rebase word: send it yourself, to the session or the
+   subagent that the line names. A subagent item has no implementer and no slot:
    `subagent-items.md`'s "The PR" says what follows its merge.
 
 **Slice items merge in slice-list order**, the order of the goal record's
 `run.slices`. Merge the next slice item only after the one before it merged.
-**A stack merges whole, from its top item**, through `gh stack merge`:
-`merge <top item>` runs every check on each unmerged item below first, then
-merges every PR of the stack, bottom first. It refuses a lower item alone,
-and `--findings-answered` covers every item of the stack.
-`orchestrator-record.md`'s "`merge`" owns the checks. Never run `gh pr merge`
-on an upper PR alone.
+**A ready item of a stack merges with every unmerged item below it**, through
+one `gh stack merge`. `merge <item>` runs every check on each unmerged item
+below it first, then merges their PRs and its own, bottom first.
+`--findings-answered` covers every item that merges. The items above stay
+open. The open item right above gets the stack rebase word, and its window
+restacks it onto the default branch. **A stack marked to land together merges
+whole, from its top item.** `merge` refuses a lower item of it with `order`.
+The reason, in the principal's words: a stack merges whole only to prevent a
+half-finished feature from reaching a client, or when a lower PR alone is a
+breaking change that needs the whole stack. The plan phase sets the mark
+(`plan-phase.md`'s "Choose the shape"). `orchestrator-record.md`'s "`merge`"
+owns the checks. Never run `gh pr merge` on an upper PR alone.
 
 A ready line that reports the head as unreviewed approves nothing. Put a
 notice in the inbox, and do not merge that PR on the line alone.

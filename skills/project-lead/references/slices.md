@@ -62,6 +62,14 @@ An upper slice starts after the slice below opened its PR. Slice-list order
 keeps that rule with no orchestrator. With an orchestrator,
 `crew-orch.py launch` refuses an upper slice earlier.
 
+A ready lower PR of a stack merges with every unmerged PR below it, and the
+PRs above stay open and get the rebase word. A stack marked to land together
+merges whole, from its top PR: a stack merges whole only to prevent a
+half-finished feature from reaching a client, or when a lower PR alone is a
+breaking change that needs the whole stack. `skills/orchestrator/SKILL.md`'s
+"The merge" owns the rule, and `plan-phase.md`'s "Choose the shape" sets the
+mark.
+
 `plan-review.md`'s "Adjudicate the findings" owns the slice that an accepted
 refactor-first finding adds below a slice.
 
@@ -78,5 +86,5 @@ Each slice has its own PR body and its own `## Choices to check`, as
 Send it once, after the last hand-over, the way the goal arrived
 (`autonomy-contract.md`). It names every PR, with its slice and its reason,
 and the merge order: the slice-list order, a stack bottom first through `gh
-stack merge`. It carries each slice's own closing items of `simple-path.md`'s
+stack merge`, and a stack marked to land together whole, from its top PR. It carries each slice's own closing items of `simple-path.md`'s
 "End the run" too.

@@ -488,9 +488,10 @@ inbox entry, and send no message for routine state.
 An implementer item ends with these steps, in this order:
 
 1. The PR merges ("The merge"). The command tells the implementer.
-2. A window session writes the stage `merged`, then `shipped` at the ship
-   word (`crew:delivered-window`). When the repo has a deploy, the ship word
-   waits for it.
+2. The watcher or a window session writes the stage `merged`, then
+   `shipped` at the ship word (`crew:delivered-window`'s
+   `references/ship.md`). When the repo has a deploy, the ship word waits
+   for it.
 3. The implementer's run closes.
 4. The record holds the item at `shipped`, or at `closed` for a run that ends
    with no merge.

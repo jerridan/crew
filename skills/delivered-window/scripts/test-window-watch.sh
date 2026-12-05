@@ -699,6 +699,15 @@ sleep 3
 chk 'A8: the burst starts one session, with the deploy line and the word, and no close runs' \
   "$(nwin c8) $(nlines "$RECS/c8/window/events-1.jsonl") $(sj c8 run_state) $(sj c8 window.close)" '1 2 "delivered" null'
 
+# A goal run's closed line (a PR that closed with no merge) starts one session, and no close runs.
+mkclose c7c 36
+emit c7c "closed 7 - $TS the PR closed with no merge"
+waitfor 15 "[ \"\$(nwin c7c)\" -ge 1 ]"
+sleep 3
+chk 'a closed line on a goal run starts one session with the closed line, and no close runs' \
+  "$(nwin c7c) $(grep -c '"line": "closed 7 ' "$RECS/c7c/window/events-1.jsonl" 2>/dev/null) $(sj c7c run_state) $(sj c7c window.close) $(closes 36)" \
+  '1 1 "delivered" null 0'
+
 # A9: a review run keeps its session at the merge.
 mkclose c9 29
 rec "$RECS/c9" run set kind '"review"' > /dev/null

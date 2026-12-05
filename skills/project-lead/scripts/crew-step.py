@@ -1085,6 +1085,49 @@ def charter_wants_draft(rec):
         return False
 
 
+def base_conflict(out, checkout, remote, branch, pr_base):
+    """The `conflict` step of `hand-over`: does the branch merge into its base?
+
+    The base is the deliverable's `pr_base`, else the remote's default branch.
+    It is fetched first, so the check reads the base as the PR will. Returns
+    True when the branch merges with no conflict, False after a `FAIL conflict`
+    line, and None after a `FAIL push` line: a remote that cannot be read is
+    the push's failure, and the caller prints its escalation line.
+    """
+    base = pr_base
+    if not base:
+        known = git(checkout, "symbolic-ref", "--short", "refs/remotes/%s/HEAD" % remote)
+        if known.returncode == 0 and known.stdout.strip().startswith(remote + "/"):
+            base = known.stdout.strip()[len(remote) + 1:]
+        else:
+            read = git(checkout, "ls-remote", "--symref", remote, "HEAD")
+            found = re.search(r"^ref: refs/heads/(\S+)\s+HEAD$", read.stdout, re.M)
+            if read.returncode != 0:
+                out.fail("push", "git ls-remote %s: %s" % (remote, err(read)))
+                return None
+            if not found:
+                out.fail("conflict", "cannot read the default branch of %s: no HEAD" % remote)
+                return False
+            base = found.group(1)
+    target = "%s/%s" % (remote, base)
+    fetched = git(checkout, "fetch", "-q", remote, "+refs/heads/%s:refs/remotes/%s" % (base, target))
+    if fetched.returncode != 0:
+        out.fail("push", "git fetch %s %s: %s" % (remote, base, err(fetched)))
+        return None
+    merged = git(checkout, "merge-tree", "--write-tree", "--name-only", "--no-messages",
+                 "refs/remotes/" + target, branch)
+    if merged.returncode == 0:
+        out.ok("conflict", "none with " + target)
+        return True
+    files = [line.strip() for line in merged.stdout.splitlines()[1:] if line.strip()]
+    if merged.returncode == 1 and files:
+        out.fail("conflict", "%s conflicts with %s in %s; rebase the branch onto %s, then run hand-over again"
+                 % (branch, target, ", ".join(sorted(set(files))), target))
+    else:
+        out.fail("conflict", "git merge-tree %s %s: %s" % (target, branch, err(merged)))
+    return False
+
+
 def cmd_hand_over(argv):
     positional, opts = parse(argv, ("--body", "--title"), ("--local",))
     rec, did = want(positional, 2, "hand-over <record-dir> <deliverable-id> --body <file> --title <t> | --local")
@@ -1127,9 +1170,14 @@ def cmd_hand_over(argv):
             elif remote is None:
                 out.fail("push", "no origin")
             else:
-                pushed = git(checkout, "push", "-u", remote, branch)
-                if pushed.returncode != 0:
-                    out.fail("push", err(pushed))
+                # A conflict with the base stops the call before the push and the PR.
+                clean = base_conflict(out, checkout, remote, branch, dl.get("pr_base"))
+                if clean is False:
+                    return out.finish()
+                if clean:
+                    pushed = git(checkout, "push", "-u", remote, branch)
+                    if pushed.returncode != 0:
+                        out.fail("push", err(pushed))
             if out.failed:
                 escalation_line(out, run_state)
                 return out.finish()

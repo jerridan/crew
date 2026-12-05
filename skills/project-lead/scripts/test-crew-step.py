@@ -1291,6 +1291,28 @@ check("close: the principal's word with no merge closes the run and no issue",
 rc, out, _ = close(rec, d, "--word", "bogus")
 check("close: an unknown word is a usage error", rc == 2)
 
+d, repo, rec = seed_close("clword")
+rc, out, _ = close(rec, d, "--word", "deployed", STUB_ORCH_EXIT="1")
+before = raw(os.path.join(rec, "state.json"))
+rc, out, err_ = close(rec, d, "--word", "no-deploy")
+check("close: a rerun with a word that differs from the recorded word is a usage error with no write",
+      rc == 2 and "the record holds a close with the word deployed" in err_
+      and raw(os.path.join(rec, "state.json")) == before)
+
+d, repo, rec = seed_close("clissue", issues=("o/r#5 (the login bug)", "o/r#6"))
+rc, out, _ = close(rec, d, "--word", "deployed")
+check("close: an Issue line with text after the reference fails the issues step and names the line",
+      rc == 1 and any(x.startswith("FAIL issues:") and "o/r#5 (the login bug)" in x for x in lines(out))
+      and (wclose(rec).get("failed") or {}).get("step") == "issues" and issue_calls(d, "close") == [])
+
+d, repo, rec = seed_close("clfailw")
+rc, out, _ = step("close", rec, "--word", "deployed", script=S_WRAP, log=d, STUB_ORCH_EXIT="1",
+                  STUB_RECORD_FAIL="window.close.failed {")
+check("close: a failed write of failed prints a FAIL line that says the failure was not recorded",
+      rc == 1 and has(out, "FAIL stage-merged:")
+      and any(x.startswith("FAIL close:") and "not recorded" in x and "stage-merged" in x for x in lines(out))
+      and wclose(rec).get("failed") is None)
+
 
 def seed_slice_close(name):
     """A goal record with two parallel slices, and both slice records at their merge."""

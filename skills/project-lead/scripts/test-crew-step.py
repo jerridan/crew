@@ -1470,6 +1470,12 @@ check("a failed switch back is FAIL restore, exit 1", rc == 1 and has(out, "FAIL
 check("a failed switch back writes the sentence to checkout_restored",
       isinstance(cr, str) and cr.startswith("switch to main failed"))
 check("step log: a failed restore writes no cleanup entry", not entries_of(rec, "cleanup"))
+d, repo, bare, rec, bodyfile = seed_handover("rf2", orchestrator=False)
+rc, out, _ = step("cleanup", rec, "deliverable-1", script=S_WRAP, log=d, STUB_GIT_REFUSE="main",
+                  STUB_RECORD_FAIL="checkout_restored")
+check("a failed switch back whose sentence write fails says so in its FAIL line",
+      rc == 1 and any(x.startswith("FAIL restore: switch to main failed") and "was not recorded" in x
+                      for x in lines(out)))
 
 # Items 5: a rerun after a failed deliver write reuses the open PR.
 d, repo, bare, rec, bodyfile = seed_handover("pr1", orchestrator=False)

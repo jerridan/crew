@@ -1,0 +1,697 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 275,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Ignore the root tsconfig.json that a --plugin-dir session writes",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/275"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "e29a8a07ec1cb9c8664027e971fbe94272e936ac",
+    "head": "12638a9a992a91ae5cfd9e757d47e848db061625",
+    "started_at": "2026-12-05T02:20:28.027Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Ignore the root tsconfig.json that a --plugin-dir session writes\n\n## Summary\n\nA session started with `claude --plugin-dir <checkout>` writes an untracked `tsconfig.json` at the repo root. A `git add -A` put it in a commit once. The root `tsconfig.json` is now in `.gitignore`, so `git status` stays clean after such a session.\n\n**Ticket:** [#265](https://github.com/jerridan/crew/issues/265)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15, finding 194 (new). No reference file owns a rule that this change touches.\n\n### What changed, by file\n\n- `.gitignore`: ignores `tsconfig.json` at the repo root.\n- `docs/design.md`: finding 194 names the cause and the decision.\n\n### Constraints that applied\n\nNo version bump: `.gitignore` and `docs/` do not reach a plugin user. The finding follows ASD-STE100.\n\n### How this was verified\n\nNo tracked file is named `tsconfig.json` (`git ls-files`). No file outside `docs/design.md` names it (`git grep`). `tests/orch-board.test.tsx` does not use it. With a root `tsconfig.json` present, `CLAUDE_CONFIG_DIR=<new empty dir> claude plugin test` passed 76 of 76 tests, and `git status --short` showed only the two edited files, with `git check-ignore -v tsconfig.json` naming the new `.gitignore` line. The cause (a `--plugin-dir` session) comes from four cases in the issue and its comment. No live session ran again.\n\n### Known gaps\n\nNone.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZd85Wx1z3Sg3CDhEfe\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".gitignore",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "A one-line .gitignore addition plus a design-doc entry; no executable code changes, with small risk that ignoring tsconfig.json hides a needed file.",
+      "confidence": "medium",
+      "categories": [
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        ".gitignore",
+        "docs/design.md"
+      ],
+      "file_notes": [
+        {
+          "file": ".gitignore",
+          "note": "Adds root-anchored? No: bare `tsconfig.json` pattern ignores it in every directory, not only the repo root."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New decision entry 194 explaining why the root tsconfig.json is ignored; docs only."
+        }
+      ],
+      "summary": "The change adds `tsconfig.json` to .gitignore. A `claude --plugin-dir` session writes that file at the repo root, and the ignore entry stops it from being committed by accident. It also adds design decision 194 to docs/design.md to record the reason."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: A one-line .gitignore addition plus a design-doc entry; no executable code changes, with small risk that ignoring tsconfig.json hides a needed file.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 11944,
+            "end_line": 11944,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "Finding 194 is one long line, but findings 190–193 wrap their heading and text over short lines.",
+            "evidence": "194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.**",
+            "suggested_fix": "Wrap finding 194 to the same line width as the findings before it.",
+            "explanation": "The new finding does not follow the line wrapping of the nearby §15 findings, such as finding 193.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6606,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2775,
+              "outputTokens": 32,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00029350000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 651,
+              "cacheReadInputTokens": 12546,
+              "cacheCreationInputTokens": 12912,
+              "webSearchRequests": 0,
+              "costUSD": 0.1188412,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 88,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1191347
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".gitignore",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The pattern `tsconfig.json` has no leading slash, so it ignores a file of that name in every directory, not only the root one that the change targets.",
+            "evidence": "tsconfig.json",
+            "suggested_fix": "Use `/tsconfig.json` to anchor the pattern to the repo root.",
+            "explanation": "A gitignore pattern without a slash matches at any depth. A tsconfig.json added later in a subdirectory, such as `.claude-plugin/types/tsconfig.json` or `tests/tsconfig.json`, would be ignored without warning, which goes against the stated intent to ignore only the root file.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5926,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2783,
+              "outputTokens": 31,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0002938,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 654,
+              "cacheReadInputTokens": 12781,
+              "cacheCreationInputTokens": 13225,
+              "webSearchRequests": 0,
+              "costUSD": 0.12145220000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 208,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.12174600000000001
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".gitignore",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The pattern `tsconfig.json` has no leading slash, so it ignores a file of that name in every directory, not only the root one that the change targets.",
+          "evidence": "tsconfig.json",
+          "suggested_fix": "Use `/tsconfig.json` to anchor the pattern to the repo root.",
+          "explanation": "A gitignore pattern without a slash matches at any depth. A tsconfig.json added later in a subdirectory, such as `.claude-plugin/types/tsconfig.json` or `tests/tsconfig.json`, would be ignored without warning, which goes against the stated intent to ignore only the root file.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "tsconfig.json"
+          ],
+          "rationale": "An unanchored gitignore pattern matches at any depth, so nested tsconfig.json files would also be ignored. The description says the change targets only the root file. The practical risk is low.",
+          "score": 93,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "tsconfig.json"
+          ],
+          "rationale": "An unanchored gitignore pattern matches at any depth, so nested tsconfig.json files would also be ignored. The description says the change targets only the root file. The practical risk is low.",
+          "score": 93,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 11944,
+          "end_line": 11944,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "Finding 194 is one long line, but findings 190–193 wrap their heading and text over short lines.",
+          "evidence": "194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.**",
+          "suggested_fix": "Wrap finding 194 to the same line width as the findings before it.",
+          "explanation": "The new finding does not follow the line wrapping of the nearby §15 findings, such as finding 193.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.** A session started"
+          ],
+          "rationale": "Finding 194 is one long line while nearby findings are wrapped at about 80 columns. This is a minor style inconsistency in a markdown doc, with no wrong result for a reader.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.** A session started"
+          ],
+          "rationale": "Finding 194 is one long line while nearby findings are wrapped at about 80 columns. This is a minor style inconsistency in a markdown doc, with no wrong result for a reader.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": ".gitignore",
+        "start_line": 4,
+        "end_line": 4,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The pattern `tsconfig.json` has no leading slash, so it ignores a file of that name in every directory, not only the root one that the change targets.",
+        "evidence": "tsconfig.json",
+        "suggested_fix": "Use `/tsconfig.json` to anchor the pattern to the repo root.",
+        "explanation": "A gitignore pattern without a slash matches at any depth. A tsconfig.json added later in a subdirectory, such as `.claude-plugin/types/tsconfig.json` or `tests/tsconfig.json`, would be ignored without warning, which goes against the stated intent to ignore only the root file.",
+        "needs_context": false,
+        "fingerprint": "cbef4786e6a70cb4",
+        "severity": "nit",
+        "score": 93,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "tsconfig.json"
+          ],
+          "rationale": "An unanchored gitignore pattern matches at any depth, so nested tsconfig.json files would also be ignored. The description says the change targets only the root file. The practical risk is low.",
+          "score": 93,
+          "severity": "nit"
+        },
+        "span_text": "tsconfig.json",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 11944,
+        "end_line": 11944,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "Finding 194 is one long line, but findings 190–193 wrap their heading and text over short lines.",
+        "evidence": "194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.**",
+        "suggested_fix": "Wrap finding 194 to the same line width as the findings before it.",
+        "explanation": "The new finding does not follow the line wrapping of the nearby §15 findings, such as finding 193.",
+        "needs_context": false,
+        "fingerprint": "93557f449b09616f",
+        "severity": "nit",
+        "score": 90,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.** A session started"
+          ],
+          "rationale": "Finding 194 is one long line while nearby findings are wrapped at about 80 columns. This is a minor style inconsistency in a markdown doc, with no wrong result for a reader.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "span_text": "194. **A `--plugin-dir` session writes `tsconfig.json` at the repo root — 2026-12-04, jerridan/crew#265.** A session started with `claude --plugin-dir <checkout>` writes an untracked `tsconfig.json` that extends `./.claude-plugin/types/tsconfig.json`. Four cases showed it (the work on #255, the branch of PR 268, and a fixture run), and a later `claude plugin test` run did not write it again. Decision: `.gitignore` ignores the root `tsconfig.json`. No tracked file, test or script needs one: no `tsconfig.json` is tracked, and no file outside `docs/design.md` names it. A `git add -A` can no longer commit it.",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6199773396,
+      "review_url": "https://github.com/jerridan/crew/pull/275#pullrequestreview-6199773396",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "cbef4786e6a70cb4",
+          "comment_id": 4808460709
+        },
+        {
+          "fingerprint": "93557f449b09616f",
+          "comment_id": 4808460718
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 145506043336
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3639,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 1829,
+            "outputTokens": 31,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0001984,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 446,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 2605,
+            "webSearchRequests": 0,
+            "costUSD": 0.014884000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.015082400000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 5926,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2783,
+            "outputTokens": 31,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0002938,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 654,
+            "cacheReadInputTokens": 12781,
+            "cacheCreationInputTokens": 13225,
+            "webSearchRequests": 0,
+            "costUSD": 0.12145220000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 208,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12174600000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6606,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2775,
+            "outputTokens": 32,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00029350000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 651,
+            "cacheReadInputTokens": 12546,
+            "cacheCreationInputTokens": 12912,
+            "webSearchRequests": 0,
+            "costUSD": 0.1188412,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 88,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1191347
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2965,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2847,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0002972,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 379,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 6724,
+            "webSearchRequests": 0,
+            "costUSD": 0.03069,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0309872
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2321,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7232,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007367,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 310,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 6742,
+            "webSearchRequests": 0,
+            "costUSD": 0.0305087,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0312454
+      }
+    ],
+    "total_cost_usd": 0.31819569999999997,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 38,
+      "gather": 96,
+      "triage": 4629,
+      "find_verify": 10318,
+      "merge": 8
+    },
+    "errors": []
+  }
+}

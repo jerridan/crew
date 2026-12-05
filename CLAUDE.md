@@ -255,6 +255,12 @@ model turn, and the `SessionStart` hook gives a restarted orchestrator its
 record (§15.166). Only the seeded tests have run them, and no orchestrator
 run has used them.
 
+A ready lower PR of a stack merges alone: `crew-orch.py merge` merges it with
+every unmerged PR below it, and the item right above gets the stack rebase
+word. A stack that the plan phase marks `land_together` still merges whole,
+from its top item (§15.202). Only the seeded tests have run it, and no
+orchestrator run has used it.
+
 Subagent items are built: the orchestrator runs an item that passes its test
 under a subagent, with no implementer session, and the record marks it with
 the item field `subagent` (§15.157). Only the seeded tests have run it, and

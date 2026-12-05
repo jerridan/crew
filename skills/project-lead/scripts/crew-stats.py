@@ -644,7 +644,7 @@ def read_steps_substituted(name: str, run: dict, skips: list) -> list:
     """The review steps this run replaced, as `{step, replacement, usd, tokens}` rows.
 
     An entry naming a step outside the list is reported, never counted. The
-    report must name every substitution, because the cost of a replaced step
+    report must name every replaced step, because the cost of a replaced step
     lands in no other table (T61). `tokens` is read only when `usd` is absent,
     so a runner that reports both is not double-counted.
     """
@@ -1637,11 +1637,11 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     # An older record's replaced step ran, so its report is on disk and the catch rate above
     # counts it. What no other table holds is what the replacement cost: the
     # runner is not a Claude session, so `spend.py` prices none of it (T61).
-    substitutions = [row for r in records for row in r["steps_substituted"]]
-    if substitutions:
+    replaced = [row for r in records for row in r["steps_substituted"]]
+    if replaced:
         print("\nSteps the principal replaced\n")
         groups = {}
-        for row in substitutions:
+        for row in replaced:
             group = groups.setdefault((row["step"], row["replacement"]),
                                        {"count": 0, "usd": 0.0, "unpriced": 0, "tokens": 0})
             group["count"] += 1

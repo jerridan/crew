@@ -135,7 +135,7 @@ Never tell an implementer that an action is done or permitted before it is
 
 ## Concurrency
 
-At most three implementers work at one time by default. Two things change the
+At most two implementers work at one time by default. Two things change the
 number:
 
 - the principal's word;

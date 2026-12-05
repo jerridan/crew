@@ -71,6 +71,29 @@ change request" says. Then run `<project-lead-dir>/scripts/crew-step.py
 restack <record-dir> <deliverable-id>`, then `cleanup` (`crew-step.md` owns
 both). `restack` rebases this PR onto the branch below, or onto the default
 branch after the PR below merged, and pushes. It takes no round and no gate.
-On `FAIL restack: conflict`, the rebase is aborted and every branch is as it
-was: report the conflict to the principal, with the `--- rebase` output, and
-push nothing. A `rebase` word on an upper PR of a stack runs this section too.
+A `rebase` word on an upper PR of a stack runs this section too.
+
+A conflict has one of two ends. `restack` decides which, and writes the
+record and the PR comment of each end itself. You never end a conflict with
+only a step entry.
+
+- **Resolved: `ok resolve` lines and exit 0.** The script resolved the
+  conflict with no model, and pushed. Name each resolved file in your next
+  message to the principal, and in the ready line.
+- **Reported: `FAIL restack: conflict` and exit 1.** Nothing is pushed. The
+  record holds a `restack conflict` escalation with `answer: null`, and
+  `run_state` is `blocked`. Send the escalation's question to
+  `run.principal` with SendMessage. Name the `ok ask` id when the output
+  has one, as `autonomy-contract.md`'s "How to escalate" says. On a `FAIL
+  comment` or `FAIL ask` line, run `restack` once more first: the rerun
+  posts or asks again, and writes no second escalation. Then end.
+
+**The answer.** A word from the principal while a `restack conflict`
+escalation has no answer is its answer. Write it with `crew-record.py
+<record-dir> escalation answer <index> <answer>`, and set `run_state` back to
+`delivered`. Then act on it:
+
+- The principal pushed a resolution to this branch. That push is a head
+  move. Run `restack` again only when the branch is not yet on its target.
+- The principal said how to resolve it. That is a change request on the same
+  deliverable: run "A change request", with the rebase in its package.

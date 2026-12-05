@@ -184,7 +184,7 @@ session, from a push to the merge (§15.199).
 
 The watcher closes a merged goal run with no model: when a burst holds only
 the ship word, it runs `crew-step.py close` and starts no session. A window
-session reads only the files that its events need (§15.N). Only the seeded
+session reads only the files that its events need (§15.198). Only the seeded
 tests have run the close, and no crew run has used it.
 
 The watch and reply scripts are built: `watch-step.py` writes the first

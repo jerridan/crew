@@ -110,9 +110,22 @@ machine file. When the reviewer you named cannot run, the run stops, tells
 you why and waits. Say "try again", name another reviewer for this run, or
 say to go on with no plan review. No other reviewer runs in its place.
 
-On `/crew:review`, name your own reviewer for the skeptical review in plain
-words, such as `use Codex for the review`, with the PR or in a `Reviewers`
-section of the same files.
+On `/crew:review`, the skeptical review runs through the Codex CLI with
+`gpt-6.1-terra` unless you name another. Name it with the PR, or under
+`## Skeptical reviewer` in the same files, in the same form:
+
+```
+/crew:review 123 review with claude opus
+```
+
+```
+## Skeptical reviewer
+claude opus high
+```
+
+The same order of files holds, and the same stop when the reviewer you named
+cannot run: say "try again", name another reviewer for this run, or say to go
+on with no review of that round.
 
 Give a project lead a goal that needs a spec, a design choice or a
 judgment, or a symptom whose cause you do not know. It writes a spec for
@@ -404,6 +417,7 @@ The mouse wheel also scrolls the pane in terminals that pass it on.
 | `CREW_LAUNCHER_START_WAIT`, to change the wait for a new tab | The seconds that `/crew:orchestrator` waits for `claude` to start in a new iTerm2 tab, such as `90` or `2.5`. The default is 60. tmux and Herdr ignore it | optional, every `/crew:orchestrator` run in iTerm2 |
 | tmux, for a pane per dispatched agent | `--teammate-mode tmux` from inside tmux; without a split-pane display mode (tmux or iTerm2) every dispatched agent runs in the sidebar | optional, every path |
 | The plan reviewer's CLI, signed in | the Codex CLI by default, or `claude` when you name it. Without it, the plan review cannot run: the run stops, tells you why and waits for your word | optional, every goal run |
+| The skeptical reviewer's CLI, signed in | the Codex CLI by default, or `claude` when you name it. Without it, the review cannot run: the run stops, tells you why and waits for your word | optional, every `/crew:review` run |
 | Standing instructions | `.claude/crew.md` in the repo, or `~/.claude/crew/config.md` for every repo on this machine | optional, every run |
 
 Crew never widens your permissions itself. Without the teams variable, every
@@ -417,7 +431,6 @@ under a `##` heading with one of these names:
 
 | Section | What to write |
 |---|---|
-| `Reviewers` | the reviewer to use in place of `/crew:review`'s skeptical review, in plain words |
 | `Gates` | the exact commands CI runs: tests, types, lint and build. Only a goal run reads this section |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run checks that bot's blocking findings too |
 | `Hook workarounds` | what to do when a git hook stops a push or a merge |
@@ -428,6 +441,7 @@ under a `##` heading with one of these names:
 | `Go-ahead` | `on` or `off`: whether crew waits for you before it pushes and replies on the PR. A goal run's default is `off`, and a review run's is `on` |
 | `Plan review` | `on` or `off`: whether a reviewer reads the implementers' plans before any code is written. The default is `on` |
 | `Plan reviewer` | the plan reviewer: `codex` or `claude`, a model and an optional effort, such as `codex gpt-6.1-terra medium`, the default |
+| `Skeptical reviewer` | the reviewer of `/crew:review`'s skeptical review, in the same form as `Plan reviewer`, with the same default |
 | `Merge` | your own merge steps for an orchestrator, in plain words, such as "post the PR link in the review channel and wait for an approval, then use the merge queue" |
 | `Concurrency` | how many project leads an orchestrator runs at one time. Only the machine file sets it |
 | `Implementer model` | the model of each project lead that an orchestrator starts, such as `sonnet`. Only the machine file sets it |
@@ -551,7 +565,7 @@ model and nothing else: every package takes the same steps.
 | Scout | haiku | your session's |
 | Council advocate | sonnet, or opus for a deep decision | high |
 | Plan review | `gpt-6.1-terra`, through the Codex CLI, unless `Plan reviewer` names another | medium |
-| Skeptical review, in `/crew:review` | opus | high |
+| Skeptical review, in `/crew:review` | `gpt-6.1-terra`, through the Codex CLI, unless `Skeptical reviewer` names another | medium |
 
 The project lead, the plan phase, the ICs and the scouts take your session's effort, so set
 it before the run starts.

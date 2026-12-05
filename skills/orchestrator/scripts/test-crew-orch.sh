@@ -2429,7 +2429,7 @@ grep -q '^crew-orch: merge order: gm-s1 is neither merged nor ready' "$TMP/err" 
 pass
 
 STEP="merge (F3): a stale ready line on the lower item refuses the stack merge and names the lower item"
-expect_exit 4 sorch merge gm-s1 --ready "ready 0000000: an old head"
+expect_exit 8 sorch merge gm-s1 --ready "ready 0000000: an old head"
 expect_exit 4 sorch merge gm-s2 --ready "ready 9329329: ok"
 one_line_err
 grep -q '^crew-orch: merge ready: gm-s1: ' "$TMP/err" || fail "the lower item is not named: $(cat "$TMP/err")"
@@ -2440,7 +2440,7 @@ STEP="merge (F3): an unresolved thread on the lower item refuses the stack merge
 cat >"$TMP/gh/threads-931.json" <<'THR'
 {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [{"isResolved": false}]}}}}}
 THR
-expect_exit 5 sorch merge gm-s1 --ready "ready 9319319: ok"
+expect_exit 8 sorch merge gm-s1 --ready "ready 9319319: ok"
 expect_exit 5 sorch merge gm-s2 --ready "ready 9329329: ok"
 one_line_err
 grep -q '^crew-orch: merge threads: gm-s1: ' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"

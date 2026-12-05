@@ -1209,6 +1209,16 @@ def stack_chain(state: dict, item: dict) -> list:
     return chain if len(chain) > 1 else []
 
 
+def marked(item: dict) -> bool:
+    """True when the slice item carries `land_together: true`. An older item with no field is not marked."""
+    return (item.get("slice") or {}).get("land_together") is True
+
+
+def item_above(state: dict, item: dict):
+    """The slice item whose `slice.stacks_on` names this item, or None."""
+    return next((i for i in state["items"].values() if (i.get("slice") or {}).get("stacks_on") == item["id"]), None)
+
+
 def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, pending, tag: str = ""):
     """Checks 2 to 9 of `merge` on one item, after its refresh.
 
@@ -1275,13 +1285,14 @@ def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, 
 
 
 def stack_merge(rec: Record, state: dict, item: dict, chain: list, method: str, head: str, sender) -> None:
-    """Merge the stack up to `item` through `gh stack merge <stack number>`, then finalize each item.
+    """Merge the stack up to `item` through `gh stack merge`, then finalize each merged item.
 
     The stack is the one GitHub holds for the item's PR. Its members, bottom to
-    top, must be the PRs of the slice items, and the item must be its top,
-    because a stack number merges the whole stack. A bare PR number never
-    reaches `gh stack merge`: the command reads a bare number first as a stack
-    number.
+    top, must be the PRs of the slice items. The top item merges the whole
+    stack by its stack number. A lower item, of a stack that `cmd_merge` found
+    not marked, merges with every PR below it by its PR number:
+    `gh stack merge` reads a bare number first as a stack number, so a GitHub
+    read first proves that no stack has that number.
     """
     item_id, repo, number = item["id"], item["repo"], item["pr"]["number"]
     found = gh_data(["api", f"repos/{repo}/stacks?pull_request={number}"], f"stacks of PR {number}")
@@ -1297,14 +1308,23 @@ def stack_merge(rec: Record, state: dict, item: dict, chain: list, method: str, 
     if members != want_prs:
         raise Code(10, f"merge gh: stack #{snum} holds PRs {', '.join(str(m) for m in members)}; the slice items "
                        f"hold {', '.join(str(m) for m in want_prs)}")
+    target = snum
     if members[-1] != number:
         top = next(i["id"] for i in chain if i.get("pr") and i["pr"]["number"] == members[-1])
-        raise Code(8, f"merge order: {item_id} is not the top of stack #{snum}; merge {top}, which merges the "
-                      f"stack up to it")
-    rc, _, err = sh(["gh", "stack", "merge", str(snum), "--yes", f"--{method}"], timeout=GH_TIMEOUT * 10,
+        way_out = f"merge {top}, which merges the whole stack by its stack number"
+        rc, _, err = sh(["gh", "api", f"repos/{repo}/stacks/{number}"], timeout=GH_TIMEOUT)
+        if rc == 0:
+            raise Code(10, f"merge gh: PR {number} is also the number of stack #{number}, and gh stack merge reads "
+                           f"a bare number as a stack number first; {way_out}")
+        if "HTTP 404" not in err:
+            raise Code(10, f"merge gh: cannot prove that no stack has number {number}: "
+                           f"{last_line(err, f'exit {rc}')}; {way_out}")
+        target = number
+    rc, _, err = sh(["gh", "stack", "merge", str(target), "--yes", f"--{method}"], timeout=GH_TIMEOUT * 10,
                     cwd=checkout_path(repo))
     if rc != 0:
-        raise Code(10, f"merge gh: stack merge #{snum}: {last_line(err, f'exit {rc}')}")
+        what = f"#{snum}" if target == snum else f"#{snum} to PR {number}"
+        raise Code(10, f"merge gh: stack merge {what}: {last_line(err, f'exit {rc}')}")
     print(f"merge: {item_id} stack {method} {head[:12]}")
     for member in chain[: chain.index(item) + 1]:
         if not landed(rec.read()["items"][member["id"]]):
@@ -1359,6 +1379,9 @@ def cmd_merge(rec: Record, args: list) -> None:
         finalize(rec, item_id, sender)
         return
     chain = stack_chain(state, item)
+    if chain and chain[-1]["id"] != item_id and any(marked(i) for i in chain):
+        raise Code(8, f"merge order: {item_id} is in a stack marked to land together; merge {chain[-1]['id']}, "
+                      f"which merges the whole stack")
     # A stack merges bottom first in one operation: every item below that is
     # not merged takes every check of this command before the merge.
     lowers = chain[: chain.index(item)] if chain else []
@@ -1400,6 +1423,9 @@ MERGE_WORD = ("PR #{n} of item {item} merged. Nothing more is open for the merge
               "Close out your work as your instructions say.")
 REBASE_WORD = ("PR #{n} of item {merged} merged, and it shares a file with your PR. "
                "Rebase your branch on the base branch, resolve each conflict, run the tests and push.")
+STACK_REBASE_WORD = ("PR #{n} of item {merged} merged into the default branch, and your PR stacks on it. "
+                     "Rebase: Restack your branch onto the default branch with crew-step.py restack, as your "
+                     "instructions say for a rebase word on a PR of a stack. Do not rebase it by hand.")
 
 
 def finalize(rec: Record, item_id: str, sender) -> list:
@@ -1408,6 +1434,9 @@ def finalize(rec: Record, item_id: str, sender) -> list:
     A fresh `gh pr view` read decides, never a stored value. `MERGED` releases the slot (once),
     sends the merge word, and sends the rebase word to the next item that shares a file.
     `sender` is the reply address of the words. With `None` the words become handoffs.
+    The open slice item right above a merged item of a stack gets the stack rebase word
+    in place of the file-sharing rebase word. Its PR state is read before any word goes
+    out, so a failed read sends no word and a retry repeats none.
     `OPEN` after a merge call is a queue at GitHub: nothing goes out, and the item stays in
     `merge_queue`. `CLOSED` releases the slot (once) and sends no word. A failed read changes
     nothing and exits 10.
@@ -1465,10 +1494,26 @@ def finalize(rec: Record, item_id: str, sender) -> list:
         rec.mutate(lambda st: add_event(st, item_id, f"merged PR #{number}"))
     print(f"merged: {item_id} (PR #{number})")
     if not item.get("words_sent"):
+        above = stack_open_above(rec.read(), item)
         word = deliver(rec, item_id, MERGE_WORD.format(n=number, item=item_id), sender, pending=True)
         show_action(rec, word)
         actions.append(word)
+        if above:
+            word = deliver(rec, above["id"], STACK_REBASE_WORD.format(n=number, merged=item_id), sender,
+                           pending=True)
+            if word["kind"] == "none":
+                rec.mutate(lambda st: add_event(
+                    st, above["id"], f"stack rebase word needs the orchestrator after {item_id} merged"))
+                print(f"rebase-word-needed: {above['id']} (the stack rebase word needs the orchestrator: "
+                      f"it has no session, so send it once it has one)")
+            else:
+                show_action(rec, word)
+                actions.append(word)
+                rec.mutate(lambda st: add_event(st, above["id"], f"stack rebase word sent after {item_id} merged"))
+                print(f"stack-rebase-word: {above['id']}")
         nxt = next_sharing(rec.read(), item)
+        if nxt and above and nxt["id"] == above["id"]:
+            nxt = None
         if nxt:
             word = deliver(rec, nxt["id"], REBASE_WORD.format(n=number, merged=item_id), sender, pending=True)
             if word["kind"] == "none":
@@ -1489,6 +1534,28 @@ def finalize(rec: Record, item_id: str, sender) -> list:
 
         rec.mutate(sent)
     return actions
+
+
+def stack_open_above(state: dict, item: dict):
+    """The open slice item right above a merged item, or None.
+
+    In a merge of the whole stack the item above merged too, so a fresh read of
+    its PR decides. An item above with no PR is open. A failed read exits 10.
+    """
+    above = item_above(state, item)
+    if above is None or landed(above) or above.get("merge") == "merged":
+        return None
+    if not above.get("pr"):
+        return above
+    n = above["pr"]["number"]
+    out, err = run_gh(["pr", "view", str(n), "--repo", above["repo"], "--json", "state"])
+    if err:
+        raise Code(10, f"merge gh: state of PR {n} above {item['id']} not confirmed: {err}")
+    try:
+        st = json.loads(out).get("state")
+    except (ValueError, AttributeError):
+        raise Code(10, f"merge gh: state of PR {n}: bad output")
+    return above if st == "OPEN" else None
 
 
 def next_sharing(state: dict, item: dict):
@@ -1680,7 +1747,10 @@ def cmd_slices(rec: Record, args: list) -> None:
         if not ID_RE.fullmatch(sid) or sid in RESERVED_IDS:
             raise Usage(f"slice item id '{sid}' does not match [a-z0-9][a-z0-9_-]{{0,31}}: 32 characters at most")
         under = f"{goal_id}-{entry['stacks_on']}" if entry.get("stacks_on") else None
-        rows.append((sid, entry.get("id"), {"record": entry.get("record"), "goal": goal_id, "stacks_on": under}))
+        slice_ = {"record": entry.get("record"), "goal": goal_id, "stacks_on": under}
+        if isinstance(entry.get("land_together"), bool):
+            slice_["land_together"] = entry["land_together"]
+        rows.append((sid, entry.get("id"), slice_))
     lines = []
 
     def change(state):
@@ -1693,6 +1763,14 @@ def cmd_slices(rec: Record, args: list) -> None:
             if have is not None:
                 if (have.get("slice") or {}).get("record") != slice_["record"]:
                     raise Fail(f"item '{sid}' exists and is not the slice item of {slice_['record']}")
+                notes = []
+                was, now = marked(have), slice_.get("land_together") is True
+                if "land_together" in slice_:
+                    have["slice"]["land_together"] = slice_["land_together"]
+                else:
+                    have["slice"].pop("land_together", None)
+                if was != now:
+                    notes.append(f"changed: land together {'yes' if was else 'no'} -> {'yes' if now else 'no'}")
                 old = (have.get("slice") or {}).get("stacks_on")
                 if old != slice_["stacks_on"]:
                     if have.get("pr"):
@@ -1700,9 +1778,8 @@ def cmd_slices(rec: Record, args: list) -> None:
                                    f"{slice_['stacks_on'] or 'the default branch'}, not "
                                    f"{old or 'the default branch'}; the stack of an item with a PR does not change")
                     have["slice"]["stacks_on"] = slice_["stacks_on"]
-                    lines.append(text + f" (changed: was {old or 'the default branch'})")
-                    continue
-                lines.append(text + " (already)")
+                    notes.insert(0, f"changed: was {old or 'the default branch'}")
+                lines.append(text + f" ({'; '.join(notes) if notes else 'already'})")
                 continue
             state["counters"]["item"] += 1
             stamp = now_iso()

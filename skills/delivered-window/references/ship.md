@@ -33,8 +33,10 @@ review run. In order:
    `run.deploy`, the winning `Deploy` was `none` or `manual`.
 2. Report the merge to the principal in one sentence that says the deploy
    watch runs. Never say the work shipped.
-3. On a goal run, write the stage `merged`, as `project-lead`'s
-   `references/orchestrator-report.md` says.
+3. On a goal run with `run.orchestrator`, write the stage `merged`, as
+   `project-lead`'s `references/orchestrator-report.md` says. Then write its
+   mark, so the close does not write it again: `crew-record.py <record-dir>
+   run set window.merged_stage_at '"<now, ISO-8601 UTC>"'`.
 
 With `manual`, `run.deploy` is absent. The line is a notice: report the
 merge, and ask for the ship word.

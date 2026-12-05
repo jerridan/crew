@@ -29,10 +29,12 @@ you make:
 | Change path | `spec` when the spec starts, and `split` after it (shape `slices` only): the plan phase makes both (`plan-phase.md`); `build` at each IC dispatch, with `--detail <k>/<n>` for package k of n; `item <id> pr <pr_url>` and `pr` when the PR opens, which `crew-step.py hand-over` makes (`crew-step.md`), so make neither call yourself |
 | Investigation path | `spec` while you diagnose; then the change path's calls for a fix ending, or `closed` for a report ending |
 
-A goal run runs no review, so no review writes a stage. A
-window session writes `merged` at the merge, `shipped` at the ship word, and
-`closed` when the watcher reports the PR closed with no merge. A
-`crew:review` run writes no stage call.
+A goal run runs no review, so no review writes a stage. After the
+hand-over, the watcher writes `merged` at a merge with a deploy poll to
+follow. `crew-step.py close` writes `merged`, when `run.window.merged_stage_at` is
+absent, and `shipped` (`crew-step.md`'s "close"). A window session writes `merged` at a
+merge under `Deploy: manual`, and `closed` when the watcher reports the PR
+closed with no merge. A `crew:review` run writes no stage call.
 
 Write each question with `ask <id> "<text>"` before you send it to the
 principal. `ask` prints a question id. Send the question by `SendMessage`, as

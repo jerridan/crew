@@ -141,7 +141,7 @@ moves on a `push` line. The call also writes `run.deploy.ended` for a
 
 ## The deploy poll
 
-`SKILL.md`'s "The deploy watch" says when this runs. The watcher runs these
+`ship.md`'s "The deploy watch" says when this runs. The watcher runs these
 steps on a `merged` line:
 
 1. It resolves the winning `Deploy`. The order is a `Deploy:` line of
@@ -161,7 +161,9 @@ steps on a `merged` line:
    writes nothing.
 3. It writes `run.window.merged_seen` with the `at` time of the `merged` line,
    so the next poll does not queue the line again. It writes it under `none`
-   and `manual` too.
+   and `manual` too. On a goal run with a poll set up, it queues no `merged`
+   line, and it writes the orchestrator stage `merged` and
+   `run.window.merged_stage_at` itself (`ship.md`).
 4. It runs `pr-watch.sh <record-dir> deploy` itself, every 60 seconds. That
    script reads `run.deploy` from `state.json`. It needs no `run.watch`. It
    exits 2 with a message on stderr when `run.deploy` is absent, or when its
@@ -232,6 +234,9 @@ The script prints one line and exits. The kinds are:
 | `deploy-failed <id> - <time> <environment or workflow> <state>` | the newest deployment state is `failure` or `error`, or the newest run of the named workflow, or any newest deploy run of a workflow in the default signal, has the conclusion `failure`, `timed_out` or `startup_failure`. A deployment that still runs holds this line back |
 | `deploy-timeout <n> - <time> no deploy seen <timeout> minutes after the watch started` | no result by `timeout_minutes` after `run.deploy.since`, or after `mergedAt` when the record has no `since`. When a deploy was seen but is still pending, the text says `no deploy finished` |
 | `closed <n> - <time> the PR closed` | the PR closed with no merge |
+
+On a goal run, a burst that holds only `deployed` or `no-deploy` lines starts
+no session: the watcher runs `crew-step.py close` (`ship.md`).
 
 `<n>` is the PR number, and `<id>` is the deployment or the run, one token. A deployment
 that a newer deploy made `inactive` counts as `success` when an earlier status

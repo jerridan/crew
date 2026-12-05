@@ -7,8 +7,14 @@
 # merges or closes. A PR in the merge queue
 # does not stop it: the script prints `queued` once per entry into the queue,
 # and `dequeued` once when the PR leaves the queue and stays open.
-# With `once`, it polls one time and prints `isDraft=<d>` last. That is the
-# poll of `window-watch.py`, on each tick.
+# With `once`, it polls one time and prints `mergeable=<m>`, then
+# `isDraft=<d>` last. That is the poll of `window-watch.py`, on each tick.
+#
+# An open PR whose `mergeable` reads `CONFLICTING` prints one `conflict` line
+# while the watch does not hold it as conflicting (`run.watch.conflict`). A
+# read of `MERGEABLE` clears that state with no line. `UNKNOWN` and a failed
+# read change nothing. An approval of a person that a push dismissed prints one
+# `dismissed` line, from the `review_dismissed` events of the issue timeline.
 #
 # With `deploy`, the script watches the deploy of the merge commit instead.
 # It polls every 60 seconds, prints one terminal line (`deployed`,
@@ -293,6 +299,10 @@ draft=$(jq -r 'if .run.watch.draft == true then "true" else "false" end' "$state
 head=$(jq -r '.run.watch.head' "$state")
 # Whether the PR is in the merge queue, as far as this watch knows.
 queued=$(jq -r 'if .run.watch.queued == true then "true" else "false" end' "$state")
+# Whether the PR conflicts with its base, as far as this watch knows.
+conflict=$(jq -r 'if .run.watch.conflict == true then "true" else "false" end' "$state")
+# The own login. Only a good read is kept. With none, no `dismissed` line prints.
+me=''
 kind=$(jq -r '.run.kind // ""' "$state")
 merged=''
 
@@ -312,14 +322,38 @@ poll() {
     echo "push $h ${u:--} $(date -u +%Y-%m-%dT%H:%M:%SZ) new head"
   fi
   revs=$(gh api --paginate "repos/$R/pulls/$N/reviews" --jq '.[]
-    | if .state == "PENDING" then "pending \(.id)"
-      elif ((.body // "") != "" or .state == "APPROVED") and .submitted_at >= $ENV.SINCE
-        and ((.body // "" | gsub("\r"; "") | rtrimstr("\n") | split("\n") | last // "" | startswith("<!-- pr-review: ")) | not)
+    | ((.body // "" | gsub("\r"; "") | rtrimstr("\n") | split("\n") | last // "" | startswith("<!-- pr-review: "))) as $mark
+    | (if .state == "PENDING" then "pending \(.id)"
+      elif ((.body // "") != "" or .state == "APPROVED") and .submitted_at >= $ENV.SINCE and ($mark | not)
       then "review \(.id) \(.user.login) \(.submitted_at) \(.state) \(.body // "" | gsub("\r"; "") | split("\n") | first // "" | .[0:100])"
-      else empty end' 2>/dev/null) || revs=''
+      else empty end),
+      (if .state == "DISMISSED" then "was \(.id) \(.user.login) \(.commit_id // "-") \($mark)" else empty end)' 2>/dev/null) || revs=''
+  # The dismissed approvals of a person, each tied to the push that dismissed it.
+  # The timeline event names the prior state and the dismissal commit, and the
+  # review read names the reviewer. A failed read prints no `dismissed` line.
+  dis=''
+  [ -n "$me" ] || me=$(gh api user --jq .login 2>/dev/null) || me=''
+  if [ -n "$me" ]; then
+    tl=$(gh api --paginate "repos/$R/issues/$N/timeline" --jq '.[]
+      | select(.event == "review_dismissed")
+      | select((.dismissed_review.state // "" | ascii_downcase) == "approved")
+      | select((.dismissed_review.dismissal_commit_id // "") != "")
+      | "\(.dismissed_review.review_id) \(.dismissed_review.dismissal_commit_id) \(.created_at)"' 2>/dev/null) || tl=''
+    now_head=${h:-$head}
+    while read -r rid dc at; do
+      [ -n "$rid" ] || continue
+      w=$(printf '%s\n' "$revs" | awk -v id="$rid" '$1 == "was" && $2 == id { print $3, $4, $5; exit }')
+      [ -n "$w" ] || continue
+      read -r who cid mark <<< "$w"
+      [ "$who" != "$me" ] && [ "$mark" = false ] && [ "$cid" != "$now_head" ] || continue
+      case "$who" in *'[bot]') continue ;; esac
+      dis="${dis}dismissed $rid@dismissed $who $at approval on ${cid:0:12} dismissed by the push ${dc:0:12}"$'\n'
+    done <<< "$tl"
+  fi
   export PEND=" $(printf '%s\n' "$revs" | sed -n 's/^pending //p' | tr '\n' ' ')"
   out=$( {
     printf '%s\n' "$revs" | grep '^review '
+    printf '%s' "$dis"
     gh api --paginate "repos/$R/pulls/$N/comments" --jq '.[]
       | (.pull_request_review_id // 0) as $r | select($ENV.PEND | contains(" \($r) ") | not)
       | select((.body // "" | gsub("\r"; "") | rtrimstr("\n") | split("\n") | last // "" | startswith("<!-- pr-review: ")) | not)
@@ -366,10 +400,24 @@ poll() {
     queued=false
     echo "dequeued $N - $(date -u +%Y-%m-%dT%H:%M:%SZ) left the merge queue"
   fi
+  # The conflict with the base, for an open PR only. GitHub computes
+  # `mergeable` lazily: `UNKNOWN` and a failed read change nothing.
+  mg=''
+  if [ "${m%% *}" = OPEN ]; then
+    mv=$(gh pr view "$PR" --json mergeable,baseRefName -q '"\(.mergeable) \(.baseRefName)"' 2>/dev/null) || mv=''
+    mg=${mv%% *}
+    case "$mg" in
+      CONFLICTING)
+        [ "$conflict" = true ] || echo "conflict $N - $(date -u +%Y-%m-%dT%H:%M:%SZ) the PR conflicts with its base ${mv#* }"
+        conflict=true ;;
+      MERGEABLE) conflict=false ;;
+    esac
+  fi
 }
 
 if [ "$mode" = once ]; then
   poll
+  echo "mergeable=$mg"
   echo "isDraft=$d"
   exit 0
 fi

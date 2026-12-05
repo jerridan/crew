@@ -10,7 +10,8 @@ usage:
 `cursor` writes the first cursor and nothing else. `deploy` writes `run.deploy`
 as `SKILL.md`'s "The deploy watch" says, then runs the poll in deploy mode.
 With `--setup-only` it writes `run.deploy` and returns, and `window-watch.py`
-polls. `ack` makes the cursor write for a batch of poll lines. A record from
+polls. `ack` makes the cursor write for a batch of poll lines: a `conflict`
+line sets `conflict`, and the status line `mergeable=MERGEABLE` clears it. A record from
 before the watch dropped its held items can have a `held` list in
 `run.watch`: the first `ack` prints each item on stdout and removes the key.
 The watcher runs `cursor`, `deploy --setup-only` and `ack`.
@@ -33,9 +34,9 @@ HERE = Path(__file__).resolve().parent
 RECORD_PY = HERE.parent.parent / "project-lead" / "scripts" / "crew-record.py"
 POLL = os.environ.get("WATCH_STEP_POLL") or str(HERE / "pr-watch.sh")
 
-SEEN_KINDS = ("review", "review-comment", "comment", "check", "push")
+SEEN_KINDS = ("review", "review-comment", "comment", "check", "push", "dismissed")
 TIME_KINDS = ("review", "comment")
-NO_CURSOR_KINDS = ("ready", "merged", "queued", "dequeued", "closed", "deployed", "no-deploy")
+NO_CURSOR_KINDS = ("ready", "merged", "queued", "dequeued", "closed", "conflict", "deployed", "no-deploy")
 DEPLOY_END_KINDS = ("deploy-failed", "deploy-timeout")
 KINDS = SEEN_KINDS + NO_CURSOR_KINDS + DEPLOY_END_KINDS
 
@@ -194,12 +195,16 @@ def ident(text):
 
 
 def parse_lines(text):
-    items, draft = [], None
+    """The items, the draft state and the mergeable value of a batch of poll lines."""
+    items, draft, mergeable = [], None, None
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
             continue
         if line == "isDraft=":
+            continue
+        if line.startswith("mergeable="):
+            mergeable = line[len("mergeable="):] or None
             continue
         if line in ("isDraft=true", "isDraft=false"):
             draft = line.endswith("true")
@@ -209,11 +214,11 @@ def parse_lines(text):
             fail(f"cannot read the line '{line[:60]}'; pass the lines exactly as the monitor printed them. Nothing was written")
         items.append({"kind": parts[0], "id": ident(parts[1]), "author": parts[2], "at": parts[3],
                       "summary": parts[4] if len(parts) > 4 else ""})
-    return items, draft
+    return items, draft, mergeable
 
 
 def cmd_ack(a):
-    items, draft_line = parse_lines(sys.stdin.read())
+    items, draft_line, mergeable = parse_lines(sys.stdin.read())
     state = load_state(a.record)
     watch = (state.get("run") or {}).get("watch")
     if not isinstance(watch, dict):
@@ -236,10 +241,15 @@ def cmd_ack(a):
             new["queued"] = True
         elif k == "dequeued":
             new["queued"] = False
+        elif k == "conflict":
+            new["conflict"] = True
         elif k in DEPLOY_END_KINDS:
             ends.append(k)
     if draft_line is True and not new.get("draft"):
         new["draft"] = True
+    # Only a clear read clears a held conflict. UNKNOWN and a failed read change nothing.
+    if mergeable == "MERGEABLE" and new.get("conflict"):
+        new["conflict"] = False
     said = []
     base = {k: v for k, v in watch.items() if k != "held"}
     if new != (watch if old_held else base):

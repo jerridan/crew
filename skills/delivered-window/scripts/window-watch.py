@@ -69,7 +69,10 @@ SCRIPT = Path(os.path.abspath(__file__))
 
 # The kinds `watch-step.py ack` knows. Every other line stays out of the ack.
 ACK_KINDS = ("review", "review-comment", "comment", "check", "push", "ready", "merged", "queued",
-             "dequeued", "closed", "deployed", "no-deploy", "deploy-failed", "deploy-timeout")
+             "dequeued", "closed", "conflict", "dismissed", "deployed", "no-deploy", "deploy-failed",
+             "deploy-timeout")
+# The status lines of the poll: the ack reads them, and no session starts for one.
+STATUS_PREFIXES = ("isDraft=", "mergeable=")
 DEPLOY_KINDS = ("deployed", "no-deploy", "deploy-failed", "deploy-timeout", "closed")
 NO_SESSION_KINDS = ("queued",)
 # The deploy lines that are the ship word. A `merged` line is one too, under `Deploy: none`.
@@ -461,7 +464,7 @@ def needs_session(line, win, wj):
     """The filter of D2. Returns (keep, consumed one own ready flip)."""
     parts = line.split()
     kind = parts[0] if parts else ""
-    if kind in NO_SESSION_KINDS or kind.startswith("isDraft="):
+    if kind in NO_SESSION_KINDS or kind.startswith(STATUS_PREFIXES):
         return False, False
     own = win.get("own") or {}
     if kind == "push" and len(parts) > 1:
@@ -877,7 +880,7 @@ def tick(record, ctx):
             wj["last_event_at"] = time.time()
             if not wj.get("first_event_at"):
                 wj["first_event_at"] = wj["last_event_at"]
-        known = [l for l in ack if l.split()[0] in ACK_KINDS or l.startswith("isDraft=")]
+        known = [l for l in ack if l.split()[0] in ACK_KINDS or l.startswith(STATUS_PREFIXES)]
         if known:
             done = subprocess.run([sys.executable, str(WATCH_STEP), "ack", str(record)], input="\n".join(known) + "\n",
                                   capture_output=True, text=True)

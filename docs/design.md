@@ -11978,7 +11978,7 @@ Deliberately different:
     Preferences decided on recommendation: the name `Skeptical reviewer`; the plan reviewer's default line; the default line in `review-runner.md`; the reworded word in the delivered window; an old `substitutions_requested` entry read as history.
     - **Unexercised.** Only the seeded tests have run the setting, the Codex runner, the block and the three answers. Issue #222 is the first live Codex review. No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.
 
-N. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the
+199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the
     merge queue — 2026-12-05, one live review of a fixture PR,
     jerridan/crew#222.** The probe ran on plugin 0.1.168. The PR was PR 57 of
     jerridan/crew-fixture-string-kit, "Add truncate helper", with head
@@ -11986,6 +11986,27 @@ N. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the
     `pr-jerridan-crew-fixture-string-kit-57-315c`. The review session started
     with `launcher.py start`, and the goal message was `/crew:review <PR 57 URL>
     Post without asking`. Issue #222 names four checks.
+    Departures from the set-up of #222:
+    - Issue #222 asks for a PR that "carries one finding that the first round
+      posts as an inline comment". Round 1 posted three findings.
+    - Issue #222 asks for the Codex reviewer "in a new iTerm2 pane, from a
+      project lead in an iTerm2 session that does not have focus". The review
+      session ran in tmux (`--terminal tmux --group t222-probe`), because the
+      iTerm2 start opened no tab. The session that drove the probe, t222, ran
+      in a Herdr tab. The reviewer ran headless, with no pane.
+    - Issue #222 asks for a merge queue rule "on its default branch". The PR
+      base was `probe/t222-base`, a copy of main at `861568b`, so the main
+      branch of the fixture did not change. The PR merged into that branch, and
+      no merge queue rule existed.
+    - Issue #222 asks for a fix push that "answers the finding and changes
+      nothing else". The fix push `5d7d0dd` ("Keep truncate within max, return
+      empty below 1, and cut by code points") answered the three round 1
+      findings. It changed only `src/text/truncate.js` and
+      `src/text/truncate.test.js`, the two files of the first commit `a8fb7ad`
+      that hold the helper and its test. `a8fb7ad` also changed `src/index.js`.
+      The commits of PR 57, read with `gh api`, show this.
+    So check 2 covers a round 2 that re-verified three findings, not one. The
+    close in check 4 covers a merge into a probe branch with no merge queue.
     - **Check 1, the reviewer's pane: could not run.** 0.1.168 has no reviewer
       pane. `review-run.py` runs Codex headless with `codex exec`, and writes
       stdout to `reviews/skeptical-r1-result.txt`, so no pane opens anywhere.

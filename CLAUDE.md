@@ -114,8 +114,9 @@ to **patch mode**: a package per group, one push, a reply per finding
 plain-language substitution of a review step have each run once, against
 the fixture repo `crew-fixture-string-kit` (§15.98). The substitution is
 removed: the `Skeptical reviewer` setting names the reviewer, Codex by
-default, and a reviewer that cannot run stops the run (§15.197). Only the
-seeded tests have run that setting and its block.
+default, and a reviewer that cannot run stops the run (§15.197). One review run
+used the default and resumed it on round 2 (§15.N). Only the seeded tests
+have run the other sources of the setting and its block.
 
 **Every other run named above predates T58 through T62 and T66**, which cut
 two review steps, moved the last to after the hand-over, gave the window a
@@ -132,8 +133,9 @@ a reply on the PR. One probe on the fixture repo ran its four checks
 (§15.104). The watch's later changes, a red check and the cron fallback with a
 PR are unexercised.
 
-`/crew:review` is built and ran once (§15.108). Its reviewer resume, merge-queue
-line and pane rule are unexercised (T77). T78 cut its pre-review steps to
+`/crew:review` is built and ran twice (§15.108, §15.N). The second run
+resumed its reviewer on round 2 and closed at the merge. It has no reviewer
+pane, and no run has seen its merge-queue line (§15.N). T78 cut its pre-review steps to
 one scout and a charter template (§15.109). T82 reads the suite from the
 standing instructions (a review run reads none since §15.133), labels
 findings by the severity rubric, approves last, and keeps the watch past the
@@ -177,16 +179,16 @@ The window sessions are built: the project lead ends at the hand-over, a
 watcher with no model (`window-watch.py`) watches the PR, CI and the deploy,
 and a small window session starts from the record for each burst of events
 (§15.163). They replace the `Monitor` watch, its re-arm and the cron
-fallback of T72 and T70. Only the seeded tests have run them, and no crew run
-has used them.
+fallback of T72 and T70. One review run used the watcher and one window
+session, from a push to the merge (§15.N). No goal run has used them.
 
 The watch and reply scripts are built: `watch-step.py` writes the first
 cursor, sets up the deploy and writes the cursor for the watcher, and `pr-reply.py` posts a round's
 replies and resolves their threads, each in one call (§15.158). Only their
 seeded tests have run them, and no crew run has used them.
 
-The orchestrator launcher is built and ran only against its seeded test, and
-no crew run has exercised it (§15.140). Its Herdr support ran only against
+The orchestrator launcher is built (§15.140). One probe started a review
+session with it in tmux, and its iTerm2 start opened no tab (§15.N). Its Herdr support ran only against
 that test and one probe (§15.153).
 
 `crew-step.py` is built: it runs the set-up, the verification of a package,
@@ -223,8 +225,8 @@ the owed plans and round 2 ran only in the seeded tests and three probes
 
 The headless review and the plan review run as scripts: `review-run.py`
 runs one round of the headless review in one call, and `plan-review.py` the
-plan review in a `run` call and a `decide` call (§15.160). Only their seeded
-tests have run them, and no crew run has used them.
+plan review in a `run` call and a `decide` call (§15.160). One review run ran
+two rounds of `review-run.py` (§15.N).
 
 Subagent mode is built and on trial: with the teams flag unset, every
 dispatch is a background subagent. One probe passed its four checks, and no

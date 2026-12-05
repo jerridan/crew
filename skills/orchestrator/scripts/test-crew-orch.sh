@@ -1466,6 +1466,7 @@ export CREW_ORCH_LAUNCHER="$TMP/bin/launchstub" CREW_USAGE_CMD="$TMP/bin/usagest
 export CLAUDE_CODE_SESSION_ID=orchsess
 : >"$TMP/launcher.log"; : >"$TMP/usage.log"
 expect_exit 0 lorch init
+expect_exit 0 lorch pace set '{"slots": {"max": 3}}'
 STEP="R9 init stores the orchestrator session id from CLAUDE_CODE_SESSION_ID"
 ljcheck 's.get("orchestrator_session_id") == "orchsess"'
 pass
@@ -2320,6 +2321,7 @@ PYR
 SO=slc
 goal_rec goal-q s1:- s2:s1
 expect_exit 0 sorch init
+expect_exit 0 sorch pace set '{"slots": {"max": 3}}'
 expect_exit 0 sorch item add gq --title "Goal Q" --repo owner/sl
 
 STEP="slices: one item per slice, each with its record and the item it stacks on, one line each"

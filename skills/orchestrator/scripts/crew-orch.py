@@ -254,7 +254,7 @@ def new_state(name: str) -> dict:
         "groups": {},
         "inbox": [],
         "plan_changes": [],
-        "pace": {"mode": "normal", "slots": {"busy": 0, "max": 3}, "limit_pct": 95},
+        "pace": {"mode": "normal", "slots": {"busy": 0, "max": 2}, "limit_pct": 95},
         "events": [],
         "merge_queue": [],
         "handoffs": [],
@@ -2209,7 +2209,7 @@ def poll_usage(rec: Record, token: str, state: dict) -> list:
         if mode == "slowed":
             slots["max"] = 1
         if mode == "normal":
-            slots["max"] = slots.pop("normal_max", 3 if slots["max"] == 1 else slots["max"])
+            slots["max"] = slots.pop("normal_max", 2 if slots["max"] == 1 else slots["max"])
         p["mode"] = mode
         add_event(st, None, f"mode {mode} (was {prev})")
 

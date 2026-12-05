@@ -239,9 +239,9 @@ the plan review, and its reviewer comes from `Plan reviewer` alone.
 
 ## Every dispatch is named
 
-**This rule covers what you, the project lead, dispatch.** An agent's own
-lookup subagents — an IC's `Explore` check, or the plan phase's scouts —
-stay unnamed. A name gives a lookup nothing.
+**This rule covers what you, the project lead, dispatch.** The plan phase's
+scouts stay unnamed. A name gives a lookup nothing. An IC dispatches no
+lookup (`ic-contract.md`).
 
 **The plan phase is the one exception: it takes no name.** In teammate mode
 a name makes it a teammate, and the subagents of a teammate cannot hand back
@@ -279,7 +279,6 @@ result arrives as its hand-back. No spawn prompt names the mode.
 | `run_in_background` | never: a teammate does not support it | always, after the first dispatch |
 | Its result | the final message in its idle notification | its hand-back, an `<agent-message>` turn. The harness tells every background subagent to hand back with `SubagentHandback`. A task notification follows it and carries no text. |
 | Your later message to it | `SendMessage` to its name reaches its mailbox | `SendMessage` to its name resumes it, with its context kept |
-| Its own lookups | cannot hand back to it: their reports reach your session (design §15.189) | hand back to it |
 
 An IC's question reaches you by the route that `ic-contract.md`'s
 "Questions" owns. Subagent mode is on trial (design §15.131). Nothing else in

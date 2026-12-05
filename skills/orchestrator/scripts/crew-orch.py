@@ -1219,8 +1219,51 @@ def item_above(state: dict, item: dict):
     return next((i for i in state["items"].values() if (i.get("slice") or {}).get("stacks_on") == item["id"]), None)
 
 
-def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, pending, tag: str = ""):
-    """Checks 2 to 9 of `merge` on one item, after its refresh.
+CONFLICT_WORD = ("Your PR #{n} conflicts with its base. Rebase it onto the base, resolve each conflict "
+                 "with both sides kept, run the tests, push, and send a new ready line.")
+# How long `merge` waits before it reads an UNKNOWN `mergeable` again. A test sets 0.
+MERGEABLE_WAIT = "CREW_ORCH_MERGEABLE_WAIT"
+
+
+def conflict_check(rec: Record, item: dict, first, pending, tag: str, sender):
+    """The `conflict` check of `merge`: a live `mergeable` read before the Merge section and the approval.
+
+    `first` is the value of the check's own `pr view`. `UNKNOWN` reads again
+    after the wait, up to three reads in all; still `UNKNOWN` is pending.
+    `CONFLICTING` sends the rebase word to the item and raises exit 12, with
+    the delivery in the line, so a queued merge's wake carries it too.
+    """
+    repo, number = item["repo"], item["pr"]["number"]
+    value, reads = first, 1
+    while value == "UNKNOWN" and reads < 3:
+        time.sleep(float(os.environ.get(MERGEABLE_WAIT) or 10))
+        value = gh_data(["pr", "view", str(number), "--repo", repo, "--json", "mergeable"],
+                        f"pr view {number}").get("mergeable")
+        reads += 1
+    if value == "UNKNOWN":
+        return pending(f"{tag}mergeable is still UNKNOWN after {reads} reads")
+    if value != "CONFLICTING":
+        return True
+    item_id = item["id"]
+    word = deliver(rec, item_id, CONFLICT_WORD.format(n=number), sender, pending=True)
+    if word["kind"] == "none":
+        sub = item.get("subagent")
+        how = (f"SendMessage to its subagent {sub.get('name')}" if sub
+               else "it has no session, so send it once it has one")
+        rec.mutate(lambda st: add_event(st, item_id, f"PR #{number} conflicts with its base; "
+                                                     f"the rebase word needs the orchestrator"))
+        sent = f"rebase-word-needed: {item_id} ({how})"
+    else:
+        show_action(rec, word)
+        rec.mutate(lambda st: add_event(st, item_id, f"PR #{number} conflicts with its base; rebase word sent"))
+        sent = (f"the rebase word went to {item_id} by say" if word["kind"] == "said"
+                else f"the rebase word waits for {word['name']} (send-to)")
+    raise Code(12, f"merge conflict: {tag}the PR conflicts with its base; {sent}")
+
+
+def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, pending, tag: str = "",
+                 sender=None):
+    """Checks 2 to 9 of `merge` on one item, after its refresh, with the `conflict` check before 8.
 
     Return `(head, repo_info)`, or None after `pending` queued the merge. Each
     refusal raises `Code`. `tag` is `<item>: ` for an item below the named one
@@ -1236,7 +1279,7 @@ def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, 
         line = item["subagent"]["ready"]
         ready = {"sha": ready_sha(line), "line": line} if ready_sha(line) else None
     info = gh_data(["pr", "view", str(number), "--repo", repo, "--json",
-                    "headRefOid,reviews,comments,author,reviewDecision,state"], f"pr view {number}")
+                    "headRefOid,reviews,comments,author,reviewDecision,state,mergeable"], f"pr view {number}")
     head = (info.get("headRefOid") or "").lower()
     if ready is not None and not (head and head.startswith(ready["sha"])):
         raise Code(4, f"merge ready: {tag}the ready line is for {ready['sha']}, the head is {head[:12] or 'unknown'}")
@@ -1272,6 +1315,9 @@ def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, 
         print(f"ready: {tag}{ready['line']}")
         raise Code(6, f"merge findings: {tag}{len(findings)} finding(s) outside a thread; compare them with the "
                       f"ready line, then run again with --findings-answered")
+    # The PR goes to a person, or to the merge, only with no conflict with its base.
+    if conflict_check(rec, item, info.get("mergeable"), pending, tag, sender) is None:
+        return None
     repo_info = gh_data(["repo", "view", repo, "--json",
                          "defaultBranchRef,rebaseMergeAllowed,squashMergeAllowed,mergeCommitAllowed"], "repo view")
     section = merge_section(repo, (repo_info.get("defaultBranchRef") or {}).get("name"))
@@ -1396,9 +1442,10 @@ def cmd_merge(rec: Record, args: list) -> None:
         if not low.get("pr") or (low.get("ready") is None and not (low.get("subagent") or {}).get("ready")):
             raise Code(8, f"merge order: {low['id']} is neither merged nor ready; a stack merges bottom first")
     for low in lowers:
-        if not landed(low) and merge_checks(rec, state, low, answered, pending, f"{low['id']}: ") is None:
+        if not landed(low) and merge_checks(rec, state, low, answered, pending, f"{low['id']}: ",
+                                            sender) is None:
             return
-    checked = merge_checks(rec, state, state["items"][item_id], answered, pending)
+    checked = merge_checks(rec, state, state["items"][item_id], answered, pending, sender=sender)
     if checked is None:
         return
     head, repo_info = checked

@@ -1,0 +1,2355 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 278,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "The watcher closes a merged run with no model, and a window session loads less",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/278"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "c89e36a2dfde6e5e2a3c030c7731737358e37f5f",
+    "head": "6efd43845da92359314c5b07ceeef4ae4f53918d",
+    "started_at": "2026-12-05T04:29:26.156Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "The watcher closes a merged run with no model, and a window session loads less\n\n## Summary\n\nAfter a PR merges and deploys, crew's watcher now closes the run itself, with no model. Before, it opened a full Claude session only to record the merge and the deploy, and each such session loaded about 80k tokens of instructions and record first. A window session that does open now reads only the rules its events need: the rare-event rules moved out of the skill into files read on demand. In one real session for a bot review with nothing to act on, the peak context fell from 88.5k to 67.7k tokens.\n\nCloses #214\n\n**Ticket:** [#214 — The watcher closes a merged run with no model, and a window session loads less](https://github.com/jerridan/crew/issues/214)\n**Type:** New feature\n\n## Choices to check\n\n- The watcher closes goal runs only. A review run keeps its window session at the ship word, because its word depends on `Done` and its close removes review worktrees; the issue's figures are goal runs.\n- The watcher sends no message when it closes a run. The orchestrator stage `shipped` and the record are the report; the watcher has no message channel.\n- A burst with a ship word and any other event goes to one window session, which runs the same `crew-step.py close`. The watcher cannot judge what an inbox word asks.\n- On a slice record, only the last slice in slice-list order closes an issue, in the close and in the window session's steps. Today's steps closed it at any slice merge, which contradicts the `Part of` line of the other slices' PRs.\n- The close kills no listening process. It prints them. A script cannot tell whose a process is; a window session still stops its own.\n- \"Well under 80k\" was measured at 67.7k peak and 47.6k first turn. About 47k of that is the harness and the checkout's `CLAUDE.md` before the session reads anything, which this change does not touch. The instruction files a session reads fell from about 306 kB to 17 kB.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.163 (the window sessions) and the new §15.N (this change; the orchestrator assigns N).\n- `skills/delivered-window/SKILL.md` owns the window session; `skills/delivered-window/references/ship.md` now owns the merge, the deploy watch and the ship word for a session.\n- `skills/project-lead/references/crew-step.md`'s \"close\" owns the close: its steps, writes and rerun.\n- `skills/project-lead/references/orchestrator-report.md` owns who writes `merged` and `shipped`.\n- `skills/project-lead/references/record-format.md` owns `run.window.close` and `run.window.merged_stage_at`.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: new `close` subcommand: stage `merged` (when not yet written), `ship`, stage `shipped`, issue closes (state read first; last slice only), `spend.py --write --results`, listener report, worktree removal, stack wake, checkout restore, then one `close` step entry. Progress in `run.window.close`; a failed step stops the call and records `failed`; a rerun skips the passed steps. `cleanup` is split into step functions with the same behavior.\n- `skills/delivered-window/scripts/window-watch.py`: on a goal run, a `merged` line with a deploy poll queues nothing and the watcher writes the stage `merged` (retried each tick, marked by `run.window.merged_stage_at`); a burst of only ship words runs `crew-step.py close`, then the watcher ends; a failed close starts one session with a `close-failed` event, recorded with the slot in one write; `ensure` restarts a watcher whose close is unfinished; the prompt no longer tells a session to read every instruction file.\n- `skills/project-lead/scripts/crew-record.py`: accepts the step name `close`.\n- `skills/delivered-window/SKILL.md`: 531 to 316 lines; new table \"What to read for your events\"; old headings stay as short pointers.\n- `skills/delivered-window/references/ship.md`, `change-request.md`, `merge-request.md`, `go-ahead-gate.md`: new; the rules moved out of `SKILL.md`.\n- `skills/delivered-window/references/pr-watch.md`, `skills/project-lead/references/crew-step.md`, `orchestrator-report.md`, `record-format.md`, `skills/orchestrator/SKILL.md`: say who closes and who writes each stage.\n- `skills/delivered-window/scripts/test-window-watch.sh`, `skills/project-lead/scripts/test-crew-step.py`, `test-crew-record.py`: cases for the close, the failure hand-off, the crash recovery, the slice rule and the merged stage.\n- `README.md`: one sentence: the watcher closes the run with no window session.\n- `CLAUDE.md`: layout rows and one build-state paragraph.\n- `docs/design.md`: finding §15.N with the measure.\n\n### Constraints that applied\n\n- `version` in both manifests is unchanged, as the orchestrator asked; it gives the bump at merge.\n- The new finding is written `§15.N`; the orchestrator gives N.\n- One rule, one file: the close steps live only in `crew-step.md`/`crew-step.py`; `ship.md` and the watcher call it.\n- Scripts stay standard library.\n- Build state: the docs say only the seeded tests ran the close, and one measure ran the new event rules.\n\n### How this was verified\n\n- `crew-step.py verify` with the seven seeded tests as the criterion: `test-window-watch.sh` 148/148, `test-crew-step.py` 419/419, `test-crew-record.py` 1280/1280, `test-spend.py` 57/57, `test-watch-step.sh` 95/95, `test-session-end.sh` and `test-crew-orch.sh` all passed. At the red commit 743cfda the new cases failed (118/148).\n- A plan review by Codex before code: 5 findings; 4 accepted as blocking (cleanup stops at the first failure, the failure hand-off survives a watcher crash, no process kill by working directory, the `merged` stage survives a crash) and answered in the code; 1 (the real-run measure) done by the project lead.\n- One real window session on this branch's code, against a copy of a past record and its one bot review with no finding: it read `SKILL.md` and no other instruction file; 47.6k first turn, 67.7k peak, 6 turns, against 58.3k and 88.5k, 8 turns, for the same event before.\n\n### Known gaps\n\n- No crew run has used the close. The orchestrator's fixture run after this PR measures it.\n- The measure ran in `claude -p`, where the Skill tool does not run, so the session read `SKILL.md` with `Read`.\n\n---\n\n## Spec\n\n### Spec: The watcher closes a merged run with no model, and a window session loads less\n\n#### Source\n\n- Issue: https://github.com/jerridan/crew/issues/214 (jerridan/crew#214).\n- Charter: /Users/jerridan/.claude/crew/t214-watcher-closes-merged-run-596f/charter.md.\n- Scout notes: /Users/jerridan/.claude/crew/t214-watcher-closes-merged-run-596f/scout.md (\"Suite and gates\" lists the test commands).\n\n#### Requirements\n\n### R1 The watcher closes a goal run with no model\n\nA goal run is a run with no `run.kind: review`. When the PR merged and the ship word arrives, the watcher closes the run. The watcher starts no window session for that close. The ship words are the ones in `skills/delivered-window/SKILL.md`, section \"The word that the work shipped\". They are a `deployed` line or a `no-deploy` line of the deploy poll after the merge. They are also the `merged` line when the winning `Deploy` is `none`. The close does, with no model, each step that a window session does today on the ship word and that needs no judgment:\n\n- Record the deploy result in the record (`run.deploy.ended`).\n- When `run.orchestrator` is set, write the stages `merged` and `shipped` in the orchestrator record.\n- Set `run_state: complete` with `completed_at` (`crew-record.py ship`).\n- Close each issue that an `Issue:` line of `charter.md` names. Close it only when it is still open and the PR merged.\n- Run `spend.py --write --results`. When the results step fails, log the failure and continue the close, as today.\n- Stop the processes that the run left listening and that belong to the run.\n- Remove the worktrees of the run that remain.\n- Write one record entry (a step log entry or a decisions entry) that names the close and the ship word.\n\nThe step that stops processes and removes worktrees may move into the watcher or into `crew-step.py cleanup`, which the watcher calls. After these steps the watcher ends, as it does after a final `done`. The watcher sends no message. The orchestrator stage `shipped` and the record are the report.\n\nAcceptance criteria:\n\n- A1 (R1): `skills/delivered-window/scripts/test-window-watch.sh` has a case with a `merged` line, then a `deployed` line. After it: `run_state` is `complete`, `completed_at` is set, the launcher log holds no `window` call, the stub orchestrator log holds the stages `merged` and `shipped`, the stub `gh` log holds an issue close for an open issue, and the watcher process is gone.\n- A2 (R1): A second case with `Deploy: none` and a `merged` line ends the same way.\n- A3 (R1): A third case with a `no-deploy` line ends the same way.\n- A4 (R1): In each case the record holds the entry that names the close and the ship word.\n\n### R2 A merged line with a deploy poll to follow starts no session\n\nToday a `merged` line starts a session that reports the merge and writes the stage `merged`. When a deploy poll follows the merge, the watcher writes the stage `merged` itself. A deploy poll follows when the winning `Deploy` is neither `none` nor `manual`. The watcher then waits for the deploy line and starts no session.\n\nAcceptance criterion:\n\n- A5 (R2): A test case with a `merged` line and a deploy poll set up shows no launcher `window` call before the deploy line, and shows the stage `merged` in the stub orchestrator log.\n\n### R3 A session still starts when the close needs judgment\n\nA window session starts for each of these events:\n\n- `deploy-failed`.\n- `deploy-timeout`.\n- `closed` with no merge.\n- `merged` under `Deploy: manual`.\n- Any word in the inbox.\n- Any other event that starts a session today: a review, a review comment, a comment, a failed check, `dequeued`, and a push that is not the push of a session itself.\n\nWhen one burst holds a close event and any of these, exactly one session starts. That session handles the whole burst, the close included, as it does today.\n\nAcceptance criteria:\n\n- A6 (R3): A test case with `deploy-failed` starts one session, and `run_state` stays `delivered`.\n- A7 (R3): A test case with `Deploy: manual` and a `merged` line starts one session.\n- A8 (R3): A test case with a `merged` line, a `deployed` line and an inbox word in one burst starts one session.\n\n### R4 A review run is unchanged\n\nA review run (`run.kind: review`) keeps today's behavior. Its ship word still starts a window session. The watcher does not close a review run.\n\nAcceptance criterion:\n\n- A9 (R4): A test case with a review run and a `merged` line starts one session, and the watcher runs no close step.\n\n### R5 The close survives a crash\n\nA watcher that a kill stopped during the close is started again by `window-watch.py ensure`. It finishes the close from the record. It repeats no step that changes GitHub. It reads the state of an issue before it closes the issue. When a step fails, other than the results count, the run does not end in silence. The watcher then starts one window session with an event that names the failed step. The watcher writes no step after the failed step. The session finishes the close from the record.\n\nAcceptance criteria:\n\n- A10 (R5): A test case makes one close step fail (for example `ship` refuses, or the stub `gh` issue close fails). One session starts, and its event file names the step. When the failed step comes before `ship`, `run_state` is still `delivered`.\n- A11 (R5): A test case runs the watcher a second time after a completed close, and after a half-done close. Neither run makes a second issue close call.\n\n### R6 A slice record closes the same way\n\nA slice record closes with the same steps as a goal run. A goal record with slices does not break because of the close. Whatever a window session does today for a slice at the ship word, the close does too.\n\nAcceptance criterion:\n\n- A12 (R6): A test case on a slice record ends as A1 does, or a checklist line in the PR body compares the ship steps for a slice record with the steps of the close and finds no difference.\n\n### R7 A window session loads less\n\nThe first prompt of a window session does not tell it to read every instruction file that the skill names. A session reads the record files first, then the rules for sorting events. It reads `patch-mode.md`, `ic-contract.md` and the verification rules (`simple-path.md`) only when it has a finding to act on. It never reads `record-format.md` whole. It reads only the rows or sections that a step names (`record-commands.md`, \"What you read in record-format.md\", owns that table). It reads the rules for rare events only when such an event occurs. The rare events are the go-ahead gate, a merge request, a change request, a restack line, the deploy watch and the ship word. Each of these rules lives in one file.\n\nAcceptance criteria:\n\n- A13 (R7): The prompt that `window-watch.py` builds names no instruction file to read whole, except the skill.\n- A14 (R7): Checklist. Follow the skill for a burst of one bot review with no finding to act on. The path reaches no read of `patch-mode.md`, `ic-contract.md`, `simple-path.md` or `record-format.md` whole.\n- A15 (R7): Check 9 of `test-window-watch.sh` (the prompt plus the files it names) still passes.\n- A16 (R7): Measure. The first-turn context of such a session on a real run is well under the 80k tokens of today. The orchestrator's fixture run after this PR reports the figure (charter). The PR body states the figure when it is known, or states that it is owed.\n\n### R8 Cost pricing still covers every session\n\n`spend.py` still prices every window session. It also prices a run that the watcher closed with no session.\n\nAcceptance criteria:\n\n- A17 (R8): `python3 skills/project-lead/scripts/test-spend.py` passes.\n- A18 (R8): A run that the watcher closed has `spend.transcript` written by the close. A test case checks the stub `spend.py` call or the field.\n\n### R9 The docs state the new behavior\n\nEach rule lives in one file. The other files point at it. These files read true to the new behavior:\n\n- `skills/delivered-window/SKILL.md`: the watcher closes, and which events start a session.\n- `skills/delivered-window/references/pr-watch.md`, when it describes the events of the watcher.\n- `skills/project-lead/references/orchestrator-report.md`: who writes `merged` and `shipped`.\n- `skills/project-lead/references/record-format.md`: the writer rows for `run_state: complete`, `completed_at` and the stages.\n- `skills/project-lead/references/crew-step.md`, when `cleanup` changes.\n- `CLAUDE.md`: the layout row of `window-watch.py`, and the build-state paragraph on window sessions. It states only what is built, and that only seeded tests ran it.\n- `README.md`, where `.claude/rules/readme.md` asks for an update for a user-visible change.\n- `docs/design.md` section 15: a new finding, numbered `§15.N`. The orchestrator assigns the number.\n\nAcceptance criteria:\n\n- A19 (R9): Checklist. Each file above reads true to the new behavior.\n- A20 (R9): `grep` finds no line that says a window session writes the stage `merged`, or runs the ship steps on a deploy word, where the watcher now does.\n- A21 (R9): The `## Before you open the PR` checklist of `skills/project-lead/references/writing-standard.md` passes for each edited prose file.\n\n### R10 The seeded tests pass\n\nAll seeded tests that touch the changed code pass. Run them from the repo root. `scout.md`, \"Suite and gates\", has the commands. They are `test-window-watch.sh`, `test-crew-step.py`, `test-crew-record.py`, `test-spend.py`, `test-watch-step.sh`, `hooks/test-session-end.sh` and `test-crew-orch.sh`.\n\nAcceptance criterion:\n\n- A22 (R10): Each of those commands exits with status 0.\n\n#### Global constraints\n\n- Leave `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` unchanged. The charter overrides the bump rule of `CLAUDE.md`.\n- Every prose edit follows ASD-STE100 and `skills/project-lead/references/writing-standard.md`. It passes the \"Before you open the PR\" checklist of that file.\n- One rule lives in one file. Other files point at it (`CLAUDE.md`, \"Authority\").\n- The scripts stay Python 3 standard library and bash. Add no dependency.\n- Never write about built behavior as if a run exercised it (`CLAUDE.md`, \"Build state\").\n- Write each new finding as `§15.N`.\n- The PR body carries `Closes #214`, fills `.github/pull_request_template.md`, and is not hard wrapped.\n- Do not edit `docs/implementation-plan.md` or `docs/stage-2-run/`.\n- The README cites no design section (`.claude/rules/readme.md`).\n\n#### Non-goals\n\n- A cheaper model for a burst with nothing to act on.\n- One patch round per session.\n- The changes of #257 and #261.\n- The close of a review run.\n- Any change to what a patch round does.\n- Any message from the watcher to the principal.\n\n#### Terms\n\n- Close event: a line that tells the watcher the work shipped. It is a `deployed` line, a `no-deploy` line, or a `merged` line under `Deploy: none`.\n- Burst: the events that the watcher collects before it starts one window session.\n- Close with no model: the steps of R1 that the watcher runs itself, with no window session and no model turn.\n\n\n## Decisions\n\n#### Does the watcher close a review run with no model?\nRoute: preference Answer: No: a review run keeps today's session at its ship word. Options: close goal runs only, or close review runs too (merged or closed is their word; their close also removes review worktrees and reads Done: rolled out). Citation: Issue #214 names the deploy success and Deploy: none of a merged PR, which is the goal-run word. A review run's word depends on Done and its close removes review worktrees, so it needs more cases and more risk for no measured gain: the 12 sessions in the issue are goal-run figures. Confidence: medium Reversible: yes, decided on recommendation Timestamp: 2026-12-05T03:04:40Z\n\n#### Does the watcher send a message to the principal when it closes a run?\nRoute: preference Answer: No: the orchestrator stage shipped and the record are the report. Options: no message, or a SendMessage-like notice from the watcher. Citation: The watcher has no model and no SendMessage channel; window-watch.py calls only crew-orch.py ask (window-watch.py:594-595). With an orchestrator (this charter), the stage call reaches the board. A message would need a new channel the issue does not ask for. Confidence: medium Reversible: yes, decided on recommendation Timestamp: 2026-12-05T03:04:40Z\n\n#### What does the watcher do when a burst holds a close event and other events?\nRoute: preference Answer: It starts one window session for the whole burst, which runs the close as today. Options: one session for the whole burst, or the watcher closes and starts a session for the rest. Citation: Issue #214 says a session still starts for a word in the inbox that asks for more than the close; the watcher cannot judge what a word asks, so any other event in the burst sends the burst to a session. One session keeps one owner of the close. Confidence: medium Reversible: yes, decided on recommendation Timestamp: 2026-12-05T03:04:41Z\n\n#### May the slice close skip the issue close on a slice that is not last?\nRoute: preference Answer: Yes: the close of a slice record closes an Issue: line only when the slice is last in slice-list order, the rule of slices.md's 'The PR body of a slice'. The window session's ship steps take the same condition. Citation: slices.md:71-74 keeps the issue open until the last slice merges; SKILL.md ship step 2 today closes it at any slice merge, which contradicts that. Confidence: medium Reversible: yes, decided on recommendation Timestamp: 2026-12-05T03:10:40Z\n\n#### Plan review: which findings does the run act on?\nRoute: precedent Answer: 4 of 5 findings sent to the ICs Citation: reviews/plan-review-r1.md Confidence: high Finding: F1 blocking (reviewer: blocking, tag: design) — sent to ic-p1-r1 Finding: F2 blocking (reviewer: blocking, tag: edge-case) — sent",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "CLAUDE.md",
+        "hunks": 3
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 11
+      },
+      {
+        "path": "skills/delivered-window/references/change-request.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/go-ahead-gate.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/merge-request.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/pr-watch.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/delivered-window/references/ship.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 6
+      },
+      {
+        "path": "skills/delivered-window/scripts/window-watch.py",
+        "hunks": 14
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "New automated close path in the watcher and a new crew-step.py close subcommand change logic, record state transitions, issue closing and concurrency/restart recovery, plus a large reorganisation of the instructions that sessions read.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "convention",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-step.py: cmd_close, close_issues, close_stage_merged, rerun/resume logic, and the refactor of cleanup into spend_step, listeners_step, worktrees_step and restore_step",
+        "skills/delivered-window/scripts/window-watch.py: tick (close branch), run_close, start_session with failed=True, drop_merge, merged_stage, cmd_ensure",
+        "Burst classification in close_word: whether a burst of only deploy lines or a merge under Deploy: none can wrongly skip a session, and what happens with a mixed burst",
+        "skills/project-lead/scripts/crew-step.py: the restore_step return-tuple change and its use in cleanup",
+        "Behavior change: merged lines are dropped from the queue on goal runs, and the merged stage retry",
+        "skills/delivered-window/SKILL.md and references/ship.md: instructions moved out of the skill, and whether any rule was lost or changed",
+        "skills/project-lead/references/record-format.md: the new run.window.close and merged_stage_at fields"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "new public `close` subcommand with resumable steps; refactors cleanup helpers"
+        },
+        {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "note": "watcher now closes runs with no session, drops merged lines, starts close-failed sessions, and ensure handles a half-done close"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "adds `close` to STEP_NAMES and the usage text"
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "new close cases, and the old merged-line expectations rewritten"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "new close tests and a gh issue stub"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "covers step close"
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "shrunk, with a read-on-demand table; the first prompt no longer says to read every file"
+        },
+        {
+          "file": "skills/delivered-window/references/ship.md",
+          "note": "new file; holds the moved ship, deploy and close rules and a new goal-run close procedure"
+        },
+        {
+          "file": "skills/delivered-window/references/change-request.md",
+          "note": "moved text; check for drift"
+        },
+        {
+          "file": "skills/delivered-window/references/merge-request.md",
+          "note": "moved text"
+        },
+        {
+          "file": "skills/delivered-window/references/go-ahead-gate.md",
+          "note": "moved text"
+        },
+        {
+          "file": "skills/delivered-window/references/pr-watch.md",
+          "note": "small notes on the new watcher behavior"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "documents window.close, window.merged_stage_at and the close step"
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "documents the close command, its steps and its exit behavior"
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "says who writes the merged and shipped stages"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "wording change on who writes the stage"
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "file table and design notes"
+        },
+        {
+          "file": "README.md",
+          "note": "user-facing sentence about the watcher closing the run"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new design section §15.N"
+        }
+      ],
+      "summary": "The change lets the watcher close a merged goal run with no model session. It does this when a burst holds only the deploy's ship words, and it runs the new `crew-step.py close`, which runs resumable steps recorded in `run.window.close`. A failed close starts one session with a `close-failed` event. It also moves the rules for rare events out of the window skill into four reference files that sessions read on demand, so each session loads less. The `merged` line on a goal run is no longer queued, and the watcher writes the `merged` stage itself."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: New automated close path in the watcher and a new crew-step.py close subcommand change logic, record state transitions, issue closing and concurrency/restart recovery, plus a large reorganisation of the instructions that sessions read.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1996,
+            "end_line": 1999,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new close section is inserted under the `# --- main` header, so the main header now labels nothing and the close code sits inside the main section.",
+            "evidence": "# --- close ------------------------------------------------------------------",
+            "suggested_fix": "Move the `# --- close` section above the `# --- main` header.",
+            "explanation": "Every other subcommand in crew-step.py has its own section before `# --- main`, and COMMANDS comes right after the main header.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5721,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 73412,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.007353200000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 556,
+              "cacheReadInputTokens": 93443,
+              "cacheCreationInputTokens": 73305,
+              "webSearchRequests": 0,
+              "costUSD": 0.6162646,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 168,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.6236178
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/delivered-window/scripts/window-watch.py",
+            "start_line": 913,
+            "end_line": 920,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "If a close failure has already been handed to a session (`failed.session` set) and that session ends with a plain `done` without finishing the close, the watcher goes idle for good. It does not rerun the close, it starts no new session, and it never reaches the intake branch, so later comments, reviews and inbox words never start a session.",
+            "evidence": "    elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"):\n        failed = w[\"close\"].get(\"failed\")\n        if not failed:\n            if run_close(record, None, wj, poll):\n                return False\n        elif not failed.get(\"session\"):\n            start_failed(record, wj, poll)",
+            "suggested_fix": "When `failed.session` is set and that session has already ended, fall through to the normal intake branch so pending events can start a session. Another option is to clear `failed.session` when the session ends.",
+            "explanation": "This `elif` comes before the `elif not sess and intake` branch. When `failed.session` is set and there is no slot, no branch does anything, so pending events pile up and no session starts for them.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/delivered-window/scripts/window-watch.py",
+            "start_line": 805,
+            "end_line": 811,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The close can fail without recording `failed`. This happens when the final `ended` write, a `done` append or the `failed` write itself fails. The watcher then starts a session with no dedupe mark, and after each such session it reruns the close and starts another session, with no limit.",
+            "evidence": "    failed = (win_of(load(record)).get(\"close\") or {}).get(\"failed\")\n    if failed:\n        start_failed(record, wj, poll)\n    else:\n        text = (done.stderr or done.stdout).strip().splitlines()\n        start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])",
+            "suggested_fix": "Record a failure marker for the fallback case as well, and use the `FAIL` line of stdout as the event text.",
+            "explanation": "Branch 913 reruns `run_close` whenever `failed` is null. The fallback path is called without `failed=True`, so nothing in the record stops another session from starting after each one. The event text is also only the first output line, which is often an `ok` line rather than the failure.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 2061,
+            "end_line": 2063,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The result of the write of `window.close.failed` is not checked. If that write fails, the record shows neither the failure nor the passed step, and the watcher takes its generic fallback path.",
+            "evidence": "            failed = {\"step\": name, \"at\": now_iso(), \"error\": getattr(out, \"last_fail\", name), \"session\": None}\n            record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))\n            return out.finish()",
+            "suggested_fix": "Use `record_step` for this write and print a `FAIL` line when it fails.",
+            "explanation": "When the failure write is lost, the watcher cannot hand the failure to one session with the step named, which is what the R5 contract asks for.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 2003,
+            "end_line": 2003,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "`ISSUE_LINE` matches only an `Issue:` line that holds a single token. A charter line with any trailing text, such as a comment, is skipped without a message, and that issue is never closed.",
+            "evidence": "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+            "suggested_fix": "Match `^Issue:\\s*(\\S+)` and validate the reference with `ISSUE_REF`, so a bad line produces a `FAIL`.",
+            "explanation": "A line that does not match prints `none named` instead of a `FAIL`, so a malformed line drops its issue close silently.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 97129,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 73424,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0073544000000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 10352,
+              "cacheReadInputTokens": 473078,
+              "cacheCreationInputTokens": 92106,
+              "webSearchRequests": 0,
+              "costUSD": 1.0385516,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 6330,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.0459059999999998
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 15548,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 73430,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0073549999999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 1224,
+              "cacheReadInputTokens": 10171,
+              "cacheCreationInputTokens": 72939,
+              "webSearchRequests": 0,
+              "costUSD": 0.6100342000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 727,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.6173892000000001
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 15125,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 104120,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.05212,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1535,
+              "cacheReadInputTokens": 124759,
+              "cacheCreationInputTokens": 104856,
+              "webSearchRequests": 0,
+              "costUSD": 0.4472579,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1316,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.4993779
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5808,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 73422,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0073527,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 511,
+              "cacheReadInputTokens": 10455,
+              "cacheCreationInputTokens": 72931,
+              "webSearchRequests": 0,
+              "costUSD": 0.5957669999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 87,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.6031196999999999
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/delivered-window/scripts/window-watch.py",
+            "start_line": 764,
+            "end_line": 770,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The retry of a failed `merged` stage call has no test; the stub orchestrator never fails.",
+            "evidence": "log(f\"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}\")",
+            "suggested_fix": "Add a case where the stub crew-orch.py fails once; assert merged_stage_at is null, then set after the next tick, with one successful stage call.",
+            "explanation": "The brief names the merged-stage retry as a behaviour change, and no case checks that merged_stage_at stays unset after a failure and is written after a later success.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 2030,
+            "end_line": 2033,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The usage error for a rerun whose `--word` differs from the recorded word has no test.",
+            "evidence": "raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\"))",
+            "suggested_fix": "After a failed close, rerun with a different `--word` and assert exit 2 and no state change.",
+            "explanation": "This new error path is documented in crew-step.md, but test-crew-step.py only tests an unknown word and a first call with no word.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/scripts/test-crew-step.py",
+            "start_line": 1,
+            "end_line": 1,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The close tests never check the `restore` and `say` steps with a real `checkout_branch`, even though `restore_step` was refactored.",
+            "evidence": "CLOSE_STEPS = [\"stage-merged\", \"ship\", \"stage-shipped\", \"issues\", \"spend\", \"listeners\", \"worktrees\", \"say\", \"restore\"]",
+            "suggested_fix": "Seed a `checkout_branch` and assert `checkout_restored` is true after the close. Add a stacked-slice case that asserts the `say` result.",
+            "explanation": "The tests assert the step order, which restates the code's constant. They do not assert that the checkout is restored or that a slice record wakes the upper window, so a break in `close_restore` or `close_say` would pass.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 13932,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 73420,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.007354,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1586,
+              "cacheReadInputTokens": 95393,
+              "cacheCreationInputTokens": 73880,
+              "webSearchRequests": 0,
+              "costUSD": 0.32092729999999997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 526,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3282813
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1996,
+          "end_line": 1999,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new close section is inserted under the `# --- main` header, so the main header now labels nothing and the close code sits inside the main section.",
+          "evidence": "# --- close ------------------------------------------------------------------",
+          "suggested_fix": "Move the `# --- close` section above the `# --- main` header.",
+          "explanation": "Every other subcommand in crew-step.py has its own section before `# --- main`, and COMMANDS comes right after the main header.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# --- main -------------------------------------------------------------------\n\n\n# --- close ------------------------------------------------------------------"
+          ],
+          "rationale": "The diff inserts the close section after the `# --- main` header and before COMMANDS, so the close code sits under the main header. The effect is cosmetic only.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# --- main -------------------------------------------------------------------\n\n\n# --- close ------------------------------------------------------------------"
+          ],
+          "rationale": "The diff inserts the close section after the `# --- main` header and before COMMANDS, so the close code sits under the main header. The effect is cosmetic only.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "start_line": 764,
+          "end_line": 770,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The retry of a failed `merged` stage call has no test; the stub orchestrator never fails.",
+          "evidence": "log(f\"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}\")",
+          "suggested_fix": "Add a case where the stub crew-orch.py fails once; assert merged_stage_at is null, then set after the next tick, with one successful stage call.",
+          "explanation": "The brief names the merged-stage retry as a behaviour change, and no case checks that merged_stage_at stays unset after a failure and is written after a later success.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "log(f\"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}\")",
+            "open(os.path.join(os.environ[\"STUB_DIR\"], \"orch-%s.log\" % name), \"a\").write(\" \".join(sys.argv[1:]) + \"\\n\")"
+          ],
+          "rationale": "The stub crew-orch.py in test-window-watch.sh only logs and always exits 0. No case makes the stage merged call fail, so the retry path is untested.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "log(f\"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}\")",
+            "open(os.path.join(os.environ[\"STUB_DIR\"], \"orch-%s.log\" % name), \"a\").write(\" \".join(sys.argv[1:]) + \"\\n\")"
+          ],
+          "rationale": "The stub crew-orch.py in test-window-watch.sh only logs and always exits 0. No case makes the stage merged call fail, so the retry path is untested.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 2030,
+          "end_line": 2033,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The usage error for a rerun whose `--word` differs from the recorded word has no test.",
+          "evidence": "raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\"))",
+          "suggested_fix": "After a failed close, rerun with a different `--word` and assert exit 2 and no state change.",
+          "explanation": "This new error path is documented in crew-step.md, but test-crew-step.py only tests an unknown word and a first call with no word.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\"))"
+          ],
+          "rationale": "No test in test-crew-step.py reruns close with a different --word against a held close. The tests cover a bogus word, a first call with no word, and reruns with no word. The finding holds but is a minor test gap.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\"))",
+            "rc, out, _ = close(rec, d)\ncheck(\"close: no word and no close in the record is a usage error\", rc == 2)",
+            "rc, out, _ = close(rec, d, \"--word\", \"bogus\")",
+            "differs from the recorded word is a usage error too."
+          ],
+          "rationale": "The new `close` subcommand rejects a rerun whose `--word` differs from the recorded word, and crew-step.md documents this. In test-crew-step.py, every rerun after a failed close passes no `--word`, and the only usage-error tests cover an unknown word and a first call with no word. So this branch has no test. The guard is small and adding a test is cheap, which makes this a nit.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\"))",
+            "rc, out, _ = close(rec, d)\ncheck(\"close: no word and no close in the record is a usage error\", rc == 2)",
+            "rc, out, _ = close(rec, d, \"--word\", \"bogus\")",
+            "differs from the recorded word is a usage error too."
+          ],
+          "rationale": "The new `close` subcommand rejects a rerun whose `--word` differs from the recorded word, and crew-step.md documents this. In test-crew-step.py, every rerun after a failed close passes no `--word`, and the only usage-error tests cover an unknown word and a first call with no word. So this branch has no test. The guard is small and adding a test is cheap, which makes this a nit.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "start_line": 1,
+          "end_line": 1,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The close tests never check the `restore` and `say` steps with a real `checkout_branch`, even though `restore_step` was refactored.",
+          "evidence": "CLOSE_STEPS = [\"stage-merged\", \"ship\", \"stage-shipped\", \"issues\", \"spend\", \"listeners\", \"worktrees\", \"say\", \"restore\"]",
+          "suggested_fix": "Seed a `checkout_branch` and assert `checkout_restored` is true after the close. Add a stacked-slice case that asserts the `say` result.",
+          "explanation": "The tests assert the step order, which restates the code's constant. They do not assert that the checkout is restored or that a slice record wakes the upper window, so a break in `close_restore` or `close_say` would pass.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "CLOSE_STEPS = [\"stage-merged\", \"ship\", \"stage-shipped\", \"issues\", \"spend\", \"listeners\", \"worktrees\", \"say\", \"restore\"]",
+            "and deliverable(rec).get(\"checkout_restored\") is None and not wclose(rec).get(\"ended_at\")"
+          ],
+          "rationale": "No close test asserts checkout_restored is True after a successful close, and none checks the say result. The close tests only check None in failure cases and the done list in the full case. Restore is covered for cleanup, which shares the step functions, so the gap is modest.",
+          "score": 68,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"pr_url\": None, \"checkout_branch\": \"main\", \"checkout_restored\": None}])",
+            "check(\"close: run.window.close holds the word, every step done in order, and ended_at\",",
+            "entry = {\"id\": sid, \"record\": \"gx-\" + sid, \"reason\": \"slice \" + sid, \"stacks_on\": None,",
+            "def close_restore(out, rec, did, word):\n    _, run_state = close_state(rec)\n    return restore_step(out, rec, run_state.get(\"repo\"), did)[0]"
+          ],
+          "rationale": "The claim is mostly right. The close tests do seed `checkout_branch: \"main\"` through `seed_handover`, but no close test checks that `checkout_restored` is true after a successful close. The slice cases use `stacks_on: None`, so no test checks the result of the `say` step. Still, `close_restore` and `close_say` are thin wrappers around `restore_step` and `say_up`, and the existing cleanup tests (R18 and others) already cover those functions. The gap has little value.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"pr_url\": None, \"checkout_branch\": \"main\", \"checkout_restored\": None}])",
+            "check(\"close: run.window.close holds the word, every step done in order, and ended_at\",",
+            "entry = {\"id\": sid, \"record\": \"gx-\" + sid, \"reason\": \"slice \" + sid, \"stacks_on\": None,",
+            "def close_restore(out, rec, did, word):\n    _, run_state = close_state(rec)\n    return restore_step(out, rec, run_state.get(\"repo\"), did)[0]"
+          ],
+          "rationale": "The claim is mostly right. The close tests do seed `checkout_branch: \"main\"` through `seed_handover`, but no close test checks that `checkout_restored` is true after a successful close. The slice cases use `stacks_on: None`, so no test checks the result of the `say` step. Still, `close_restore` and `close_say` are thin wrappers around `restore_step` and `say_up`, and the existing cleanup tests (R18 and others) already cover those functions. The gap has little value.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "start_line": 913,
+          "end_line": 920,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "If a close failure has already been handed to a session (`failed.session` set) and that session ends with a plain `done` without finishing the close, the watcher goes idle for good. It does not rerun the close, it starts no new session, and it never reaches the intake branch, so later comments, reviews and inbox words never start a session.",
+          "evidence": "    elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"):\n        failed = w[\"close\"].get(\"failed\")\n        if not failed:\n            if run_close(record, None, wj, poll):\n                return False\n        elif not failed.get(\"session\"):\n            start_failed(record, wj, poll)",
+          "suggested_fix": "When `failed.session` is set and that session has already ended, fall through to the normal intake branch so pending events can start a session. Another option is to clear `failed.session` when the session ends.",
+          "explanation": "This `elif` comes before the `elif not sess and intake` branch. When `failed.session` is set and there is no slot, no branch does anything, so pending events pile up and no session starts for them.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"):",
+            "elif not failed.get(\"session\"):",
+            "elif not sess and intake:"
+          ],
+          "rationale": "With close unfinished and failed.session set, no slot, the branch does nothing and the intake elif is never reached; cmd_done has no guard requiring the close to finish. It only happens if the handed-off session ends without finishing the close, which is an unusual path.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"):\n        failed = w[\"close\"].get(\"failed\")\n        if not failed:\n            if run_close(record, None, wj, poll):\n                return False\n        elif not failed.get(\"session\"):\n            start_failed(record, wj, poll)\n    elif not sess and intake:",
+            "            rec_sets(record, [(\"window.session\", slot), (\"window.close.failed.session\", name)])",
+            "        if held.get(\"failed\") and not record_step(out, rec, \"failed cleared\", [\"run\", \"set\", \"window.close.failed\","
+          ],
+          "rationale": "Only `crew-step.py close` clears `window.close.failed`. If the handed-off session ends with a plain `done` and never reruns the close, the slot is empty, `failed.session` stays set and `ended_at` stays null. The close `elif` then matches on every tick and does nothing, so the intake branch never runs and queued events never start a session. This hang needs an unusual path, where the session gives up on the close.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"):\n        failed = w[\"close\"].get(\"failed\")\n        if not failed:\n            if run_close(record, None, wj, poll):\n                return False\n        elif not failed.get(\"session\"):\n            start_failed(record, wj, poll)\n    elif not sess and intake:",
+            "            rec_sets(record, [(\"window.session\", slot), (\"window.close.failed.session\", name)])",
+            "        if held.get(\"failed\") and not record_step(out, rec, \"failed cleared\", [\"run\", \"set\", \"window.close.failed\","
+          ],
+          "rationale": "Only `crew-step.py close` clears `window.close.failed`. If the handed-off session ends with a plain `done` and never reruns the close, the slot is empty, `failed.session` stays set and `ended_at` stays null. The close `elif` then matches on every tick and does nothing, so the intake branch never runs and queued events never start a session. This hang needs an unusual path, where the session gives up on the close.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "start_line": 805,
+          "end_line": 811,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The close can fail without recording `failed`. This happens when the final `ended` write, a `done` append or the `failed` write itself fails. The watcher then starts a session with no dedupe mark, and after each such session it reruns the close and starts another session, with no limit.",
+          "evidence": "    failed = (win_of(load(record)).get(\"close\") or {}).get(\"failed\")\n    if failed:\n        start_failed(record, wj, poll)\n    else:\n        text = (done.stderr or done.stdout).strip().splitlines()\n        start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])",
+          "suggested_fix": "Record a failure marker for the fallback case as well, and use the `FAIL` line of stdout as the event text.",
+          "explanation": "Branch 913 reruns `run_close` whenever `failed` is null. The fallback path is called without `failed=True`, so nothing in the record stops another session from starting after each one. The event text is also only the first output line, which is often an `ok` line rather than the failure.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "        text = (done.stderr or done.stdout).strip().splitlines()\n        start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])",
+            "        if not record_step(out, rec, \"%s done\" % name, [\"run\", \"append\", \"window.close.done\", json.dumps(name)],\n                           step=\"close\"):\n            return out.finish()"
+          ],
+          "rationale": "crew-step close returns without writing `failed` when a done-append or the started write fails, or when Usage is raised. The watcher's fallback then starts a session without `failed=True`. Once that session archives, the tick reruns the close, so a persistent fault repeats without a limit. This needs a persistent fault, so it is an edge case.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not record_step(out, rec, \"%s done\" % name, [\"run\", \"append\", \"window.close.done\", json.dumps(name)],\n                           step=\"close\"):\n            return out.finish()",
+            "record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))",
+            "start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])",
+            "if not failed:\n            if run_close(record, None, wj, poll):\n                return False",
+            "print(\"ok %s: %s\" % (step, detail), flush=True)"
+          ],
+          "rationale": "In crew-step.py, a failed `done` append, a failed `ended_at` write or a failed `failed` write (its result is not checked) makes the close exit 1 with `window.close.failed` still null. The fallback in run_close starts a session without `failed=True`, so after that session the tick branch sees a close with no failure mark and no end, and reruns the close. That can start another session each time, with no limit. Out prints only to stdout, so `text[0]` is usually the first `ok ...` line, not the FAIL line. The trigger is a crew-record write that fails, which is an unusual path.",
+          "score": 82,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not record_step(out, rec, \"%s done\" % name, [\"run\", \"append\", \"window.close.done\", json.dumps(name)],\n                           step=\"close\"):\n            return out.finish()",
+            "record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))",
+            "start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])",
+            "if not failed:\n            if run_close(record, None, wj, poll):\n                return False",
+            "print(\"ok %s: %s\" % (step, detail), flush=True)"
+          ],
+          "rationale": "In crew-step.py, a failed `done` append, a failed `ended_at` write or a failed `failed` write (its result is not checked) makes the close exit 1 with `window.close.failed` still null. The fallback in run_close starts a session without `failed=True`, so after that session the tick branch sees a close with no failure mark and no end, and reruns the close. That can start another session each time, with no limit. Out prints only to stdout, so `text[0]` is usually the first `ok ...` line, not the FAIL line. The trigger is a crew-record write that fails, which is an unusual path.",
+          "score": 82,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 2061,
+          "end_line": 2063,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The result of the write of `window.close.failed` is not checked. If that write fails, the record shows neither the failure nor the passed step, and the watcher takes its generic fallback path.",
+          "evidence": "            failed = {\"step\": name, \"at\": now_iso(), \"error\": getattr(out, \"last_fail\", name), \"session\": None}\n            record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))\n            return out.finish()",
+          "suggested_fix": "Use `record_step` for this write and print a `FAIL` line when it fails.",
+          "explanation": "When the failure write is lost, the watcher cannot hand the failure to one session with the step named, which is what the R5 contract asks for.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))",
+            "result = record(rec, *args)"
+          ],
+          "rationale": "The `window.close.failed` write uses bare `record()`, so its return code is ignored. `record_step` would check it. The step's own FAIL line is already printed and the call exits non-zero, so the impact is a missing hand-off record on a rare double failure.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))",
+            "def record(rec, *args):\n    return run([sys.executable, RECORD, rec] + list(args))",
+            "text = (done.stderr or done.stdout).strip().splitlines()",
+            "start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])"
+          ],
+          "rationale": "The new `cmd_close` calls the bare `record()` for `window.close.failed` and ignores its return code. If that write fails, `failed` stays null, so `run_close` in the watcher takes the generic branch. Its event text is the first stdout line (for example \"ok close: started…\"), not the failed step. This happens only on the rare path where a crew-record.py write fails, and a session still starts, so it is worth a comment but does not block.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))",
+            "def record(rec, *args):\n    return run([sys.executable, RECORD, rec] + list(args))",
+            "text = (done.stderr or done.stdout).strip().splitlines()",
+            "start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])"
+          ],
+          "rationale": "The new `cmd_close` calls the bare `record()` for `window.close.failed` and ignores its return code. If that write fails, `failed` stays null, so `run_close` in the watcher takes the generic branch. Its event text is the first stdout line (for example \"ok close: started…\"), not the failed step. This happens only on the rare path where a crew-record.py write fails, and a session still starts, so it is worth a comment but does not block.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 2003,
+          "end_line": 2003,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "`ISSUE_LINE` matches only an `Issue:` line that holds a single token. A charter line with any trailing text, such as a comment, is skipped without a message, and that issue is never closed.",
+          "evidence": "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+          "suggested_fix": "Match `^Issue:\\s*(\\S+)` and validate the reference with `ISSUE_REF`, so a bad line produces a `FAIL`.",
+          "explanation": "A line that does not match prints `none named` instead of a `FAIL`, so a malformed line drops its issue close silently.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+            "    refs = ISSUE_LINE.findall(charter)\n    if not refs:\n        out.ok(\"issues\", \"none named\")"
+          ],
+          "rationale": "The regex requires exactly one token after `Issue:`. A line with trailing text does not match, so it is skipped and the step reports `none named` instead of a FAIL. The charter format is probably a single reference, so this only affects a malformed line.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+            "refs = ISSUE_LINE.findall(charter)",
+            "out.ok(\"issues\", \"none named\")",
+            "out.fail(\"issues\", \"the Issue line %s is not <owner>/<repo>#<n>\" % ref)",
+            "`Issue: <owner>/<repo>#<n>` per issue. Take `<owner>/<repo>` from the URL,"
+          ],
+          "rationale": "The anchored `\\s*$` means an `Issue:` line with trailing text never matches, so it never reaches the `ISSUE_REF` check that would print a FAIL. That issue is skipped without a message, and the step can print `none named`. The documented charter format is one bare `<owner>/<repo>#<n>` token, so this happens only when a charter line is malformed.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+            "refs = ISSUE_LINE.findall(charter)",
+            "out.ok(\"issues\", \"none named\")",
+            "out.fail(\"issues\", \"the Issue line %s is not <owner>/<repo>#<n>\" % ref)",
+            "`Issue: <owner>/<repo>#<n>` per issue. Take `<owner>/<repo>` from the URL,"
+          ],
+          "rationale": "The anchored `\\s*$` means an `Issue:` line with trailing text never matches, so it never reaches the `ISSUE_REF` check that would print a FAIL. That issue is skipped without a message, and the step can print `none named`. The documented charter format is one bare `<owner>/<repo>#<n>` token, so this happens only when a charter line is malformed.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/delivered-window/scripts/window-watch.py",
+        "start_line": 764,
+        "end_line": 770,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The retry of a failed `merged` stage call has no test; the stub orchestrator never fails.",
+        "evidence": "log(f\"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}\")",
+        "suggested_fix": "Add a case where the stub crew-orch.py fails once; assert merged_stage_at is null, then set after the next tick, with one successful stage call.",
+        "explanation": "The brief names the merged-stage retry as a behaviour change, and no case checks that merged_stage_at stays unset after a failure and is written after a later success.",
+        "needs_context": false,
+        "fingerprint": "a8551f6722c74a82",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "log(f\"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}\")",
+            "open(os.path.join(os.environ[\"STUB_DIR\"], \"orch-%s.log\" % name), \"a\").write(\" \".join(sys.argv[1:]) + \"\\n\")"
+          ],
+          "rationale": "The stub crew-orch.py in test-window-watch.sh only logs and always exits 0. No case makes the stage merged call fail, so the retry path is untested.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "return done = subprocess.run(([sys.executable] if ORCH_PY.endswith(\".py\") else []) + [ORCH_PY, \"--orch\", str(orch.get(\"name\")), \"stage\", str(orch.get(\"item\")), \"merged\"], capture_output=True, text=True) if done.returncode != 0: log(f\"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}\") return rec_set(record, \"merged_stage_at\", now())",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/delivered-window/scripts/window-watch.py",
+        "start_line": 913,
+        "end_line": 920,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "If a close failure has already been handed to a session (`failed.session` set) and that session ends with a plain `done` without finishing the close, the watcher goes idle for good. It does not rerun the close, it starts no new session, and it never reaches the intake branch, so later comments, reviews and inbox words never start a session.",
+        "evidence": "    elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"):\n        failed = w[\"close\"].get(\"failed\")\n        if not failed:\n            if run_close(record, None, wj, poll):\n                return False\n        elif not failed.get(\"session\"):\n            start_failed(record, wj, poll)",
+        "suggested_fix": "When `failed.session` is set and that session has already ended, fall through to the normal intake branch so pending events can start a session. Another option is to clear `failed.session` when the session ends.",
+        "explanation": "This `elif` comes before the `elif not sess and intake` branch. When `failed.session` is set and there is no slot, no branch does anything, so pending events pile up and no session starts for them.",
+        "needs_context": false,
+        "fingerprint": "699f472060903dd8",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"):\n        failed = w[\"close\"].get(\"failed\")\n        if not failed:\n            if run_close(record, None, wj, poll):\n                return False\n        elif not failed.get(\"session\"):\n            start_failed(record, wj, poll)\n    elif not sess and intake:",
+            "            rec_sets(record, [(\"window.session\", slot), (\"window.close.failed.session\", name)])",
+            "        if held.get(\"failed\") and not record_step(out, rec, \"failed cleared\", [\"run\", \"set\", \"window.close.failed\","
+          ],
+          "rationale": "Only `crew-step.py close` clears `window.close.failed`. If the handed-off session ends with a plain `done` and never reruns the close, the slot is empty, `failed.session` stays set and `ended_at` stays null. The close `elif` then matches on every tick and does nothing, so the intake branch never runs and queued events never start a session. This hang needs an unusual path, where the session gives up on the close.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "elif not sess and (w.get(\"close\") or {}) and not w[\"close\"].get(\"ended_at\"): failed = w[\"close\"].get(\"failed\") if not failed: if run_close(record, None, wj, poll): return False elif not failed.get(\"session\"): start_failed(record, wj, poll) elif not sess and intake:",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 2003,
+        "end_line": 2003,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "`ISSUE_LINE` matches only an `Issue:` line that holds a single token. A charter line with any trailing text, such as a comment, is skipped without a message, and that issue is never closed.",
+        "evidence": "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+        "suggested_fix": "Match `^Issue:\\s*(\\S+)` and validate the reference with `ISSUE_REF`, so a bad line produces a `FAIL`.",
+        "explanation": "A line that does not match prints `none named` instead of a `FAIL`, so a malformed line drops its issue close silently.",
+        "needs_context": false,
+        "fingerprint": "dcf130b481eb17f7",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+            "refs = ISSUE_LINE.findall(charter)",
+            "out.ok(\"issues\", \"none named\")",
+            "out.fail(\"issues\", \"the Issue line %s is not <owner>/<repo>#<n>\" % ref)",
+            "`Issue: <owner>/<repo>#<n>` per issue. Take `<owner>/<repo>` from the URL,"
+          ],
+          "rationale": "The anchored `\\s*$` means an `Issue:` line with trailing text never matches, so it never reaches the `ISSUE_REF` check that would print a FAIL. That issue is skipped without a message, and the step can print `none named`. The documented charter format is one bare `<owner>/<repo>#<n>` token, so this happens only when a charter line is malformed.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "ISSUE_LINE = re.compile(r\"^Issue:\\s*(\\S+)\\s*$\", re.M)",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 2061,
+        "end_line": 2063,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The result of the write of `window.close.failed` is not checked. If that write fails, the record shows neither the failure nor the passed step, and the watcher takes its generic fallback path.",
+        "evidence": "            failed = {\"step\": name, \"at\": now_iso(), \"error\": getattr(out, \"last_fail\", name), \"session\": None}\n            record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))\n            return out.finish()",
+        "suggested_fix": "Use `record_step` for this write and print a `FAIL` line when it fails.",
+        "explanation": "When the failure write is lost, the watcher cannot hand the failure to one session with the step named, which is what the R5 contract asks for.",
+        "needs_context": false,
+        "fingerprint": "28cedf8589c7b913",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))",
+            "def record(rec, *args):\n    return run([sys.executable, RECORD, rec] + list(args))",
+            "text = (done.stderr or done.stdout).strip().splitlines()",
+            "start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])"
+          ],
+          "rationale": "The new `cmd_close` calls the bare `record()` for `window.close.failed` and ignores its return code. If that write fails, `failed` stays null, so `run_close` in the watcher takes the generic branch. Its event text is the first stdout line (for example \"ok close: started…\"), not the failed step. This happens only on the rare path where a crew-record.py write fails, and a session still starts, so it is worth a comment but does not block.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "if not record_step(out, rec, \"%s done\" % name, [\"run\", \"append\", \"window.close.done\", json.dumps(name)], step=\"close\"): return out.finish()",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/delivered-window/scripts/window-watch.py",
+        "start_line": 805,
+        "end_line": 811,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The close can fail without recording `failed`. This happens when the final `ended` write, a `done` append or the `failed` write itself fails. The watcher then starts a session with no dedupe mark, and after each such session it reruns the close and starts another session, with no limit.",
+        "evidence": "    failed = (win_of(load(record)).get(\"close\") or {}).get(\"failed\")\n    if failed:\n        start_failed(record, wj, poll)\n    else:\n        text = (done.stderr or done.stdout).strip().splitlines()\n        start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])",
+        "suggested_fix": "Record a failure marker for the fallback case as well, and use the `FAIL` line of stdout as the event text.",
+        "explanation": "Branch 913 reruns `run_close` whenever `failed` is null. The fallback path is called without `failed=True`, so nothing in the record stops another session from starting after each one. The event text is also only the first output line, which is often an `ok` line rather than the failure.",
+        "needs_context": false,
+        "fingerprint": "c80c8bf1300180f9",
+        "severity": "suggestion",
+        "score": 82,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not record_step(out, rec, \"%s done\" % name, [\"run\", \"append\", \"window.close.done\", json.dumps(name)],\n                           step=\"close\"):\n            return out.finish()",
+            "record(rec, \"run\", \"set\", \"window.close.failed\", json.dumps(failed))",
+            "start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")])",
+            "if not failed:\n            if run_close(record, None, wj, poll):\n                return False",
+            "print(\"ok %s: %s\" % (step, detail), flush=True)"
+          ],
+          "rationale": "In crew-step.py, a failed `done` append, a failed `ended_at` write or a failed `failed` write (its result is not checked) makes the close exit 1 with `window.close.failed` still null. The fallback in run_close starts a session without `failed=True`, so after that session the tick branch sees a close with no failure mark and no end, and reruns the close. That can start another session each time, with no limit. Out prints only to stdout, so `text[0]` is usually the first `ok ...` line, not the FAIL line. The trigger is a crew-record write that fails, which is an unusual path.",
+          "score": 82,
+          "severity": "suggestion"
+        },
+        "span_text": "failed = (win_of(load(record)).get(\"close\") or {}).get(\"failed\") if failed: start_failed(record, wj, poll) else: text = (done.stderr or done.stdout).strip().splitlines() start_session(record, wj, poll, [event(\"watcher\", f\"close-failed close: {text[0] if text else done.returncode}\")]) return False",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 1996,
+        "end_line": 1999,
+        "category": "convention",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The new close section is inserted under the `# --- main` header, so the main header now labels nothing and the close code sits inside the main section.",
+        "evidence": "# --- close ------------------------------------------------------------------",
+        "suggested_fix": "Move the `# --- close` section above the `# --- main` header.",
+        "explanation": "Every other subcommand in crew-step.py has its own section before `# --- main`, and COMMANDS comes right after the main header.",
+        "needs_context": false,
+        "fingerprint": "f26c1267f51657a3",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# --- main -------------------------------------------------------------------\n\n\n# --- close ------------------------------------------------------------------"
+          ],
+          "rationale": "The diff inserts the close section after the `# --- main` header and before COMMANDS, so the close code sits under the main header. The effect is cosmetic only.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "# --- main ------------------------------------------------------------------- # --- close ------------------------------------------------------------------",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 2030,
+        "end_line": 2033,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The usage error for a rerun whose `--word` differs from the recorded word has no test.",
+        "evidence": "raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\"))",
+        "suggested_fix": "After a failed close, rerun with a different `--word` and assert exit 2 and no state change.",
+        "explanation": "This new error path is documented in crew-step.md, but test-crew-step.py only tests an unknown word and a first call with no word.",
+        "needs_context": false,
+        "fingerprint": "5360222d84c8243a",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\"))",
+            "rc, out, _ = close(rec, d)\ncheck(\"close: no word and no close in the record is a usage error\", rc == 2)",
+            "rc, out, _ = close(rec, d, \"--word\", \"bogus\")",
+            "differs from the recorded word is a usage error too."
+          ],
+          "rationale": "The new `close` subcommand rejects a rerun whose `--word` differs from the recorded word, and crew-step.md documents this. In test-crew-step.py, every rerun after a failed close passes no `--word`, and the only usage-error tests cover an unknown word and a first call with no word. So this branch has no test. The guard is small and adding a test is cheap, which makes this a nit.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "if held: if word and word != held.get(\"word\"): raise Usage(\"the record holds a close with the word %s: run close with no --word\" % held.get(\"word\")) word = held.get(\"word\")",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6200487423,
+      "review_url": "https://github.com/jerridan/crew/pull/278#pullrequestreview-6200487423",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "a8551f6722c74a82",
+          "comment_id": 4809055075
+        },
+        {
+          "fingerprint": "699f472060903dd8",
+          "comment_id": 4809055078
+        },
+        {
+          "fingerprint": "dcf130b481eb17f7",
+          "comment_id": 4809055080
+        },
+        {
+          "fingerprint": "28cedf8589c7b913",
+          "comment_id": 4809055082
+        },
+        {
+          "fingerprint": "c80c8bf1300180f9",
+          "comment_id": 4809055087
+        },
+        {
+          "fingerprint": "f26c1267f51657a3",
+          "comment_id": 4809055090
+        },
+        {
+          "fingerprint": "5360222d84c8243a",
+          "comment_id": 4809055095
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 145545669189
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11556,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 65569,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.006565900000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1588,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 65082,
+            "webSearchRequests": 0,
+            "costUSD": 0.2763382,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2829041
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5721,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 73412,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.007353200000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 556,
+            "cacheReadInputTokens": 93443,
+            "cacheCreationInputTokens": 73305,
+            "webSearchRequests": 0,
+            "costUSD": 0.6162646,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 168,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6236178
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5808,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 73422,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0073527,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 511,
+            "cacheReadInputTokens": 10455,
+            "cacheCreationInputTokens": 72931,
+            "webSearchRequests": 0,
+            "costUSD": 0.5957669999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 87,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6031196999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3644,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24489,
+            "outputTokens": 238,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025679000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 217,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 414,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 23998,
+            "webSearchRequests": 0,
+            "costUSD": 0.10057269999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.10314059999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 15125,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 104120,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.05212,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1535,
+            "cacheReadInputTokens": 124759,
+            "cacheCreationInputTokens": 104856,
+            "webSearchRequests": 0,
+            "costUSD": 0.4472579,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1316,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4993779
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 15548,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 73430,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0073549999999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1224,
+            "cacheReadInputTokens": 10171,
+            "cacheCreationInputTokens": 72939,
+            "webSearchRequests": 0,
+            "costUSD": 0.6100342000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 727,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6173892000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 13932,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 73420,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.007354,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1586,
+            "cacheReadInputTokens": 95393,
+            "cacheCreationInputTokens": 73880,
+            "webSearchRequests": 0,
+            "costUSD": 0.32092729999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 526,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3282813
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6165,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19273,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019402999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 779,
+            "cacheReadInputTokens": 27516,
+            "cacheCreationInputTokens": 20132,
+            "webSearchRequests": 0,
+            "costUSD": 0.09107760000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 211,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09301790000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6589,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24228,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024328,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 658,
+            "cacheReadInputTokens": 61245,
+            "cacheCreationInputTokens": 26325,
+            "webSearchRequests": 0,
+            "costUSD": 0.1180165,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12044930000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9177,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 25607,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025722,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 872,
+            "cacheReadInputTokens": 94930,
+            "cacheCreationInputTokens": 28038,
+            "webSearchRequests": 0,
+            "costUSD": 0.130381,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 24,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1329532
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14467,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24230,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024335000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 1434,
+            "cacheReadInputTokens": 159005,
+            "cacheCreationInputTokens": 29922,
+            "webSearchRequests": 0,
+            "costUSD": 0.29990500000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 203,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3023385
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16723,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19271,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019381000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1813,
+            "cacheReadInputTokens": 80404,
+            "cacheCreationInputTokens": 24597,
+            "webSearchRequests": 0,
+            "costUSD": 0.2491488,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 710,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2510869
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 97129,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 73424,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0073544000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 10352,
+            "cacheReadInputTokens": 473078,
+            "cacheCreationInputTokens": 92106,
+            "webSearchRequests": 0,
+            "costUSD": 1.0385516,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 6330,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.0459059999999998
+      },
+      {
+        "role": "verifier",
+        "verification": 7,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4793,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24549,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024654000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 515,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 24058,
+            "webSearchRequests": 0,
+            "costUSD": 0.1018227,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 141,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.10428810000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6456,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24117,
+            "outputTokens": 331,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025772,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 303,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 647,
+            "cacheReadInputTokens": 32360,
+            "cacheCreationInputTokens": 24252,
+            "webSearchRequests": 0,
+            "costUSD": 0.106722,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 152,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1092992
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7459,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24968,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025073000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 795,
+            "cacheReadInputTokens": 33211,
+            "cacheCreationInputTokens": 25445,
+            "webSearchRequests": 0,
+            "costUSD": 0.1130591,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 286,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1155664
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10391,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 25660,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002576,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1110,
+            "cacheReadInputTokens": 64966,
+            "cacheCreationInputTokens": 28135,
+            "webSearchRequests": 0,
+            "costUSD": 0.1301486,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 351,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1327246
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 7,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9009,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 929,
+            "cacheReadInputTokens": 32796,
+            "cacheCreationInputTokens": 24992,
+            "webSearchRequests": 0,
+            "costUSD": 0.22509120000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 332,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 24557,
+            "outputTokens": 352,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0026317,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 325,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2277229
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 15982,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24127,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024242,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1668,
+            "cacheReadInputTokens": 62300,
+            "cacheCreationInputTokens": 27439,
+            "webSearchRequests": 0,
+            "costUSD": 0.26535600000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 634,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2677802
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16009,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24984,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025094,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1725,
+            "cacheReadInputTokens": 97859,
+            "cacheCreationInputTokens": 30224,
+            "webSearchRequests": 0,
+            "costUSD": 0.2958958,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 546,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2984052
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 22598,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 25670,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002577,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 2153,
+            "cacheReadInputTokens": 97515,
+            "cacheCreationInputTokens": 30126,
+            "webSearchRequests": 0,
+            "costUSD": 0.30360299999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1021,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.30618
+      }
+    ],
+    "total_cost_usd": 6.565548999999999,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 56,
+      "gather": 510,
+      "triage": 12531,
+      "find_verify": 133181,
+      "merge": 11
+    },
+    "errors": []
+  }
+}

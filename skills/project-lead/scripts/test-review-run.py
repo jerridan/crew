@@ -117,6 +117,13 @@ if mode == "iserror":
     result["is_error"] = True
 if mode == "exit124":
     code = 124
+if mode == "quoted":
+    result["result"] = "Review done. It names the usage limit, the rate limit and not logged in."
+    code = 1
+if mode == "quota":
+    result["is_error"] = True
+    result["result"] = "Claude AI usage limit reached"
+    report, code = None, 1
 if mode == "resume-exit1":
     code = 1
 if mode == "noprompt":
@@ -186,6 +193,10 @@ elif mode == "resume-exit1":
     report, code = "", 1
 elif mode == "echo":
     sys.stderr.write("boom\n")
+    report, code = "", 1
+elif mode == "quoted":
+    sys.stderr.write("codex\nThe usage limit and the rate limit are not handled. Error: rate limit in a quote.\n")
+    sys.stderr.write("exec\nbash -lc 'cat x' in /wt\n succeeded in 3ms:\nusage limit reached in fixture\n")
     report, code = "", 1
 elif mode == "noreport":
     report = "I could not finish the review.\n"
@@ -1169,6 +1180,71 @@ rc = go(c)
 ins = cx(c, 0)["stdin"]
 check("codex round 3: the stdin holds the replies of rounds 1 and 2",
       rc == 0 and "ROUND-ONE-REPLY" in ins and "ROUND-TWO-REPLY" in ins)
+
+# ---- bot findings: stale reviewer, fault text, record refusal, saved Codex attempt
+
+c = seed(reviewer="gemini pro", rounds=1)
+set_run(c, review_reviewers={"1": {"runner": "codex", "model": "old-model", "effort": "medium",
+                                   "source": "default", "codex_tokens": 0}})
+c.rc = go(c)
+b = run_of(c).get("review_block") or {}
+h = (run_of(c).get("review_block_history") or [{}])[-1]
+check("setting block after an earlier attempt: the block and its event name no reviewer",
+      c.rc == 22 and b.get("cause") == "setting" and b.get("reviewer") is None and h.get("reviewer") is None
+      and "old-model" not in c.out)
+
+c = seed()
+rc = go(c, seq="quoted,ok")
+check("claude: a plain failure whose review text names a usage limit retries, and is no quota",
+      rc == 0 and "status: PASSED" in c.out and len(launches(c)) == 2 and "review_block" not in run_of(c))
+c = seed()
+c.rc = go(c, seq="quota")
+check("claude: an is_error result that names a usage limit blocks with the cause quota",
+      c.rc == 22 and (run_of(c).get("review_block") or {}).get("cause") == "quota" and len(launches(c)) == 1)
+c = seed(reviewer=None)
+rc = go(c, cseq="quoted,ok")
+check("codex: a plain failure whose message and command output name a usage limit retries, and is no quota",
+      rc == 0 and "status: PASSED" in c.out and len(cx_launches(c)) == 2 and "review_block" not in run_of(c))
+
+c = seed(reviewer=None)
+go(c, cseq="quota")
+rc = go(c, "record", "--denials-ok", "true", cseq="quota")
+check("record on a blocked record is refused, and the block stays",
+      rc == 13 and "REFUSED: the review is blocked" in c.out and len(cx_launches(c)) == 1
+      and (run_of(c).get("review_block") or {}).get("cause") == "quota")
+
+
+def saved_codex(sessions):
+    c = seed(reviewer=None, rounds=1)
+    rv = {"1": {"runner": "codex", "model": DM, "effort": DE, "source": "default", "at": "x",
+                "codex_tokens": 2000 if sessions else 0}}
+    extra = {"review_reviewers": rv}
+    if sessions:
+        extra["review_sessions"] = {"skeptical-r1": {"runner": "codex", "session_id": "CX-SAVED",
+                                                     "resumed_from": None, "fresh_reason": None}}
+    set_run(c, **extra)
+    rv_dir = os.path.join(c.rec, "reviews")
+    open(os.path.join(rv_dir, "skeptical-r1-instructions.md"), "w").write("x\n")
+    open(os.path.join(rv_dir, "skeptical-r1-result.txt"), "w").write(
+        "Reviewed: %s\n\n### F1. x\nSeverity: nit\n\nFindings: 1 nit\nVerdict: accepted\nBlocking count: 0\n" % C1)
+    open(os.path.join(rv_dir, "skeptical-r1-result.stderr"), "w").write(
+        "x\nsession id: CX-SAVED\ntokens used\n2,000\n")
+    open(os.path.join(rv_dir, "skeptical-r1-result.exit"), "w").write("0\n")
+    return c
+
+
+c = saved_codex(False)
+rc = go(c)
+r = run_of(c)
+check("saved Codex attempt with no session record: settled with no launch, tokens and session recorded",
+      rc == 0 and "status: PASSED" in c.out and not cx_launches(c)
+      and r["review_reviewers"]["1"].get("codex_tokens") == 2000
+      and r.get("review_sessions", {}).get("skeptical-r1", {}).get("session_id") == "CX-SAVED")
+c = saved_codex(True)
+rc = go(c)
+r = run_of(c)
+check("saved Codex attempt with its session recorded: the tokens are not counted twice",
+      rc == 0 and not cx_launches(c) and r["review_reviewers"]["1"].get("codex_tokens") == 2000)
 
 shutil.rmtree(T, ignore_errors=True)
 print("%d of %d checks passed" % (passed, total))

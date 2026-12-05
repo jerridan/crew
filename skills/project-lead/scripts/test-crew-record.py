@@ -774,6 +774,29 @@ try:
                    "slice", "add", entry("q", "b"), "--below", "r", d=RG)
     refused_naming("--below on another command", ["--below"], "run", "set", "repo", '"x"', "--below", "a", d=RG)
 
+    # land_together: an optional boolean on a slice entry (issue 284, R1).
+    RL = os.path.join(T, "goal-l")
+    passes("land_together setup init", "init", "g", "goal-l", "s1", "--path", "change", d=RL)
+
+    def lentry(sid, under=None, **over):
+        e = {"id": sid, "record": "goal-l-" + sid, "reason": "the reason of " + sid, "stacks_on": under,
+             "package": pkg("p-" + sid)}
+        e.update(over)
+        return json.dumps(e)
+
+    passes("slice add with land_together true", "slice", "add", lentry("a", land_together=True), d=RL)
+    passes("slice add with land_together false", "slice", "add", lentry("b", "a", land_together=False), d=RL)
+    passes("slice add with no land_together", "slice", "add", lentry("c", "b"), d=RL)
+    ls = load(RL)["run"].get("slices") or []
+    check("slice add keeps land_together true, false and absent as given",
+          [x.get("land_together", "absent") for x in ls] == [True, False, "absent"])
+    refused_naming("slice add with a land_together that is a string", ["land_together", "boolean"],
+                   "slice", "add", lentry("d", "c", land_together="yes"), d=RL)
+    refused_naming("slice add with a land_together that is a number", ["land_together", "boolean"],
+                   "slice", "add", lentry("d", "c", land_together=1), d=RL)
+    refused_naming("slice add with a land_together that is null", ["land_together", "boolean"],
+                   "slice", "add", lentry("d", "c", land_together=None), d=RL)
+
     # The other new fields and step names.
     passes("run set goal", "run", "set", "goal", '"goal-x"', d=RG)
     passes("run set slice", "run", "set", "slice", '"a"', d=RG)

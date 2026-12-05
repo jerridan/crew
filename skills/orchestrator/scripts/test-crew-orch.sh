@@ -85,6 +85,10 @@ elif [ "\$1" = api ] && [ "\$2" = graphql ]; then
        [ -f "\$f" ] || { echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'; exit 0; } ;;
     *) f="\$D/queue-\$n.json" ;;
   esac
+elif [ "\$1" = api ] && case "\$2" in repos/*/stacks/*) true ;; *) false ;; esac; then
+  f="\$D/stack-number-\${2##*/}.json"
+  [ -f "\$f" ] || { [ -f "\$D/stack-number-fails" ] && { echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; }
+                    echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 elif [ "\$1" = api ] && case "\$2" in repos/*/stacks*) true ;; *) false ;; esac; then
   f="\$D/stacks-\${2##*pull_request=}.json"
 elif [ "\$1" = stack ] && [ "\$2" = merge ]; then
@@ -2301,7 +2305,8 @@ s = json.load(open(sys.argv[1]))
 sys.exit(0 if eval(sys.argv[2]) else 1)
 PYS
 }
-# goal_rec <slug> <slice id>:<stacks_on or -> ...: a goal record with this slice list.
+# goal_rec <slug> <slice id>:<stacks_on or ->[:lt|:nolt] ...: a goal record with this slice list.
+# A third part `lt` writes land_together true on the slice, `nolt` writes false.
 goal_rec() {
   local slug=$1
   shift
@@ -2311,9 +2316,15 @@ import json, sys
 path, slug, specs = sys.argv[1], sys.argv[2], sys.argv[3:]
 slices = []
 for spec in specs:
-    sid, under = spec.split(":")
-    slices.append({"id": sid, "record": "%s-%s" % (slug, sid), "reason": "reason " + sid,
-                   "stacks_on": None if under == "-" else under, "package": {"id": "p-" + sid}})
+    parts = spec.split(":")
+    sid, under = parts[0], parts[1]
+    entry = {"id": sid, "record": "%s-%s" % (slug, sid), "reason": "reason " + sid,
+             "stacks_on": None if under == "-" else under, "package": {"id": "p-" + sid}}
+    if parts[2:] == ["lt"]:
+        entry["land_together"] = True
+    elif parts[2:] == ["nolt"]:
+        entry["land_together"] = False
+    slices.append(entry)
 json.dump({"goal_slug": slug, "run": {"run_state": "active", "slices": slices}}, open(path, "w"))
 PYR
 }
@@ -2392,11 +2403,11 @@ grep -q '^start --name plain ' "$TMP/slc-launch.log" || fail "plain did not star
 ! grep -q '^start --name plain .*--prompt-file' "$TMP/slc-launch.log" || fail "a plain item got a prompt file"
 pass
 
-# The stack merge: a stack of two, PRs 931 and 932, GitHub stack #5.
+# The stack merge: a stack of two, PRs 931 and 932, GitHub stack #5, marked to land together.
 SO=smg
 expect_exit 0 sorch init
 expect_exit 0 sorch item add gm --title "Goal M" --repo owner/sl
-goal_rec goal-m s1:- s2:s1
+goal_rec goal-m s1:-:lt s2:s1:lt
 expect_exit 0 sorch slices gm "$CREW_RECORD_ROOT/goal-m"
 expect_exit 0 sorch item gm-s1 pr 931
 expect_exit 0 sorch item gm-s2 pr 932
@@ -2437,11 +2448,15 @@ rm -f "$TMP/gh/threads-931.json"
 ! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
 pass
 
-STEP="merge: the lower item of a stack alone is refused: the top item merges the stack"
+STEP="merge (R5): the lower item of a stack marked to land together is refused with exit 8: the top item merges the stack"
+sjcheck 's["items"]["gm-s1"]["slice"]["land_together"] is True and s["items"]["gm-s2"]["slice"]["land_together"] is True'
+: >"$TMP/gh/calls.log"
 expect_exit 8 sorch merge gm-s1
 one_line_err
-grep -q '^crew-orch: merge order: gm-s1 is not the top of stack #5' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+grep -q '^crew-orch: merge order: gm-s1 is in a stack marked to land together; merge gm-s2, which merges the whole stack' "$TMP/err" \
+  || fail "bad refusal: $(cat "$TMP/err")"
 ! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+! grep -q 'stacks' "$TMP/gh/calls.log" || fail "the refusal read GitHub stacks: $(cat "$TMP/gh/calls.log")"
 pass
 
 STEP="merge (F6): a stack whose members differ from the slice items is refused, and nothing merges"
@@ -2476,6 +2491,116 @@ expect_exit 0 sorch merge solo --ready "ready 9419419: ok"
 grep -q '^pr merge 941 ' "$TMP/gh/calls.log" || fail "no pr merge"
 pass
 
+
+# ---------------------------------------------------------------- the land-together mark (issue 284, R1)
+SO=slt
+expect_exit 0 sorch init
+expect_exit 0 sorch item add gl --title "Goal L" --repo owner/sl
+goal_rec goal-l s1:-:lt s2:s1:nolt s3:s2
+
+STEP="slices (R1): slices copies land_together into the slice object, and an absent field stays absent"
+expect_exit 0 sorch slices gl "$CREW_RECORD_ROOT/goal-l"
+sjcheck 's["items"]["gl-s1"]["slice"]["land_together"] is True'
+sjcheck 's["items"]["gl-s2"]["slice"]["land_together"] is False'
+sjcheck '"land_together" not in s["items"]["gl-s3"]["slice"]'
+pass
+
+STEP="slices (R1): a rerun writes a changed land_together and says changed, also on an item with a PR"
+expect_exit 0 sorch item gl-s1 pr 971
+python3 - "$CREW_RECORD_ROOT/goal-l/state.json" <<'PYC'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["run"]["slices"][0]["land_together"] = False
+d["run"]["slices"][1]["land_together"] = True
+d["run"]["slices"][2]["land_together"] = True
+json.dump(d, open(sys.argv[1], "w"))
+PYC
+expect_exit 0 sorch slices gl "$CREW_RECORD_ROOT/goal-l"
+grep -qx 'gl-s1 goal-l-s1 stacks on the default branch (changed: land together yes -> no)' "$TMP/out" \
+  || fail "no changed line for gl-s1: $(cat "$TMP/out")"
+grep -qx 'gl-s3 goal-l-s3 stacks on gl-s2 (changed: land together no -> yes)' "$TMP/out" \
+  || fail "no changed line for gl-s3: $(cat "$TMP/out")"
+sjcheck 's["items"]["gl-s1"]["slice"]["land_together"] is False'
+sjcheck 's["items"]["gl-s2"]["slice"]["land_together"] is True and s["items"]["gl-s3"]["slice"]["land_together"] is True'
+expect_exit 0 sorch slices gl "$CREW_RECORD_ROOT/goal-l"
+grep -qx 'gl-s3 goal-l-s3 stacks on gl-s2 (already)' "$TMP/out" || fail "a second rerun changed: $(cat "$TMP/out")"
+pass
+
+
+# ---------------------------------------------------------------- a lower item of a stack merges alone (issue 284, R3 to R7)
+# An unmarked stack of three: PRs 961, 962 and 963, GitHub stack #7.
+SO=spm
+expect_exit 0 sorch init
+expect_exit 0 sorch item add gp --title "Goal P" --repo owner/sl
+goal_rec goal-p s1:- s2:s1 s3:s2
+expect_exit 0 sorch slices gp "$CREW_RECORD_ROOT/goal-p"
+expect_exit 0 sorch pace set '{"slots": {"busy": 3}}'
+expect_exit 0 sorch item gp-s1 pr 961
+expect_exit 0 sorch item gp-s2 pr 962
+expect_exit 0 sorch item gp-s3 pr 963
+expect_exit 0 sorch item gp-s3 set launch "{\"session_name\": \"gp-s3\", \"worktree\": \"$TMP/wt/gp-s3\", \"tab\": \"tmux:%3\", \"session_id\": \"sid-gp-s3\"}"
+seed_pr 961 9619619619619619619619619619619619619619
+seed_pr 962 9629629629629629629629629629629629629629
+seed_pr 963 9639639639639639639639639639639639639639
+echo '[{"id": 77, "number": 7, "open": true, "base": {"ref": "main"}, "pull_requests": [{"number": 961, "state": "open"}, {"number": 962, "state": "open"}, {"number": 963, "state": "open"}]}]' >"$TMP/gh/stacks-961.json"
+cp "$TMP/gh/stacks-961.json" "$TMP/gh/stacks-962.json"
+cp "$TMP/gh/stacks-961.json" "$TMP/gh/stacks-963.json"
+echo "961 962" >"$TMP/gh/stack-962.txt"
+echo "961" >"$TMP/gh/stack-961.txt"
+SPMD="$CREW_RECORD_ROOT/orchestrators/spm"
+
+STEP="merge (R4): a lower PR whose number is also a stack number is refused with exit 10, and no merge runs"
+echo '{"id": 99, "number": 961, "open": true, "pull_requests": [{"number": 1, "state": "open"}]}' >"$TMP/gh/stack-number-961.json"
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge gp-s1 --ready "ready 9619619: ok"
+one_line_err
+grep -q '^crew-orch: merge gh: PR 961 is also the number of stack #961' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+grep -q 'merge gp-s3, which merges the whole stack by its stack number' "$TMP/err" || fail "no way out: $(cat "$TMP/err")"
+grep -q '^api repos/owner/sl/stacks/961$' "$TMP/gh/calls.log" || fail "no proof read: $(cat "$TMP/gh/calls.log")"
+! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+rm -f "$TMP/gh/stack-number-961.json"
+pass
+
+STEP="merge (R4): a failed proof read is refused with exit 10, and no merge runs"
+: >"$TMP/gh/stack-number-fails"
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge gp-s1 --ready "ready 9619619: ok"
+one_line_err
+grep -q '^crew-orch: merge gh: cannot prove that no stack has number 961' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+rm -f "$TMP/gh/stack-number-fails"
+pass
+
+STEP="merge (R3): the middle item merges with the item below it through one gh stack merge to its PR, and the top stays open"
+: >"$TMP/gh/calls.log"
+expect_exit 0 sorch merge gp-s2 --ready "ready 9629629: ok"
+grep -qx 'stack merge 962 --yes --rebase' "$TMP/gh/calls.log" || fail "no stack merge to PR 962: $(cat "$TMP/gh/calls.log")"
+[ "$(grep -c '^stack merge' "$TMP/gh/calls.log")" = 1 ] || fail "not one stack merge: $(cat "$TMP/gh/calls.log")"
+! grep -q '^pr merge' "$TMP/gh/calls.log" || fail "gh pr merge ran"
+grep -qx "cwd $REALSCO" "$TMP/gh/calls.log" || fail "gh stack merge did not run in the checkout"
+grep -q '^merged: gp-s1 (PR #961)' "$TMP/out" && grep -q '^merged: gp-s2 (PR #962)' "$TMP/out" \
+  || fail "the merged items are not each finalized: $(cat "$TMP/out")"
+[ "$(grep -n '^merged: ' "$TMP/out" | head -1 | cut -d: -f3)" = " gp-s1 (PR #961)" ] || fail "the bottom item is not first"
+! grep -q '^merged: gp-s3' "$TMP/out" || fail "the top item was finalized"
+python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1]))["state"] == "OPEN" else 1)' "$TMP/gh/pr-963.json" \
+  || fail "the PR of the top item is not open"
+expect_exit 0 sorch refresh
+sjcheck 's["items"]["gp-s1"]["merge"] == "merged" and s["items"]["gp-s2"]["merge"] == "merged"'
+sjcheck 's["items"]["gp-s3"]["merge"] != "merged"'
+pass
+
+STEP="merge (R6): each merged item released its slot once, and the top item keeps its slot"
+sjcheck 's["pace"]["slots"]["busy"] == 1'
+sjcheck 's["items"]["gp-s1"].get("slot_released") is True and s["items"]["gp-s2"].get("slot_released") is True'
+sjcheck 'not s["items"]["gp-s3"].get("slot_released")'
+pass
+
+STEP="merge (R7): the top item gets the stack rebase word once, and no other item gets it"
+[ "$(grep -l 'Restack your branch onto the default branch' "$SPMD"/told/*.md 2>/dev/null | wc -l | tr -d ' ')" = 1 ] \
+  || fail "not one stack rebase word: $(grep -l 'Restack' "$SPMD"/told/*.md 2>/dev/null)"
+grep -l 'Restack your branch onto the default branch' "$SPMD"/told/gp-s3-*.md >/dev/null 2>&1 || fail "the top item has no stack rebase word"
+grep -q 'PR #962 of item gp-s2 merged' "$SPMD"/told/gp-s3-*.md || fail "the word does not name the merged PR"
+pass
 
 # ---------------------------------------------------------------- slice rerun, slot release, rejoin (p5)
 SO=srr
@@ -2530,13 +2655,16 @@ grep -q "PR #953" "$TMP/err" || fail "the PR number is not named: $(cat "$TMP/er
 [ "$before" = "$(cat "$CREW_RECORD_ROOT/orchestrators/srr/orchestrator.json")" ] || fail "the record changed"
 pass
 
-STEP="merge: after the rerun, the top item reads the chain of three items"
+STEP="merge: after the rerun, the top item of a stack marked to land together reads the chain of three items"
 python3 - "$CREW_RECORD_ROOT/goal-a/state.json" <<'PYC'
 import json, sys
 d = json.load(open(sys.argv[1]))
 d["run"]["slices"][2]["stacks_on"] = "m"
+for entry in d["run"]["slices"]:
+    entry["land_together"] = True
 json.dump(d, open(sys.argv[1], "w"))
 PYC
+expect_exit 0 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
 expect_exit 0 sorch item ga-m pr 952
 seed_pr 951 9519519519519519519519519519519519519519
 seed_pr 952 9529529529529529529529529529529529529529

@@ -1,0 +1,738 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 281,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Record the probe of a /crew:review run (#222)",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/281"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "8a262d62b3dd52e76d4ac738c8b0fab93fdfc0c9",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-281/2026-12-05T063402.550Z-8a262d6.json",
+      "open": [],
+      "dismissed": [
+        "7bcb01c7922965cd"
+      ],
+      "fetch_failed": false
+    },
+    "base": "99cd73edd260e252280e2f792ec93196e1b06d83",
+    "head": "53fe47ad5efec4123b0161a5d76c759b198a684c",
+    "started_at": "2026-12-05T06:42:06.445Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Record the probe of a /crew:review run (#222)\n\n\n\n## Summary\n\nThis records a live probe of a PR review run on the fixture repo, with the result of each of the four checks of issue #222. Round 2 resumed round 1's Codex reviewer, the posted text held no `crew` word and no summary of the PR, and the run closed at the merge. Two checks could not run: the reviewer pane no longer exists, and the fixture repo cannot hold a merge queue rule. The build-state lines that said only the seeded tests had run these parts now name the probe.\n\nCloses #222\n\n**Ticket:** https://github.com/jerridan/crew/issues/222\n**Type:** Refactor\n\n## Choices to check\n\nNone.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15: the new finding §15.N. The number stays `N` until the orchestrator gives it.\n- `skills/project-lead/references/writing-standard.md`, \"Keep the status true\": the reason for the `CLAUDE.md` edits.\n\n### What changed, by file\n\n- `docs/design.md`: one new finding after finding 197. It gives each part of the four checks pass or could not run, with the evidence: the review record `pr-jerridan-crew-fixture-string-kit-57-315c`, its `reviews/` files, the commits and the watcher's lines. It also records the side observations: the failed iTerm2 start, the nested review worktree, and the worktree that `gh pr merge --delete-branch` removed.\n- `CLAUDE.md`: five build-state lines now cite §15.N in place of \"only the seeded tests\": the `Skeptical reviewer` default, `/crew:review`'s resume and merge-queue line, the watcher and window sessions, the launcher, and `review-run.py`.\n\n### Constraints that applied\n\n- The plugin version is unchanged: only `docs/` and `CLAUDE.md` change.\n- The finding number is `N` (`§15.N`), for the orchestrator to set.\n- `docs/design.md` stays hard wrapped. The finding adds no claim that the probe's evidence file lacks.\n\n### How this was verified\n\n- The probe ran on fixture PR 57 (jerridan/crew-fixture-string-kit), with plugin 0.1.168: a review session in tmux, a fix push, round 2 by a window session, and the merge word through `window-watch.py say`. The facts come from the review record, the PR's posted text read with `gh api`, and the watcher's log.\n- The project lead read the finding line by line against the evidence file, ran `crew-step.py verify` (one file in the set, diff only adds lines), and ran the status grep of `writing-standard.md` on the added lines. Its three hits are true.\n- The plan review (Codex) found one suggestion: diff against `origin/main`, not the stale local `main`. The IC applied it.\n\n### Known gaps\n\n- The reviewer pane and the merge-queue `queued` line stay unexercised: 0.1.168 opens no pane, and a private repo on a personal account has no rulesets.\n- The iTerm2 start of `launcher.py` opened no tab on this machine. The cause was not confirmed past a probable macOS automation or iTerm2 Python API prompt.\n- `gh pr merge --delete-branch` removed a local worktree that the review run did not make. The finding records it. No change in this PR acts on it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "CLAUDE.md",
+        "hunks": 4
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change only edits documentation (CLAUDE.md status notes and a new design.md finding), with no code or config change.",
+      "confidence": "high",
+      "categories": [
+        "docs"
+      ],
+      "hotspots": [
+        "CLAUDE.md: the edited status paragraphs for /crew:review, window sessions and the launcher",
+        "docs/design.md: new §15.199 and the edited 'Unexercised' bullet of §15.197"
+      ],
+      "file_notes": [
+        {
+          "file": "CLAUDE.md",
+          "note": "Updates status text on what has run live, citing §15.199. Check that the claims match the new design entry, and that the 'ran twice' and 'no reviewer pane' wording is consistent."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds §15.199, the record of a live /crew:review probe, and rewrites the 'Unexercised' bullet of §15.197. Documentation only."
+        }
+      ],
+      "summary": "The change records the results of a live /crew:review probe on a fixture PR as a new design entry, §15.199. It updates the status paragraphs in CLAUDE.md and the 'Unexercised' bullet of §15.197 to match. No code changes."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change only edits documentation (CLAUDE.md status notes and a new design.md finding), with no code or config change.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 11981,
+            "end_line": 11983,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new §15.199 is hard-wrapped at about 80 columns, but the nearby §15 entries such as 197 are written one paragraph per line.",
+            "evidence": "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+            "suggested_fix": "Write each paragraph and bullet of §15.199 on one line, like §15.197.",
+            "explanation": "The entry does not follow the line style of the nearby entries in docs/design.md §15 (for example §15.197).",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4346,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8632,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008737000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 422,
+              "cacheReadInputTokens": 10259,
+              "cacheCreationInputTokens": 8141,
+              "webSearchRequests": 0,
+              "costUSD": 0.07562780000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 142,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.07650150000000001
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 11981,
+            "end_line": 11981,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new finding is numbered 199 and follows 197 directly, so §15.198 is missing from design.md.",
+            "evidence": "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+            "suggested_fix": "Check that the orchestrator gave 198 to another change. If it did not, renumber this finding to 198 and update the five §15.199 references in CLAUDE.md and the one in §15.197.",
+            "explanation": "The numbering skips 198. That is harmless if another open PR holds 198, but if none does, a reader looks for a section that does not exist.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6877,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8640,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008745000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 683,
+              "cacheReadInputTokens": 48021,
+              "cacheCreationInputTokens": 8584,
+              "webSearchRequests": 0,
+              "costUSD": 0.09196019999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 185,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09283469999999999
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 11981,
+          "end_line": 11983,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new §15.199 is hard-wrapped at about 80 columns, but the nearby §15 entries such as 197 are written one paragraph per line.",
+          "evidence": "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+          "suggested_fix": "Write each paragraph and bullet of §15.199 on one line, like §15.197.",
+          "explanation": "The entry does not follow the line style of the nearby entries in docs/design.md §15 (for example §15.197).",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the\n    merge queue — 2026-12-05, one live review of a fixture PR,"
+          ],
+          "rationale": "§15.199 is hard-wrapped and §15.196 and §15.197 are one line per paragraph. But §15.191–195 are hard-wrapped too, and the description says the file stays hard wrapped. The style is mixed, so this is not worth posting.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+            "192. **Two seeded tests failed under load because they waited for a time —",
+            "193. **The board tools return a string, not an object — 2026-12-03,"
+          ],
+          "rationale": "The claim is partly true. §15.199 is hard-wrapped, and §15.196 and §15.197 each put a paragraph on one line. But §15.192–195 just above are also hard-wrapped, and the PR description says the file stays hard-wrapped, so the file already mixes both styles. This is a formatting point only, and that is out of scope.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+            "192. **Two seeded tests failed under load because they waited for a time —",
+            "193. **The board tools return a string, not an object — 2026-12-03,"
+          ],
+          "rationale": "The claim is partly true. §15.199 is hard-wrapped, and §15.196 and §15.197 each put a paragraph on one line. But §15.192–195 just above are also hard-wrapped, and the PR description says the file stays hard-wrapped, so the file already mixes both styles. This is a formatting point only, and that is out of scope.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 11981,
+          "end_line": 11981,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new finding is numbered 199 and follows 197 directly, so §15.198 is missing from design.md.",
+          "evidence": "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+          "suggested_fix": "Check that the orchestrator gave 198 to another change. If it did not, renumber this finding to 198 and update the five §15.199 references in CLAUDE.md and the one in §15.197.",
+          "explanation": "The numbering skips 198. That is harmless if another open PR holds 198, but if none does, a reader looks for a section that does not exist.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the"
+          ],
+          "rationale": "No `198.` finding exists in design.md, so the numbering skips from 197 to 199. The orchestrator probably gave 199 on purpose because another open PR holds 198, which the review can't check. The cost is a small gap in the numbering.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+            "197. **Codex reviews by default in `/crew:review`, and a setting replaces substitution — 2026-12-04, `review-run.py`, jerridan/crew#213.**",
+            "used the default and resumed it on round 2 (§15.199). Only the seeded tests"
+          ],
+          "rationale": "The head copy of design.md has no finding 198: the new finding 199 comes right after 197. The PR description says an orchestrator assigns finding numbers, so 198 is most likely held by another open change. The gap is deliberate and not worth a comment.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "199. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the",
+            "197. **Codex reviews by default in `/crew:review`, and a setting replaces substitution — 2026-12-04, `review-run.py`, jerridan/crew#213.**",
+            "used the default and resumed it on round 2 (§15.199). Only the seeded tests"
+          ],
+          "rationale": "The head copy of design.md has no finding 198: the new finding 199 comes right after 197. The PR description says an orchestrator assigns finding numbers, so 198 is most likely held by another open change. The gap is deliberate and not worth a comment.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6201143892,
+      "review_url": "https://github.com/jerridan/crew/pull/281#pullrequestreview-6201143892",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 145581346220
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4997,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7128,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007238,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 637,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 6641,
+            "webSearchRequests": 0,
+            "costUSD": 0.0330642,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 113,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.033788
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4346,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8632,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008737000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 422,
+            "cacheReadInputTokens": 10259,
+            "cacheCreationInputTokens": 8141,
+            "webSearchRequests": 0,
+            "costUSD": 0.07562780000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 142,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07650150000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 6877,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8640,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008745000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 683,
+            "cacheReadInputTokens": 48021,
+            "cacheCreationInputTokens": 8584,
+            "webSearchRequests": 0,
+            "costUSD": 0.09196019999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 185,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09283469999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3864,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17059,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017189000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 466,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16568,
+            "webSearchRequests": 0,
+            "costUSD": 0.0713727,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 124,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07309159999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5232,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17079,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017194,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 547,
+            "cacheReadInputTokens": 25322,
+            "cacheCreationInputTokens": 16886,
+            "webSearchRequests": 0,
+            "costUSD": 0.0755542,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 115,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0772736
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5403,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17049,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017169000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 573,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16554,
+            "webSearchRequests": 0,
+            "costUSD": 0.1447734,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 181,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1464903
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6688,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 738,
+            "cacheReadInputTokens": 25324,
+            "cacheCreationInputTokens": 17177,
+            "webSearchRequests": 0,
+            "costUSD": 0.1572568,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 210,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 17085,
+            "outputTokens": 344,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018805,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 323,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1591373
+      }
+    ],
+    "total_cost_usd": 0.6591170000000001,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 46,
+      "gather": 116,
+      "scope": 10,
+      "triage": 5906,
+      "find_verify": 20800,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

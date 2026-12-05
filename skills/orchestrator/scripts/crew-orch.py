@@ -1292,6 +1292,9 @@ def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, 
     item_id = item["id"]
     repo, number = item["repo"], item["pr"]["number"]
     value = item["merge"]
+    if value == "blocked" and (item.get("github") or {}).get("merge_state") == "UNKNOWN":
+        # GitHub has not computed the merge state yet, as right after a push.
+        return pending(f"{tag}GitHub reads the merge state UNKNOWN")
     if value in UNRECOVERABLE:
         raise Code(3, f"merge record: {tag}merge value is '{value}'")
     ready = item.get("ready")

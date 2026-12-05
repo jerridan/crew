@@ -69,7 +69,7 @@ one bot review with no finding to act on, needs none of these files.
 | Your events hold | Read |
 |---|---|
 | a finding to act on | `patch-mode.md`. It names the sections of `ic-contract.md`, `simple-path.md` and `ledger.md` that a round needs |
-| a change request, or a `restack` inbox line | `change-request.md` |
+| a change request, a `restack` inbox line, or a word that answers a `restack conflict` escalation | `change-request.md` |
 | a merge word or a rebase word | `merge-request.md` |
 | a round that can take the gate, or a set `run.window.awaiting` | `go-ahead-gate.md` |
 | a `merged`, `closed` or deploy line, a `close-failed` event, or the principal's word that the work shipped | `ship.md` |
@@ -248,7 +248,8 @@ an item as one.
 ### A restack line
 
 `references/change-request.md`'s "A restack line" owns the inbox line
-`restack <deliverable-id> <branch> <sha>`. Read it when one arrives.
+`restack <deliverable-id> <branch> <sha>`, both ends of a restack conflict and
+the answer to its escalation. Read it when one arrives.
 
 ### A merge request
 

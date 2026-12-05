@@ -353,6 +353,8 @@ STEP_NAMES = ("path", "launch-check", "sweep", "branch", "verify", "hand-over", 
 # `full` is the shape of an older record: it is read, and a new write is refused.
 PLAN_SHAPES = ("simple", "slices")
 SLICE_KEYS = ("id", "record", "reason", "stacks_on", "package")
+# The optional fields of a slice: `land_together` marks a stack that merges whole.
+SLICE_OPTIONAL = ("land_together",)
 # The states of a deliverable that a hand-over leaves; `draft-pr-opened` is an older record's.
 HANDED_OVER = ("pr-opened", "work-complete", "draft-pr-opened")
 RECONCILE_COMMANDS = "run state, run set run_state, deliverable <id> state or package <id> state"
@@ -957,7 +959,9 @@ def slice_add(state: dict, run: dict, rest: list[str]) -> None:
     for key in SLICE_KEYS:
         if key not in entry:
             die(f"slice add needs the field {key}: a slice holds {', '.join(SLICE_KEYS)}")
-    check_keys("a slice", entry, SLICE_KEYS)
+    check_keys("a slice", entry, SLICE_KEYS + SLICE_OPTIONAL)
+    if "land_together" in entry and not isinstance(entry["land_together"], bool):
+        die(f"slice add: land_together must be a boolean, true or false: got {json.dumps(entry['land_together'])}")
     slices = run.get("slices")
     if slices is None:
         slices = []

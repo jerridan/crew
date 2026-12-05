@@ -79,7 +79,10 @@ only a step entry.
 
 - **Resolved: `ok resolve` lines and exit 0.** The script resolved the
   conflict with no model, and pushed. Name each resolved file in your next
-  message to the principal, and in the ready line.
+  message to the principal, and in the ready line. When a `restack
+  conflict` escalation was open, the call answered it and set `run_state`
+  back to `delivered`. Write no answer for it yourself. Tell the principal
+  that the restack resolved it.
 - **Reported: `FAIL restack: conflict` and exit 1.** Nothing is pushed. The
   record holds a `restack conflict` escalation with `answer: null`, and
   `run_state` is `blocked`. Send the escalation's question to
@@ -95,5 +98,7 @@ escalation has no answer is its answer. Write it with `crew-record.py
 
 - The principal pushed a resolution to this branch. That push is a head
   move. Run `restack` again only when the branch is not yet on its target.
+  `restack` never pushes over that push: when the local branch does not
+  hold it, the call reports it as a push of a person.
 - The principal said how to resolve it. That is a change request on the same
   deliverable: run "A change request", with the rebase in its package.

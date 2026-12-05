@@ -31,10 +31,10 @@ you make:
 
 A goal run runs no review, so no review writes a stage. After the
 hand-over, the watcher writes `merged` at a merge with a deploy poll to
-follow. `crew-step.py close` writes `merged`, when `run.window.merged_stage_at` is
-absent, and `shipped` (`crew-step.md`'s "close"). A window session writes `merged` at a
-merge under `Deploy: manual`, and `closed` when the watcher reports the PR
-closed with no merge. A `crew:review` run writes no stage call.
+follow. `crew-step.py close` writes `merged`, when
+`run.window.merged_stage_at` is absent, and `shipped` (`crew-step.md`'s
+"close"). A window session writes `merged` at a merge under `Deploy:
+manual`, and `closed` when the watcher reports the PR closed with no merge. A `crew:review` run writes no stage call.
 
 Write each question with `ask <id> "<text>"` before you send it to the
 principal. `ask` prints a question id. Send the question by `SendMessage`, as

@@ -1,0 +1,619 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 281,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Record the probe of a /crew:review run (#222)",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/281"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "99cd73edd260e252280e2f792ec93196e1b06d83",
+    "head": "8a262d62b3dd52e76d4ac738c8b0fab93fdfc0c9",
+    "started_at": "2026-12-05T06:34:02.550Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Record the probe of a /crew:review run (#222)\n\n\n\n## Summary\n\nThis records a live probe of a PR review run on the fixture repo, with the result of each of the four checks of issue #222. Round 2 resumed round 1's Codex reviewer, the posted text held no `crew` word and no summary of the PR, and the run closed at the merge. Two checks could not run: the reviewer pane no longer exists, and the fixture repo cannot hold a merge queue rule. The build-state lines that said only the seeded tests had run these parts now name the probe.\n\nCloses #222\n\n**Ticket:** https://github.com/jerridan/crew/issues/222\n**Type:** Refactor\n\n## Choices to check\n\nNone.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15: the new finding §15.N. The number stays `N` until the orchestrator gives it.\n- `skills/project-lead/references/writing-standard.md`, \"Keep the status true\": the reason for the `CLAUDE.md` edits.\n\n### What changed, by file\n\n- `docs/design.md`: one new finding after finding 197. It gives each part of the four checks pass or could not run, with the evidence: the review record `pr-jerridan-crew-fixture-string-kit-57-315c`, its `reviews/` files, the commits and the watcher's lines. It also records the side observations: the failed iTerm2 start, the nested review worktree, and the worktree that `gh pr merge --delete-branch` removed.\n- `CLAUDE.md`: five build-state lines now cite §15.N in place of \"only the seeded tests\": the `Skeptical reviewer` default, `/crew:review`'s resume and merge-queue line, the watcher and window sessions, the launcher, and `review-run.py`.\n\n### Constraints that applied\n\n- The plugin version is unchanged: only `docs/` and `CLAUDE.md` change.\n- The finding number is `N` (`§15.N`), for the orchestrator to set.\n- `docs/design.md` stays hard wrapped. The finding adds no claim that the probe's evidence file lacks.\n\n### How this was verified\n\n- The probe ran on fixture PR 57 (jerridan/crew-fixture-string-kit), with plugin 0.1.168: a review session in tmux, a fix push, round 2 by a window session, and the merge word through `window-watch.py say`. The facts come from the review record, the PR's posted text read with `gh api`, and the watcher's log.\n- The project lead read the finding line by line against the evidence file, ran `crew-step.py verify` (one file in the set, diff only adds lines), and ran the status grep of `writing-standard.md` on the added lines. Its three hits are true.\n- The plan review (Codex) found one suggestion: diff against `origin/main`, not the stale local `main`. The IC applied it.\n\n### Known gaps\n\n- The reviewer pane and the merge-queue `queued` line stay unexercised: 0.1.168 opens no pane, and a private repo on a personal account has no rulesets.\n- The iTerm2 start of `launcher.py` opened no tab on this machine. The cause was not confirmed past a probable macOS automation or iTerm2 Python API prompt.\n- `gh pr merge --delete-branch` removed a local worktree that the review run did not make. The finding records it. No change in this PR acts on it.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "CLAUDE.md",
+        "hunks": 4
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "Docs-only change: CLAUDE.md status text and a new design.md finding entry, with no code, config or scripts touched.",
+      "confidence": "medium",
+      "categories": [
+        "docs"
+      ],
+      "hotspots": [
+        "CLAUDE.md: the repeated §15.N placeholder references",
+        "CLAUDE.md: claims about what has run, which should match the new design.md entry",
+        "docs/design.md: new entry N, its numbers, dates and check results"
+      ],
+      "file_notes": [
+        {
+          "file": "CLAUDE.md",
+          "note": "Updates the 'what has run' status lines for the review run, window sessions, launcher and review-run.py. It uses the placeholder §15.N, which should be a real section number. Check that each claim matches the design.md entry."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds a new §15 finding, 'N.', recording a live /crew:review probe (jerridan/crew#222). It lists four checks, what stayed unexercised, and says no code changes. The heading is still the placeholder 'N.'."
+        }
+      ],
+      "summary": "The change records the results of a live /crew:review probe on a fixture PR (issue #222). It adds a detailed finding to docs/design.md and updates CLAUDE.md's statements about which components have run live. No code or behavior changes. CLAUDE.md is standing instructions for agents, so its claims should be accurate, and the §15.N placeholder should be filled in."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: Docs-only change: CLAUDE.md status text and a new design.md finding entry, with no code, config or scripts touched.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 11979,
+            "end_line": 11979,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "Finding 197's 'Unexercised' bullet still says no run has used the Codex resume line, but the new finding records such a run.",
+            "evidence": "No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+            "suggested_fix": "Add a pointer to §15.N in that bullet, or change it to say that the resume line has run once.",
+            "explanation": "The writing-standard rule 'Keep the status true' applies here, and the CLAUDE.md edits in this same change follow it, but this stale status line was left as it was.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4768,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7782,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007892000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 467,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 17549,
+              "webSearchRequests": 0,
+              "costUSD": 0.14973999999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 159,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.15052919999999997
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8499,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7794,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007909,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 859,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 17788,
+              "webSearchRequests": 0,
+              "costUSD": 0.15949200000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 487,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16028290000000003
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 11979,
+          "end_line": 11979,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "Finding 197's 'Unexercised' bullet still says no run has used the Codex resume line, but the new finding records such a run.",
+          "evidence": "No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+          "suggested_fix": "Add a pointer to §15.N in that bullet, or change it to say that the resume line has run once.",
+          "explanation": "The writing-standard rule 'Keep the status true' applies here, and the CLAUDE.md edits in this same change follow it, but this stale status line was left as it was.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+            "`reviews/skeptical-r2-run.sh` runs\n      `codex exec resume -c sandbox_mode=read-only\n      01a244aa-4a55-77a3-83f3-9850c47059e7 - < reviews/skeptical-r2-resume.md`."
+          ],
+          "rationale": "Line 11979 says no run has used the resume line, and the new finding records a live round 2 that ran that exact `codex exec resume` command. The old line was true when written, since findings are dated records, so the staleness is minor.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+            "`codex exec resume -c sandbox_mode=read-only\n      01a244aa-4a55-77a3-83f3-9850c47059e7 - < reviews/skeptical-r2-resume.md`.",
+            "Read every hit. Fix a hit that this change makes false. Leave a hit that is\nstill true."
+          ],
+          "rationale": "Finding 197's Unexercised bullet still says no run has used the Codex resume line. The new finding, placed right after it, records round 2 running that exact `codex exec resume` line, and CLAUDE.md was updated to match but this bullet was not. The harm is small because design findings are dated records and the new finding sits right next to it, so a short pointer is a cheap fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+            "`codex exec resume -c sandbox_mode=read-only\n      01a244aa-4a55-77a3-83f3-9850c47059e7 - < reviews/skeptical-r2-resume.md`.",
+            "Read every hit. Fix a hit that this change makes false. Leave a hit that is\nstill true."
+          ],
+          "rationale": "Finding 197's Unexercised bullet still says no run has used the Codex resume line. The new finding, placed right after it, records round 2 running that exact `codex exec resume` line, and CLAUDE.md was updated to match but this bullet was not. The harm is small because design findings are dated records and the new finding sits right next to it, so a short pointer is a cheap fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "docs/design.md",
+        "start_line": 11979,
+        "end_line": 11979,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "Finding 197's 'Unexercised' bullet still says no run has used the Codex resume line, but the new finding records such a run.",
+        "evidence": "No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+        "suggested_fix": "Add a pointer to §15.N in that bullet, or change it to say that the resume line has run once.",
+        "explanation": "The writing-standard rule 'Keep the status true' applies here, and the CLAUDE.md edits in this same change follow it, but this stale status line was left as it was.",
+        "needs_context": false,
+        "fingerprint": "7bcb01c7922965cd",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+            "`codex exec resume -c sandbox_mode=read-only\n      01a244aa-4a55-77a3-83f3-9850c47059e7 - < reviews/skeptical-r2-resume.md`.",
+            "Read every hit. Fix a hit that this change makes false. Leave a hit that is\nstill true."
+          ],
+          "rationale": "Finding 197's Unexercised bullet still says no run has used the Codex resume line. The new finding, placed right after it, records round 2 running that exact `codex exec resume` line, and CLAUDE.md was updated to match but this bullet was not. The harm is small because design findings are dated records and the new finding sits right next to it, so a short pointer is a cheap fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "- **Unexercised.** Only the seeded tests have run the setting, the Codex runner, the block and the three answers. Issue #222 is the first live Codex review. No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6201108531,
+      "review_url": "https://github.com/jerridan/crew/pull/281#pullrequestreview-6201108531",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "7bcb01c7922965cd",
+          "comment_id": 4809559861
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 145579209823
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5694,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6225,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006325,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 763,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 6999,
+            "webSearchRequests": 0,
+            "costUSD": 0.03563,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 154,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0362625
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4768,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7782,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007892000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 467,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 17549,
+            "webSearchRequests": 0,
+            "costUSD": 0.14973999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 159,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15052919999999997
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 8499,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7794,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007909,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 859,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 17788,
+            "webSearchRequests": 0,
+            "costUSD": 0.15949200000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 487,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16028290000000003
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4628,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15323,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015443000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 604,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 19198,
+            "webSearchRequests": 0,
+            "costUSD": 0.08283599999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 200,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08438029999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16918,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15331,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015446,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1673,
+            "cacheReadInputTokens": 81541,
+            "cacheCreationInputTokens": 22184,
+            "webSearchRequests": 0,
+            "costUSD": 0.2272802,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 555,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2288248
+      }
+    ],
+    "total_cost_usd": 0.6602797,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 46,
+      "gather": 113,
+      "triage": 6387,
+      "find_verify": 28219,
+      "merge": 5
+    },
+    "errors": []
+  }
+}

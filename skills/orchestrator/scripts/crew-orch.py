@@ -302,8 +302,12 @@ def merge_value(item: dict) -> str:
         return "needs review"
     if waits:
         return "waits on " + ", ".join(waits)
-    if merge_state in ("DIRTY", "BEHIND"):
+    if merge_state == "DIRTY":
         return "conflict"
+    # BEHIND is no conflict: GitHub reads `mergeable` as MERGEABLE. The branch
+    # only needs an update before a repo that wants it up to date merges it.
+    if merge_state == "BEHIND":
+        return "behind"
     if checks == "fail":
         return "ci failing"
     if checks == "pending":
@@ -1093,7 +1097,7 @@ def sender_name(rec: Record, opts: dict) -> str:
 # ---------------------------------------------------------------- merge
 
 READY_RE = re.compile(r"ready\s*:?\s*([0-9a-fA-F]{7,40})")
-UNRECOVERABLE = {"no PR", "conflict", "ci failing", "draft", "changes requested", "blocked", "closed"}
+UNRECOVERABLE = {"no PR", "behind", "ci failing", "draft", "changes requested", "blocked", "closed"}
 THREADS_QUERY = (
     "query($owner: String!, $repo: String!, $n: Int!) {"
     " repository(owner: $owner, name: $repo) {"
@@ -1225,13 +1229,16 @@ CONFLICT_WORD = ("Your PR #{n} conflicts with its base. Rebase it onto the base,
 MERGEABLE_WAIT = "CREW_ORCH_MERGEABLE_WAIT"
 
 
-def conflict_check(rec: Record, item: dict, first, pending, tag: str, sender):
+def conflict_check(rec: Record, item: dict, first, head: str, pending, tag: str, sender):
     """The `conflict` check of `merge`: a live `mergeable` read before the Merge section and the approval.
 
-    `first` is the value of the check's own `pr view`. `UNKNOWN` reads again
-    after the wait, up to three reads in all; still `UNKNOWN` is pending.
-    `CONFLICTING` sends the rebase word to the item and raises exit 12, with
-    the delivery in the line, so a queued merge's wake carries it too.
+    `first` is the value of the check's own `pr view`, and `head` the PR head
+    that read gave. `UNKNOWN` reads again after the wait, up to three reads in
+    all; still `UNKNOWN` is pending. `CONFLICTING` sends the rebase word to the
+    item and raises exit 12, with the delivery in the line, so a queued merge's
+    wake carries it too. The item's `conflict_word` keeps one word per head: on
+    a head that already got the word, nothing goes out and the line names it.
+    Return the live value when it is neither.
     """
     repo, number = item["repo"], item["pr"]["number"]
     value, reads = first, 1
@@ -1243,8 +1250,12 @@ def conflict_check(rec: Record, item: dict, first, pending, tag: str, sender):
     if value == "UNKNOWN":
         return pending(f"{tag}mergeable is still UNKNOWN after {reads} reads")
     if value != "CONFLICTING":
-        return True
+        return value or "none"
     item_id = item["id"]
+    earlier = item.get("conflict_word") or {}
+    if head and earlier.get("head") == head:
+        raise Code(12, f"merge conflict: {tag}the PR conflicts with its base; the rebase word for head "
+                       f"{head[:12]} already went out at {earlier.get('at')}: {earlier.get('delivery')}")
     word = deliver(rec, item_id, CONFLICT_WORD.format(n=number), sender, pending=True)
     if word["kind"] == "none":
         sub = item.get("subagent")
@@ -1258,13 +1269,22 @@ def conflict_check(rec: Record, item: dict, first, pending, tag: str, sender):
         rec.mutate(lambda st: add_event(st, item_id, f"PR #{number} conflicts with its base; rebase word sent"))
         sent = (f"the rebase word went to {item_id} by say" if word["kind"] == "said"
                 else f"the rebase word waits for {word['name']} (send-to)")
+
+    def keep(st):
+        st["items"][item_id]["conflict_word"] = {"head": head or None, "at": now_iso(), "delivery": sent}
+
+    rec.mutate(keep)
     raise Code(12, f"merge conflict: {tag}the PR conflicts with its base; {sent}")
 
 
 def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, pending, tag: str = "",
                  sender=None):
-    """Checks 2 to 9 of `merge` on one item, after its refresh, with the `conflict` check before 8.
+    """Checks 2 to 10 of `merge` on one item, after its refresh, with the `conflict` check, check 8, before 9.
 
+    The merge value `conflict` (merge state DIRTY) runs the `conflict` check at
+    once, after the item's own `pr view`, and before check 3. A live
+    `CONFLICTING` exits 12 with the rebase word. A live `MERGEABLE` is pending:
+    the stored DIRTY is older than the live read, and the next refresh fixes it.
     Return `(head, repo_info)`, or None after `pending` queued the merge. Each
     refusal raises `Code`. `tag` is `<item>: ` for an item below the named one
     in a stack, so the refusal names it.
@@ -1281,6 +1301,12 @@ def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, 
     info = gh_data(["pr", "view", str(number), "--repo", repo, "--json",
                     "headRefOid,reviews,comments,author,reviewDecision,state,mergeable"], f"pr view {number}")
     head = (info.get("headRefOid") or "").lower()
+    if value == "conflict":
+        live = conflict_check(rec, item, info.get("mergeable"), head, pending, tag, sender)
+        if live is None:
+            return None
+        return pending(f"{tag}the stored merge state is DIRTY and mergeable reads {live}; "
+                       f"the next refresh reads the merge state again")
     if ready is not None and not (head and head.startswith(ready["sha"])):
         raise Code(4, f"merge ready: {tag}the ready line is for {ready['sha']}, the head is {head[:12] or 'unknown'}")
     if value == "ci pending" or value.startswith("in queue"):
@@ -1316,7 +1342,7 @@ def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, 
         raise Code(6, f"merge findings: {tag}{len(findings)} finding(s) outside a thread; compare them with the "
                       f"ready line, then run again with --findings-answered")
     # The PR goes to a person, or to the merge, only with no conflict with its base.
-    if conflict_check(rec, item, info.get("mergeable"), pending, tag, sender) is None:
+    if conflict_check(rec, item, info.get("mergeable"), head, pending, tag, sender) is None:
         return None
     repo_info = gh_data(["repo", "view", repo, "--json",
                          "defaultBranchRef,rebaseMergeAllowed,squashMergeAllowed,mergeCommitAllowed"], "repo view")

@@ -108,6 +108,7 @@ display number `n` is `counters.item` after the add.
 | `watch` | the review and comment ids, authors and times that `wait` has seen: `{reviews, comments}`. It is the baseline of the next poll |
 | `slot_released` | `true` once the item gave back its slot. It makes the release happen once |
 | `words_sent` | `true` once the merge word and the rebase words went out |
+| `conflict_word` | `{head, at, delivery}` of the last rebase word that the `conflict` check of `merge` sent, or asked the orchestrator to send: the PR head it was for, the time, and the `<delivery>` of its line. Absent until the first one |
 | `merge_findings_answered` | `true` when `merge --when-green --findings-answered` queued the item. The queued merge keeps the flag. A failed queued merge and `finalize` clear it |
 | `queued_at_github` | `true` when `gh pr merge` left the PR open in the merge queue of GitHub. `wait` never runs that merge again |
 | `close_asked_at` | the time of the first `close-item` call, or `null` |
@@ -249,7 +250,8 @@ or `pr` shows the stage word.
 | `can merge` | not a draft, the review decision is `APPROVED` or none, merge state `CLEAN`, checks `pass`, and no wait. GitHub gives an empty decision when the repo requires no review, and the record stores `null` |
 | `needs review` | not a draft, checks `pass`, and either `REVIEW_REQUIRED` with merge state `CLEAN` or `BLOCKED`, or no decision with merge state `BLOCKED` |
 | `waits on <ids>` | the item waits on at least one item before it in its group |
-| `conflict` | merge state `DIRTY` or `BEHIND` |
+| `conflict` | merge state `DIRTY` |
+| `behind` | merge state `BEHIND`: the branch is behind its base and the repo needs it up to date. It is no conflict: GitHub reads `mergeable` as `MERGEABLE` |
 | `ci failing` | checks `fail` |
 | `ci pending` | checks `pending` |
 | `draft` | the PR is a draft |
@@ -463,13 +465,13 @@ first that fails:
 | Order | Check | Exit | It fails when |
 |---|---|---|---|
 | 1 | already done | 0 | the PR reads `MERGED`: the command runs `finalize` and stops |
-| 2 | `record` | 3 | the merge value is `no PR`, `conflict`, `ci failing`, `draft`, `changes requested`, `blocked` or `closed`: waiting does not fix it |
+| 2 | `record` | 3 | the merge value is `no PR`, `behind`, `ci failing`, `draft`, `changes requested`, `blocked` or `closed`: waiting does not fix it. The merge value `conflict` goes to check 8 at once, after the item's `gh pr view` and before check 3. There a live `MERGEABLE` exits 11 `pending`: the stored `DIRTY` is older than the live read, and the refresh of the next `merge` reads it again |
 | 3 | `ready` | 4 | a ready line exists and its sha is not a prefix of `headRefOid` |
-| 4 | `pending` | 11 | CI runs, the PR is in a queue, no ready line exists, or `mergeable` still reads `UNKNOWN` at check 8. With `--when-green` the command queues the item in `merge_queue` and exits 0. With `--findings-answered` as well, it stores `merge_findings_answered` |
+| 4 | `pending` | 11 | CI runs, the PR is in a queue, no ready line exists, or `mergeable` still reads `UNKNOWN` at check 8, or reads `MERGEABLE` for the merge value `conflict`. With `--when-green` the command queues the item in `merge_queue` and exits 0. With `--findings-answered` as well, it stores `merge_findings_answered` |
 | 5 | `order` | 8 | an earlier item of the group order that shares a file is not merged. The check runs for the merge values `waits on` and `needs review`, so it comes before `approval` and `merge-section`. A `waits on` with no shared file exits 3 `record`. On an item of a stack, it also fails for a lower item of a stack marked to land together, and for a lower item that is neither merged nor ready (below) |
 | 6 | `threads` | 5 | a review thread is unresolved |
 | 7 | `findings` | 6 | a review or comment outside a thread exists and no `--findings-answered` is given. It prints each as `finding: <author> <kind> <first 120 characters>`, and then `ready: <line>` |
-| 8 | `conflict` | 12 | a live read of `mergeable` gives `CONFLICTING`. The read is the check's own `gh pr view`, not a stored field. `UNKNOWN` reads again after 10 seconds, up to three reads in all (`CREW_ORCH_MERGEABLE_WAIT` sets the wait), then exits 11 `pending`. On `CONFLICTING` the command sends the rebase word to the item, as `finalize` sends the rebase word after a merge, and prints neither the `Merge` section nor `approval`. The line is `merge conflict: the PR conflicts with its base; <delivery>`, and `<delivery>` is `the rebase word went to <item> by say`, `the rebase word waits for <name> (send-to)` or `rebase-word-needed: <item> (<how>)` |
+| 8 | `conflict` | 12 | a live read of `mergeable` gives `CONFLICTING`. The read is the check's own `gh pr view`, not a stored field. `UNKNOWN` reads again after 10 seconds, up to three reads in all (`CREW_ORCH_MERGEABLE_WAIT` sets the wait), then exits 11 `pending`. On `CONFLICTING` the command sends the rebase word to the item, as `finalize` sends the rebase word after a merge, and prints neither the `Merge` section nor `approval`. The line is `merge conflict: the PR conflicts with its base; <delivery>`, and `<delivery>` is `the rebase word went to <item> by say`, `the rebase word waits for <name> (send-to)` or `rebase-word-needed: <item> (<how>)`. The command writes `conflict_word`. One head gets one word: when `conflict_word.head` is the PR head, the command sends and records nothing, and the line is `merge conflict: the PR conflicts with its base; the rebase word for head <sha12> already went out at <at>: <delivery>`. A new head gets a new word |
 | 9 | `approval` | 7 | the approval is missing, or the merge value is `needs review` and no `Merge` section exists |
 | 10 | `merge-section` | 9 | a `Merge` section exists. The command prints `merge-section:` and its text, and does not merge |
 | 11 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` or `gh stack merge` fails, a fresh read cannot confirm the state, a stack's PRs differ from its slice items, or the PR number of a lower item can name a stack (below) |

@@ -1,0 +1,472 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 275,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Ignore the root tsconfig.json that a --plugin-dir session writes",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/275"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "12638a9a992a91ae5cfd9e757d47e848db061625",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-275/2026-12-05T022028.027Z-12638a9.json",
+      "open": [
+        "93557f449b09616f",
+        "cbef4786e6a70cb4"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "e29a8a07ec1cb9c8664027e971fbe94272e936ac",
+    "head": "013393effd77bdff1a6c1d89ecf0a10e313aec01",
+    "started_at": "2026-12-05T02:22:19.142Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Ignore the root tsconfig.json that a --plugin-dir session writes\n\n## Summary\n\nA session started with `claude --plugin-dir <checkout>` writes an untracked `tsconfig.json` at the repo root. A `git add -A` put it in a commit once. The root `tsconfig.json` is now in `.gitignore`, so `git status` stays clean after such a session.\n\n**Ticket:** [#265](https://github.com/jerridan/crew/issues/265)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15, finding 194 (new). No reference file owns a rule that this change touches.\n\n### What changed, by file\n\n- `.gitignore`: ignores `tsconfig.json` at the repo root.\n- `docs/design.md`: finding 194 names the cause and the decision.\n\n### Constraints that applied\n\nNo version bump: `.gitignore` and `docs/` do not reach a plugin user. The finding follows ASD-STE100.\n\n### How this was verified\n\nNo tracked file is named `tsconfig.json` (`git ls-files`). No file outside `docs/design.md` names it (`git grep`). `tests/orch-board.test.tsx` does not use it. With a root `tsconfig.json` present, `CLAUDE_CONFIG_DIR=<new empty dir> claude plugin test` passed 76 of 76 tests, and `git status --short` showed only the two edited files, with `git check-ignore -v tsconfig.json` naming the new `.gitignore` line. The cause (a `--plugin-dir` session) comes from four cases in the issue and its comment. No live session ran again.\n\n### Known gaps\n\nNone.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZd85Wx1z3Sg3CDhEfe\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".gitignore",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change adds one root-anchored .gitignore entry and a design-doc note, so it has no runtime logic and little risk.",
+      "confidence": "high",
+      "categories": [
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        ".gitignore"
+      ],
+      "file_notes": [
+        {
+          "file": ".gitignore",
+          "note": "Adds /tsconfig.json, anchored to the repo root only."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds decision 194, which explains the ignore rule. Docs only."
+        }
+      ],
+      "summary": "The change ignores the root-level tsconfig.json that `claude --plugin-dir` sessions write. This stops `git add -A` from committing it by accident. It also adds design decision 194 to docs/design.md to record the reason."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change adds one root-anchored .gitignore entry and a design-doc note, so it has no runtime logic and little risk.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1608,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2765,
+              "outputTokens": 31,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.000292,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 84,
+              "cacheReadInputTokens": 10261,
+              "cacheCreationInputTokens": 2274,
+              "webSearchRequests": 0,
+              "costUSD": 0.0219322,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 30,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0222242
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4475,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2763,
+              "outputTokens": 31,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0002918,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 341,
+              "cacheReadInputTokens": 23248,
+              "cacheCreationInputTokens": 2630,
+              "webSearchRequests": 0,
+              "costUSD": 0.0325256,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 37,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0328174
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6199787858,
+      "review_url": "https://github.com/jerridan/crew/pull/275#pullrequestreview-6199787858",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 145506628121
+      },
+      "cleanup_comment_id": null,
+      "resolved": [
+        {
+          "thread_id": "PRRT_kwDOUGcgwM7AADwb",
+          "fingerprint": "93557f449b09616f"
+        }
+      ],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": ".gitignore",
+        "start_line": 4,
+        "end_line": 4,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The pattern `tsconfig.json` has no leading slash, so it ignores a file of that name in every directory, not only the root one that the change targets.",
+        "evidence": "tsconfig.json",
+        "suggested_fix": "Use `/tsconfig.json` to anchor the pattern to the repo root.",
+        "explanation": "A gitignore pattern without a slash matches at any depth. A tsconfig.json added later in a subdirectory, such as `.claude-plugin/types/tsconfig.json` or `tests/tsconfig.json`, would be ignored without warning, which goes against the stated intent to ignore only the root file.",
+        "needs_context": false,
+        "fingerprint": "cbef4786e6a70cb4",
+        "severity": "nit",
+        "score": 93,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "tsconfig.json"
+          ],
+          "rationale": "An unanchored gitignore pattern matches at any depth, so nested tsconfig.json files would also be ignored. The description says the change targets only the root file. The practical risk is low.",
+          "score": 93,
+          "severity": "nit"
+        },
+        "span_text": "tsconfig.json",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3109,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 1856,
+            "outputTokens": 31,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0002011,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 391,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 1369,
+            "webSearchRequests": 0,
+            "costUSD": 0.009516199999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.009717299999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1608,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2765,
+            "outputTokens": 31,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000292,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 84,
+            "cacheReadInputTokens": 10261,
+            "cacheCreationInputTokens": 2274,
+            "webSearchRequests": 0,
+            "costUSD": 0.0219322,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 30,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0222242
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 4475,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2763,
+            "outputTokens": 31,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0002918,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 341,
+            "cacheReadInputTokens": 23248,
+            "cacheCreationInputTokens": 2630,
+            "webSearchRequests": 0,
+            "costUSD": 0.0325256,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 37,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0328174
+      }
+    ],
+    "total_cost_usd": 0.0647589,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 36,
+      "gather": 100,
+      "scope": 10,
+      "triage": 4024,
+      "find_verify": 5380,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

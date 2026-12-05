@@ -44,6 +44,11 @@ echo "$*" >> "$D/gh.log"
 case "$*" in
   "api user"*) echo me; exit 0 ;;
   "pr view"*) cat "$D/pr.json"; exit 0 ;;
+  "issue view"*|"issue close"*)
+    # The state of issue <n> is the file issue-<n>, OPEN when absent; issue-fail-<n> fails each call.
+    n=$3; [ -e "$D/issue-fail-$n" ] && { echo "gh: issue stub error" >&2; exit 1; }
+    if [ "$2" = close ]; then echo CLOSED > "$D/issue-$n"; echo "Closed issue $n"; else cat "$D/issue-$n" 2>/dev/null || echo OPEN; fi
+    exit 0 ;;
 esac
 exit 1
 STUB
@@ -109,6 +114,25 @@ case "$1" in
 esac
 exit 0
 STUB
+# A fake plugin tree for the close: copies of the real crew-step.py and
+# crew-record.py, a stub spend.py and a stub crew-orch.py. CREW_WINDOW_STEP names
+# its crew-step.py, and the close cases name its crew-orch.py in CREW_WINDOW_ORCH.
+# The stub crew-orch.py logs to <stub>/orch-<orchestrator name>.log.
+FP="$T/plugin/skills"
+mkdir -p "$FP/project-lead/scripts" "$FP/orchestrator/scripts" "$FP/delivered-window/scripts"
+cp "$here/../../project-lead/scripts/crew-step.py" "$here/../../project-lead/scripts/crew-record.py" "$FP/project-lead/scripts/"
+cat > "$FP/project-lead/scripts/spend.py" <<'STUB'
+import json, os, sys
+open(os.path.join(os.environ["STUB_DIR"], "spend.log"), "a").write(json.dumps(sys.argv[1:]) + "\n")
+print("written to state.json")
+STUB
+cat > "$FP/orchestrator/scripts/crew-orch.py" <<'STUB'
+import os, sys
+name = sys.argv[sys.argv.index("--orch") + 1] if "--orch" in sys.argv else "none"
+open(os.path.join(os.environ["STUB_DIR"], "orch-%s.log" % name), "a").write(" ".join(sys.argv[1:]) + "\n")
+STUB
+export CREW_WINDOW_STEP="$FP/project-lead/scripts/crew-step.py"
+ORCH_STUB="$FP/orchestrator/scripts/crew-orch.py"
 chmod +x "$T/bin/gh" "$T/poll.sh" "$T/launcher.sh"
 export PATH="$T/bin:$PATH"
 export WINDOW_WATCH_POLL="$T/poll.sh"
@@ -276,6 +300,7 @@ chk 'check 9: the prompt names paths, and each is under the record dir (the watc
 chk 'check 9: the prompt and every file it names total at most 120,000 bytes' "$([ "$BYTES" -gt 0 ] && [ "$BYTES" -le 120000 ] && echo yes)" yes
 yes_if 'the prompt invokes crew:delivered-window and names the session' bash -c "grep -q 'crew:delivered-window' '$R/window/prompt-1.md' && grep -q 'main-w1' '$R/window/prompt-1.md'"
 yes_if 'the prompt names the event file' grep -q "$R/window/events-1.jsonl" "$R/window/prompt-1.md"
+chk 'A13: the prompt asks the session to read no instruction file whole' "$(grep -ci 'every instruction file\|read every' "$R/window/prompt-1.md")" 0
 
 # ---- 5: an event during a live session
 emit main "review 301 carol $TS COMMENTED please look"
@@ -370,18 +395,16 @@ printf '{"isDraft":true,"createdAt":"2026-01-01T00:00:00Z","headRefOid":"h1"}\n'
 mkrec dep
 ww start "$RECS/dep" --poll 1 --quiet 2 --cap 5
 emit dep "merged 7 - $TS the PR merged"
+waitfor 12 "[ \"\$(sj dep window.merged_seen)\" != null ]"
+sleep 4
+chk 'a merged line with a deploy poll to follow starts no session and queues nothing' "$(nwin dep) $(nlines "$RECS/dep/window/pending.jsonl")" '0 0'
+chk 'the merge wrote run.deploy (setup only) and merged_seen' "$(sj dep deploy.source) $([ "$(sj dep window.merged_seen)" != null ] && echo seen)" '"default" seen'
+emit_deploy dep "deploy-timeout 7 - $TS no deploy seen 180 minutes after the watch started"
 waitfor 12 "[ \"\$(nwin dep)\" -ge 1 ]"
 sleep 4
-chk 'a merged line starts one session, and the merge is not queued again' "$(nwin dep) $(nlines "$RECS/dep/window/events-1.jsonl")" '1 1'
-chk 'the merge wrote run.deploy (setup only) and merged_seen' "$(sj dep deploy.source) $([ "$(sj dep window.merged_seen)" != null ] && echo seen)" '"default" seen'
-ww done "$RECS/dep" --session dep-w1
-waitfor 8 "[ \"\$(sj dep window.session)\" = null ]"
-emit_deploy dep "deploy-timeout 7 - $TS no deploy seen 180 minutes after the watch started"
-waitfor 12 "[ \"\$(nwin dep)\" -ge 2 ]"
-sleep 4
-chk 'check 11: a deploy timeout starts one session' "$(nwin dep)" 2
+chk 'check 11: a deploy timeout starts one session' "$(nwin dep)" 1
 chk 'the deploy line is recorded as the end of the deploy watch' "$(sj dep deploy.ended)" '"deploy-timeout"'
-ww done "$RECS/dep" --session dep-w2
+ww done "$RECS/dep" --session dep-w1
 
 # ---- no hold: the watcher starts released
 mkrec hold
@@ -495,15 +518,18 @@ dep_case dwf "" "$T/d-wf.md"
 dep_case ddef "" ""
 dep_case drepo "$T/d-env.md" "$T/d-other.md"
 dep_case dchart "$T/d-env.md" "$T/d-wf.md" "Deploy: none"
-for n in dnone dmanual denv dwf ddef drepo dchart; do waitfor 15 "[ \"\$(nwin $n)\" -ge 1 ]"; done
+for n in dnone dmanual denv dwf ddef drepo dchart; do waitfor 15 "[ \"\$(sj $n window.merged_seen)\" != null ]"; done
+waitfor 15 "[ \"\$(nwin dmanual)\" -ge 1 ]"
+for n in dnone dchart; do waitfor 15 "[ \"\$(sj $n run_state)\" = '\"complete\"' ]"; done
 sleep 1
-chk 'deploy none: the merged line starts a session, sets up no run.deploy and records the merge' "$(nwin dnone) $(sj dnone deploy) $([ "$(sj dnone window.merged_seen)" != null ] && echo seen)" '1 null seen'
-chk 'deploy manual (machine): set up no run.deploy' "$(nwin dmanual) $(sj dmanual deploy)" '1 null'
+chk 'deploy none: the merged line closes the run with no session, sets up no run.deploy and records the merge' "$(nwin dnone) $(sj dnone deploy) $([ "$(sj dnone window.merged_seen)" != null ] && echo seen) $(sj dnone run_state)" '0 null seen "complete"'
+chk 'deploy manual (machine): the merged line starts a session and sets up no run.deploy' "$(nwin dmanual) $(sj dmanual deploy)" '1 null'
 chk 'deploy environment and timeout (repo): run.deploy has them, source repo' "$(sj denv deploy.environment) $(sj denv deploy.timeout_minutes) $(sj denv deploy.source) $(sj denv deploy.workflow)" '"staging" 45 "repo" null'
 chk 'deploy workflow (machine): run.deploy has the workflow, source machine' "$(sj dwf deploy.workflow) $(sj dwf deploy.source) $(sj dwf deploy.environment)" '"Ship it" "machine" null'
 chk 'no Deploy section: the default signal, source default' "$(sj ddef deploy.source) $(sj ddef deploy.environment) $(sj ddef deploy.workflow) $(sj ddef deploy.timeout_minutes)" '"default" null null 180'
 chk 'the repo section wins over the machine section, whole' "$(sj drepo deploy.source) $(sj drepo deploy.environment)" '"repo" "staging"'
-chk 'a charter Deploy line wins over the repo and machine sections' "$(nwin dchart) $(sj dchart deploy)" '1 null'
+chk 'a charter Deploy line wins over the repo and machine sections' "$(nwin dchart) $(sj dchart deploy) $(sj dchart run_state)" '0 null "complete"'
+chk 'a merged line with a deploy poll starts no session (environment, workflow, default, repo)' "$(nwin denv) $(nwin dwf) $(nwin ddef) $(nwin drepo)" '0 0 0 0'
 
 # ---- item 2: no own-login filter on comments
 mkrec cmt
@@ -587,6 +613,181 @@ chk 'slice: the restack line starts one window session of the upper record' "$(n
 chk 'slice: the session event holds the line and the lower record as its sender' \
   "$(python3 -c 'import json,sys; e=json.loads(open(sys.argv[1]).readline()); print(e["source"], e["from"], e["line"])' "$RECS/upslice/window/events-1.jsonl")" "inbox goal-x-s1 $LINE"
 ww stop "$RECS/upslice" --force
+
+# ---- the close with no model (jerridan/crew#214)
+export CREW_WINDOW_ORCH="$ORCH_STUB"
+olog() { cat "$STUB_DIR/orch-$1.log" 2>/dev/null; }
+gone() { local p=$1; [ "$(sj "$2" window.watcher)" = null ] && ! kill -0 "$p" 2>/dev/null; }
+closes() { grep -c "^issue close $1 " "$STUB_DIR/gh.log" 2>/dev/null || true; }
+views() { grep -c "^issue view $1 " "$STUB_DIR/gh.log" 2>/dev/null || true; }
+entry() { python3 -c 'import json,sys; print(" ".join("%s=%s" % (e["step"], e["detail"]) for e in json.load(open(sys.argv[1]))["run"].get("steps") or [] if e["step"] == "close"))' "$RECS/$1/state.json"; }
+mkclose() { # name issue-number [charter line]
+  mkrec "$1"
+  rec "$RECS/$1" run set orchestrator "{\"name\":\"$1\",\"item\":\"it\"}" > /dev/null
+  echo "Issue: o/r#$2" >> "$RECS/$1/charter.md"
+  [ -n "${3:-}" ] && echo "$3" >> "$RECS/$1/charter.md"
+  ww start "$RECS/$1" --poll 1 --quiet 2 --cap 5
+}
+
+# A5, then A1, A4 and A18: a merge, a deploy poll, then deployed.
+mkclose c1 21
+P=$(pid_of c1)
+emit c1 "merged 7 - $TS the PR merged"
+waitfor 15 "[ \"\$(sj c1 window.merged_stage_at)\" != null ]"
+sleep 3
+chk 'A5: a merged line with a deploy poll starts no session before the deploy line' "$(nwin c1) $(sj c1 deploy.source)" '0 "default"'
+chk 'A5: the watcher writes the stage merged itself, once' "$(olog c1)" '--orch c1 stage it merged'
+emit_deploy c1 "deployed 7 - $TS production deploy succeeded"
+waitfor 20 "[ \"\$(sj c1 window.close.ended_at)\" != null ]"
+waitfor 10 "gone $P c1"
+chk 'A1: run_state is complete and completed_at is set' "$(sj c1 run_state) $([ "$(sj c1 completed_at)" != null ] && echo stamped)" '"complete" stamped'
+chk 'A1: the launcher got no window call' "$(nwin c1)" 0
+chk 'A1: the orchestrator log holds merged, then shipped' "$(olog c1 | tr '\n' ';')" '--orch c1 stage it merged;--orch c1 stage it shipped;'
+chk 'A1: the gh log holds one close of the open issue' "$(closes 21)" 1
+chk 'A1: the watcher process is gone' "$(gone "$P" c1 && echo gone)" gone
+chk 'A4: the step log holds the close entry with the word deployed' "$(entry c1)" 'close=deployed deliverable-1'
+chk 'A18: spend.py ran with --write --results on the record' "$(grep -c "\"$RECS/c1\", \"$REPO\", \"--write\", \"--results\"" "$STUB_DIR/spend.log")" 1
+chk 'the deploy line is the end of the deploy watch' "$(sj c1 deploy.ended)" '"deployed"'
+
+# A2: Deploy none and a merged line.
+mkclose c2 22 "Deploy: none"
+P=$(pid_of c2)
+emit c2 "merged 7 - $TS the PR merged"
+waitfor 20 "[ \"\$(sj c2 window.close.ended_at)\" != null ]"
+waitfor 10 "gone $P c2"
+chk 'A2: Deploy none: complete, no session, merged and shipped, one issue close, watcher gone' \
+  "$(sj c2 run_state) $(nwin c2) $(olog c2 | tr '\n' ';') $(closes 22) $(gone "$P" c2 && echo gone)" \
+  '"complete" 0 --orch c2 stage it merged;--orch c2 stage it shipped; 1 gone'
+chk 'A4: Deploy none: the close entry names the word merged' "$(entry c2)" 'close=merged deliverable-1'
+
+# A3: a no-deploy line.
+mkclose c3 23
+P=$(pid_of c3)
+emit c3 "merged 7 - $TS the PR merged"
+waitfor 15 "[ \"\$(sj c3 window.merged_stage_at)\" != null ]"
+emit_deploy c3 "no-deploy 7 - $TS the repo has no deploy"
+waitfor 20 "[ \"\$(sj c3 window.close.ended_at)\" != null ]"
+waitfor 10 "gone $P c3"
+chk 'A3: no-deploy: complete, no session, merged and shipped, one issue close, watcher gone' \
+  "$(sj c3 run_state) $(nwin c3) $(olog c3 | tr '\n' ';') $(closes 23) $(gone "$P" c3 && echo gone)" \
+  '"complete" 0 --orch c3 stage it merged;--orch c3 stage it shipped; 1 gone'
+chk 'A4: no-deploy: the close entry names the word no-deploy' "$(entry c3)" 'close=no-deploy deliverable-1'
+
+# A6: deploy-failed starts one session, and the run stays delivered.
+mkclose c6 26
+emit c6 "merged 7 - $TS the PR merged"
+waitfor 15 "[ \"\$(sj c6 window.merged_stage_at)\" != null ]"
+emit_deploy c6 "deploy-failed 7 - $TS production deploy failed"
+waitfor 15 "[ \"\$(nwin c6)\" -ge 1 ]"
+sleep 3
+chk 'A6: deploy-failed starts one session, and run_state stays delivered' "$(nwin c6) $(sj c6 run_state) $(closes 26)" '1 "delivered" 0'
+
+# A7: Deploy manual and a merged line start one session.
+mkclose c7 27 "Deploy: manual"
+emit c7 "merged 7 - $TS the PR merged"
+waitfor 15 "[ \"\$(nwin c7)\" -ge 1 ]"
+sleep 3
+chk 'A7: Deploy manual: the merged line starts one session, and no close runs' "$(nwin c7) $(sj c7 run_state) $(sj c7 window.close)" '1 "delivered" null'
+
+# A8: a merged line, a deployed line and an inbox word in one burst start one session.
+mkclose c8 28
+emit c8 "merged 7 - $TS the PR merged"
+emit_deploy c8 "deployed 7 - $TS production deploy succeeded"
+ww say "$RECS/c8" --from person "also tag the release"
+waitfor 15 "[ \"\$(nwin c8)\" -ge 1 ]"
+sleep 3
+chk 'A8: the burst starts one session, with the deploy line and the word, and no close runs' \
+  "$(nwin c8) $(nlines "$RECS/c8/window/events-1.jsonl") $(sj c8 run_state) $(sj c8 window.close)" '1 2 "delivered" null'
+
+# A9: a review run keeps its session at the merge.
+mkclose c9 29
+rec "$RECS/c9" run set kind '"review"' > /dev/null
+emit c9 "merged 7 - $TS the PR merged"
+waitfor 15 "[ \"\$(nwin c9)\" -ge 1 ]"
+sleep 3
+chk 'A9: a review run: the merged line starts one session, and no close step runs' \
+  "$(nwin c9) $(sj c9 window.close) $(sj c9 run_state) $(views 29) $(olog c9 | grep -c .)" '1 null "delivered" 0 0'
+
+# A10: a failed issue close step starts one session that names the step.
+mkclose c10 30 "Deploy: none"
+: > "$STUB_DIR/issue-fail-30"
+emit c10 "merged 7 - $TS the PR merged"
+waitfor 20 "[ \"\$(nwin c10)\" -ge 1 ]"
+sleep 3
+chk 'A10: a failed close step starts one session' "$(nwin c10)" 1
+chk 'A10: its event file names the failed step' "$(grep -c '"line": "close-failed issues' "$RECS/c10/window/events-1.jsonl")" 1
+chk 'A10: issues comes after ship, so run_state is complete, and no later step ran' \
+  "$(sj c10 run_state) $(sj c10 window.close.failed.step) $(sj c10 window.close.failed.session) $(sj c10 window.close.ended_at)" \
+  '"complete" "issues" "c10-w1" null'
+rm -f "$STUB_DIR/issue-fail-30"
+# A10: a ship refusal: the run cannot go complete, so the session starts before ship.
+mkclose c10s 31 "Deploy: none"
+rec "$RECS/c10s" run set delivered_at null > /dev/null
+rec "$RECS/c10s" run state blocked > /dev/null
+rec "$RECS/c10s" run set delivered_at null > /dev/null
+emit c10s "merged 7 - $TS the PR merged"
+waitfor 20 "[ \"\$(nwin c10s)\" -ge 1 ]"
+sleep 2
+chk 'A10: a refused ship starts one session that names ship, and run_state is not complete' \
+  "$(nwin c10s) $(grep -c '"line": "close-failed ship' "$RECS/c10s/window/events-1.jsonl") $(sj c10s run_state) $(closes 31)" '1 1 "blocked" 0'
+
+# A11: a second watcher after a completed close, and after a half-done close.
+ww ensure "$RECS/c2"
+chk 'A11: ensure after a completed close prints complete and starts no watcher' "$out $(sj c2 window.watcher)" 'complete null'
+python3 "$CREW_WINDOW_STEP" close "$RECS/c2" > /dev/null 2>&1
+chk 'A11: a rerun of the close makes no second issue close' "$(closes 22)" 1
+mkclose c11 32 "Deploy: none"
+kill -9 "$(pid_of c11)"
+rec "$RECS/c11" run set window.merged_seen "\"$TS\"" > /dev/null
+rec "$RECS/c11" run set window.merged_stage_at "\"$TS\"" > /dev/null
+rec "$RECS/c11" ship > /dev/null
+rec "$RECS/c11" run set window.close "{\"word\":\"merged\",\"started_at\":\"$TS\",\"done\":[\"stage-merged\",\"ship\",\"stage-shipped\",\"issues\"],\"failed\":null,\"ended_at\":null}" > /dev/null
+ww ensure "$RECS/c11"
+chk 'A11: ensure restarts the watcher of a complete run with a half-done close' "$out" restarted
+waitfor 20 "[ \"\$(sj c11 window.close.ended_at)\" != null ]"
+chk 'A11: the restarted watcher ends the close, with no issue read or close and no session' \
+  "$([ "$(sj c11 window.close.ended_at)" != null ] && echo ended) $(views 32) $(closes 32) $(nwin c11) $(entry c11)" 'ended 0 0 0 close=merged deliverable-1'
+
+# R5: a failure the watcher recorded but did not hand to a session is handed over after a restart.
+mkclose c12 33 "Deploy: none"
+kill -9 "$(pid_of c12)"
+rec "$RECS/c12" run set window.merged_seen "\"$TS\"" > /dev/null
+rec "$RECS/c12" ship > /dev/null
+rec "$RECS/c12" run set window.close "{\"word\":\"merged\",\"started_at\":\"$TS\",\"done\":[\"stage-merged\",\"ship\"],\"failed\":{\"step\":\"stage-shipped\",\"at\":\"$TS\",\"error\":\"x\",\"session\":null},\"ended_at\":null}" > /dev/null
+ww ensure "$RECS/c12"
+waitfor 15 "[ \"\$(nwin c12)\" -ge 1 ]"
+sleep 2
+chk 'R5: after a restart, a recorded failure starts one session that names the step' \
+  "$(nwin c12) $(grep -c '"line": "close-failed stage-shipped' "$RECS/c12/window/events-1.jsonl") $(sj c12 window.close.failed.session)" '1 1 "c12-w1"'
+kill -9 "$(pid_of c12)"
+ww ensure "$RECS/c12"
+sleep 4
+chk 'R5: a second restart starts no second session for the same failure' "$(nwin c12)" 1
+
+# The merged stage is recovered from the record after a crash between merged_seen and the stage.
+mkclose c13 34
+rec "$RECS/c13" run set window.merged_seen "\"$TS\"" > /dev/null
+waitfor 15 "[ \"\$(sj c13 window.merged_stage_at)\" != null ]"
+sleep 2
+chk 'a merge seen with no merged stage gets the stage once' "$(olog c13)" '--orch c13 stage it merged'
+
+# A12: a slice record (the last slice of its goal) closes as A1 does.
+rec "$RECS/slg" init "goal slg" slg sid-slg > /dev/null
+rec "$RECS/slg" slice add '{"id":"s1","record":"slg-s1","reason":"one","stacks_on":null,"package":{"id":"p1","deliverable":"d1","band":"standard","file_set":["a"],"acceptance_criterion":"true"}}' > /dev/null
+mkrec slg-s1
+rec "$RECS/slg-s1" run set goal '"slg"' > /dev/null
+rec "$RECS/slg-s1" run set slice '"s1"' > /dev/null
+rec "$RECS/slg-s1" run set orchestrator '{"name":"slg-s1","item":"it"}' > /dev/null
+printf 'Issue: o/r#35\nDeploy: none\n' >> "$RECS/slg-s1/charter.md"
+ww start "$RECS/slg-s1" --poll 1 --quiet 2 --cap 5
+P=$(pid_of slg-s1)
+emit slg-s1 "merged 7 - $TS the PR merged"
+waitfor 20 "[ \"\$(sj slg-s1 window.close.ended_at)\" != null ]"
+waitfor 10 "gone $P slg-s1"
+chk 'A12: a slice record: complete, no session, merged and shipped, one issue close, the entry, watcher gone' \
+  "$(sj slg-s1 run_state) $(nwin slg-s1) $(olog slg-s1 | tr '\n' ';') $(closes 35) $(entry slg-s1) $(gone "$P" slg-s1 && echo gone)" \
+  '"complete" 0 --orch slg-s1 stage it merged;--orch slg-s1 stage it shipped; 1 close=merged deliverable-1 gone'
+unset CREW_WINDOW_ORCH
 
 # ---- usage errors
 ww bogus

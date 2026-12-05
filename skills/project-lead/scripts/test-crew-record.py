@@ -553,7 +553,12 @@ try:
     steps = load(RS)["run"].get("steps") or [{}]
     check("step with no --detail writes detail null",
           result.returncode == 0 and len(steps) == 2 and steps[-1]["step"] == "sweep" and steps[-1]["detail"] is None)
-    STEP_NAMES = ["path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark", "plan"]
+    result = at(RS, "step", "close", "--detail", "deployed d1")
+    steps = load(RS)["run"].get("steps") or [{}]
+    check("step close appends the entry of a close, with its word",
+          result.returncode == 0 and steps[-1]["step"] == "close" and steps[-1]["detail"] == "deployed d1")
+    STEP_NAMES = ["path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark", "plan",
+                  "close"]
     refused_naming("step with an unknown name", STEP_NAMES, "step", "nope", d=RS)
     refused_naming("step with a newline in the detail", ["--detail", "one line"],
                    "step", "verify", "--detail", "a\nb", d=RS)

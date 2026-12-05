@@ -25,7 +25,10 @@ stack merges from its top PR, and merge nothing.
 
 A `rebase` word and a `conflict` line on a goal run take this section. It
 needs no word from the principal and takes no go-ahead gate. A deliverable
-with a `pr_base` runs `change-request.md`'s "A restack line" instead.
+with a `pr_base` runs `change-request.md`'s "A restack line" instead. The
+bottom slice of a stack has no `pr_base`, so it takes this section, as a PR in
+no stack does, with the default branch as its base. Its `cleanup` after the
+push wakes the window of the PR above, which then restacks.
 
 **The rebase opens no review round.** It writes no `run.rounds` entry and
 runs no plan review, no `arm-review` and no skeptical review. Its push is in
@@ -57,20 +60,24 @@ still open blocks every branch switch.
    null>", "base": "<base>", "at": "<now>"}'`.
 5. **Rebase** with `git rebase <remote>/<base>`. When the branch is already
    on the base, push nothing: go to step 8.
-6. **Resolve each conflict with both sides kept.** Edit each conflicted file
+6. **Resolve each conflict with both sides kept, then check every new
+   head.** When the rebase stopped on a conflict, edit each conflicted file
    so that the change of the base and the change of this PR both stay, then
    `git add` it and run `git rebase --continue`. Then run the checks of
    `crew-step.md`'s "The checks" on the new head, with this record's
-   `scout.md`. A resolution that no suite ran is never pushed. **Ask, and
-   push nothing**, when a file needs a choice between the two sides, when a
-   file is binary or deleted on one side, or when a check fails. Run `git
-   rebase --abort`, or `git reset --keep <run.window.rebase.from>` after a
-   finished rebase. Write `crew-record.py <record-dir> escalation add
-   "rebase conflict" "<question>"` and `run state blocked`, and send it as
+   `scout.md`. Run them also when the rebase applied with no conflict: a
+   clean rebase can break the suite too. A head that no suite ran is never
+   pushed. **Ask, and push nothing**, when a file needs a choice between the
+   two sides, when a file is binary or deleted on one side, or when a check
+   fails. Run `git rebase --abort`, or `git reset --keep
+   <run.window.rebase.from>` after a finished rebase. Write
+   `crew-record.py <record-dir> escalation add "rebase conflict"
+   "<question>"` and `run state blocked`, and send it as
    `autonomy-contract.md`'s "How to escalate" says. The question names each
    conflicted file with the line ranges of this PR's hunks, or its cause,
    and the two answers: resolve it by hand and push, or say how to resolve
-   it. Set `run.window.rebase` to `null`, and end.
+   it. For a failed check on a clean rebase, the question names the failed
+   command and its output. Set `run.window.rebase` to `null`, and end.
 7. **Push.** Write the new head to `run.window.own.pushes` first. Then run
    `git push --force-with-lease=<branch>:<run.window.rebase.remote>
    <remote> <branch>`. A `null` remote head is an empty lease value. A
@@ -107,7 +114,8 @@ again. It opens no round and takes no gate.
 
 1. **Read `mergeable` first** with `gh pr view <pr_url> --json mergeable`.
    Read `UNKNOWN` again as `github-review.md`'s rule for `mergeable` says.
-   On `CONFLICTING`, run "Rebase onto the base" first. Ask after its push.
+   On `CONFLICTING`, run "Rebase onto the base" first, or `change-request.md`'s
+   "A restack line" for a deliverable with a `pr_base`. Ask after its push.
 2. **Skip a reviewer who approved the current head already.** Their latest
    review in `gh api repos/<owner>/<repo>/pulls/<n>/reviews` is `APPROVED`,
    with `commit_id` equal to the head.

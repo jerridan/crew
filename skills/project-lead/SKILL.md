@@ -158,11 +158,11 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Nineteen exist. The orchestrator
+**Each file holds optional `##` sections.** Twenty exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
 model`. `scripts/spend.py` reads `Codex price`, `scripts/plan-review.py` reads
 `Plan reviewer`, and `scripts/review-run.py` reads `Skeptical reviewer`. You
-act on the other eleven:
+act on the other twelve:
 
 | Section | What you do with it |
 |---|---|
@@ -179,6 +179,7 @@ act on the other eleven:
 | `Skeptical reviewer` | one line, `<runner> <model> [<effort>]`: the reviewer of a review run's skeptical review. `scripts/review-run.py` reads it, and `references/review-runner.md`'s "The reviewer" owns it |
 | `Checkouts` | one line per repo, the principal's checkout of that repo. The orchestrator launcher reads it from the machine file. `skills/orchestrator/references/launcher.md` owns the line format |
 | `Deploy` | what shows that a merge is live, read as below. `crew:delivered-window`'s "The word that the work shipped" acts on it |
+| `Review request` | prose steps that ask a reviewer for an approval again after a push dismissed it, such as a post in a review thread. They replace crew's default, a PR comment and a new review request. `crew:delivered-window`'s `merge-request.md`, "A dismissed line", acts on it |
 | `Window model` | a model name for the window sessions. The most specific source wins, and the default is `opus`. `window-watch.py start` reads it, and its `--model` flag overrides it (`record-format.md`'s `window.model` row) |
 | `Usage limit` | the plan usage limit of an orchestrator, a percent of the five-hour window. Only an orchestrator reads it; `skills/orchestrator/references/usage.md`'s "The limit" owns it |
 | `Merge` | prose steps that replace part of the orchestrator's merge procedure. `skills/orchestrator/SKILL.md` acts on it |

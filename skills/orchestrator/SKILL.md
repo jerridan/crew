@@ -386,6 +386,8 @@ and `digest` prints the shared files.
    - `merge-section`: the command printed the `Merge` section. Run its steps.
    - `gh`: read the line, fix the cause, and run `merge` again, or `finalize
      <item>` after a `gh pr merge` that may have worked.
+   - `conflict` (exit 12): it sent the rebase word. Act on its `send-to:` or
+     `rebase-word-needed:` line as step 4 says, then wait for a new ready line.
    - `pending` (exit 11): run `merge` again with `--when-green`.
 4. **After the merge.** The command did the rest itself: it sent the
    merge word, it sent the rebase word to the next item of the group that

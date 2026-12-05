@@ -83,9 +83,9 @@ try:
     check("append takes an object value", state()["run"]["session_ids"][-1] == {"k": [1]})
     result = rec("run", "append", "instruments_used", "1")
     check("append creates an absent list", result.returncode == 0 and state()["run"]["instruments_used"] == [1])
-    rec("run", "set", "substitutions_requested", "null")
-    rec("run", "append", "substitutions_requested", "2")
-    check("append replaces a null with a list", state()["run"]["substitutions_requested"] == [2])
+    rec("run", "set", "parks", "null")
+    rec("run", "append", "parks", "2")
+    check("append replaces a null with a list", state()["run"]["parks"] == [2])
     rec("run", "append", "review_results.new", '"x"')
     check("append reaches a nested list", state()["run"]["review_results"]["new"] == ["x"])
     refused("append to a string", "run", "append", "repo", "1")
@@ -98,8 +98,8 @@ try:
     check("delete removes a nested key", result.returncode == 0 and "new" not in state()["run"]["review_results"])
     rec("run", "delete", "review_results.a")
     check("delete keeps the other keys", state()["run"]["review_results"] == {"b": {"c": 2}})
-    rec("run", "delete", "substitutions_requested")
-    check("delete removes a top key", "substitutions_requested" not in state()["run"])
+    rec("run", "delete", "parks")
+    check("delete removes a top key", "parks" not in state()["run"])
     refused("delete a missing key", "run", "delete", "review_results.a")
     refused("delete under a missing level", "run", "delete", "deploy.a")
     refused("delete under a string", "run", "delete", "repo.a")
@@ -213,6 +213,27 @@ try:
     check("deliver --review-head on a review run arms the head",
           rec("deliver", "d2", "under-review", "--review-head", "ghi").returncode == 0
           and state()["run"]["review_pending"]["head"] == "ghi")
+    # The reviewer fields of a review run (#213). No run writes the two old
+    # fields of the plain-words reviewer now.
+    for field in ("substitutions_requested", "steps_substituted"):
+        refused_with("run set " + field + ": no run writes it now", field, "run", "set", field, "[]")
+    check("run set review_block and review_block_history are fields",
+          rec("run", "set", "review_block", "null", "--then", "run", "set", "review_block_history", "[]").returncode == 0)
+    # A head the principal skipped owes no review: the arming leaves it.
+    rec("run", "set", "review_pending", "null")
+    rec("run", "set", "review_reviewers", json.dumps({"3": {"runner": "codex", "model": "m", "effort": "medium",
+                                                            "source": "default", "skipped_by": "principal",
+                                                            "skipped_word": "go on", "skipped_head": "sk1"}}))
+    result = rec("arm-review", "--head", "sk1")
+    check("arm-review on the skipped head of the last round arms nothing",
+          result.returncode == 0 and state()["run"].get("review_reviewers", {}).get("3", {}).get("skipped_head") == "sk1"
+          and state()["run"]["review_pending"] is None and "skip" in result.stdout + result.stderr)
+    result = rec("deliver", "d2", "under-review", "--review-head", "sk1")
+    check("deliver --review-head on the skipped head arms nothing",
+          result.returncode == 0 and state()["run"]["review_pending"] is None)
+    rec("arm-review", "--head", "new1")
+    check("arm-review on another head after a skip arms the next round",
+          state()["run"]["review_pending"] == {"head": "new1", "round": 4})
     refused_with("arm-review --past-cap", "--past-cap", "arm-review", "--head", "x", "--past-cap")
     refused_with("deliver --no-review on a review run", "--no-review", "deliver", "d2", "under-review", "--review-head", "x",
             "--no-review", "accepted-round")

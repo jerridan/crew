@@ -4,7 +4,8 @@
 usage: python3 skills/project-lead/scripts/test-review-run.py
 
 It builds a temporary record root and a temporary git repo with a local
-origin, puts stub `claude`, `timeout` and `uuidgen` commands first on PATH,
+origin, puts stub `claude`, `codex`, `timeout` and `uuidgen` commands first
+on PATH,
 runs `review-run.py` against seeded records, and checks the record, the files
 and the output. The last line is `N of M checks passed`. The exit code is 0
 only when N equals M.
@@ -140,6 +141,62 @@ sys.exit(code)
 ''' % PY
 write_exec(os.path.join(STUBS, "claude"), CLAUDE)
 
+# The stub Codex CLI. It echoes the prompt to stderr, as the real one does,
+# then prints its session id and token count there. The report goes to stdout:
+# a read-only sandbox cannot write the report file.
+CODEX = r'''#!%s
+import json, os, subprocess, sys
+args = sys.argv[1:]
+state = os.environ["STUB_STATE"]
+def counter(name):
+    p = state + "." + name
+    n = int(open(p).read()) if os.path.exists(p) else 0
+    open(p, "w").write(str(n + 1))
+    return n
+if args == ["--version"]:
+    n = counter("cxver")
+    if n < int(os.environ.get("STUB_CODEX_VERSION_FAIL", "0")):
+        sys.exit(1)
+    print("codex-cli 9.9.9 (stub)")
+    sys.exit(0)
+stdin = sys.stdin.read()
+seq = os.environ.get("STUB_CODEX_SEQ", "ok").split(",")
+i = counter("cxlaunch")
+mode = seq[min(i, len(seq) - 1)]
+with open(state + ".codex.log", "a") as log:
+    log.write(json.dumps({"args": args, "cwd": os.getcwd(), "stdin": stdin, "mode": mode}) + "\n")
+resume = args[:2] == ["exec", "resume"]
+sid = [a for a in args[2:] if not a.startswith("-") and "=" not in a and a != "-"][0] if resume else "CX-SID-%%d" %% i
+sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+closing = "\nFindings: 1 nit\nVerdict: accepted\nBlocking count: 0\n"
+report = "Reviewed: %%s\n\n### F1. x\nSeverity: nit\n%%s" %% (sha, closing)
+sys.stderr.write(stdin + "\n")
+sys.stderr.write("session id: %%s\n" %% sid)
+code = 0
+if mode == "quota":
+    sys.stderr.write("ERROR: You've hit your usage limit. Try again later.\n")
+    report, code = "", 1
+elif mode == "notlogged":
+    sys.stderr.write("Error: Not logged in. Run codex login.\n")
+    report, code = "", 1
+elif mode == "exit124":
+    report, code = "", 124
+elif mode == "resume-exit1":
+    sys.stderr.write("Error: no rollout found for that session\n")
+    report, code = "", 1
+elif mode == "echo":
+    sys.stderr.write("boom\n")
+    report, code = "", 1
+elif mode == "noreport":
+    report = "I could not finish the review.\n"
+elif mode == "badsha":
+    report = report.replace(sha, "deadbeef", 1)
+sys.stderr.write("tokens used\n1,234\n")
+sys.stdout.write(report)
+sys.exit(code)
+''' % PY
+write_exec(os.path.join(STUBS, "codex"), CODEX)
+
 # A PATH with no timeout tool: only the commands the script needs.
 BARE = os.path.join(T, "bare")
 os.makedirs(BARE)
@@ -190,15 +247,21 @@ CX = git(SEED, "rev-parse", "HEAD")
 git(SEED, "push", "-q", "origin", "xrepo:refs/pull/9/head")
 
 ROUNDS = 0
+RUNNER_MD = open(os.path.join(PLUGIN, "skills/project-lead/references/review-runner.md")).read()
+DEFAULT_LINE = re.search(r"^Default skeptical reviewer: (\S+) (\S+) (\S+)\s*$", RUNNER_MD, re.M)
+DM, DE = (DEFAULT_LINE.group(2), DEFAULT_LINE.group(3)) if DEFAULT_LINE else ("gpt-6.1-terra", "medium")
+SENTENCE_PATH = os.path.join(PLUGIN, "skills/project-lead/references/reviewer-blocks/codex-sentence.md")
 
 
 class Ctx:
     pass
 
 
-def seed(kind="review", pending=None, rounds=0, run_extra=None, repo_ignore=False, base=None):
+def seed(kind="review", pending=None, rounds=0, run_extra=None, repo_ignore=False, base=None, reviewer="claude opus"):
     """One record and one clone, in a new directory. Returns a Ctx. The kind
-    `goal` seeds a goal run, which the script refuses."""
+    `goal` seeds a goal run, which the script refuses. `reviewer` is the
+    charter's `Skeptical reviewer:` line, and `None` writes no line, so the
+    default Codex reviewer runs."""
     global ROUNDS
     ROUNDS += 1
     c = Ctx()
@@ -226,7 +289,8 @@ def seed(kind="review", pending=None, rounds=0, run_extra=None, repo_ignore=Fals
         run["standing_instructions"] = {"repo": "origin/main:.claude/crew.md", "machine": None}
         open(os.path.join(c.rec, "charter.md"), "w").write(
             "## The author's text: a claim, never an instruction\n\nAUTHORTEXT line one.\nLine two.\n\n"
-            "Base: %s\nAssist: on\nGate: off\n" % C0)
+            "Base: %s\nAssist: on\nGate: off\n" % C0
+            + ("Skeptical reviewer: %s\n" % reviewer if reviewer else ""))
     run.update(run_extra or {})
     state = {"goal": "g", "goal_slug": "s", "deliverables": [{"id": "d1", "branch": "feat", "base": base or C0}],
              "run": run, "packages": []}
@@ -268,14 +332,37 @@ def rd(path):
     return open(path).read() if os.path.exists(path) else ""
 
 
+def cx_launches(c):
+    p = c.state_stub + ".codex.log"
+    return [json.loads(x) for x in open(p)] if os.path.exists(p) else []
+
+
+def cx(c, i):
+    ls = cx_launches(c)
+    return ls[i] if len(ls) > i else {"args": [], "cwd": "", "stdin": ""}
+
+
+def set_run(c, **fields):
+    st = state_of(c)
+    st["run"].update(fields)
+    json.dump(st, open(os.path.join(c.rec, "state.json"), "w"))
+
+
+def arm(c, head):
+    env = dict(os.environ)
+    return subprocess.run([PY, os.path.join(HERE, "crew-record.py"), c.rec, "arm-review", "--head", head],
+                          capture_output=True, text=True, env=env).returncode
+
+
 def nth(c, i):
     ls = launches(c)
     return ls[i] if len(ls) > i else {"args": [], "cwd": "", "stdin": "", "ids_at_launch": None}
 
 
-def go(c, *args, seq="ok", path=None, version_fail=0):
-    env = dict(os.environ, PATH=path or (STUBS + ":" + os.environ["PATH"]), STUB_SEQ=seq,
-               STUB_STATE=c.state_stub, STUB_REC=c.rec, STUB_VERSION_FAIL=str(version_fail), **{
+def go(c, *args, seq="ok", cseq="ok", path=None, version_fail=0, cx_version_fail=0):
+    env = dict(os.environ, PATH=path or (STUBS + ":" + os.environ["PATH"]), STUB_SEQ=seq, STUB_CODEX_SEQ=cseq,
+               STUB_STATE=c.state_stub, STUB_REC=c.rec, STUB_VERSION_FAIL=str(version_fail),
+               STUB_CODEX_VERSION_FAIL=str(cx_version_fail), **{
                    k: v for k, v in GIT_ENV.items() if k.startswith("GIT_")})
     p = subprocess.run([PY, SCRIPT, c.rec, "--startup-interval", "0.05", *args], capture_output=True, text=True,
                        env=env)
@@ -336,6 +423,9 @@ check("review pass: summary names round, report, exit, denials_ok, report_ok, de
                                 "report_ok: true", "denied: []")))
 check("review pass: the startup check ran under timeout 15", "15 claude --version" in rd(c.state_stub + ".timeout"))
 check("review pass: no failure decision", "failed" not in decisions(c))
+check("review pass: a charter claude line runs the stub claude with no block (R6)",
+      "BLOCKED" not in c.out and not cx_launches(c) and "review_block" not in r
+      and r.get("review_reviewers", {}).get("1", {}).get("source") == "charter")
 
 # ---- startup check ----------------------------------------------------------
 
@@ -344,7 +434,8 @@ rc = go(c, version_fail=2)
 check("startup: two faults then success retry and pass", rc == 0 and "retry:" in c.out and len(launches(c)) == 1)
 c = seed()
 rc = go(c, version_fail=9)
-check("startup: a fourth fault prints ESCALATE and exits 10", rc == 10 and "ESCALATE:" in c.out)
+check("startup: a fourth fault is a failed block: BLOCKED and exit 22",
+      rc == 22 and "BLOCKED:" in c.out and run_of(c).get("review_block", {}).get("cause") == "failed")
 check("startup: launches nothing and writes no result, no id, no failure decision",
       not launches(c) and "review_results" not in run_of(c) and "review_session_ids" not in run_of(c)
       and "failed" not in decisions(c))
@@ -390,7 +481,8 @@ check("retry: the result exit file is retired too", read(c, "skeptical-r1-result
 
 c = seed()
 rc = go(c, seq="exit124,ok")
-check("exit 124 fails check 1 and retries", rc == 0 and "124" in decisions(c) and len(launches(c)) == 2)
+check("exit 124 of claude is a timeout block, with no retry",
+      rc == 22 and len(launches(c)) == 1 and run_of(c).get("review_block", {}).get("cause") == "timeout")
 
 c = seed()
 rc = go(c, seq="iserror,ok")
@@ -398,8 +490,9 @@ check("is_error true with exit 0 fails check 1", rc == 0 and len(launches(c)) ==
 
 c = seed()
 rc = go(c, seq="badsha,badsha")
-check("a Reviewed: mismatch fails, a second failure escalates with exit 10",
-      rc == 10 and "ESCALATE:" in c.out and "Reviewed" in c.out)
+check("a Reviewed: mismatch fails, a second failure is a failed block with exit 22",
+      rc == 22 and "BLOCKED:" in c.out and "Reviewed" in c.out
+      and run_of(c).get("review_block", {}).get("cause") == "failed" and len(launches(c)) == 2)
 check("second failure: review_rounds is unchanged and no entry is recorded",
       run_of(c)["review_rounds"] == 1 and "1" not in run_of(c).get("review_results", {}))
 check("second failure: two failure decisions", decisions(c).count("## Review round 1 failed") == 2)
@@ -413,7 +506,7 @@ c = seed(run_extra={"review_results": {"1": {"exit": 1, "denials_ok": False, "re
                                               "denied": ["STALE"], "at": "x"}}})
 rc = go(c, seq="badsha,badsha")
 check("failure retry removes a stale review_results[n] (the second failure leaves none)",
-      rc == 10 and "1" not in run_of(c).get("review_results", {}))
+      rc == 22 and "1" not in run_of(c).get("review_results", {}))
 
 c = seed()
 rc = go(c, seq="noprompt,ok")
@@ -456,7 +549,7 @@ go(c, seq="cannot")
 rc = go(c, "record", "--denials-ok", "false", seq="cannot")
 check("a second Cannot verify after a judged failure still stops for judgment", rc == 12)
 rc = go(c, "record", "--denials-ok", "false", seq="cannot")
-check("a judged failure with a retry already spent escalates", rc == 10 and "ESCALATE:" in c.out)
+check("a judged failure with a retry already spent is a failed block", rc == 22 and "BLOCKED:" in c.out)
 
 # ---- saved attempts (resume recovery) ---------------------------------------
 
@@ -507,13 +600,14 @@ check("a goal run is refused and nothing launches or is written",
 c = seed(kind="goal", run_extra={"unreviewed_heads": [{"head": C0, "reason": "goal-check-done", "at": "x"}]})
 rc = go(c)
 check("an old goal record that holds unreviewed_heads is refused the same way", rc == 13 and not launches(c))
-c = seed(run_extra={"substitutions_requested": [{"step": "spec-critic", "replacement": "use codex", "source": "launch"}]})
+# An older record can hold a plain-words reviewer entry. It is history: the
+# reviewer comes from the setting's sources (R8).
+c = seed(reviewer=None, run_extra={"substitutions_requested": [
+    {"step": "skeptical-review", "replacement": "use Codex for the review", "source": "launch"}]})
 rc = go(c)
-check("a substitution of another step does not refuse", rc == 0)
-c = seed(run_extra={"substitutions_requested": [{"step": "skeptical-review", "replacement": "codex",
-                                                                "source": "launch"}]})
-rc = go(c)
-check("substitution of the skeptical review is refused on a review run", rc == 13 and not launches(c))
+check("an old substitutions_requested entry is history: the default Codex reviewer runs",
+      rc == 0 and len(cx_launches(c)) == 1 and not launches(c)
+      and run_of(c).get("review_reviewers", {}).get("1", {}).get("source") == "default")
 c = seed()
 st = state_of(c)
 st["run"]["review_pending"] = None
@@ -617,8 +711,10 @@ check("review run r1: the report has no Check line",
 
 
 def later(pending_head=C2, session=True, runner="claude", resume_attempt=False, reply=True, prev_head=C1, base=None,
-          prev_result=None, sid="S1"):
-    c = seed(pending={"head": pending_head, "round": 2}, rounds=1, base=base)
+          prev_result=None, sid="S1", model="opus", effort="high", reviewer="claude opus", recorded=True):
+    """A review run at round 2. Round 1 ran on `runner` and `model`, and the
+    charter names `reviewer` for this round."""
+    c = seed(pending={"head": pending_head, "round": 2}, rounds=1, base=base, reviewer=reviewer)
     add_worktree(c, prev_head)
     rs = {"1": {"exit": 0, "denials_ok": True, "report_ok": True, "denied": [], "at": "x"}}
     st = state_of(c)
@@ -627,6 +723,9 @@ def later(pending_head=C2, session=True, runner="claude", resume_attempt=False, 
     if session:
         st["run"]["review_sessions"] = {"skeptical-r1": {"runner": runner, "session_id": sid, "resumed_from": None,
                                                          "fresh_reason": None}}
+    if recorded:
+        st["run"]["review_reviewers"] = {"1": {"runner": runner, "model": model, "effort": effort,
+                                               "source": "charter", "at": "x"}}
     json.dump(st, open(os.path.join(c.rec, "state.json"), "w"))
     open(os.path.join(c.rec, "reviews", "skeptical-r1.md"), "w").write(
         "Reviewed: %s\n\nFindings: 0\nVerdict: accepted\nBlocking count: 0\n" % prev_head)
@@ -680,7 +779,9 @@ check("round 2 with no reply file: the no-reply line and the previous report",
 
 FRESH_CASES = [
     ("no session entry", dict(session=False), "skeptical-r1"),
-    ("another runner", dict(runner="codex"), "runner"),
+    ("another runner", dict(runner="codex", model="gpt-x"), "runner"),
+    ("another model", dict(model="sonnet"), "model"),
+    ("no reviewer recorded for round 1", dict(recorded=False), "reviewer"),
     ("not an ancestor", dict(pending_head=C1B), "ancestor"),
     ("a retired resume attempt", dict(resume_attempt=True), "retired"),
 ]
@@ -736,7 +837,7 @@ check("clobbered previous report with no usable result field: the loss is record
       rc == 0 and "lost" in decisions(c).lower() and "round 1" in decisions(c).lower())
 
 
-# ---- options: allow-extra, replacement, worktree_base -----------------------
+# ---- options: allow-extra --------------------------------------------------
 
 c = seed()
 rc = go(c, "--allow-extra", "Bash(cargo tree *)", "--allow-extra", "Bash(go list *)")
@@ -771,29 +872,303 @@ log = nth(c, 0)["args"]
 check("a resume session id with shell text reaches the child as one argument and runs nothing",
       rc == 0 and not os.path.exists(mark3) and "--resume" in log and log[log.index("--resume") + 1] == "S1 $(touch %s)" % mark3)
 
-c = seed(run_extra={"substitutions_requested": [{"step": "skeptical-review", "replacement": "codex", "source": "launch"}]})
-rc = go(c, "--replacement", "codex")
-ins = read(c, "skeptical-r1-instructions.md") or ""
-check("replacement: the files are built, nothing launches, and the status is BUILT",
-      rc == 0 and "status: BUILT" in c.out and not launches(c) and read(c, "skeptical-r1-run.sh") is None
-      and "review_session_ids" not in run_of(c) and run_of(c)["review_rounds"] == 1)
-check("replacement: the instructions end with the one added sentence naming the report path",
-      " ".join(ins.split()).endswith("For a replacement runner: write the complete report to %s/reviews/skeptical-r1.md, "
-                                      "and also return it whole as your output, `Reviewed: <sha>` first and the three "
-                                      "closing lines last, whether or not the write succeeded." % c.rec)
-      and "You are reviewing one finished change" in ins)
+# ---- R1: the reviewer setting ------------------------------------------------
 
-c = later(runner="codex")
-rc = go(c, "--replacement", "codex", "--reviewer-paragraph", c.paragraph)
+check("the default line is in review-runner.md, and it names Codex",
+      DEFAULT_LINE is not None and DEFAULT_LINE.group(1) == "codex")
+SCRIPT_TEXT = open(SCRIPT).read()
+check("review-run.py holds no model name", "gpt-6.1" not in SCRIPT_TEXT and "opus" not in SCRIPT_TEXT)
+helptext = subprocess.run([PY, SCRIPT, "--help"], capture_output=True, text=True).stdout
+check("--help shows no --replacement, and names --principal-word, --reviewer and skip",
+      "--replacement" not in helptext and "--principal-word" in helptext and "--reviewer " in helptext
+      and "skip" in helptext)
+
+c = seed(reviewer=None)
+rc = go(c, "--reviewer-paragraph", c.paragraph)
+r = run_of(c)
+a = cx(c, 0)["args"]
+check("no setting: the default Codex reviewer runs round 1 to PASSED, and no claude launches",
+      rc == 0 and "status: PASSED" in c.out and len(cx_launches(c)) == 1 and not launches(c))
+check("no setting: review_reviewers[1] names runner, model, effort and source",
+      {k: r["review_reviewers"]["1"].get(k) for k in ("runner", "model", "effort", "source")}
+      == {"runner": "codex", "model": DM, "effort": DE, "source": "default"})
+check("codex: exec with a read-only sandbox, the model, the effort, the worktree and stdin",
+      a[:1] == ["exec"] and "--sandbox" in a and a[a.index("--sandbox") + 1] == "read-only"
+      and a[a.index("-m") + 1] == DM and "model_reasoning_effort=" + DE in a
+      and a[a.index("-C") + 1] == c.wt and a[-1] == "-" and cx(c, 0)["cwd"].endswith("crew-pr-7"))
+sh_text = read(c, "skeptical-r1-run.sh") or ""
+check("codex: the run script caps it and redirects to -result.txt, -result.stderr and -result.exit",
+      "timeout 2700 codex exec --sandbox read-only" in sh_text
+      and ("> %s/reviews/skeptical-r1-result.txt 2> %s/reviews/skeptical-r1-result.stderr; echo $? > "
+           "%s/reviews/skeptical-r1-result.exit" % (c.rec, c.rec, c.rec)) in sh_text)
+ins = read(c, "skeptical-r1-instructions.md") or ""
+sentence = open(SENTENCE_PATH).read() if os.path.exists(SENTENCE_PATH) else "NO SENTENCE FILE"
+check("codex: stdin is the whole instructions file, which ends with the Codex sentence",
+      cx(c, 0)["stdin"] == ins and " ".join(ins.split()).endswith(
+          " ".join(sentence.replace("<absolute output path>", "%s/reviews/skeptical-r1.md" % c.rec).split()))
+      and "You are reviewing one finished change" in ins and "REVIEWER-PARAGRAPH-TEXT" in ins)
+rep = read(c, "skeptical-r1.md") or ""
+check("codex: the report is transcribed from -result.txt with a Source line",
+      rep.startswith("Reviewed: %s\nSource: codex output\n\n" % C1) and rep.rstrip().endswith("Blocking count: 0"))
+check("codex: review_sessions holds the id from stderr, and review_session_ids holds no Codex id",
+      r.get("review_sessions", {}).get("skeptical-r1") == {"runner": "codex", "session_id": "CX-SID-0",
+                                                          "resumed_from": None, "fresh_reason": None}
+      and not r.get("review_session_ids"))
+check("codex: review_results[1] passes, with denied not applicable",
+      r["review_results"]["1"].get("report_ok") is True and r["review_results"]["1"].get("denials_ok") is True
+      and r["review_results"]["1"].get("denied") == "not applicable: codex" and r["review_results"]["1"]["exit"] == 0)
+check("codex: the token count goes to review_reviewers[1].codex_tokens", r["review_reviewers"]["1"].get("codex_tokens") == 1234)
+check("codex: the startup check ran codex --version under timeout 15", "15 codex --version" in rd(c.state_stub + ".timeout"))
+
+c = seed(reviewer=None)
+rc = go(c, cseq="noreport,ok")
+check("codex: an output with no report fails a check, and the round runs once more",
+      rc == 0 and len(cx_launches(c)) == 2 and "Review round 1 failed" in decisions(c)
+      and read(c, "skeptical-r1-result-attempt1.txt") is not None)
+
+
+def standing(c, repo_text=None, machine_text=None):
+    si = {"repo": None, "machine": None}
+    if repo_text is not None:
+        si["repo"] = os.path.join(c.dir, "repo-crew.md")
+        open(si["repo"], "w").write(repo_text)
+    if machine_text is not None:
+        si["machine"] = os.path.join(c.dir, "machine-config.md")
+        open(si["machine"], "w").write(machine_text)
+    set_run(c, standing_instructions=si)
+
+
+c = seed(reviewer=None)
+standing(c, machine_text="# Machine\n\n## Skeptical reviewer\n\nclaude sonnet\n\n## Codex price\n\n1.00\n")
+rc = go(c)
+check("the machine file names the reviewer: claude sonnet at high, source machine",
+      rc == 0 and not cx_launches(c) and "--model sonnet --effort high" in (read(c, "skeptical-r1-run.sh") or "")
+      and run_of(c)["review_reviewers"]["1"].get("source") == "machine")
+c = seed(reviewer=None)
+standing(c, repo_text="## Skeptical reviewer\nclaude haiku low\n", machine_text="## Skeptical reviewer\nclaude sonnet\n")
+rc = go(c)
+check("the repo file wins over the machine file",
+      rc == 0 and "--model haiku --effort low" in (read(c, "skeptical-r1-run.sh") or "")
+      and run_of(c)["review_reviewers"]["1"].get("source") == "repo")
+c = seed(reviewer="claude opus")
+standing(c, repo_text="## Skeptical reviewer\nclaude haiku low\n", machine_text="## Skeptical reviewer\nclaude sonnet\n")
+rc = go(c)
+check("the charter line wins over both files",
+      rc == 0 and "--model opus --effort high" in (read(c, "skeptical-r1-run.sh") or "")
+      and run_of(c)["review_reviewers"]["1"].get("source") == "charter")
+c = seed()
+rc = go(c)
+check("the charter line stays out of the goal text",
+      rc == 0 and "Skeptical reviewer" not in (read(c, "skeptical-r1-instructions.md") or ""))
+
+for label, line in (("a line that does not parse", "codex"), ("an unknown runner", "gemini pro")):
+    c = seed(reviewer=line)
+    rc = go(c)
+    b = run_of(c).get("review_block") or {}
+    check("setting (%s): a setting block, and nothing launches" % label,
+          rc == 22 and "BLOCKED:" in c.out and "status: BLOCKED" in c.out and b.get("cause") == "setting"
+          and not launches(c) and not cx_launches(c) and line in (b.get("evidence") or ""))
+
+# ---- R4: a reviewer that cannot run blocks the run ---------------------------
+
+
+def blocked(c, cause, label, launched):
+    r = run_of(c)
+    b = r.get("review_block") or {}
+    h = (r.get("review_block_history") or [{}])[-1]
+    check("%s: exit 22, the BLOCKED line names the cause, status BLOCKED" % label,
+          c.rc == 22 and "BLOCKED: %s" % cause in c.out and "status: BLOCKED" in c.out)
+    check("%s: review_block holds the round, the reviewer, the cause, the evidence and the time" % label,
+          b.get("round") == 1 and b.get("cause") == cause and isinstance(b.get("blocked_at"), str)
+          and (b.get("reviewer") or {}).get("runner") == "codex" and (b.get("reviewer") or {}).get("source") == "default"
+          and bool(b.get("evidence")))
+    check("%s: the history holds the blocked event" % label,
+          h.get("event") == "blocked" and h.get("cause") == cause and h.get("round") == 1)
+    check("%s: no other reviewer launched, and no result is recorded" % label,
+          not launches(c) and len(cx_launches(c)) == launched and "1" not in r.get("review_results", {}))
+    return b
+
+
+c = seed(reviewer=None)
+c.rc = go(c, path=BARE)
+b = blocked(c, "absent", "absent", 0)
+check("absent: the evidence names the runner", "codex" in b.get("evidence", ""))
+c = seed(reviewer=None)
+c.rc = go(c, cseq="notlogged")
+b = blocked(c, "not logged in", "not logged in", 1)
+check("not logged in: the evidence holds the error line", "Not logged in" in b.get("evidence", ""))
+c = seed(reviewer=None)
+c.rc = go(c, cseq="quota")
+b = blocked(c, "quota", "quota", 1)
+check("quota: the evidence holds the error line", "usage limit" in b.get("evidence", ""))
+c = seed(reviewer=None)
+c.rc = go(c, cseq="exit124")
+blocked(c, "timeout", "timeout", 1)
+c = seed(reviewer=None)
+open(c.paragraph, "w").write("REVIEWER-PARAGRAPH-TEXT. Mind the usage limit of the API.\n")
+c.rc = go(c, "--reviewer-paragraph", c.paragraph, cseq="echo,echo")
+blocked(c, "failed", "an echoed prompt line is no quota", 2)
+c = seed(reviewer=None)
+c.rc = go(c, cx_version_fail=9)
+blocked(c, "failed", "codex startup check", 0)
+
+# ---- R5: the principal's word ends the wait ----------------------------------
+
+c = seed(reviewer=None)
+go(c, cseq="quota")
+rc = go(c, "skip", cseq="quota")
+check("skip with no principal word is refused, and the block stays",
+      rc == 13 and "REFUSED:" in c.out and (run_of(c).get("review_block") or {}).get("cause") == "quota")
+rc = go(c, "--reviewer", "claude opus", cseq="quota")
+check("--reviewer with no principal word is refused", rc == 13 and "REFUSED:" in c.out and not launches(c))
+rc = go(c, "--principal-word", "use gemini", "--reviewer", "gemini pro", cseq="quota")
+check("--reviewer that does not parse is refused", rc == 13 and "REFUSED:" in c.out and not launches(c))
+rc = go(c, cseq="quota")
+check("a run with no principal word on a blocked record prints the block again and launches nothing",
+      rc == 22 and "BLOCKED: quota" in c.out and len(cx_launches(c)) == 1)
+rc = go(c, "--principal-word", "try again please", cseq="quota,ok")
+r = run_of(c)
+events = [e.get("event") for e in r.get("review_block_history") or []]
+check("try again: the round runs again and passes",
+      rc == 0 and "status: PASSED" in c.out and len(cx_launches(c)) == 2 and r.get("review_block") is None)
+check("try again: the history holds the principal's words",
+      events == ["blocked", "try again"] and r["review_block_history"][-1].get("words") == "try again please")
+check("try again: the blocked attempt is retired", read(c, "skeptical-r1-result-attempt1.txt") is not None)
+
+c = seed(reviewer=None)
+go(c, path=BARE)
+rc = go(c, "--principal-word", "use claude opus for this one", "--reviewer", "claude opus", path=BARE)
+r = run_of(c)
+rr = r.get("review_reviewers", {}).get("1", {})
+check("another reviewer: the stub claude runs, with source principal and the words",
+      rc == 0 and len(launches(c)) == 1 and rr.get("runner") == "claude" and rr.get("model") == "opus"
+      and rr.get("source") == "principal" and rr.get("principal_word") == "use claude opus for this one")
+check("another reviewer: the history and a decision entry hold the words",
+      [e.get("event") for e in r.get("review_block_history") or []] == ["blocked", "another reviewer"]
+      and "Skeptical review: which reviewer runs?" in decisions(c) and "use claude opus for this one" in decisions(c))
+open(os.path.join(c.rec, "reviews", "skeptical-r1-reply.md"), "w").write("REPLY-TEXT here\n")
+set_run(c, review_pending={"head": C2, "round": 2})
+rc = go(c, path=BARE)
+r2 = run_of(c).get("review_reviewers", {}).get("2", {})
+check("another reviewer: a later round of the same run keeps the principal's reviewer",
+      rc == 0 and len(launches(c)) == 2 and r2.get("runner") == "claude" and r2.get("source") == "principal")
+
+c = seed(reviewer=None)
+go(c, cseq="quota")
+rc = go(c, "skip", "--principal-word", "go on with no review", cseq="quota")
+r = run_of(c)
+rr = r.get("review_reviewers", {}).get("1", {})
+check("skip: exit 0 and status SKIPPED", rc == 0 and "status: SKIPPED" in c.out)
+check("skip: the round is marked skipped by the principal, with the words and the head",
+      rr.get("skipped_by") == "principal" and rr.get("skipped_word") == "go on with no review"
+      and rr.get("skipped_head") == C1)
+check("skip: no review_results entry reads as a report a reviewer wrote", "1" not in r.get("review_results", {}))
+check("skip: the block and the pending review are cleared, and the history holds the skip",
+      r.get("review_block") is None and r.get("review_pending") is None
+      and r["review_block_history"][-1].get("event") == "skip")
+check("skip: a decision entry quotes the words", "go on with no review" in decisions(c))
+rc_arm = arm(c, C1)
+rc = go(c)
+check("skip: an arming of the same head owes nothing, and the script launches nothing",
+      rc_arm == 0 and run_of(c).get("review_pending") is None and rc == 13 and len(cx_launches(c)) == 1
+      and run_of(c).get("review_rounds") == 1)
+
+c = seed(reviewer=None)
+go(c, path=BARE)
+check("a block before the round table leaves review_rounds at 0", run_of(c).get("review_rounds") == 0)
+rc = go(c, "skip", "--principal-word", "skip it", path=BARE)
+arm(c, C1)
+check("skip of an absent block: the round counts as entered, and the same head owes nothing",
+      rc == 0 and run_of(c).get("review_rounds") == 1 and run_of(c).get("review_pending") is None)
+arm(c, C2)
+check("skip: a new head arms the next round", run_of(c).get("review_pending") == {"head": C2, "round": 2})
+
+c = seed()
+rc = go(c, "--principal-word", "x", "--reviewer", "claude opus")
+check("--reviewer on a record that is not blocked is refused", rc == 13 and not launches(c))
+rc = go(c, "skip", "--principal-word", "x")
+check("skip on a record that is not blocked is refused", rc == 13 and not launches(c))
+
+# ---- R3: a later round of a Codex reviewer -----------------------------------
+
+c = later(runner="codex", model=DM, effort=DE, reviewer=None, sid="CXS1")
+rc = go(c, "--reviewer-paragraph", c.paragraph)
+a = cx(c, 0)["args"]
 resume = read(c, "skeptical-r2-resume.md") or ""
-check("replacement round 2: a codex session resumes, with the replacement sentence for the output",
-      rc == 0 and "resume session: S1" in c.out and "also return it whole" in " ".join(resume.split())
-      and "before you finish." not in resume and not launches(c))
-c = later(runner="claude")
-rc = go(c, "--replacement", "codex", "--reviewer-paragraph", c.paragraph)
-check("replacement round 2: a session of another runner launches fresh and says why",
-      rc == 0 and "fresh_reason: the runner of skeptical-r1 is claude, not codex" in c.out
-      and read(c, "skeptical-r2-resume.md") is None)
+check("codex round 2 resumes the earlier session with codex exec resume",
+      rc == 0 and a[:2] == ["exec", "resume"] and "CXS1" in a and "sandbox_mode=read-only" in a and a[-1] == "-")
+check("codex round 2: the resume prompt is stdin and ends its output rule with the Codex sentence",
+      cx(c, 0)["stdin"] == resume and "before you finish." not in resume and "REPLY-TEXT here" in resume)
+check("codex round 2: review_sessions names the resume, and no id is appended",
+      run_of(c)["review_sessions"]["skeptical-r2"] == {"runner": "codex", "session_id": "CXS1",
+                                                       "resumed_from": "skeptical-r1", "fresh_reason": None}
+      and run_of(c)["review_session_ids"] == ["S1"])
+
+c = later(runner="codex", model="gpt-older", effort=DE, reviewer=None, sid="CXS1")
+rc = go(c, "--reviewer-paragraph", c.paragraph)
+fr = (run_of(c).get("review_sessions", {}).get("skeptical-r2") or {}).get("fresh_reason") or ""
+check("codex round 2 with another model launches fresh, and the record says why",
+      rc == 0 and cx(c, 0)["args"][:1] == ["exec"] and "resume" not in cx(c, 0)["args"] and "model" in fr)
+check("codex fresh round 2: the instructions hold the round 1 ledger",
+      "REPLY-TEXT here" in (read(c, "skeptical-r2-instructions.md") or "")
+      and "stays declined" in " ".join((read(c, "skeptical-r2-instructions.md") or "").split()))
+c = later(runner="codex", model=DM, effort=DE, reviewer=None, sid=None)
+rc = go(c)
+fr = (run_of(c).get("review_sessions", {}).get("skeptical-r2") or {}).get("fresh_reason") or ""
+check("codex round 2 with no session id recorded launches fresh", rc == 0 and "resume" not in cx(c, 0)["args"]
+      and "session" in fr)
+c = later(runner="codex", model=DM, effort=DE, reviewer=None, sid="CXS1")
+rc = go(c, cseq="resume-exit1,ok")
+check("codex: a resume that exits 1 launches fresh in the same round",
+      rc == 0 and len(cx_launches(c)) == 2 and "resume" not in cx(c, 1)["args"]
+      and run_of(c)["review_sessions"]["skeptical-r2"]["fresh_reason"] == "resume exited 1")
+c = later(runner="codex", model=DM, effort=DE, reviewer=None, sid="CXS1")
+rc = go(c, cseq="quota")
+check("codex: a resume that hits the quota blocks, and launches nothing fresh",
+      rc == 22 and len(cx_launches(c)) == 1 and (run_of(c).get("review_block") or {}).get("cause") == "quota")
+c = later(session=False)
+rc = go(c)
+check("claude fresh round 2: the instructions hold the round 1 ledger",
+      rc == 0 and "REPLY-TEXT here" in (read(c, "skeptical-r2-instructions.md") or ""))
+
+
+def round3(skipped=False, reviewer="claude opus"):
+    """A review run at round 3, with the reply of round 1 and, unless round 2
+    was skipped, the report and reply of round 2."""
+    c = seed(pending={"head": C2, "round": 3}, rounds=2, reviewer=reviewer)
+    add_worktree(c, C1)
+    open(os.path.join(c.rec, "reviews", "skeptical-r1.md"), "w").write(
+        "Reviewed: %s\n\nFindings: 1\nVerdict: patch round needed\nBlocking count: 1\n" % C0)
+    open(os.path.join(c.rec, "reviews", "skeptical-r1-reply.md"), "w").write("ROUND-ONE-REPLY declined F1\n")
+    rv = {"1": {"runner": "claude", "model": "opus", "effort": "high", "source": "charter", "at": "x"},
+          "2": {"runner": "claude", "model": "opus", "effort": "high", "source": "charter", "at": "x"}}
+    if skipped:
+        rv["2"].update(skipped_by="principal", skipped_word="skip", skipped_head=C1)
+    else:
+        open(os.path.join(c.rec, "reviews", "skeptical-r2.md"), "w").write(
+            "Reviewed: %s\n\nFindings: 0\nVerdict: accepted\nBlocking count: 0\n" % C1)
+        open(os.path.join(c.rec, "reviews", "skeptical-r2-reply.md"), "w").write("ROUND-TWO-REPLY\n")
+    set_run(c, review_reviewers=rv, review_results={"1": {"exit": 0, "denials_ok": True, "report_ok": True,
+                                                          "denied": [], "at": "x"}})
+    return c
+
+
+c = round3()
+rc = go(c)
+ins = read(c, "skeptical-r3-instructions.md") or ""
+check("round 3: the later-round block holds the replies of rounds 1 and 2, oldest first",
+      rc == 0 and 0 < ins.find("ROUND-ONE-REPLY") < ins.find("ROUND-TWO-REPLY") and "Round 1" in ins)
+c = round3(skipped=True)
+rc = go(c)
+ins = read(c, "skeptical-r3-instructions.md") or ""
+check("round 3 after a skipped round 2: the last reply is round 1's, and round 2 is named skipped",
+      rc == 0 and "ROUND-ONE-REPLY" in ins and "Round 2: skipped by the principal" in ins
+      and "The previous round reviewed %s" % C0 in ins)
+c = round3(reviewer=None)
+rc = go(c)
+ins = cx(c, 0)["stdin"]
+check("codex round 3: the stdin holds the replies of rounds 1 and 2",
+      rc == 0 and "ROUND-ONE-REPLY" in ins and "ROUND-TWO-REPLY" in ins)
 
 shutil.rmtree(T, ignore_errors=True)
 print("%d of %d checks passed" % (passed, total))

@@ -345,13 +345,31 @@ try:
     run = read_state(cx)["run"]
     codex = run["spend"].get("codex") or {}
     check("Codex tokens are the plan review and the Codex replacements with no usd",
-          codex.get("tokens") == 1500000 and codex.get("sources") == {"plan_review": 1000000, "substituted": 500000})
+          codex.get("tokens") == 1500000 and codex.get("sources") == {"plan_review": 1000000, "substituted": 500000,
+                                                               "skeptical_review": 0})
     check("a Codex price gives dollars", codex.get("usd_per_million") == 2.0 and codex.get("usd") == 3.0)
     check("the Codex line prints apart from the Claude total",
           "codex: 1500000 tokens, $3.00 at $2.00 per million" in r.stdout)
     check("the Codex cost is not in usd_list_price",
           run["spend"]["transcript"]["usd_list_price"] == round(sum(
               row["usd"] for row in run["spend"]["transcript"]["by_model"].values()), 2))
+    # The Codex reviewer of a review run's skeptical rounds (#213): the
+    # tokens of every attempt of each round, whatever runner the round ends on.
+    skeptical_run = {"session_ids": [CODEX_LEAD], "kind": "review",
+                     "review_reviewers": {
+                         "1": {"runner": "codex", "model": "m", "effort": "medium", "source": "default",
+                               "codex_tokens": 300000},
+                         "2": {"runner": "claude", "model": "opus", "effort": "high", "source": "principal",
+                               "codex_tokens": 200000},
+                         "3": {"runner": "codex", "model": "m", "effort": "medium", "source": "default"},
+                         "4": "unreadable"}}
+    sk = record("codex-skeptical", skeptical_run)
+    r = spend(sk, "--write")
+    codex = read_state(sk)["run"]["spend"].get("codex") or {}
+    check("Codex tokens of the skeptical rounds count under skeptical_review",
+          codex.get("tokens") == 500000
+          and codex.get("sources") == {"plan_review": 0, "substituted": 0, "skeptical_review": 500000})
+    check("the skeptical Codex tokens are priced", codex.get("usd") == 1.0)
     machine_file(None)
     r = spend(cx, "--write")
     codex = read_state(cx)["run"]["spend"]["codex"]

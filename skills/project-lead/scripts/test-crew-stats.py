@@ -590,6 +590,47 @@ seed("old-escalation-run", {"escalations": [
      "asked_at": "2026-11-01T00:00:06Z", "answer": None}]})
 
 
+def reviewer_checks():
+    """The reviewer of each skeptical round (#213), and the replaced steps of an older record."""
+    scenario("reviewers", "new-review-run", {
+        "kind": "review", "review_rounds": 3,
+        "review_reviewers": {
+            "1": {"runner": "codex", "model": "gpt-x", "effort": "medium", "source": "default", "at": "t",
+                  "codex_tokens": 10},
+            "2": {"runner": "claude", "model": "opus", "effort": "high", "source": "principal",
+                  "principal_word": "use claude opus", "at": "t", "codex_tokens": 0},
+            "3": {"runner": "codex", "model": "gpt-x", "effort": "medium", "source": "default", "at": "t",
+                  "skipped_by": "principal", "skipped_word": "go on", "skipped_head": "abc"}}})
+    scenario("reviewers", "old-substituted-run", {
+        "kind": "review",
+        "substitutions_requested": [{"step": "skeptical-review", "replacement": "use Codex for the review",
+                                     "source": "launch"}],
+        "steps_substituted": [{"step": "skeptical-review", "round": 1, "replacement": "use Codex for the review",
+                               "at": "t", "usage": {"tokens": 41233}, "display": "headless",
+                               "report_source": "output"}]})
+    r, data, recs = stats("reviewers")
+    check("reviewers: the run exits 0", r.returncode == 0)
+    new = recs.get("new-review-run", {})
+    check("reviewers: a new record lists the reviewer of each round, the skipped round marked",
+          new.get("skeptical_reviewers") == [
+              {"round": 1, "reviewer": "codex gpt-x medium", "source": "default", "skipped": False},
+              {"round": 2, "reviewer": "claude opus high", "source": "principal", "skipped": False},
+              {"round": 3, "reviewer": "codex gpt-x medium", "source": "default", "skipped": True}])
+    old = recs.get("old-substituted-run", {})
+    check("reviewers: an old record still reports its steps_substituted entry",
+          old.get("steps_substituted") == [{"step": "skeptical-review", "replacement": "use Codex for the review",
+                                            "usd": None, "tokens": 41233}])
+    check("reviewers: an old record has no reviewer rows", old.get("skeptical_reviewers") == [])
+    out = text("reviewers").stdout
+    part = out.split("Skeptical reviewers")[-1].split("\n\n\n")[0] if "Skeptical reviewers" in out else ""
+    rows = [line.split() for line in part.splitlines()]
+    check("reviewers: the text report has a Skeptical reviewers table, one row per reviewer and source",
+          ["codex", "gpt-x", "medium", "default", "1", "1"] in rows
+          and ["claude", "opus", "high", "principal", "1", "0"] in rows)
+    check("reviewers: the text report still lists the replaced steps of the old record",
+          "Steps the principal replaced" in out and "use Codex for the review" in out)
+
+
 def main():
     try:
         r = run(["--json"])
@@ -722,6 +763,7 @@ def main():
         slices_checks()
         dedup_checks()
         state_name_checks()
+        reviewer_checks()
     except Exception as e:  # a crash counts as one failed check
         check("crashed: %r" % (e,), False)
     finally:

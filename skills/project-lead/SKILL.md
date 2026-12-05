@@ -160,12 +160,12 @@ session reads the files at those paths again before its first dispatch.
 
 **Each file holds optional `##` sections.** Nineteen exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
-model`. `scripts/spend.py` reads `Codex price`, and `scripts/plan-review.py`
-reads `Plan reviewer`. You act on the other twelve:
+model`. `scripts/spend.py` reads `Codex price`, `scripts/plan-review.py` reads
+`Plan reviewer`, and `scripts/review-run.py` reads `Skeptical reviewer`. You
+act on the other eleven:
 
 | Section | What you do with it |
 |---|---|
-| `Reviewers` | a review run only: the plain words that name a replacement for its skeptical review, read as below |
 | `Gates` | the exact verification commands. Check the suite and the gates of `scout.md` against it. A review run reads `Gates` not at all: it runs no local check. A `Gates` section whose only line is `ci` reads as no `Gates` section, so an old file does not run `ci` as a command; the suite and the gates of `scout.md` stand for your verification |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run reads that bot's review as claims (`/crew:review`'s "Adjudicate"). With no section, nothing reads a bot's review |
 | `Hook workarounds` | read it before every push and every merge |
@@ -176,6 +176,7 @@ reads `Plan reviewer`. You act on the other twelve:
 | `Go-ahead` | `on` or `off`. It adds `Gate: on` or `Gate: off` to `charter.md`. With no section and no `Gate:` line, a goal run's gate is off (`crew:delivered-window`'s "The go-ahead gate"). A review run keeps its own rule: `/crew:review` owns it |
 | `Plan review` | `on` or `off`. `off` adds `Plan review: off` to `charter.md`. `references/plan-review.md`'s "When the plan review runs" acts on it |
 | `Plan reviewer` | one line, `<runner> <model> [<effort>]`: the reviewer of the plan review. `scripts/plan-review.py` reads it, and `references/plan-review.md`'s "The reviewer" owns it |
+| `Skeptical reviewer` | one line, `<runner> <model> [<effort>]`: the reviewer of a review run's skeptical review. `scripts/review-run.py` reads it, and `references/review-runner.md`'s "The reviewer" owns it |
 | `Checkouts` | one line per repo, the principal's checkout of that repo. The orchestrator launcher reads it from the machine file. `skills/orchestrator/references/launcher.md` owns the line format |
 | `Deploy` | what shows that a merge is live, read as below. `crew:delivered-window`'s "The word that the work shipped" acts on it |
 | `Window model` | a model name for the window sessions. The most specific source wins, and the default is `opus`. `window-watch.py start` reads it, and its `--model` flag overrides it (`record-format.md`'s `window.model` row) |
@@ -202,8 +203,8 @@ With no `Deploy` section in any source, the default signal is the one
 The watcher sets the poll up from the winning source (`crew:delivered-window`'s
 "The deploy watch").
 
-A file with no `##` heading is one `Reviewers` section. Act on no other
-section yourself, and pass it through to ICs and reviewers unread.
+Do not act on a section outside this list yourself. Pass it through to ICs
+and reviewers unread.
 
 **One order decides between sources, for every section.** It runs from the
 most specific source to the least:
@@ -224,18 +225,9 @@ section of the same name.
 text**, whole, the repo file first. It goes after the contract and before
 the brief. Each dispatch site points here.
 
-**`Reviewers` names a replacement for a review run's skeptical review.** It
-holds the same plain words the principal types at launch. The most specific
-source that names a reviewer wins. That source can name the step's own
-reviewer — "use the default review" — and then it cancels a replacement from
-a source below it. `/crew:review` writes the replacement that wins to
-`run.substitutions_requested` as `{step, replacement, source}`. A resumed
-session reads that field and nothing else, because the words that named the
-replacement are not in its context, and a file can change after the run
-starts. `references/substitution.md` owns what a replacement does.
-
-**A goal run reads `Reviewers` not at all.** It has one review before code,
-the plan review, and its reviewer comes from `Plan reviewer` alone.
+**A goal run reads `Skeptical reviewer` not at all.** It has one review
+before code, the plan review, and its reviewer comes from `Plan reviewer`
+alone.
 
 ## Every dispatch is named
 

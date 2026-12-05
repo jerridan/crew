@@ -465,13 +465,14 @@ first that fails:
 | 1 | already done | 0 | the PR reads `MERGED`: the command runs `finalize` and stops |
 | 2 | `record` | 3 | the merge value is `no PR`, `conflict`, `ci failing`, `draft`, `changes requested`, `blocked` or `closed`: waiting does not fix it |
 | 3 | `ready` | 4 | a ready line exists and its sha is not a prefix of `headRefOid` |
-| 4 | `pending` | 11 | CI runs, the PR is in a queue, or no ready line exists. With `--when-green` the command queues the item in `merge_queue` and exits 0. With `--findings-answered` as well, it stores `merge_findings_answered` |
+| 4 | `pending` | 11 | CI runs, the PR is in a queue, no ready line exists, or `mergeable` still reads `UNKNOWN` at check 8. With `--when-green` the command queues the item in `merge_queue` and exits 0. With `--findings-answered` as well, it stores `merge_findings_answered` |
 | 5 | `order` | 8 | an earlier item of the group order that shares a file is not merged. The check runs for the merge values `waits on` and `needs review`, so it comes before `approval` and `merge-section`. A `waits on` with no shared file exits 3 `record`. On an item of a stack, it also fails for a lower item of a stack marked to land together, and for a lower item that is neither merged nor ready (below) |
 | 6 | `threads` | 5 | a review thread is unresolved |
 | 7 | `findings` | 6 | a review or comment outside a thread exists and no `--findings-answered` is given. It prints each as `finding: <author> <kind> <first 120 characters>`, and then `ready: <line>` |
-| 8 | `approval` | 7 | the approval is missing, or the merge value is `needs review` and no `Merge` section exists |
-| 9 | `merge-section` | 9 | a `Merge` section exists. The command prints `merge-section:` and its text, and does not merge |
-| 10 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` or `gh stack merge` fails, a fresh read cannot confirm the state, a stack's PRs differ from its slice items, or the PR number of a lower item can name a stack (below) |
+| 8 | `conflict` | 12 | a live read of `mergeable` gives `CONFLICTING`. The read is the check's own `gh pr view`, not a stored field. `UNKNOWN` reads again after 10 seconds, up to three reads in all (`CREW_ORCH_MERGEABLE_WAIT` sets the wait), then exits 11 `pending`. On `CONFLICTING` the command sends the rebase word to the item, as `finalize` sends the rebase word after a merge, and prints neither the `Merge` section nor `approval`. The line is `merge conflict: the PR conflicts with its base; <delivery>`, and `<delivery>` is `the rebase word went to <item> by say`, `the rebase word waits for <name> (send-to)` or `rebase-word-needed: <item> (<how>)` |
+| 9 | `approval` | 7 | the approval is missing, or the merge value is `needs review` and no `Merge` section exists |
+| 10 | `merge-section` | 9 | a `Merge` section exists. The command prints `merge-section:` and its text, and does not merge |
+| 11 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` or `gh stack merge` fails, a fresh read cannot confirm the state, a stack's PRs differ from its slice items, or the PR number of a lower item can name a stack (below) |
 
 The `Merge` section comes from `.claude/crew.md` on the default branch of the
 repo, then from `$CREW_CONFIG` (the machine file, `~/.claude/crew/config.md`
@@ -493,7 +494,7 @@ its reason. The `merge` of an item of a stack changes in five ways:
 2. The refresh reads each item below it too. Each unmerged item below must
    hold a ready line, else exit 8: `merge order: <lower item> is neither
    merged nor ready; a stack merges bottom first`.
-3. Checks 2 to 9 run on each unmerged item below, bottom first, then on the
+3. Checks 2 to 10 run on each unmerged item below, bottom first, then on the
    named item. A refusal on an item below names it after the check, such as
    `merge threads: <lower item>: ...`. A pending item below queues the named
    item with `--when-green`. `--findings-answered` covers every item that

@@ -32,8 +32,8 @@ plugin version that wrote it, and a later fix never reaches it (design
 
 The script reads its start state from `<record-dir>/state.json` at each start.
 The PR is the one deliverable with a `pr_url`. The cursor is `run.watch`:
-`last_polled_at`, `seen_ids`, `draft`, `head` and `queued`. An absent `queued`
-reads as `false`. A `head` of 7 characters or more that starts the PR's head
+`last_polled_at`, `seen_ids`, `draft`, `head`, `queued` and `conflict`. An
+absent `queued` or `conflict` reads as `false`. A `head` of 7 characters or more that starts the PR's head
 sha is the same head. The script exits 2 with a message on stderr when the
 record has no `state.json`, has no single `pr_url`, or has no
 `run.watch.last_polled_at` and `head`. Each `gh` read that fails prints
@@ -97,6 +97,38 @@ dequeued <pr-number> - <poll time> left the merge queue
 Like `ready`, a `queued` or `dequeued` id never goes into `seen_ids`: the
 queued state is what stops a repeat.
 
+A `conflict` line is for an open PR whose `mergeable` reads `CONFLICTING`
+while the watch does not hold it as conflicting. It carries the PR number as
+its id, the time of the poll and no author. Its id never goes into
+`seen_ids`: the conflict state stops a repeat. The script starts from
+`run.watch.conflict` and keeps the state from poll to poll. A read of
+`MERGEABLE` clears it with no line, so a later conflict prints again.
+GitHub computes `mergeable` lazily: `UNKNOWN` and a failed read change
+nothing. A `merged` or `closed` PR prints no `conflict` line. The line has
+this form:
+
+```
+conflict <pr-number> - <poll time> the PR conflicts with its base <baseRefName>
+```
+
+A `dismissed` line is for an approval of a person that a push dismissed. The
+poll reads the `review_dismissed` events of `gh api --paginate
+repos/<owner>/<repo>/issues/<n>/timeline`. An event counts only when its
+`dismissed_review.state` is `approved` and it has a
+`dismissed_review.dismissal_commit_id`, the push that dismissed it. The
+reviews read gives the reviewer and the review's `commit_id`. The id is
+`<review id>@dismissed`, because the review's own id is already in `seen_ids`
+from its `review` line. It joins `seen_ids`, so it prints once. The time is
+the time of the event:
+
+```
+dismissed <review-id>@dismissed <reviewer> <time> approval on <review commit12> dismissed by the push <dismissal commit12>
+```
+
+In `once` mode, the poll prints `mergeable=<value>` before `isDraft=<d>`.
+The value is empty when the read failed or the PR is not open. The cursor
+write reads it.
+
 ## What the poll leaves out
 
 - A pending review and its inline comments. They are not yet submitted.
@@ -109,6 +141,11 @@ queued state is what stops a repeat.
 - An item whose id is in `run.watch.seen_ids`.
 - A passing or pending check. A `check` is a `fail`-bucket entry of
   `gh pr checks`. Its id holds its start time, so a re-run is new.
+- A dismissed review whose prior state is not `approved`, or whose event has
+  no dismissal commit. Nothing then shows that a push dismissed an approval.
+- A dismissed approval of the principal's own `gh` login, of a login that
+  ends in `[bot]`, of a review that ends in the `pr-review` marker, or on the
+  current head. With no own login read, the poll prints no `dismissed` line.
 
 ## The first cursor
 
@@ -136,7 +173,8 @@ passes every line of the batch, also a `queued` line and a draft change. A
 window session never runs it. The reported ids join `seen_ids`.
 `last_polled_at` moves to the newest time among the reported `review` and
 `comment` items. `draft` goes to `false` after a `ready` line, and `head`
-moves on a `push` line. The call also writes `run.deploy.ended` for a
+moves on a `push` line. `conflict` goes to `true` after a `conflict` line,
+and to `false` after `mergeable=MERGEABLE`. The call also writes `run.deploy.ended` for a
 `deploy-failed` or `deploy-timeout` line.
 
 ## The deploy poll

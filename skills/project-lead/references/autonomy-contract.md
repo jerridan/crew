@@ -260,6 +260,13 @@ principal reads every choice there and can change it before the merge.
    starts no round and posts no review. The same trigger holds for a plan that
    no review read after round 2 (`plan-review.md`'s "The owed plans"). Only
    the principal's word answers, and you never decide a skip.
+6. A conflict of the PR with its base that the run cannot resolve with both
+   sides kept, or a resolution that fails its checks. Nothing is pushed. Its
+   trigger text is `restack conflict` for a slice of a stack:
+   `crew-step.py restack` writes the ask, and `crew:delivered-window`'s
+   `change-request.md`, "A restack line", owns the answer. It is `rebase
+   conflict` for any other PR: `crew:delivered-window`'s
+   `merge-request.md`, "Rebase onto the base", owns the ask and the answer.
 
 An older record can name a trigger by its number from before design §15.186
 or §15.190. Read its trigger text, not its number.
@@ -269,7 +276,7 @@ what you can into one interruption.
 
 ## How to escalate
 
-**Check three sources first, before every escalation except triggers 4 and 5.**
+**Check three sources first, before every escalation except triggers 4, 5 and 6.**
 Look for the answer in the charter text, in the standing instructions
 (`SKILL.md`'s "Standing instructions"), and in the sibling records,
 whatever their `run_state`. `SKILL.md`'s "Take the goal" says which records

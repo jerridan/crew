@@ -255,6 +255,7 @@ It runs these steps in order and stops at the first `FAIL`, except `orch`,
 
 | Step | What it does |
 |---|---|
+| `conflict` | Before the push, and skipped with `--local`. The base is the deliverable's `pr_base`, else the remote's default branch (`refs/remotes/<remote>/HEAD`, else `git ls-remote --symref <remote> HEAD`). It fetches the base, then runs `git merge-tree --write-tree --name-only <remote>/<base> <branch>`. `ok conflict: none with <remote>/<base>`. A conflict stops the call before the push and the PR: `FAIL conflict: <branch> conflicts with <remote>/<base> in <files>; rebase the branch onto <remote>/<base>, then run hand-over again`. Rebase the branch, run the suite again, then run `hand-over` again. A fetch or an `ls-remote` that fails is the push's failure: `FAIL push: git fetch ...`, with its escalation line ("A failed push or PR"). |
 | `push` | `git push -u <remote> <branch>` in `run.checkout`. The remote is `origin`, or else the only remote. Two remotes and no `origin` is `FAIL push: no origin`. Skipped with `--local`. |
 | `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch> [--base <pr_base>]`. `--base` is there only when the deliverable holds a `pr_base`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |
 | `link` | Runs when the deliverable holds a `pr_base`. It first records `pr_url` (`ok record: deliverable <id> set pr_url`), then runs `gh stack link <lower-url> <url>`: `ok link: <url> on <lower-url>`. `FAIL link: the slice below has no PR` or `FAIL link: gh stack link <a> <b>: <error>` stops the call with the PR open and the deliverable not `pr-opened`. A rerun reuses the PR and tries the link again. |
@@ -275,9 +276,10 @@ again, which changes nothing, and goes on.
 **A rerun after `deliver`.** On a deliverable already `pr-opened` or
 `work-complete`, or on one that an old record holds in its old name
 (`record-format.md`'s deliverable `state` row), the script skips `push`, `pr`
-and `deliver` with `ok <step>: already done`. It does not rearm the review. It
-runs `orch` again, because both `crew-orch.py` calls are idempotent. It runs
-`watch` again too, which starts no second watcher, and then the cleanup steps.
+and `deliver` with `ok <step>: already done`, and runs no `conflict` step. It
+does not rearm the review. It runs `orch` again, because both `crew-orch.py`
+calls are idempotent. It runs `watch` again too, which starts no second
+watcher, and then the cleanup steps.
 
 The exit code is 1 when any step failed, including `orch`, `watch`, `spend`
 and `worktree-remove`.

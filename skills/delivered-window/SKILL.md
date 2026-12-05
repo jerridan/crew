@@ -70,7 +70,7 @@ one bot review with no finding to act on, needs none of these files.
 |---|---|
 | a finding to act on | `patch-mode.md`. It names the sections of `ic-contract.md`, `simple-path.md` and `ledger.md` that a round needs |
 | a change request, a `restack` inbox line, or a word that answers a `restack conflict` escalation | `change-request.md` |
-| a merge word or a rebase word | `merge-request.md` |
+| a merge word, a rebase word, a `conflict` or `dismissed` line, or a set `run.window.rebase` | `merge-request.md` |
 | a round that can take the gate, or a set `run.window.awaiting` | `go-ahead-gate.md` |
 | a `merged`, `closed` or deploy line, a `close-failed` event, or the principal's word that the work shipped | `ship.md` |
 | a `dequeued` line | `pr-watch.md`'s "Diagnose a dequeue" |
@@ -83,9 +83,9 @@ The watcher polls the PR every 60 seconds with `pr-watch.sh`, and runs the
 deploy poll after the merge. `pr-watch.md` owns the poll. It runs the
 cursor write (`ack`) itself, so you never run it. It starts a session for
 these events: a `review`, a `review-comment`, a `comment` by another login, a
-failed `check`, a `push` that is not your own, `dequeued`, `closed`,
-`deploy-failed`, `deploy-timeout`, a word in the inbox and a `close-failed`
-event. It starts none for a `queued` line, a passing check, a `ready` flip of
+failed `check`, a `push` that is not your own, `conflict`, `dismissed`,
+`dequeued`, `closed`, `deploy-failed`, `deploy-timeout`, a word in the inbox
+and a `close-failed` event. It starts none for a `queued` line, a passing check, a `ready` flip of
 a window session and a `push` of a window session.
 
 On a goal run, a `merged` line starts a session only under `Deploy: manual`.
@@ -110,8 +110,10 @@ below ("A restack line"). A message sent by `SendMessage` to your session
 name works while you live.
 
 **The kinds of line** are `ready`, `review`, `review-comment`, `comment`,
-`check`, `push`, `merged`, `queued`, `dequeued` and `closed`, and the deploy
-lines. A `deploy-timeout` is not a watch that ran out of time. It says that
+`check`, `push`, `conflict`, `dismissed`, `merged`, `queued`, `dequeued` and
+`closed`, and the deploy lines. A `conflict` line says that the PR conflicts
+with its base. A `dismissed` line says that a push dismissed the approval of
+a person. `merge-request.md` owns both. A `deploy-timeout` is not a watch that ran out of time. It says that
 the deploy never showed. Decide it as `ship.md` says.
 
 **A `ready` line produces one sentence** in your next message to the
@@ -253,8 +255,8 @@ the answer to its escalation. Read it when one arrives.
 
 ### A merge request
 
-`references/merge-request.md` owns the merge word and the rebase word. Read it
-when one arrives.
+`references/merge-request.md` owns the merge word, the rebase word, the
+`conflict` line and the `dismissed` line. Read it when one arrives.
 
 ### Findings from a review
 

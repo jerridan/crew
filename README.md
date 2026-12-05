@@ -159,6 +159,11 @@ each one, and fixes what it accepts on the branch. Then it tells you what it
 fixed or declined, and why. It pushes, and replies to each one on the PR,
 with no go-ahead from you. You can still send findings from anywhere
 else, and they get the same treatment.
+When the PR conflicts with its base, a window session rebases it and tells
+you in one line. When a push dismisses a person's approval, a window session
+asks that reviewer to approve again, in a PR comment and a new review
+request. To ask somewhere else, such as a review thread, add a `Review
+request` section to your standing instructions.
 After a merge, crew watches GitHub for the deploy of the merge commit. When
 that deploy succeeds, the run closes with no word from you. The watcher
 closes it and opens no window session, unless something else landed at the
@@ -191,8 +196,8 @@ team can comment on a PR.
 
 A question comes to you in the same session only in these cases: no testable
 acceptance criterion can be written, an action would go outside the
-deliverable branch, a launch check fails, the go-ahead gate is on and a round needs your go-ahead, or the plan review
-cannot run. Crew decides every other question itself. A question about what
+deliverable branch, a launch check fails, the go-ahead gate is on and a round needs your go-ahead, the plan review
+cannot run, or the PR conflicts with its base and crew cannot keep both sides. Crew decides every other question itself. A question about what
 you want gets crew's recommendation, and the PR body lists it under
 `Choices to check`, with the reason. Change any of them before the merge.
 Before the hand-over, answer in the session and the run continues. After it, a window
@@ -444,6 +449,7 @@ under a `##` heading with one of these names:
 | `Plan review` | `on` or `off`: whether a reviewer reads the implementers' plans before any code is written. The default is `on` |
 | `Plan reviewer` | the plan reviewer: `codex` or `claude`, a model and an optional effort, such as `codex gpt-6.1-terra medium`, the default |
 | `Skeptical reviewer` | the reviewer of `/crew:review`'s skeptical review, in the same form as `Plan reviewer`, with the same default |
+| `Review request` | your own steps to ask a reviewer to approve again after a push dismissed the approval, in plain words, such as "post in the PR's review thread and mention the reviewer". The default is a PR comment and a new review request |
 | `Merge` | your own merge steps for an orchestrator, in plain words, such as "post the PR link in the review channel and wait for an approval, then use the merge queue" |
 | `Concurrency` | how many project leads an orchestrator runs at one time. Only the machine file sets it |
 | `Implementer model` | the model of each project lead that an orchestrator starts, such as `sonnet`. Only the machine file sets it |

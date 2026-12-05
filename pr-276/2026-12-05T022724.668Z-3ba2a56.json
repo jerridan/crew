@@ -1,0 +1,467 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 276,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Note on a stored figure under the Cost by role table",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/276"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "d22e443b9b8972b9158a5c2a0fbbf808b765b317",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-276/2026-12-05T022121.848Z-d22e443.json",
+      "open": [
+        "76392abf586673f5"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "8aaa98e920eee31cd8ca44d38df104017dab82c3",
+    "head": "3ba2a56a906bc4e2ccbb7dcf088ac03260455e04",
+    "started_at": "2026-12-05T02:27:24.668Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Note on a stored figure under the Cost by role table\n\n## Summary\n\n`crew-stats.py` and `spend.py` gave two totals for a run with a window session. The difference is correct by design: the stored figure is written by the window session before its last turns. `crew-stats.py` now prints one sentence under its Cost by role table that says this, and that `--reprice` counts the later turns. Nothing else changes.\n\n**Ticket:** [#273](https://github.com/jerridan/crew/issues/273) (the cause is in the comment on the issue)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` finding 171 (how `crew-stats.py` prices a run), new finding 196. `skills/project-lead/references/autonomy-contract.md` and `skills/delivered-window/SKILL.md` (close step 5, the `spend.py --write` call).\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-stats.py`: prints one sentence after the Cost by role table when a run has a role split.\n- `skills/project-lead/scripts/test-crew-stats.py`: one new check for that sentence, committed first and failing.\n- `docs/design.md`: finding 196.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.167.\n\n### Constraints that applied\n\nBoth manifest versions are equal. Prose follows ASD-STE100. The test came before the fix.\n\n### How this was verified\n\n`test-crew-stats.py` 111 of 111 (110 of 111 before the fix). `test-spend.py` 57 of 57. On the fixture record, `crew-stats.py --reprice` gave $5.04 and the window session $1.60, the same as `spend.py`.\n\n### Known gaps\n\nOnly one run showed the difference. The size of the gap in other runs was not measured.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01XrBTZd85Wx1z3Sg3CDhEfe\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change adds one printed note to a report, a test for it, a version bump and a design doc entry, and it leaves the computation unchanged.",
+      "confidence": "medium",
+      "categories": [
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/test-crew-stats.py: the new check splits the output on 'Cost by role' and '\\n\\n' and takes index [2], which may break if the layout changes or raise IndexError",
+        "skills/project-lead/scripts/crew-stats.py: the print is guarded by roles[\"runs\"], so check that the key exists and the note shows up where the test expects it"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "Prints one explanatory note under the Cost by role table when roles[\"runs\"] is truthy. No change to the computation."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "New check for the note. It indexes the split output by position, so it is brittle."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New decision entry 196. Docs only."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.167."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.167."
+        }
+      ],
+      "summary": "crew-stats.py now prints a sentence under its Cost by role table. It says a stored figure stops at the last `spend.py --write`, and that `--reprice` counts later turns. A test checks that the note appears. The change also adds design decision 196 and bumps the plugin version to 0.1.167. No cost logic changes."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change adds one printed note to a report, a test for it, a version bump and a design doc entry, and it leaves the computation unchanged.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1317,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 64,
+              "cacheReadInputTokens": 10261,
+              "cacheCreationInputTokens": 2490,
+              "webSearchRequests": 0,
+              "costUSD": 0.0232602,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0232602
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3077,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2967,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0003082,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 268,
+              "cacheReadInputTokens": 10488,
+              "cacheCreationInputTokens": 2476,
+              "webSearchRequests": 0,
+              "costUSD": 0.027273600000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 62,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.027581800000000004
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6199820367,
+      "review_url": "https://github.com/jerridan/crew/pull/276#pullrequestreview-6199820367",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 145508332408
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/project-lead/scripts/crew-stats.py",
+        "start_line": 1469,
+        "end_line": 1471,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The note about stored figures prints whenever any run has a role split, even when the user already passed `--reprice` or when no run in the report used a stored figure.",
+        "evidence": "    if roles[\"runs\"]:\n        print(\"\\nA stored figure stops at the last `spend.py --write` of its run, so the turns of a window \"",
+        "suggested_fix": "Pass the reprice flag (or a count of runs that used a stored figure) to report() and print the note only when a stored figure was used and `--reprice` is off.",
+        "explanation": "The `if` checks only `roles[\"runs\"]`. It does not check whether `--reprice` is on or whether any figure came from storage, so a report that is already repriced still tells the user to run `--reprice`.",
+        "needs_context": false,
+        "fingerprint": "76392abf586673f5",
+        "severity": "nit",
+        "score": 90,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if roles[\"runs\"]:\n        print(\"\\nA stored figure stops at the last `spend.py --write` of its run, so the turns of a window \"",
+            "    if stored_ok and not reprice and not names_shared:",
+            "        return figure(sum(f[\"usd\"] for f in per.values()), sum_roles(per.values()), per)",
+            "        report(records, skips, shared_rows, unmeasured, totals)"
+          ],
+          "rationale": "The new note is gated only on `roles[\"runs\"]`. `report()` never receives the reprice flag, and live-priced runs under `--reprice` still carry a role split, so a repriced report still prints the hint to use `--reprice`. The sentence stays true as a general statement and the figures are correct, so this is a minor redundant message.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "span_text": "if roles[\"runs\"]: print(\"\\nA stored figure stops at the last `spend.py --write` of its run, so the turns of a window \" \"session after that write are not in it. `--reprice` counts them.\")",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5037,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3213,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0003333000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 697,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 2726,
+            "webSearchRequests": 0,
+            "costUSD": 0.0180042,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.018337500000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1317,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 64,
+            "cacheReadInputTokens": 10261,
+            "cacheCreationInputTokens": 2490,
+            "webSearchRequests": 0,
+            "costUSD": 0.0232602,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0232602
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 3077,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2967,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0003082,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 268,
+            "cacheReadInputTokens": 10488,
+            "cacheCreationInputTokens": 2476,
+            "webSearchRequests": 0,
+            "costUSD": 0.027273600000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 62,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.027581800000000004
+      }
+    ],
+    "total_cost_usd": 0.0691795,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 47,
+      "gather": 172,
+      "scope": 13,
+      "triage": 5988,
+      "find_verify": 3844,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

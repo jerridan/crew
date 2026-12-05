@@ -238,6 +238,20 @@ LINES=$'mergeable=MERGEABLE\nisDraft=true'; ack
 chk 'ack mergeable=MERGEABLE: the clear read resets conflict' "$(jq -c .run.watch.conflict "$REC/state.json")" false
 newack; LINES=$'mergeable=MERGEABLE\nisDraft=true'; before=$(sum); ack
 chk 'ack mergeable=MERGEABLE with no conflict: no write' "$(sum) $rc" "$before 0"
+# A held conflict belongs to one head and one draft state.
+CFL='conflict 7 - 2026-01-03T00:00:00Z the PR conflicts with its base main'
+newack; LINES="$CFL"; ack
+LINES=$'push sha2 carol 2026-01-03T00:00:00Z new head\nmergeable=UNKNOWN\nisDraft=true'; ack
+chk 'ack push on a held conflict: the new head clears conflict' "$(jq -c '.run.watch|[.head,.conflict]' "$REC/state.json")" '["sha2",false]'
+newack; LINES="$CFL"; ack
+LINES=$'push sha2 carol 2026-01-03T00:00:00Z new head\n'"$CFL"$'\nmergeable=CONFLICTING\nisDraft=true'; ack
+chk 'ack push then conflict: the conflict on the new head is held' "$(jq -c '.run.watch|[.head,.conflict]' "$REC/state.json")" '["sha2",true]'
+newack; LINES="$CFL"; ack
+LINES=$'ready 7 - 2026-01-03T00:00:00Z the PR left draft\nmergeable=UNKNOWN\nisDraft=false'; ack
+chk 'ack ready on a held conflict: the flip clears conflict' "$(jq -c '.run.watch|[.draft,.conflict]' "$REC/state.json")" '[false,false]'
+newack; LINES="$CFL"; ack
+LINES=$'ready 7 - 2026-01-03T00:00:00Z the PR left draft\n'"$CFL"$'\nmergeable=CONFLICTING\nisDraft=false'; ack
+chk 'ack ready then conflict: the conflict stays held' "$(jq -c '.run.watch|[.draft,.conflict]' "$REC/state.json")" '[false,true]'
 
 newack; LINES='dismissed 501@dismissed alice 2026-01-09T00:00:00Z approval on 222222222222 dismissed by the push 333333333333'
 ack

@@ -137,13 +137,13 @@ def clean():
 
 
 def seed(five=None, five_resets=R, updated=NOW - 10, plan=True, first=None,
-         seven=30, checked=None):
+         seven=30, checked=None, seven_resets=NOW + 3 * 86400):
     """Write a usage.json. first is (at, pct) of the first sample of the window."""
     clean()
     d = {"plan_limits": plan, "updated_at": updated, "source": "seed"}
     if five is not None:
         d["five_hour"] = {"used_pct": five, "resets_at": five_resets}
-        d["seven_day"] = {"used_pct": seven, "resets_at": NOW + 3 * 86400}
+        d["seven_day"] = {"used_pct": seven, "resets_at": seven_resets}
     if first is not None:
         d["window_first"] = {"resets_at": five_resets, "at": first[0], "used_pct": first[1]}
     if checked is not None:
@@ -685,37 +685,45 @@ def t_r6_line():
 
 def t_r6():
     flat = (NOW - 3610, 20)
-    check("R6 a figure below limit minus 15 with a flat forecast is normal",
+    check("R6 a figure below 80 with a flat forecast is normal",
           level(five=20, first=flat) == ("normal", 0))
     lv, rc80 = level(five=80, first=(NOW - 3610, 80))
-    check("R6 a figure at limit minus 15 is slowed", lv == "slowed")
-    check("R6 a figure just below limit minus 15 is normal",
-          level(five=79.9, first=(NOW - 3610, 79.9))[0] == "normal")
+    check("R6 a five-hour figure of 80 is slowed", lv == "slowed")
+    check("R6 a five-hour figure of 79 with a forecast that reaches the limit before the reset is normal",
+          level(five=79, first=(NOW - 3610, 0)) == ("normal", 0))
     lv, rcs = level(five=95, first=(NOW - 3610, 95))
     check("R6 a figure at the limit is stopped", lv == "stopped")
     check("R6 a figure above the limit is stopped",
           level(five=99, first=(NOW - 3610, 99))[0] == "stopped")
-    check("R6 a forecast that reaches the limit before the reset is slowed",
-          level(five=50, first=(NOW - 3610, 0))[0] == "slowed")
+    check("R6 a forecast that reaches the limit before the reset sets no level",
+          level(five=50, first=(NOW - 3610, 0))[0] == "normal")
     check("R6 a forecast that reaches the limit after the reset is normal",
           level(five=50, first=(NOW - 3610, 35))[0] == "normal")
-    check("R6 samples less than 10 minutes apart: the forecast is not used",
-          level(five=50, updated=NOW - 10, first=(NOW - 310, 0))[0] == "normal")
     check("R6 a figure of a window that reset, with no reading after it, is unknown with exit 30",
           level(five=99, five_resets=NOW - 20, updated=NOW - 100) == ("unknown", 30))
     check("R6 no plan limits is normal",
           level(five=None, plan=False, checked=NOW - 5) == ("normal", 0))
     _, rcn = level(five=20, first=flat)
     check("R6 the three levels give three different exit codes",
-          len({rcn, rc80, rcs}) == 3 and rcn == 0)
-    check("R6 a limit of 80 moves the stopped threshold",
-          level(limit=80, five=80, first=(NOW - 3610, 80))[0] == "stopped")
-    check("R6 a limit of 80 moves the slowed threshold",
-          level(limit=80, five=65, first=(NOW - 3610, 65))[0] == "slowed"
-          and level(limit=80, five=64, first=(NOW - 3610, 64))[0] == "normal")
+          len({rcn, rc80, rcs}) == 3 and rcn == 0 and rc80 == 10)
+    check("R6 a limit of 80 makes a five-hour figure of 80 stopped, 79 and 65 normal",
+          level(limit=80, five=80, first=(NOW - 3610, 80))[0] == "stopped"
+          and level(limit=80, five=79, first=(NOW - 3610, 79))[0] == "normal"
+          and level(limit=80, five=65, first=(NOW - 3610, 65))[0] == "normal")
     check("R6 with no argument the limit is 95",
           level(five=94, first=(NOW - 3610, 94))[0] == "slowed"
           and level(five=95, first=(NOW - 3610, 95))[0] == "stopped")
+    check("R6 a seven-day figure of 90 with a five-hour figure of 20 is slowed",
+          level(five=20, seven=90) == ("slowed", 10))
+    check("R6 a seven-day figure of 89 with a five-hour figure of 20 is normal",
+          level(five=20, seven=89) == ("normal", 0))
+    check("R6 a seven-day figure of 95 whose window has reset is normal",
+          level(five=20, seven=95, seven_resets=NOW - 5) == ("normal", 0))
+    check("R6 a five-hour figure at the limit is stopped, not slowed, with a seven-day figure of 95",
+          level(five=95, seven=95)[0] == "stopped")
+    check("R6 the seven-day threshold stays 90 with a limit of 80",
+          level(limit=80, five=20, seven=89)[0] == "normal"
+          and level(limit=80, five=20, seven=90)[0] == "slowed")
 
 
 # ---------------------------------------------------------------- R7

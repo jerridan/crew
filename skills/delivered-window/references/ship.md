@@ -41,6 +41,9 @@ review run. In order:
 With `manual`, `run.deploy` is absent. The line is a notice: report the
 merge, and ask for the ship word.
 
+A `merged` line under `Deploy: none` reaches you only in a burst with another
+event. It is the ship word: close the run as "Close a goal run" says.
+
 The deploy poll prints one line and ends: `deployed`, `no-deploy`,
 `deploy-failed`, `deploy-timeout` or `closed`. "The word that the work
 shipped" says what each one does.

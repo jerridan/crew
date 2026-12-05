@@ -17,7 +17,14 @@ detached. The watcher polls the PR (and, after the merge, the deploy) every
 `<record>/window/pending.jsonl`, and moves the PR cursor on. After the first
 queued event it waits `--quiet` seconds with no new event (at most `--cap`
 seconds), then starts one window session through the launcher, with every
-queued event. One session holds the slot at a time. `next`, `done` and `stop`
+queued event. One session holds the slot at a time.
+
+On a goal run, a `merged` line with a deploy poll to follow queues nothing:
+the watcher writes the orchestrator stage `merged` itself. A burst that holds
+only close events (`deployed`, `no-deploy`, or `merged` under `Deploy: none`)
+starts no session: the watcher runs `crew-step.py close`, then ends. A close
+that fails starts one session with a `close-failed` event, and a close that a
+kill stopped goes on when the watcher starts again. `next`, `done` and `stop`
 name the session that holds it. `ensure` restarts a watcher whose pid is dead.
 
 Every `state.json` write goes through `crew-record.py`. The heartbeat and the
@@ -28,7 +35,7 @@ Exit codes: 0 done, 1 any other failure, 2 usage, 3 a session name that does
 not hold the slot, or a slot that is taken.
 
 Tests name another poll script in WINDOW_WATCH_POLL, another launcher in
-CREW_WINDOW_LAUNCHER, a stale cap in seconds in CREW_WINDOW_STALE, and a file in
+CREW_WINDOW_LAUNCHER, another crew-step.py in CREW_WINDOW_STEP, a stale cap in seconds in CREW_WINDOW_STALE, and a file in
 CREW_WINDOW_TEST_HOLD that holds a tick at the archive of a done session.
 """
 
@@ -49,6 +56,7 @@ SKILLS = HERE.parent.parent
 RECORD_PY = SKILLS / "project-lead" / "scripts" / "crew-record.py"
 WATCH_STEP = HERE / "watch-step.py"
 ORCH_PY = os.environ.get("CREW_WINDOW_ORCH") or str(SKILLS / "orchestrator" / "scripts" / "crew-orch.py")
+STEP_PY = os.environ.get("CREW_WINDOW_STEP") or str(SKILLS / "project-lead" / "scripts" / "crew-step.py")
 POLL = os.environ.get("WINDOW_WATCH_POLL") or str(HERE / "pr-watch.sh")
 LAUNCHER = os.environ.get("CREW_WINDOW_LAUNCHER") or str(SKILLS / "orchestrator" / "scripts" / "launcher.py")
 # The launcher's window call: the helper timeout (120 s), the default wait for
@@ -62,6 +70,8 @@ ACK_KINDS = ("review", "review-comment", "comment", "check", "push", "ready", "m
              "dequeued", "closed", "deployed", "no-deploy", "deploy-failed", "deploy-timeout")
 DEPLOY_KINDS = ("deployed", "no-deploy", "deploy-failed", "deploy-timeout", "closed")
 NO_SESSION_KINDS = ("queued",)
+# The deploy lines that are the ship word. A `merged` line is one too, under `Deploy: none`.
+CLOSE_DEPLOY_KINDS = ("deployed", "no-deploy")
 
 
 class Usage(Exception):
@@ -122,6 +132,21 @@ def rec_run_set(record, dotted, value):
                           capture_output=True, text=True)
     if done.returncode != 0:
         raise Fail(f"crew-record.py run set {dotted} failed: {(done.stderr or done.stdout).strip()}")
+
+
+def rec_sets(record, writes):
+    """Several `run set` writes in one atomic crew-record.py call."""
+    cmd = [sys.executable, str(RECORD_PY), str(record)]
+    for i, (dotted, value) in enumerate(writes):
+        cmd += (["--then"] if i else []) + ["run", "set", dotted, json.dumps(value)]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Fail(f"crew-record.py run set {', '.join(w[0] for w in writes)} failed: "
+                   f"{(done.stderr or done.stdout).strip()}")
+
+
+def is_review(state):
+    return (state.get("run") or {}).get("kind") == "review"
 
 
 def wdir(record):
@@ -282,7 +307,8 @@ def cmd_ensure(a):
     w = win_of(state)
     if not w:
         raise Fail("run.window is absent; run window-watch.py start first")
-    if (state.get("run") or {}).get("run_state") == "complete":
+    closing = (w.get("close") or {}) and not (w.get("close") or {}).get("ended_at")
+    if (state.get("run") or {}).get("run_state") == "complete" and not closing:
         print("complete")
         return 0
     if pid_alive((w.get("watcher") or {}).get("pid")):
@@ -478,7 +504,8 @@ def prompt_text(record, name, events):
         f"Your session name for window-watch.py is {name}.\n"
         f"The facts of the run come only from {w}/charter.md, {w}/state.json, {w}/handover.md, "
         f"the last entries of {w}/decisions.md that you need, and the event file. "
-        f"Read every instruction file that the skill names, and read the repo and the PR as the skill says.\n"
+        f"Read only the instruction files that the skill's table \"What to read for your events\" names "
+        f"for the events you have, and read the repo and the PR as the skill says.\n"
         f"The watcher script is {SCRIPT}. Run it as: python3 {SCRIPT} <subcommand> {w} --session {name}.\n"
         f"Write every decision and fact to the record before you end. "
         f"Run its done subcommand as the last step.\n"
@@ -529,13 +556,18 @@ def launch(record, name, find_first, wj, poll):
     log(f"session {name} is live at {handle}")
 
 
-def start_session(record, wj, poll):
+def start_session(record, wj, poll, extra=None, failed=False):
+    """Start one session with the pending lines and `extra`.
+
+    With `failed`, the slot and `run.window.close.failed.session` are one write,
+    so a restart hands one close failure to one session only.
+    """
     with Lock(record):
         w = win_of(load(record))
         if w.get("session"):
             return
         pending_path = wdir(record) / "pending.jsonl"
-        lines = read_lines(pending_path)
+        lines = read_lines(pending_path) + list(extra or [])
         if not lines:
             return
         n = len(w.get("sessions") or []) + 1
@@ -544,8 +576,12 @@ def start_session(record, wj, poll):
         write_lines(wdir(record) / events, lines)
         (wdir(record) / f"prompt-{n}.md").write_text(prompt_text(record, name, wdir(record) / events),
                                                     encoding="utf-8")
-        rec_set(record, "session", {"name": name, "status": "launching", "events": events, "handle": None,
-                                    "session_id": None, "started_at": now(), "stale_at": None})
+        slot = {"name": name, "status": "launching", "events": events, "handle": None,
+                "session_id": None, "started_at": now(), "stale_at": None}
+        if failed:
+            rec_sets(record, [("window.session", slot), ("window.close.failed.session", name)])
+        else:
+            rec_set(record, "session", slot)
         write_lines(pending_path, [])
         wj["first_event_at"] = wj["last_event_at"] = None
     log(f"starting {name} with {len(lines)} event(s)")
@@ -705,6 +741,82 @@ def setup_deploy(record):
         log(f"deploy setup failed: {done.stderr.strip()[:300]}")
 
 
+def deploy_mode(record, state):
+    """`none`, `manual`, or `poll` when a deploy poll follows the merge."""
+    _, d = resolve_deploy(state, record)
+    return (d or {}).get("mode") or "poll"
+
+
+def drop_merge(record, state, e):
+    """A goal run's `merged` line with a deploy poll to follow starts no session."""
+    parts = e[1].split()
+    return (e[0] == "pr" and parts[:1] == ["merged"] and not is_review(state)
+            and deploy_mode(record, state) == "poll")
+
+
+def merged_stage(record, state):
+    """Write the stage `merged` of a goal run with a deploy poll, once, and mark it in the record."""
+    run = state.get("run") or {}
+    w = win_of(state)
+    orch = run.get("orchestrator")
+    if (not orch or not w.get("merged_seen") or w.get("merged_stage_at") or w.get("close") or is_review(state)
+            or deploy_mode(record, state) != "poll"):
+        return
+    done = subprocess.run(([sys.executable] if ORCH_PY.endswith(".py") else []) + [ORCH_PY, "--orch", str(orch.get("name")), "stage", str(orch.get("item")), "merged"],
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        log(f"the stage merged failed, retried on the next tick: {(done.stderr or done.stdout).strip()[:300]}")
+        return
+    rec_set(record, "merged_stage_at", now())
+    log("wrote the stage merged")
+
+
+def close_word(record, state, raw):
+    """The word of a close event line in the pending file, or None."""
+    try:
+        e = json.loads(raw)
+    except ValueError:
+        return None
+    kind = (e.get("line") or "").split()[:1]
+    kind = kind[0] if kind else ""
+    if e.get("source") == "deploy" and kind in CLOSE_DEPLOY_KINDS:
+        return kind
+    if e.get("source") == "pr" and kind == "merged" and deploy_mode(record, state) == "none":
+        return "merged"
+    return None
+
+
+def run_close(record, word, wj, poll):
+    """Run `crew-step.py close`. Return True when the close ended and the watcher exits."""
+    cmd = ([sys.executable] if STEP_PY.endswith(".py") else []) + [STEP_PY, "close", str(record)]
+    if word:
+        cmd += ["--word", word]
+    log(f"close: {' '.join(cmd[-3:]) if word else 'the rest of the close'}")
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    for line in done.stdout.splitlines():
+        if line.startswith(("ok ", "FAIL ")):
+            log(line)
+    if done.returncode == 0:
+        with Lock(record):
+            write_lines(wdir(record) / "pending.jsonl", [])
+        rec_set(record, "watcher", None)
+        log("the close ended: the watcher exits")
+        return True
+    failed = (win_of(load(record)).get("close") or {}).get("failed")
+    if failed:
+        start_failed(record, wj, poll)
+    else:
+        text = (done.stderr or done.stdout).strip().splitlines()
+        start_session(record, wj, poll, [event("watcher", f"close-failed close: {text[0] if text else done.returncode}")])
+    return False
+
+
+def start_failed(record, wj, poll):
+    failed = (win_of(load(record)).get("close") or {}).get("failed") or {}
+    line = f"close-failed {failed.get('step')}: {failed.get('error')}"
+    start_session(record, wj, poll, [event("watcher", line)], failed=True)
+
+
 def after_queue(record, events, wj):
     """The writes that a queued line asks for: the merge, the close, the deploy end."""
     for e in events:
@@ -743,7 +855,8 @@ def tick(record, ctx):
         return False
     intake = w.get("intake") is not False
     if intake:
-        events, ack = collect(record, state, wj)
+        seen, ack = collect(record, state, wj)
+        events = [e for e in seen if not drop_merge(record, state, e)]
         if events:
             with Lock(record):
                 append_lines(wdir(record) / "pending.jsonl", [event(*e) if len(e) == 3 else event(e[0], e[1]) for e in events])
@@ -759,7 +872,8 @@ def tick(record, ctx):
             for line in done.stdout.splitlines():
                 if line.startswith("held: "):
                     log(line)
-        after_queue(record, events, wj)
+        after_queue(record, seen, wj)
+    merged_stage(record, load(record))
     wj["heartbeat_at"] = now()
     wj_write(record, wj)
 
@@ -796,6 +910,13 @@ def tick(record, ctx):
             wj_write(record, wj)
     elif sess and sess.get("status") == "live":
         check_stale(record, state, sess, wj)
+    elif not sess and (w.get("close") or {}) and not w["close"].get("ended_at"):
+        failed = w["close"].get("failed")
+        if not failed:
+            if run_close(record, None, wj, poll):
+                return False
+        elif not failed.get("session"):
+            start_failed(record, wj, poll)
     elif not sess and intake:
         if not read_lines(wdir(record) / "pending.jsonl"):
             wj["first_event_at"] = wj["last_event_at"] = None
@@ -804,7 +925,14 @@ def tick(record, ctx):
         first, last = wj.get("first_event_at"), wj.get("last_event_at")
         quiet, cap = int(w.get("quiet") or 120), int(w.get("cap") or 600)
         if first and (time.time() - last >= quiet or time.time() - first >= cap):
-            start_session(record, wj, poll)
+            pending = read_lines(wdir(record) / "pending.jsonl")
+            words = [close_word(record, state, l) for l in pending]
+            if pending and not is_review(state) and all(words):
+                wj["first_event_at"] = wj["last_event_at"] = None
+                if run_close(record, words[-1], wj, poll):
+                    return False
+            else:
+                start_session(record, wj, poll)
     wj["own_mtime"] = state_mtime(record)
     wj_write(record, wj)
     return True

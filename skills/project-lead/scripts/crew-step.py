@@ -2031,8 +2031,12 @@ def cmd_close(argv):
         if word and word != held.get("word"):
             raise Usage("the record holds a close with the word %s: run close with no --word" % held.get("word"))
         word = held.get("word")
-        if held.get("failed") and not record_step(out, rec, "failed cleared", ["run", "set", "window.close.failed",
-                                                                              "null"], step="close"):
+        failed = held.get("failed")
+        clear = ["run", "set", "window.close.failed", "null"]
+        if failed and failed.get("step") == "listeners":
+            # The session that this failure started was told; the rerun's listeners step passes.
+            clear += ["--then", "run", "set", "window.close.listeners_told", "true"]
+        if failed and not record_step(out, rec, "failed cleared", clear, step="close"):
             return out.finish()
     else:
         if not word:
@@ -2163,7 +2167,66 @@ def close_spend(out, rec, did, word):
 
 
 def close_listeners(out, rec, did, word):
-    return listeners_step(out)
+    """Fail when a listening process works in the run's checkout, repo, worktrees or record.
+
+    No session reads the list of a close that the watcher ran alone, so a
+    process of the run fails the step, and the watcher starts a session that
+    stops it or tells the principal. A rerun after that failure passes:
+    `window.close.listeners_told` says the session was told.
+    """
+    _, run_state = close_state(rec)
+    listening = run(["lsof", "-iTCP", "-sTCP:LISTEN", "-n", "-P"])
+    text = listening.stdout.strip()
+    out.add("listeners", text)
+    if ((run_state.get("window") or {}).get("close") or {}).get("listeners_told"):
+        out.ok("listeners", "a session was told of the run's listeners; %s" % listener_count(text))
+        return True
+    ours = run_listeners(rec, run_state)
+    if ours:
+        out.fail("listeners", "%d processes the run started still listen: %s; stop each one or tell the principal, "
+                 "then run close again" % (len(ours), "; ".join("pid %s %s (cwd %s)" % p for p in ours)))
+        return False
+    out.ok("listeners", "none of the run's; %s" % listener_count(text))
+    return True
+
+
+def listener_count(text):
+    return "%d lines" % (len(text.splitlines()) - 1) if text else "none listening"
+
+
+def run_listeners(rec, run_state):
+    """The listening processes whose working directory is inside the run: a list of (pid, command, cwd)."""
+    roots = [run_state.get("checkout"), run_state.get("repo"), rec]
+    try:
+        held = load_worktrees(rec) or {}
+    except (OSError, ValueError):
+        held = {}
+    roots += [entry.get("worktree") for entry in held.values() if isinstance(entry, dict)]
+    roots = {os.path.realpath(r) for r in roots if r}
+    procs, pid = {}, None
+    for line in run(["lsof", "-iTCP", "-sTCP:LISTEN", "-n", "-P", "-Fpc"]).stdout.splitlines():
+        if line.startswith("p"):
+            pid = line[1:]
+            procs[pid] = ""
+        elif line.startswith("c") and pid:
+            procs[pid] = line[1:]
+    if not procs:
+        return []
+    cwds, pid = {}, None
+    for line in run(["lsof", "-a", "-d", "cwd", "-p", ",".join(procs), "-Fn"]).stdout.splitlines():
+        if line.startswith("p"):
+            pid = line[1:]
+        elif line.startswith("n") and pid:
+            cwds[pid] = line[1:]
+    ours = []
+    for pid, command in procs.items():
+        cwd = cwds.get(pid)
+        if not cwd:
+            continue
+        real = os.path.realpath(cwd)
+        if any(real == r or real.startswith(r.rstrip(os.sep) + os.sep) for r in roots):
+            ours.append((pid, command, cwd))
+    return ours
 
 
 def close_worktrees(out, rec, did, word):

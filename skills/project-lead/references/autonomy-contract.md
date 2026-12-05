@@ -374,8 +374,7 @@ waiting on an IC runs no `check`. At `slowed` (exit 10) go on: the
 orchestrator decides how many implementers work. At `unknown` (exit 30) go on
 as at `slowed`: `usage.md` says why.
 
-At exit 20 (`stopped`), and on a pause message from the principal for the
-usage window, do this:
+At exit 20 (`stopped`), do this:
 
 1. Commit.
 2. Dispatch nothing more.
@@ -387,7 +386,9 @@ usage window, do this:
    arm it, and when to wait in place.
 
 When `wait` exits while you wait in place, resume with no word from the
-principal, and arm the `watch` again. A new value of the line, sent to you, replaces the old one.
+principal, and arm the `watch` again. A pause or stop message from the
+principal is a plain pause, whatever its cause: do steps 1 to 4, arm no
+`wait`, and resume only at the principal's resume word. A new value of the line, sent to you, replaces the old one.
 `skills/orchestrator/references/usage.md` owns the levels, the limit and the
 file.
 

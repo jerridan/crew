@@ -24,8 +24,8 @@ record, the investigation path and an older full-path record.
 
 | The wait | What you do |
 |---|---|
-| `stopped` at the usage limit, or a pause message for the usage window | Do steps 1 to 4 of `autonomy-contract.md`'s "The usage limit line". Then arm `crew-usage.py wait`. A project lead parks with `--reason usage` and `--until <reset epoch>` when the reset is more than 30 minutes away. Otherwise it waits in place. |
-| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. When the pause is for the usage window, arm `wait` first and pass `--until`. |
+| `stopped` at the usage limit | Do steps 1 to 4 of `autonomy-contract.md`'s "The usage limit line". Then arm `crew-usage.py wait`. A project lead parks with `--reason usage` and `--until <reset epoch>` when the reset is more than 30 minutes away. Otherwise it waits in place. |
+| A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. Arm no `wait` and pass no `--until`: the pause ends only at the principal's resume word, whatever its cause. |
 | An escalation, sent | When no IC works and no background task the run needs is armed, arm a background timer of 30 minutes. An answer before it ends goes on in place. When the timer exits, park with `--reason question`. |
 
 **Never park while an IC or the plan phase works, or while a worktree is
@@ -59,8 +59,8 @@ Follow this section when your first prompt names it. You hold the record
 directory and the goal slug and nothing else.
 
 1. Answer the prompt with one line. Read `run.park` from `state.json`.
-2. When `run.park.reason` is `usage`, or is `pause` for the usage window, and
-   the charter has a `Usage limit:` line, arm `crew-usage.py wait` as a
+2. When `run.park.reason` is `usage` and the charter has a `Usage limit:`
+   line, arm `crew-usage.py wait` as a
    background Bash command.
 3. When `run.park.until` is set and no `crew-usage.py wait` runs, arm a
    background timer that ends at that epoch:
@@ -71,7 +71,7 @@ directory and the goal slug and nothing else.
 | `run.park.reason` | What wakes the run |
 |---|---|
 | `usage` | `crew-usage.py wait` exits 0, or a resume word from the principal |
-| `pause` | a resume word from the principal, or `wait` exits 0 when the pause was for the usage window |
+| `pause` | a resume word from the principal. `wait` never wakes it |
 | `question` | a message that answers the open question |
 | any reason, with `run.park.until` set | the timer of step 3 exits |
 

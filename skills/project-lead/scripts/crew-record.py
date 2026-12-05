@@ -41,6 +41,7 @@ usage:
   crew-record.py <record-dir> ship
   crew-record.py <record-dir> step <path|launch-check|sweep|branch|verify|hand-over|cleanup|park|unpark> [--detail "<one line>"]
   crew-record.py <record-dir> step <slices|restack> [--detail "<one line>"]
+  crew-record.py <record-dir> step close [--detail "<one line>"]
   crew-record.py <record-dir> step plan --detail <simple|slices>
   crew-record.py <goal-record-dir> slice add <json-object> [--below <slice-id>]
   crew-record.py <goal-record-dir> slice reconcile
@@ -348,7 +349,7 @@ OLD_STATES = {"draft-pr-opened": "pr-opened"}
 ROUND_STAMPS = ("opened_at", "go_ahead_at", "replied_at")
 # The names of the step log (`run.steps`). Only the `step` command writes it.
 STEP_NAMES = ("path", "launch-check", "sweep", "branch", "verify", "hand-over", "cleanup", "park", "unpark", "plan",
-              "slices", "restack")
+              "slices", "restack", "close")
 # `full` is the shape of an older record: it is read, and a new write is refused.
 PLAN_SHAPES = ("simple", "slices")
 SLICE_KEYS = ("id", "record", "reason", "stacks_on", "package")

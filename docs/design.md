@@ -11977,3 +11977,93 @@ Deliberately different:
     Decision: the skeptical reviewer is one line, `<runner> <model> [<effort>]`, the same form as the plan reviewer's. The sources are the principal's answer to a block, the charter line `Skeptical reviewer:`, the `## Skeptical reviewer` section of the repo file and of the machine file, then the line `Default skeptical reviewer: codex gpt-6.1-terra medium` in `review-runner.md`. `review-run.py` holds no model name and runs Codex with a read-only sandbox, so it transcribes the report from the output. A reviewer that cannot run writes `run.review_block` and exits 22, with the causes of the plan review. The principal's words end the wait: "try again", another reviewer for this run, or `skip`. A skip writes no `review_results` entry, and the head it settles arms no new round. A timeout, a quota and a logged-out account block at once. The startup check's fourth fault and a round's second failure block with `failed`. A later Codex round resumes with `codex exec resume` under the conditions of a Claude resume, with the model added. A fresh later round of either runner carries the reply of every earlier round, so a declined finding stays declined. `run.review_reviewers` names the reviewer of each round, and `crew-stats.py` and `spend.py` read it. `substitution.md`, the `Reviewers` section, `--replacement`, and the writes of `run.substitutions_requested` and `run.steps_substituted` are gone. Older records keep the two fields as history. Trigger 5 of `autonomy-contract.md` covers both reviews.
     Preferences decided on recommendation: the name `Skeptical reviewer`; the plan reviewer's default line; the default line in `review-runner.md`; the reworded word in the delivered window; an old `substitutions_requested` entry read as history.
     - **Unexercised.** Only the seeded tests have run the setting, the Codex runner, the block and the three answers. Issue #222 is the first live Codex review. No run has used its resume line, `codex exec resume -c sandbox_mode=read-only <id> -`, from `review-run.py`.
+
+N. **A probe of a `/crew:review` run: the pane, round 2, the posted text and the
+    merge queue — 2026-12-05, one live review of a fixture PR,
+    jerridan/crew#222.** The probe ran on plugin 0.1.168. The PR was PR 57 of
+    jerridan/crew-fixture-string-kit, "Add truncate helper", with head
+    `probe/t222-truncate` and base `probe/t222-base`. The review record is
+    `pr-jerridan-crew-fixture-string-kit-57-315c`. The review session started
+    with `launcher.py start`, and the goal message was `/crew:review <PR 57 URL>
+    Post without asking`. Issue #222 names four checks.
+    - **Check 1, the reviewer's pane: could not run.** 0.1.168 has no reviewer
+      pane. `review-run.py` runs Codex headless with `codex exec`, and writes
+      stdout to `reviews/skeptical-r1-result.txt`, so no pane opens anywhere.
+      The iTerm2 part could not run either. `launcher.py start --terminal
+      iterm2` opened no tab and exited 6: "iTerm2 opened no tab (helper: uv:
+      timed out after 120 seconds; osascript: exit -15)". The `osascript` call
+      stayed open until it was killed, most likely on a macOS automation prompt
+      or an iTerm2 Python API prompt. The probe used tmux instead (`--terminal
+      tmux --group t222-probe`).
+    - **Check 1, where the record says the reviewer ran: pass.**
+      `run.review_reviewers["1"]` holds runner `codex`, model `gpt-6.1-terra`,
+      effort `medium`, source `default` and `codex_tokens` 9721.
+      `run.review_sessions["skeptical-r1"]` holds runner `codex`, session id
+      `01a244aa-4a55-77a3-83f3-9850c47059e7` and `resumed_from` null.
+      `reviews/skeptical-r1-run.sh` holds the review worktree as its cwd.
+    - **Check 2, round 2 carries what round 1 knew: pass.** The fix push
+      `5d7d0dd` (05:44:33Z) reached the watcher as `push 5d7d0dd... new head`.
+      The watcher started window session `pr-...-57-315c-w1` in tmux at
+      05:46:43Z, and it ran round 2. `reviews/skeptical-r2-run.sh` runs `codex
+      exec resume -c sandbox_mode=read-only 01a244aa-4a55-77a3-83f3-9850c47059e7
+      - < reviews/skeptical-r2-resume.md`. `run.review_sessions["skeptical-r2"]`
+      holds the same session id, `resumed_from` `"skeptical-r1"` and
+      `fresh_reason` null. So round 2 was a resume, not a fresh launch. Round 2
+      checked each round 1 finding against `5d7d0dd`. The ledger lines r1-1 to
+      r1-3 each read "resolved". Round 2 replied "Resolved at 5d7d0dd." in the
+      three threads and resolved them. It raised two new findings: an omitted or
+      NaN `max` returns "…" (suggestion), and the JSDoc omits the empty-string
+      case (nit). It held back a third, that the README still lists `truncate`
+      as unbuilt (nit), because the line is not in the diff and no inline
+      comment can post it. `run.review_block` stayed null, and no run exited 22.
+    - **Check 3, no posted text holds the word crew, and the body holds no PR
+      summary: pass.** The probe read every review body, review comment and
+      issue comment on PR 57 with `gh api`. `grep -i -c crew` over all of them
+      gave 0. The round 1 body was "Three findings, inline." and the sentence
+      that GitHub does not let an author approve or request changes on their own
+      pull request, so the review posts as a comment, and the marker `<!--
+      pr-review: skeptical-r1 -->`. The round 2 body was "Two findings,
+      inline.", the same sentence and the marker for round 2. Neither body
+      summarizes the PR. Both rounds posted the event `COMMENT`. The PR author
+      and the posting account were both jerridan, and GitHub refuses `APPROVE`
+      and `REQUEST_CHANGES` on one's own PR. The run said that round 1 would
+      have used `REQUEST_CHANGES`, because it had a blocking finding. The labels
+      did not post. Each comment holds the finding text and, where a one-line
+      fix exists, a `suggestion` block.
+    - **Check 4, the watcher's `queued` line: could not run.** The fixture repo
+      is private and on a personal account. `gh api
+      repos/jerridan/crew-fixture-string-kit/rulesets` gave 403, "Upgrade to
+      GitHub Pro or make this repository public to enable this feature." No
+      merge queue rule can exist there, so the watcher could see no `queued`
+      line.
+    - **Check 4, the close at the merge: pass.** The merge word went by
+      `window-watch.py say ... --from t222` at 06:13:51Z. The live window
+      session w1 read it in `events-1.jsonl` and merged PR 57 into
+      `probe/t222-base` at 06:17:00Z, with merge commit `792f7f0`. The watcher
+      queued `merged 57 - 2026-12-05T06:17:00Z the PR merged` at 06:17:26Z. The
+      deploy poll gave `no-deploy 57 ... the repo has no GitHub deployments and
+      no deploy workflow` at 06:19:31Z. `run.run_state` went to `complete` at
+      06:20:32Z, with `run.deploy.ended` `"no-deploy"` and source `default`. The
+      watcher logged "the final done: the watcher exits" at 06:24:35Z. One
+      window session took both bursts, the push and, 27 minutes later, the merge
+      word, because w1 stayed live between them.
+    Other things the probe saw: the review session ran in the launcher's
+    worktree, `.claude/worktrees/t222-probe-review` of the fixture checkout, so
+    `run.repo` was that worktree. The review worktree was nested in it, at
+    `.../t222-probe-review/.claude/worktrees/crew-pr-57`. The review session
+    gave a one-time notice that `.claude/worktrees/` is not git-ignored in the
+    fixture repo. Window session w1 merged with `gh pr merge <url> --squash
+    --delete-branch` (gh 2.105.0) from the review session's worktree. `gh`
+    deleted the remote head branch `probe/t222-truncate`. It also deleted the
+    local branch and removed the worktree that held it,
+    `/Users/jerridan/src/crew-fixture-string-kit/.claude/worktrees/probe-t222`,
+    which the probe had made and not the review run. That worktree held no
+    unpushed work. On a colleague's PR, the same call would remove the
+    colleague's local worktree of the head branch if it shares the checkout.
+    Round 1 of the review session cost about $1.07, plus 9721 Codex tokens.
+    Decision: none. This finding records the result. No script, skill or
+    reference changes with it.
+    - **Unexercised.** The reviewer pane, because 0.1.168 opens none, and the
+      merge-queue `queued` line, because the fixture repo cannot hold a merge
+      queue rule. The probe ran one review PR, with two rounds, on one fixture
+      repo.

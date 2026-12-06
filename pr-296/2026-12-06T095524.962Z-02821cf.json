@@ -1,0 +1,448 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 296,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Make the GitHub project the backlog, and freeze docs/tickets.md",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/296"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "4d85caacfd5b13bd85691abc17c627e8c8f4b61c",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-296/2026-12-06T093548.827Z-4d85caa.json",
+      "open": [],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "d7fcc61041976f71c08f9bb4d445379e23863c9f",
+    "head": "02821cfea5e5a6fe7b7251c138de637e64bf5a2b",
+    "started_at": "2026-12-06T09:55:24.962Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Make the GitHub project the backlog, and freeze docs/tickets.md\n\n## Summary\n\nThe backlog of crew is the GitHub project \"crew\" now, but the repo still sent a reader to `docs/tickets.md` for new work, and three tickets there still said `open` after issues had answered them. This PR freezes that file as a build record, closes those three tickets with the issue that took each one, and makes `CLAUDE.md` and the PR template point at the project and at issue links.\n\n**Ticket:** https://github.com/jerridan/crew/issues/223\n**Type:** Refactor\n\nCloses #223\n\n## Choices to check\n\n- The opening list \"How to take a ticket\" of `docs/tickets.md` is replaced, not kept under a frozen note. Reason: the list told a reader to take and update a ticket in the file, which a frozen file contradicts.\n\n---\n\n## Agent context\n\n### Authority\n\n- `CLAUDE.md` \"What this file holds\" (no history, under 200 lines), \"Constraints that are easy to get wrong\" (version bump, frozen records) and \"Workflow\".\n- `skills/project-lead/references/writing-standard.md`, \"Before you open the PR\".\n- `docs/design.md` §15: the new finding `§15.210`.\n\n### What changed, by file\n\n- `docs/tickets.md`: the opening lines say the file is a frozen build record and name the project https://github.com/users/jerridan/projects/2 as the backlog. T34, T71 and T77 are closed, with jerridan/crew#208, #221 and #222, in the form T73 uses. No other ticket body changed.\n- `CLAUDE.md`: the `docs/` layout row calls `tickets.md` a frozen build record. Authority names the project as the backlog. The frozen-record constraint covers `docs/tickets.md`. Workflow says to file a new ticket as an issue in jerridan/crew and add it to the project. 195 lines.\n- `.github/pull_request_template.md`: the ticket comment asks for the full GitHub issue URL and keeps \"N/A\".\n- `docs/design.md`: finding `§15.210` records the change and the check of `skills/orchestrator`.\n\n### Constraints that applied\n\n- No version bump. No file under `skills/`, `agents/`, `hooks/` or the manifests changed. The `skills/orchestrator` check found no change needed: `crew-orch.py` already accepts a GitHub issue URL as a ticket (`ISSUE_URL_RE`) and closes it in `close_ticket`, and `test-crew-orch.sh` covers it. The ticket-file text there describes a target repo's tickets.\n- The issue's \"the last line of the build section\" has no subject: `CLAUDE.md` has no build section since #217. Authority carries the backlog line instead.\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are not edited.\n\n### How this was verified\n\n- `grep -n \"^Status: open\" docs/tickets.md`, `grep -n \"ticket backlog\" CLAUDE.md` and `grep -n \"tickets.md\" .github/pull_request_template.md` print nothing. `wc -l < CLAUDE.md` prints 195. `grep \"§15.210\" docs/design.md` prints one finding that names jerridan/crew#223.\n- `grep -rn \"tickets.md\"` outside the frozen records, read line by line: only the new `CLAUDE.md` lines (which say the file is frozen), the new finding and past findings in `docs/design.md`. None names the file as the place for new work.\n- Every script test of `skills/orchestrator/scripts/` and `skills/project-lead/scripts/` passes.\n- A Codex plan review read the plan before the edit: no findings.\n\n### Known gaps\n\nThe finding number is `§15.210`.\n\n## Spec\n\nThe record's spec, R1 to R10: the four open tickets point at their issues; `docs/tickets.md` opens with a frozen statement and the project URL; `CLAUDE.md` names the project in Authority and Workflow, calls the file frozen, and stays under 200 lines; the PR template asks for an issue URL; one new finding; no file names `docs/tickets.md` as the place for new work.\n\n## Decisions\n\n- What replaces the opening list of `docs/tickets.md`? Replace it with a frozen statement that names the project (preference, medium, reversible).\n- Does `skills/orchestrator` need a change for an issue URL? No: `crew-orch.py` accepts and closes an issue URL already (precedent, high).\n- Plan review: 0 of 0 findings sent to the IC.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".github/pull_request_template.md",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 4
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/tickets.md",
+        "hunks": 4
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change only edits docs, the PR template and CLAUDE.md guidance to make the GitHub project the backlog and freeze docs/tickets.md, and it touches no code.",
+      "confidence": "medium",
+      "categories": [
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        "CLAUDE.md",
+        "docs/tickets.md",
+        ".github/pull_request_template.md",
+        "docs/design.md §15.210"
+      ],
+      "file_notes": [
+        {
+          "file": ".github/pull_request_template.md",
+          "note": "Ticket comment now asks for a full GitHub issue URL instead of a tickets.md anchor link."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Names the GitHub project as the backlog, marks tickets.md frozen, and adds a workflow rule to file tickets as issues. Agents read this file, so check the wording and the file's size rule of under 200 lines."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds finding §15.210. Check that the issue numbers it cites are right."
+        },
+        {
+          "file": "docs/tickets.md",
+          "note": "Replaces the intro with a frozen notice. Closes T34, T71 and T77 with pointers to issues #208, #221 and #222. Check that no script parses the Status lines or the removed intro."
+        }
+      ],
+      "summary": "The GitHub project \"crew\" becomes the ticket backlog, and docs/tickets.md becomes a frozen build record. CLAUDE.md and the PR template are updated to say so: new tickets are GitHub issues, and PRs link the full issue URL. Tickets T34, T71 and T77 are marked closed and point to their issues, and design §15.210 records the decision."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change only edits docs, the PR template and CLAUDE.md guidance to make the GitHub project the backlog and freeze docs/tickets.md, and it touches no code.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3158,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5179,
+              "outputTokens": 30,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005329,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 288,
+              "cacheReadInputTokens": 8684,
+              "cacheCreationInputTokens": 4687,
+              "webSearchRequests": 0,
+              "costUSD": 0.0450008,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 68,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0455337
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 12173,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5181,
+              "outputTokens": 27,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005315999999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1234,
+              "cacheReadInputTokens": 51327,
+              "cacheCreationInputTokens": 6325,
+              "webSearchRequests": 0,
+              "costUSD": 0.0855774,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 299,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.08610899999999999
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6209955847,
+      "review_url": "https://github.com/jerridan/crew/pull/296#pullrequestreview-6209955847",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146038230824
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7381,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6023,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006128,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 875,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 5535,
+            "webSearchRequests": 0,
+            "costUSD": 0.0310202,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 188,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.031633
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3158,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5179,
+            "outputTokens": 30,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005329,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 288,
+            "cacheReadInputTokens": 8684,
+            "cacheCreationInputTokens": 4687,
+            "webSearchRequests": 0,
+            "costUSD": 0.0450008,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 68,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0455337
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 12173,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5181,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005315999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1234,
+            "cacheReadInputTokens": 51327,
+            "cacheCreationInputTokens": 6325,
+            "webSearchRequests": 0,
+            "costUSD": 0.0855774,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 299,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08610899999999999
+      }
+    ],
+    "total_cost_usd": 0.1632757,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 37,
+      "gather": 193,
+      "scope": 10,
+      "triage": 8323,
+      "find_verify": 12915,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

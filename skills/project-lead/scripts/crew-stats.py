@@ -168,6 +168,19 @@ counts once) and its cost per PR. `--json` carries it as `goals`. "Paths" and
 the missing `path` count leave out a slice record, so a goal counts as one
 goal run. A record with no `run.slices` and no `run.goal` reads as before.
 
+The "Feature use" table counts the use of each feature over the records, one
+row each, in this order: goal runs (`run.kind` goal, or no kind), review runs
+(`run.kind` review), plan reviews (the runs whose `run.plan_review` outcome is
+`ran`, as "Plan reviews" counts them), councils (the `decisions.md` entries
+with `Route: council`), window sessions (each entry of `run.window.sessions`,
+plus a set `run.window.session` that the list does not hold), parks (each
+entry of `run.parks`, plus a set `run.park`), subagent items (the items of an
+orchestrator record whose `subagent` field is an object) and orchestrator
+records (each `<record-root>/orchestrators/<name>/` that holds an
+`orchestrator.json`). The script reads `orchestrator.json` for the last two
+rows only, and reads no directory under `orchestrators/` as a goal record.
+`--json` carries the rows under `feature_use`, as `{feature, count}` objects.
+
 An older or partial record never stops the script. A missing field is skipped,
 the record is still counted, and one line names what was skipped.
 
@@ -1149,6 +1162,67 @@ def read_results(state: dict, goal: bool) -> tuple[dict | None, int]:
     return {"prs": prs, "review_comments": comments, "commits_after_ready": commits, "methods": methods}, lacking
 
 
+def window_sessions(run: dict) -> int:
+    """The window sessions of a run: each entry of `run.window.sessions`, plus a
+    `run.window.session` that is set and whose name no entry of that list holds."""
+    window = run.get("window")
+    if not isinstance(window, dict):
+        return 0
+    ended = [e for e in as_list(window.get("sessions")) if isinstance(e, dict)]
+    current = window.get("session")
+    if isinstance(current, dict) and current.get("name") not in {e.get("name") for e in ended}:
+        return len(ended) + 1
+    return len(ended)
+
+
+def parks_of(run: dict) -> int:
+    """The parks of a run: each entry of `run.parks`, plus a `run.park` that is set."""
+    return len(as_list(run.get("parks"))) + (1 if isinstance(run.get("park"), dict) else 0)
+
+
+def read_orchestrators(root: Path) -> tuple[int, int]:
+    """The orchestrator records and their subagent items.
+
+    An orchestrator record is a directory `<root>/orchestrators/<name>/` that
+    holds an `orchestrator.json`. A subagent item is an item of that file whose
+    `subagent` field is an object. An unreadable file counts as a record with
+    no subagent item.
+    """
+    records, subagents = 0, 0
+    base = root / ORCHESTRATORS_DIR
+    if not base.is_dir():
+        return 0, 0
+    for directory in sorted(base.iterdir()):
+        path = directory / "orchestrator.json"
+        if not path.is_file():
+            continue
+        records += 1
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        items = data.get("items") if isinstance(data, dict) else None
+        if isinstance(items, dict):
+            subagents += len([i for i in items.values() if isinstance(i, dict) and isinstance(i.get("subagent"), dict)])
+    return records, subagents
+
+
+def feature_use(records: list[dict], root: Path) -> list[dict]:
+    """The `feature_use` list: one `{feature, count}` per feature, in a fixed order."""
+    orchestrators, subagents = read_orchestrators(root)
+    counts = [
+        ("goal runs", len([r for r in records if r["kind"] != "review"])),
+        ("review runs", len([r for r in records if r["kind"] == "review"])),
+        ("plan reviews", len([r for r in records if r.get("plan_review") and r["plan_review"]["outcome"] == "ran"])),
+        ("councils", sum(r["councils"] for r in records)),
+        ("window sessions", sum(r["window_sessions"] for r in records)),
+        ("parks", sum(r["parks"] for r in records)),
+        ("subagent items", subagents),
+        ("orchestrator records", orchestrators),
+    ]
+    return [{"feature": f, "count": n} for f, n in counts]
+
+
 def read_record(record: Path, state: dict, checkout: str | None, forced: bool, skips: list,
                 reprice: bool = False, shared: dict | None = None, price: tuple | None = None,
                 live: dict | None = None) -> dict:
@@ -1214,6 +1288,8 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
         "steps_substituted": read_steps_substituted(record.name, run, skips),
         "skeptical_reviewers": read_skeptical_reviewers(run),
         "plan_review": read_plan_review(record.name, run, skips),
+        "window_sessions": window_sessions(run),
+        "parks": parks_of(run),
         "reviews": reviews,
         "catch": catch,
         "catch_by_band": catch_by_band,
@@ -1789,6 +1865,9 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     ]
     print(table(["measure", "value"], rows))
 
+    print("\nFeature use\n")
+    print(table(["feature", "count"], [[f["feature"], f["count"]] for f in totals.get("feature_use", [])]))
+
     if skips:
         print("\nSkipped\n")
         for line in skips:
@@ -1927,6 +2006,7 @@ def main(argv: list[str]) -> None:
     shared_rows, unmeasured = attribute(records, shared)
     totals = cost_totals(records, price)
     totals["goals"] = goals_of(records, dirs)
+    totals["feature_use"] = feature_use(records, root)
     for r in records:
         del r["figure"]
     if args.json:

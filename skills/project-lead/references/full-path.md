@@ -285,7 +285,8 @@ next package's own work.
 or when the IC has finished four packages. Neither you nor the IC can read its
 context, so the count is the proxy: one IC carried five packages to 66% of its
 window without compacting, and the next one may not (design §15.50). Stand the
-IC down, then spawn a fresh one at the new package's band, named for that
+IC down and shut it down (`SKILL.md`'s "Every dispatch is named"), then spawn
+a fresh one at the new package's band, named for that
 package as `SKILL.md`'s "Every dispatch is named" says, with the brief rule 3
 of "Resume after a kill" describes: what its worktree already holds, and which
 work is done. The brief also carries what `plan-review.md`'s "The start word"
@@ -352,6 +353,10 @@ answer as precedent" owns the rule.
 Then sweep for stale status claims, as `simple-path.md`'s "Integrate" does: run
 the block in `writing-standard.md`'s "Keep the status true" over the
 deliverable branch.
+
+**When the package was the last of its territory, shut down its IC**, as
+`SKILL.md`'s "Every dispatch is named" says. An IC with another package, a fix
+round or a nudge still due stays up.
 
 ## Write the diff
 

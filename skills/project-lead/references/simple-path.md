@@ -213,6 +213,11 @@ and on every path. Every other file points here rather than keep a second copy:
 - a commit outside the IC's own branch or worktree, which only the full path
   can produce (`full-path.md`'s "Verify before you believe" runs that check).
 
+**When every check passes, shut down the IC**, as `SKILL.md`'s "Every dispatch
+is named" says. This holds for the simple path and the delivered window only.
+The full path runs this section for each package and keeps its IC for the next
+message (`full-path.md`).
+
 **A fix or patch package is checked against the pattern, not the line.** The
 `--pattern` hits are every line of the deliverable's diff that matches the
 pattern the finding named. Read every hit. A hit the package left unfixed is a
@@ -250,7 +255,9 @@ The IC lists the sites it checked in its report (`ic-contract.md`'s "Report
 contract").
 
 **Every round goes back through "Verify before you believe"** — a fix you did
-not re-run is a claim. Leave only when every check there passes. Increment
+not re-run is a claim. Leave only when every check there passes. Shut down the
+IC of the round that failed, as `SKILL.md`'s "Every dispatch is named" says,
+when you dispatch the next round. Increment
 `fix_rounds_used` **before** the round runs, so a crash mid-round leaves the
 count true. Two is the cap: after the second round, fix the package yourself,
 or park it as `abandoned` and hand over with the failure named.

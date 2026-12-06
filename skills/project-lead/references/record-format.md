@@ -1094,6 +1094,7 @@ Every name this file defines, with what consumes it.
 - `run.steps` — writer: `crew-record.py init --path` (`path`); the plan phase, with `crew-record.py step`, at `autonomy-contract.md`'s "The preference sweep" (`sweep`) and in the split's mirror call (`plan`); each `crew-step.py` subcommand (`crew-step.md`'s "The step entry"). Consumer: `plan-phase.md`'s "Where you enter" (the re-entry before the split); `resume.md` and `SKILL.md`'s "Start the run phase" (the phase and the path file)
 - `deliverables[].results` — writer: `scripts/spend.py --results`, at the close. Consumer: `scripts/crew-stats.py` (the "Results" table)
 - `run.window.session.session_id`, `run.window.sessions[].session_id` — consumer: `scripts/spend.py` (the window sessions it prices)
+- `run.kind`, `run.plan_review.outcome`, `run.window.session`, `run.window.sessions`, `run.park`, `run.parks` — consumer: `scripts/crew-stats.py` (the "Feature use" table). The table counts, over every record: the goal runs and the review runs by `run.kind`, the plan reviews with the outcome `ran`, the `decisions.md` entries with `Route: council`, the window sessions (each entry of `run.window.sessions`, plus a set `run.window.session` that the list does not hold), the parks (each entry of `run.parks`, plus a set `run.park`), and, from each `orchestrator.json` under `<record-root>/orchestrators/`, the orchestrator records and their subagent items
 
 **`split.md` sections and fields**
 - `Global Constraints` — consumer: stage 4/5 (project lead copies it into every IC spawn prompt, design §5)

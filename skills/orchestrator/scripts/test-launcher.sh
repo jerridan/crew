@@ -2083,6 +2083,31 @@ r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pe && bjson "b['worktree-rm-pe']['d
 check 'remove --delete-branch keeps a patch-proven branch that another worktree has checked out' $r
 (cd "$CO" && git worktree remove --force "$T/other-pe" && git branch -D -q worktree-rm-pe) 2>/dev/null
 
+# A commit whose change differs from the default branch only in whitespace is not proven.
+rm_wt0 rm-pw
+s1=$(patch_commit "$RM" pw1)
+(cd "$T/seed" && git fetch -q origin && git reset -q --hard origin/main && printf 'pw1  \n' > pw1 && git add pw1 && git commit -q -m pw1ws && git push -q origin main)
+run remove "$RM" --delete-branch
+r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pw \
+  && bjson "b['worktree-rm-pw']['deleted'] is False and b['worktree-rm-pw']['unproven_commits'] == ['$s1']" && r=0
+check 'remove --delete-branch keeps a branch whose commit differs from the default branch only in whitespace' $r
+(cd "$CO" && git branch -D -q worktree-rm-pw)
+
+# A merge commit that no keeper holds is unproven, though its other commits are rebase-merged.
+rm_wt0 rm-pm
+(cd "$RM" && git switch -q -c side-pm)
+s2=$(patch_commit "$RM" pm2)
+(cd "$RM" && git switch -q worktree-rm-pm)
+s1=$(patch_commit "$RM" pm1)
+mg=$(cd "$RM" && git merge -q --no-ff side-pm -m pmmerge && git rev-parse HEAD)
+(cd "$CO" && git branch -D -q side-pm)
+land "$s1" "$s2"
+run remove "$RM" --delete-branch
+r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pm \
+  && bjson "b['worktree-rm-pm']['deleted'] is False and b['worktree-rm-pm']['unproven_commits'] == ['$mg']" && r=0
+check 'remove --delete-branch keeps a branch with a merge commit that no keeper holds, and lists the merge commit' $r
+(cd "$CO" && git branch -D -q worktree-rm-pm)
+
 # A branch whose head is refs/pull/7/head in the origin and on no other ref.
 rm_wt0 rm-pr
 sha=$(unpushed "$RM" pr7)

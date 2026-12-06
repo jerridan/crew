@@ -717,7 +717,14 @@ worktree, so `remove` refuses while it runs.
    marks each commit with `-` or `+`. A commit with the mark `-` is proven.
    When origin names no default branch, or the base is not in the local
    object store, or `git cherry` fails, no commit is proven by patch, and
-   the proof is the proof by sha.
+   the proof is the proof by sha. Whitespace counts. `git cherry` ignores
+   it, so a `-` mark is not enough. A commit is proven only when its
+   verbatim patch id equals that of a commit of the base that the branch
+   does not hold. The id is `git patch-id --verbatim`, from `git diff-tree
+   -p`. A failed git step gives no proof by patch, and one stderr line says
+   so. A merge commit has no patch, so only a keeper proves it. The proof
+   does not see a revert. A commit whose patch is on the default branch and
+   was reverted there later counts as proven, and its branch is deleted.
 7. **The delete.** It reads `git worktree list --porcelain` again. It
    deletes each candidate that has no unproven commit and that no worktree
    has checked out, with `git branch -D`. Each commit is on a keeper, or
@@ -744,7 +751,7 @@ eight fields. A refusal prints it too.
 | `kept` | one `{"pid", "tty", "command"}` object for each process that `remove` did not stop. On a refusal in step 2: each process in the worktree, because that refusal stops none. On a refusal in step 3: each process that the last read of step 3 found. On a failed `ps` or `lsof` in step 3: each process in the worktree, because `remove` cannot tell which ones stopped. `tty` is `null` for a process with no terminal. An empty list when `remove` removed the worktree |
 | `changed` | each line of `git status --porcelain`, unchanged |
 | `branch` | the branch that the worktree had checked out, or `null` when its `HEAD` was detached |
-| `branches` | one `{"name", "deleted", "unproven_commits", "checked_out"}` object for each candidate, in the order of "The candidates". `deleted` is `true` when step 6 deleted it. `unproven_commits` lists the sha of each commit that no keeper holds and that has no patch-equivalent commit on the default branch of origin. `checked_out` is the real path of the worktree that has it checked out, or `null`. An empty list without `--delete-branch`, and before step 6 |
+| `branches` | one `{"name", "deleted", "unproven_commits", "checked_out"}` object for each candidate, in the order of "The candidates". `deleted` is `true` when step 7 of "The branches" deleted it. `unproven_commits` lists the sha of each commit that no keeper holds and that has no patch-equivalent commit on the default branch of origin. `checked_out` is the real path of the worktree that has it checked out, or `null`. An empty list without `--delete-branch`, and before step 7 of "The branches" |
 | `lock` | `null` when the worktree has no lock. Else `{"reason", "pid", "unlocked"}`: the lock reason, `""` for no reason; the one pid that it names, or `null`; and `true` when step 4 unlocked the worktree |
 
 A refusal exits 9, and one line on stderr names each reason. A refusal in
@@ -755,7 +762,7 @@ main worktree. `--pr` without `--delete-branch`, or a `--pr` value that is
 not a positive integer, exits 2. A failed git step exits 5: `git worktree
 unlock`, `git worktree remove`, `git rev-list` or `git branch -D`. The
 stdout line still prints, with what `stopped` and `branches` hold. A branch
-that step 6 keeps is not a failure: `remove` exits 0.
+that step 7 of "The branches" keeps is not a failure: `remove` exits 0.
 
 ## Exit codes
 

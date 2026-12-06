@@ -2228,10 +2228,35 @@ def origin_keepers(top, heads=None):
     return found
 
 
+def verbatim_ids(top, shas):
+    """Map each commit of `shas` to its verbatim patch id: `git patch-id
+    --verbatim` on the `git diff-tree -p` output. A commit with no patch has
+    no id. None when a git step fails, after one stderr line."""
+    if not shas:
+        return {}
+    rc, out, err = run(["git", "-C", top, "diff-tree", "-p", "--root", "--stdin"], stdin="".join(s + "\n" for s in shas))
+    if rc == 0:
+        rc, out, err = run(["git", "-C", top, "patch-id", "--verbatim"], stdin=out)
+    if rc != 0:
+        print(
+            "launcher: git patch-id failed (%s); no commit of it is proven by patch" % (one_line(err) or "exit %d" % rc),
+            file=sys.stderr,
+        )
+        return None
+    ids = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            ids[parts[1]] = parts[0]
+    return ids
+
+
 def patch_equivalent(top, base, name):
-    """The shas of the commits of refs/heads/<name> that `git cherry <base>`
-    marks with `-`: each has a patch-equivalent commit in <base>. An empty
-    set when base is None or git cherry fails, after one stderr line."""
+    """The shas of the commits of refs/heads/<name> that have a patch-equivalent
+    commit in <base>: `git cherry <base>` marks the commit with `-`, and its
+    verbatim patch id equals that of a commit of <base> that the branch does
+    not hold. Whitespace counts: cherry ignores it, the verbatim id does not.
+    An empty set when base is None or a git step fails, after one stderr line."""
     if base is None:
         return set()
     rc, out, err = run(["git", "-C", top, "cherry", base, "refs/heads/" + name])
@@ -2242,11 +2267,27 @@ def patch_equivalent(top, base, name):
             file=sys.stderr,
         )
         return set()
-    return {l.split()[1] for l in out.splitlines() if l.startswith("- ") and len(l.split()) == 2}
+    marked = [l.split()[1] for l in out.splitlines() if l.startswith("- ") and len(l.split()) == 2]
+    if not marked:
+        return set()
+    rc, out, err = run(["git", "-C", top, "rev-list", "--no-merges", "refs/heads/%s..%s" % (name, base)])
+    if rc != 0:
+        print(
+            "launcher: git rev-list refs/heads/%s..%s failed (%s); no commit of it is proven by patch"
+            % (name, base, one_line(err) or "exit %d" % rc),
+            file=sys.stderr,
+        )
+        return set()
+    theirs = verbatim_ids(top, out.split())
+    ours = verbatim_ids(top, marked)
+    if theirs is None or ours is None:
+        return set()
+    held = set(theirs.values())
+    return {c for c in marked if ours.get(c) in held}
 
 
 def delete_branches(a, worktree, top, branch, made, result, git_step):
-    """Step 6: find the candidates, prove each one, and delete each proven one
+    """Step 7: find the candidates, prove each one, and delete each proven one
     that no worktree has checked out. launcher.md's "remove" owns the rules."""
     names = []
     for n in [branch, "worktree-" + os.path.basename(worktree)] + record_branches(worktree, made):

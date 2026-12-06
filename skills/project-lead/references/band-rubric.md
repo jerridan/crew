@@ -61,8 +61,7 @@ Any "yes" is a signal toward `deep`.
 - **On an older full-path record, a territory runs at the band of the
   package it starts on**, and keeps that model for every package the same IC
   carries, whatever those packages' own bands say. A `deep` first package therefore puts the whole
-  territory on opus, and the context the IC keeps is what pays for it: one
-  run so ordered took zero fix rounds where a fresh-IC run took fifteen. Order
+  territory on opus, and the context the IC keeps is what pays for it. Order
   the territory's packages with that in mind. The
   IC respawns at the new package's band only when `full-path.md`'s "The
   territory's next package" says to respawn.

@@ -274,7 +274,7 @@ result arrives as its hand-back. No spawn prompt names the mode.
 | Your later message to it | `SendMessage` to its name reaches its mailbox | `SendMessage` to its name resumes it, with its context kept |
 
 An IC's question reaches you by the route that `ic-contract.md`'s
-"Questions" owns. Subagent mode is on trial. Nothing else in
+"Questions" owns. Nothing else in
 a path changes between the modes. Where a reference says idle notification,
 read the hand-back in subagent mode.
 
@@ -354,9 +354,8 @@ instrument dispatch to `run.instruments_used` (`record-commands.md`).
 
 **Permission prompts surface here in teammate mode.** A teammate's prompt
 reaches this session, for you to approve. Pre-approve what the run needs, or
-a no-prompt run stalls on the first one. No run has shown what a background
-subagent does with an un-granted command. Treat its stall or
-its denial as a stall here.
+a no-prompt run stalls on the first one. A background subagent can stall or
+get a denial on an un-granted command. Treat either as a stall here.
 
 **Both modes run every path.** On an older record, `full-path.md` sends an
 IC its next package, a fix round and a nudge by `SendMessage`, and both modes

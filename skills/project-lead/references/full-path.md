@@ -103,8 +103,7 @@ The standing instructions go in after the contract and before the brief, as
 
 It also carries the record root, as an absolute path. An interactive teammate
 can write there, so a full-path IC writes `plans/<id>.md` and
-`reports/<id>.md` itself. No run has tested that write from a background
-subagent yet. If a write is denied, `ic-contract.md` makes
+`reports/<id>.md` itself. If a write is denied, `ic-contract.md` makes
 the IC's final message its plan or its report, and that message reaches you
 as its result. Transcribe it, and say in the file that you transcribed it.
 

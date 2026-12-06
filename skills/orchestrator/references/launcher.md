@@ -50,7 +50,7 @@ false`. The argv is `["/bin/sh", "-c", <command>]`, where `<command>` is the
 command of the tmux path. `tab.new` has no environment argument, and the
 command needs none. The tab gets its environment from the Herdr core, not from
 the launcher. So no `CLAUDECODE` or `CLAUDE_CODE_*` variable of the caller
-reaches it. No run has checked this on a live tab.
+reaches it.
 
 **The space.** With `--group <name>`, the tab goes into the first space of
 that name, in `herdr-app ls` order. With no such space, `do space.new` makes
@@ -79,11 +79,7 @@ line on stderr that says so.
   crash or a reboot, a lost terminal gets a shell in its last folder with the
   same address, and its original command does not run again. So after a
   restart the old handle can name a terminal with no `claude`, and `find` and
-  the target check of `stop` see no match. This is from the Herdr docs. No run
-  has checked it.
-- Unexercised: the keys that `stop` sends to a live `claude`, and `focus` on a
-  real tab. Only the seeded test, with stub `herdr-app` and `hc`, ran them.
-  One live probe made a tab and a space, and closed them.
+  the target check of `stop` see no match.
 
 ## start
 

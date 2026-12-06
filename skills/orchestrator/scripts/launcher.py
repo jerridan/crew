@@ -2185,10 +2185,11 @@ def pr_keeper(top, number):
     return None
 
 
-def origin_keepers(top):
+def origin_keepers(top, heads=None):
     """The sha of each branch and tag that `git ls-remote origin` lists, when
     the commit is in the local object store. For an annotated tag, the
-    peeled sha. On a failed ls-remote: no keeper, after one stderr line."""
+    peeled sha. On a failed ls-remote: no keeper, after one stderr line.
+    A dict in `heads` gets each refs/heads/ name and its sha, as listed."""
     rc, out, err = run(["git", "-C", top, "ls-remote", "origin"])
     if rc != 0:
         print(
@@ -2204,6 +2205,8 @@ def origin_keepers(top):
         sha, ref = parts
         if ref.startswith("refs/heads/"):
             shas[ref] = sha
+            if heads is not None:
+                heads[ref[len("refs/heads/"):]] = sha
         elif ref.startswith("refs/tags/"):
             if ref.endswith("^{}"):
                 shas[ref[: -len("^{}")]] = sha  # the peeled commit wins
@@ -2223,6 +2226,23 @@ def origin_keepers(top):
         if not line.endswith(" missing"):
             found.append(sha)
     return found
+
+
+def patch_equivalent(top, base, name):
+    """The shas of the commits of refs/heads/<name> that `git cherry <base>`
+    marks with `-`: each has a patch-equivalent commit in <base>. An empty
+    set when base is None or git cherry fails, after one stderr line."""
+    if base is None:
+        return set()
+    rc, out, err = run(["git", "-C", top, "cherry", base, "refs/heads/" + name])
+    if rc != 0:
+        print(
+            "launcher: git cherry %s %s failed (%s); no commit of it is proven by patch"
+            % (base, name, one_line(err) or "exit %d" % rc),
+            file=sys.stderr,
+        )
+        return set()
+    return {l.split()[1] for l in out.splitlines() if l.startswith("- ") and len(l.split()) == 2}
 
 
 def delete_branches(a, worktree, top, branch, made, result, git_step):
@@ -2252,7 +2272,14 @@ def delete_branches(a, worktree, top, branch, made, result, git_step):
     # head. Never a local ref: a local branch, a stale remote-tracking ref or
     # a local tag is no copy elsewhere, and one candidate cannot prove
     # another.
-    keepers = origin_keepers(top) if cands else []
+    heads = {}
+    keepers = origin_keepers(top, heads) if cands else []
+    # The patch base: the sha that origin lists now for its default branch,
+    # when that commit is here. Never the remote-tracking ref: after a failed
+    # fetch it can hold a change that origin no longer holds.
+    base = heads.get(default) if default else None
+    if base is not None and not has_commit(top, base):
+        base = None
     keeper = pr_keeper(top, a.pr) if a.pr else None
     if keeper:
         keepers.append(keeper)
@@ -2265,8 +2292,12 @@ def delete_branches(a, worktree, top, branch, made, result, git_step):
         if rc != 0:
             print(json.dumps(result))
             raise Fail(GIT, "launcher: git %s failed in %s: %s" % (" ".join(args), top, one_line(err) or "exit %d" % rc))
+        unproven = out.split()
+        if unproven:
+            equal = patch_equivalent(top, base, n)
+            unproven = [c for c in unproven if c not in equal]
         result["branches"].append(
-            {"name": n, "deleted": False, "unproven_commits": out.split(), "checked_out": None}
+            {"name": n, "deleted": False, "unproven_commits": unproven, "checked_out": None}
         )
     held = {}
     listing = git_step("worktree", "list", "--porcelain") if result["branches"] else ""
@@ -2277,13 +2308,14 @@ def delete_branches(a, worktree, top, branch, made, result, git_step):
         e["checked_out"] = held.get(e["name"])
     for e in result["branches"]:
         if not e["unproven_commits"] and e["checked_out"] is None:
-            # Each commit is on a keeper, so -D loses nothing. -d is not
-            # enough: after a rebase merge the merged commits have other shas.
+            # Each commit is on a keeper, or its patch is on the default
+            # branch of origin, so -D loses no change. -d is not enough: after
+            # a rebase merge the merged commits have other shas.
             git_step("branch", "-D", e["name"])
             e["deleted"] = True
         elif e["unproven_commits"]:
             print(
-                "launcher: kept the branch %s: it holds %d commits that no branch or tag of origin and no PR head holds"
+                "launcher: kept the branch %s: it holds %d commits that no branch or tag of origin, no PR head and no patch on the default branch of origin holds"
                 % (e["name"], len(e["unproven_commits"])),
                 file=sys.stderr,
             )

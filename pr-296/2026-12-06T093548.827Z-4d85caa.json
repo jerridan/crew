@@ -1,0 +1,637 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 296,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Make the GitHub project the backlog, and freeze docs/tickets.md",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/296"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "d7fcc61041976f71c08f9bb4d445379e23863c9f",
+    "head": "4d85caacfd5b13bd85691abc17c627e8c8f4b61c",
+    "started_at": "2026-12-06T09:35:48.827Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Make the GitHub project the backlog, and freeze docs/tickets.md\n\n## Summary\n\nThe backlog of crew is the GitHub project \"crew\" now, but the repo still sent a reader to `docs/tickets.md` for new work, and three tickets there still said `open` after issues had answered them. This PR freezes that file as a build record, closes those three tickets with the issue that took each one, and makes `CLAUDE.md` and the PR template point at the project and at issue links.\n\n**Ticket:** https://github.com/jerridan/crew/issues/223\n**Type:** Refactor\n\nCloses #223\n\n## Choices to check\n\n- The opening list \"How to take a ticket\" of `docs/tickets.md` is replaced, not kept under a frozen note. Reason: the list told a reader to take and update a ticket in the file, which a frozen file contradicts.\n\n---\n\n## Agent context\n\n### Authority\n\n- `CLAUDE.md` \"What this file holds\" (no history, under 200 lines), \"Constraints that are easy to get wrong\" (version bump, frozen records) and \"Workflow\".\n- `skills/project-lead/references/writing-standard.md`, \"Before you open the PR\".\n- `docs/design.md` §15: the new finding `§15.N`.\n\n### What changed, by file\n\n- `docs/tickets.md`: the opening lines say the file is a frozen build record and name the project https://github.com/users/jerridan/projects/2 as the backlog. T34, T71 and T77 are closed, with jerridan/crew#208, #221 and #222, in the form T73 uses. No other ticket body changed.\n- `CLAUDE.md`: the `docs/` layout row calls `tickets.md` a frozen build record. Authority names the project as the backlog. The frozen-record constraint covers `docs/tickets.md`. Workflow says to file a new ticket as an issue in jerridan/crew and add it to the project. 195 lines.\n- `.github/pull_request_template.md`: the ticket comment asks for the full GitHub issue URL and keeps \"N/A\".\n- `docs/design.md`: finding `§15.N` records the change and the check of `skills/orchestrator`.\n\n### Constraints that applied\n\n- No version bump. No file under `skills/`, `agents/`, `hooks/` or the manifests changed. The `skills/orchestrator` check found no change needed: `crew-orch.py` already accepts a GitHub issue URL as a ticket (`ISSUE_URL_RE`) and closes it in `close_ticket`, and `test-crew-orch.sh` covers it. The ticket-file text there describes a target repo's tickets.\n- The issue's \"the last line of the build section\" has no subject: `CLAUDE.md` has no build section since #217. Authority carries the backlog line instead.\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are not edited.\n\n### How this was verified\n\n- `grep -n \"^Status: open\" docs/tickets.md`, `grep -n \"ticket backlog\" CLAUDE.md` and `grep -n \"tickets.md\" .github/pull_request_template.md` print nothing. `wc -l < CLAUDE.md` prints 195. `grep \"§15.N\" docs/design.md` prints one finding that names jerridan/crew#223.\n- `grep -rn \"tickets.md\"` outside the frozen records, read line by line: only the new `CLAUDE.md` lines (which say the file is frozen), the new finding and past findings in `docs/design.md`. None names the file as the place for new work.\n- Every script test of `skills/orchestrator/scripts/` and `skills/project-lead/scripts/` passes.\n- A Codex plan review read the plan before the edit: no findings.\n\n### Known gaps\n\nThe finding number is `§15.N`. The orchestrator assigns it before the merge.\n\n## Spec\n\nThe record's spec, R1 to R10: the four open tickets point at their issues; `docs/tickets.md` opens with a frozen statement and the project URL; `CLAUDE.md` names the project in Authority and Workflow, calls the file frozen, and stays under 200 lines; the PR template asks for an issue URL; one new finding; no file names `docs/tickets.md` as the place for new work.\n\n## Decisions\n\n- What replaces the opening list of `docs/tickets.md`? Replace it with a frozen statement that names the project (preference, medium, reversible).\n- Does `skills/orchestrator` need a change for an issue URL? No: `crew-orch.py` accepts and closes an issue URL already (precedent, high).\n- Plan review: 0 of 0 findings sent to the IC.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".github/pull_request_template.md",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 4
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/tickets.md",
+        "hunks": 4
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change only edits docs and agent-instruction text: it freezes docs/tickets.md, names the GitHub project as the backlog, and changes the PR template's ticket link format. No code or logic changes.",
+      "confidence": "medium",
+      "categories": [
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        "docs/design.md: new finding is numbered '§15.N', a placeholder that should be the next real number (§15.210?)",
+        "CLAUDE.md: the new lines must stay consistent with its own under-200-lines size rule and must match the Authority, Workflow and constraints sections",
+        "docs/tickets.md: T34, T71 and T77 status changes, and the issue numbers #208, #221 and #222",
+        "docs/tickets.md: the removed 'How to take a ticket' text may be referenced from other files"
+      ],
+      "file_notes": [
+        {
+          "file": ".github/pull_request_template.md",
+          "note": "The ticket comment now asks for the GitHub issue URL instead of a tickets.md anchor. Agents read this comment, so check the wording."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Adds the project backlog link, a frozen-record rule for docs/tickets.md, and a workflow step to file tickets as issues. It also changes the docs/ row in the Layout table."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Appends a new §15 finding that records the decision. Its number is the placeholder 'N'."
+        },
+        {
+          "file": "docs/tickets.md",
+          "note": "Replaces the intro with a frozen notice. Marks T34, T71 and T77 closed and points them to their issues."
+        }
+      ],
+      "summary": "The change makes the GitHub project \"crew\" the ticket backlog and freezes docs/tickets.md as a build record. It updates CLAUDE.md and the PR template to say tickets are GitHub issues linked by full URL. It closes T34, T71 and T77 in the frozen file with pointers to their issues. It also adds a design.md §15 finding that records the decision."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change only edits docs and agent-instruction text: it freezes docs/tickets.md, names the GitHub project as the backlog, and changes the PR template's ticket link format. No code or logic changes.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10170,
+            "end_line": 10170,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "high",
+            "claim": "The new finding is numbered with the placeholder `§15.N` and not the next sequential number.",
+            "evidence": "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen",
+            "suggested_fix": "Renumber it to §15.210.",
+            "explanation": "Every other finding in §15 has a sequential number, and the one just before it is §15.209, so a placeholder breaks the numbering and nothing can cite it.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5941,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8115,
+              "outputTokens": 29,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008260000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 567,
+              "cacheReadInputTokens": 19368,
+              "cacheCreationInputTokens": 13560,
+              "webSearchRequests": 0,
+              "costUSD": 0.1237096,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 130,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1245356
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10170,
+            "end_line": 10170,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new finding is numbered with the placeholder `§15.N` and not the next real number, §15.210.",
+            "evidence": "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen",
+            "suggested_fix": "Change `§15.N` to `§15.210` before the merge.",
+            "explanation": "Other files cite §15 findings by number, so a finding numbered `§15.N` cannot be cited, and it breaks the numbering if it merges as it is.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10142,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8097,
+              "outputTokens": 28,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008237,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1014,
+              "cacheReadInputTokens": 54826,
+              "cacheCreationInputTokens": 15246,
+              "webSearchRequests": 0,
+              "costUSD": 0.15324520000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 184,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1540689
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10170,
+          "end_line": 10170,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "high",
+          "claim": "The new finding is numbered with the placeholder `§15.N` and not the next sequential number.",
+          "evidence": "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen",
+          "suggested_fix": "Renumber it to §15.210.",
+          "explanation": "Every other finding in §15 has a sequential number, and the one just before it is §15.209, so a placeholder breaks the numbering and nothing can cite it.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen"
+          ],
+          "rationale": "The heading does use the placeholder `§15.N` after §15.209. The PR description says this is deliberate, because the orchestrator assigns the number before the merge. Earlier commits such as \"Number the finding 15.209\" show the same practice, so the finding is a known step and not worth a comment.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen"
+          ],
+          "rationale": "The heading does use the placeholder `§15.N` after §15.209. The PR description says this is deliberate, because the orchestrator assigns the number before the merge. Earlier commits such as \"Number the finding 15.209\" show the same practice, so the finding is a known step and not worth a comment.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10170,
+          "end_line": 10170,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new finding is numbered with the placeholder `§15.N` and not the next real number, §15.210.",
+          "evidence": "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen",
+          "suggested_fix": "Change `§15.N` to `§15.210` before the merge.",
+          "explanation": "Other files cite §15 findings by number, so a finding numbered `§15.N` cannot be cited, and it breaks the numbering if it merges as it is.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen"
+          ],
+          "rationale": "The new entry is numbered `§15.N` and the last real entry is §15.209. The PR description lists this as a known gap that the orchestrator fixes before the merge, and earlier commits (`Number the finding 15.209`) did the same renumbering. So the claim holds, but it is an expected step in the process and not worth a comment.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **The GitHub project is the backlog, and `docs/tickets.md` is frozen"
+          ],
+          "rationale": "The new entry is numbered `§15.N` and the last real entry is §15.209. The PR description lists this as a known gap that the orchestrator fixes before the merge, and earlier commits (`Number the finding 15.209`) did the same renumbering. So the claim holds, but it is an expected step in the process and not worth a comment.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6209826805,
+      "review_url": "https://github.com/jerridan/crew/pull/296#pullrequestreview-6209826805",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146032764151
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7018,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6024,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006159,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 943,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 5538,
+            "webSearchRequests": 0,
+            "costUSD": 0.0317122,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 152,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.032328100000000005
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5941,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8115,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008260000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 567,
+            "cacheReadInputTokens": 19368,
+            "cacheCreationInputTokens": 13560,
+            "webSearchRequests": 0,
+            "costUSD": 0.1237096,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 130,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1245356
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 10142,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8097,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008237,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1014,
+            "cacheReadInputTokens": 54826,
+            "cacheCreationInputTokens": 15246,
+            "webSearchRequests": 0,
+            "costUSD": 0.15324520000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 184,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1540689
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3737,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21883,
+            "outputTokens": 256,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023163000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 234,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 448,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21393,
+            "webSearchRequests": 0,
+            "costUSD": 0.0904927,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 122,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.092809
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4268,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21905,
+            "outputTokens": 287,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002334,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 266,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 511,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21415,
+            "webSearchRequests": 0,
+            "costUSD": 0.0912107,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 169,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09354470000000001
+      }
+    ],
+    "total_cost_usd": 0.49728630000000007,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 53,
+      "gather": 268,
+      "triage": 7969,
+      "find_verify": 16144,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

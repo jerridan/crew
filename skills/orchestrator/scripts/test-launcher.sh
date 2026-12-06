@@ -2013,6 +2013,77 @@ r=1; [ "$rc" = 0 ] && [ ! -e "$RM" ] && has_branch crew/x/same && has_branch wor
 check 'remove --delete-branch keeps worktree-<name> and the moved branch at the same unpushed commit, each with the commit in unproven_commits' $r
 (cd "$CO" && git branch -D -q crew/x/same worktree-rm-same)
 
+# The patch proof. After a rebase merge, origin's default branch holds the
+# changes of the branch as commits with other shas. `git cherry` marks such
+# a commit with `-`.
+# patch_commit <dir> <file>: a commit in dir with a patch of its own. Prints its sha.
+patch_commit() { (cd "$1" && echo "$2" > "$2" && git add "$2" && git commit -q -m "$2" && git rev-parse HEAD); }
+# land <sha>...: put the same patches on origin's main with other shas, as a rebase merge does.
+land() {
+  (cd "$T/seed" && git fetch -q origin && git reset -q --hard origin/main && git fetch -q "$CO" \
+    && for s in "$@"; do GIT_COMMITTER_DATE='2030-01-01T00:00:00Z' git cherry-pick "$s" > /dev/null || exit 1; done \
+    && git push -q origin main)
+}
+
+rm_wt0 rm-pa
+s1=$(patch_commit "$RM" pa1)
+s2=$(patch_commit "$RM" pa2)
+land "$s1" "$s2"
+run remove "$RM" --delete-branch
+r=1; [ "$rc" = 0 ] && [ ! -e "$RM" ] && ! has_branch worktree-rm-pa && [ ! -s "$T/err" ] \
+  && bjson "n == ['worktree-rm-pa'] and b['worktree-rm-pa']['deleted'] is True and b['worktree-rm-pa']['unproven_commits'] == []" && r=0
+check 'remove --delete-branch deletes a branch whose commits have patch-equivalent commits with other shas on the default branch of origin' $r
+
+# One commit has an equivalent, and one has none: the branch stays and lists only the second.
+rm_wt0 rm-pb
+s1=$(patch_commit "$RM" pb1)
+s2=$(patch_commit "$RM" pb2)
+land "$s1"
+run remove "$RM" --delete-branch
+r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pb \
+  && bjson "b['worktree-rm-pb']['deleted'] is False and b['worktree-rm-pb']['unproven_commits'] == ['$s2']" \
+  && grep -sqF 'kept the branch worktree-rm-pb' "$T/err" && r=0
+check 'remove --delete-branch keeps a branch with one patch-equivalent commit and one other, and unproven_commits lists only the other' $r
+(cd "$CO" && git branch -D -q worktree-rm-pb)
+
+# A later fix commit changed the patch: no equivalent, so the branch stays.
+rm_wt0 rm-pc
+s1=$(patch_commit "$RM" pc1)
+land "$s1"
+s2=$(cd "$RM" && echo more >> pc1 && git commit -q -am pc1fix && git rev-parse HEAD)
+run remove "$RM" --delete-branch
+r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pc \
+  && bjson "b['worktree-rm-pc']['deleted'] is False and b['worktree-rm-pc']['unproven_commits'] == ['$s2']" && r=0
+check 'remove --delete-branch keeps a branch whose later fix commit has no equivalent' $r
+(cd "$CO" && git branch -D -q worktree-rm-pc)
+
+# The remote is unreachable now. The remote-tracking origin/main holds the
+# equivalents, but it is no proof: only the default branch that ls-remote
+# lists now counts.
+rm_wt0 rm-pd
+s1=$(patch_commit "$RM" pd1)
+land "$s1"
+(cd "$CO" && git fetch -q origin)
+: > "$STUB_DIR/git-net-fail"
+run remove "$RM" --delete-branch
+rm -f "$STUB_DIR/git-net-fail"
+r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pd \
+  && bjson "b['worktree-rm-pd']['deleted'] is False and b['worktree-rm-pd']['unproven_commits'] == ['$s1']" && r=0
+check 'remove --delete-branch gives no patch proof from a remote-tracking ref when ls-remote fails' $r
+(cd "$CO" && git branch -D -q worktree-rm-pd)
+
+# A patch-equivalent branch that another worktree has checked out stays.
+rm_wt0 rm-pe
+(cd "$RM" && git switch -q -c crew/pe/x)
+s1=$(patch_commit "$RM" pe1)
+land "$s1"
+(cd "$RM" && git switch -q --detach)
+(cd "$CO" && git worktree add -q "$T/other-pe" crew/pe/x)
+run remove "$RM" --delete-branch
+r=1; [ "$rc" = 0 ] && has_branch crew/pe/x && bjson "b['crew/pe/x']['deleted'] is False and b['crew/pe/x']['unproven_commits'] == []" && r=0
+check 'remove --delete-branch keeps a patch-proven branch that another worktree has checked out' $r
+(cd "$CO" && git worktree remove --force "$T/other-pe" && git branch -D -q crew/pe/x worktree-rm-pe) 2>/dev/null
+
 # A branch whose head is refs/pull/7/head in the origin and on no other ref.
 rm_wt0 rm-pr
 sha=$(unpushed "$RM" pr7)

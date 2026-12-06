@@ -167,6 +167,25 @@ branch before anything else: an IC may not switch branches, so a checkout left
 detached takes the next commits with it. A fix round writes no new red commit,
 so round 1's sha stays the evidence for every round after it.
 
+## Run your package's tests, never the suite
+
+Run these tests, and no others:
+
+1. The test your package adds or changes.
+2. The test file beside each file you changed. That is the test file that
+   covers the changed file by the repo's own naming convention, next to it or
+   in a paired `tests/` file. A changed file with no such test file adds
+   nothing.
+3. Your acceptance criterion.
+
+Never run the full suite. It can take longer than one Bash call allows, and
+an IC that waits on it goes idle with no report. The project lead runs the
+suite once, in `crew-step.py verify`. A failure that your tests miss comes
+back to you as a fix round.
+
+This rule holds for a fix round, for a patch round and for a change-request
+package. A review run keeps its exception: run no test.
+
 ## Commit discipline
 
 Commit after every green step — a passing test for a code package, or the

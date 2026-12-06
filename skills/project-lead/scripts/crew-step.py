@@ -956,7 +956,14 @@ def cmd_verify(argv):
 
     # red
     if "--red" in opts:
-        red_check(out, repo, opts["--red"], opts["--criterion"], clean, file_set, evidence)
+        result = red_check(out, repo, opts["--red"], opts["--criterion"], clean, file_set, evidence)
+        if result:
+            # One list per package keeps every result. The write adds no output line on a pass.
+            kept = pkg.get("red_checks")
+            kept = [x for x in kept if x in ("failed", "passed")] if isinstance(kept, list) else []
+            written = record(rec, "package", pid, "set", "red_checks", json.dumps(kept + [result]))
+            if written.returncode != 0:
+                out.fail("record", "red result: %s" % err(written))
 
     # pattern
     hits = None
@@ -1006,17 +1013,21 @@ def cmd_verify(argv):
 
 
 def red_check(out, repo, sha, criterion, clean, file_set, evidence):
-    """Run the criterion at the red commit, then switch back, always."""
+    """Run the criterion at the red commit, then switch back, always.
+
+    Return `failed` or `passed` (the criterion's result at the red sha), and
+    None when the criterion did not run.
+    """
     if not clean:
         out.fail("red", "dirty tree, no switch")
-        return
+        return None
     # The criterion and the suite ran at HEAD and can leave an edit: check again.
     status = git(repo, "status", "--porcelain", "-z", "--untracked-files=all")
     tracked, inside, outside_before = classify(status.stdout, file_set)
     if status.returncode != 0 or tracked or inside:
         out.fail("red", "dirty tree before the switch, no switch: %s"
                  % (", ".join(tracked + inside) or err(status)))
-        return
+        return None
     branch = git(repo, "branch", "--show-current").stdout.strip()
     old_head = git(repo, "rev-parse", "HEAD").stdout.strip()
     code, text = None, ""
@@ -1049,6 +1060,9 @@ def red_check(out, repo, sha, criterion, clean, file_set, evidence):
         out.fail("red", "the criterion passes at %s%s" % (sha, note))
     else:
         out.ok("red", "the criterion exits %d at %s%s" % (code, sha, note))
+    if switched.returncode != 0:
+        return None
+    return "passed" if code == 0 else "failed"
 
 
 # --- hand-over and cleanup --------------------------------------------------

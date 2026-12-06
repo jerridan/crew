@@ -67,11 +67,8 @@ this file asks for with `crew-record.py`'s `decision`, in the form
 | Route | For | How |
 |---|---|---|
 | precedent | Anything an instruction or the repo already settles | An explicit instruction wins over repo precedent, however common that precedent is. Then a prior decision from this run. Then the repo. |
-| council | Judgment on a data model, a public interface, a service boundary, or a cross-cutting pattern, **that the repo does not already settle** and that is hard to reverse | Convene a council: `council.md`. Answer inline **only** if you can cite why every alternative is implausible, and write that answer as a `precedent` entry. |
+| council | Judgment on a data model, a public interface, a service boundary, or a cross-cutting pattern, **that the repo does not already settle** and that is hard to reverse | Convene a council: `council.md`. Its "An inline answer is a `precedent` entry" owns the one case with no council. |
 | preference | What the principal wants, where evidence cannot decide | Resolve from `CLAUDE.md`, `.claude/rules/`, or a prior decision. Otherwise decide it on your recommendation, as "The preference sweep" says. Never escalate a preference, and never debate one. |
-
-Answer a question inline only when you can cite why every alternative is
-implausible. Confidence with no citation is not confidence.
 
 The preference route exists because precedent always names a winner, and
 precedent is the wrong guide when the point is to change something
@@ -189,8 +186,8 @@ none depends on an answer.
    slice list that holds a stack needs `gh stack`, so only that split fails
    on it: `plan-phase.md`'s "Write the split" asks then.
 
-A failed check is trigger 3. Every path needs `base` and `remote`: every path
-cuts a review worktree under the base, and every path pushes.
+A failed check is trigger 3. Every run that reaches the sweep needs `base` and
+`remote`: it can cut a worktree under the base, and it pushes.
 
 **A failed launch check comes before the preference rule.** The sweep never
 decides one, even when its answer looks like a preference. The failure of

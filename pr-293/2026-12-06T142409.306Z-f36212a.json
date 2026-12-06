@@ -1,0 +1,1199 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 293,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Measure turn 1 by part, start a window session lean and read only the hand-over section",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/293"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "a47d3ae66dfd9fa34cb9429f2abd2e05ce4f18a8",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-293/2026-12-06T070430.533Z-a47d3ae.json",
+      "open": [],
+      "dismissed": [
+        "2bab06d8273d5ce3"
+      ],
+      "fetch_failed": false
+    },
+    "base": "727a1d5e1a527751ed56e8f1a0ddbc8de4aa330d",
+    "head": "f36212a32027ffac7cdfff934334d0caf891bcc0",
+    "started_at": "2026-12-06T14:24:09.306Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Measure turn 1 by part, start a window session lean and read only the hand-over section\n\n## Summary\n\nThis PR measures what a crew session holds at its first turn, and makes two cuts from that measure. A project lead session launched in the fixture repo holds 47.2k tokens at turn 1, and only about 1.7k of that is crew's own: the rest is the built-in tools, the system prompt and the user's own plugins, MCP servers and skills. A window session now starts with the user's other plugins off, which takes 2.3k to 3.2k from its turn 1. At the hand-over, the project lead now reads only the one section of the window skill that it needs, about 0.6k, in place of the whole skill, about 6.3k. The design finding records the measure by part, the answer to each part of the issue, and the decision that the plan phase stays a subagent.\n\n**Ticket:** [jerridan/crew#262](https://github.com/jerridan/crew/issues/262)\n**Type:** New feature\n\nCloses jerridan/crew#262\n\n## Choices to check\n\n- The window session starts lean, and the implementer and the waiter keep the user's full set. An implementer's goal can need any MCP server or plugin of the user. A waiter becomes the project lead on a wake (`park.md`, \"The wake\"), so `crew-step.py park` passes the new `window --full`.\n- The lean window session turns off the user's other plugins and keeps every MCP server. `--strict-mcp-config` was measured and made turn 1 larger (57.4k against 47.1k), so it is not used. Its cause was not found.\n- The turn 1 measure uses `/context` in an interactive session that the launcher's own command starts, cross-checked against the transcript usage of the first assistant message. The error is 0.19k (0.4%).\n- Part 3 changes only the hand-over read. `autonomy-contract.md` stays whole: the measured run read none of it whole. The `verify` diff already prints only with `--diff`; the stale sentence in `simple-path.md` that said otherwise is fixed.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.189 (#204, the plan phase as a subagent), §15.198 (#214, the window session reads on demand), and the new finding `§15.N`.\n- `skills/orchestrator/references/launcher.md` owns the launcher command line, `window --full` included.\n- `skills/project-lead/references/simple-path.md` owns the hand-over steps of the project lead; `skills/project-lead/references/crew-step.md` owns the `park` step lines.\n\n### What changed, by file\n\n- `docs/design.md`: new finding `§15.N` with turn 1 by part, the answer to each of the four parts of the issue, and the evidence for each \"Done when\" line.\n- `skills/orchestrator/scripts/launcher.py`: `window` gives `enabledPlugins` `false` for each plugin that the user settings or the cwd's `.claude/settings.json` and `settings.local.json` enable, except `crew`. A value that `--settings` gives stays. The new flag `--full` keeps every plugin on. `start` and `resume` do not change.\n- `skills/orchestrator/scripts/test-launcher.sh`: exact argv checks of the lean `window`, of `window --full` and of `start`.\n- `skills/orchestrator/references/launcher.md`: states `--full` and the plugin rule of a window session.\n- `skills/project-lead/scripts/crew-step.py`: `park` starts the waiter with `launcher.py window --full`.\n- `skills/project-lead/scripts/test-crew-step.py`: checks the `--full` of the park's window call.\n- `skills/project-lead/references/crew-step.md`: the park's `window` step line shows `--full`.\n- `skills/project-lead/references/simple-path.md`: the project lead prints only \"The hand-over\" section of `crew:delivered-window` with `sed`, in place of a `Skill` load; the `verify` sentence says the diff goes to a patch file.\n\n### Constraints that applied\n\n- The plugin `version` stays unchanged: the orchestrator owns it and sets it before the merge.\n- The new finding number is the literal `§15.N`: the orchestrator sets it before the merge.\n- A window session keeps the crew plugin, the `Skill` tool, slash commands, the user's permission rules and every MCP server, so its unattended Bash and `gh` calls still run. The measure session loaded `crew:delivered-window` and ran `gh` with no permission prompt.\n- ASD-STE100 in all prose. A rule lives in one file: `launcher.md` owns `--full`, and `crew-step.md` points at it.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-launcher.sh`: 405 of 405 checks passed, after the rebase on main.\n- `python3 skills/project-lead/scripts/test-crew-step.py`: 559 of 559 checks passed, after the rebase on main.\n- Measure sessions in tmux on the fixture repo, with the launcher's own command builders: turn 1 of an implementer (47,232), of a window session before (47,130) and after (43,966 and 44,799), of a waiter (47,147), and of a window session with `--strict-mcp-config` (57,442). Each figure is the input, cache read and cache write of the first assistant message in the transcript.\n- The project lead read the diff against the spec and checked that `sed -n '/^## The hand-over$/,$p'` prints the whole last section of `skills/delivered-window/SKILL.md`.\n- Plan review: ran, with 1 suggestion, which the IC applied to the token method of part 3.\n\n### Known gaps\n\n- No crew run has started a lean window session through the watcher, or a waiter with `--full`; only the seeded tests ran them.\n- No project lead has read the hand-over section with `sed` yet.\n- The cause of the larger built-in tools under `--strict-mcp-config` was not found.\n- Turn 1 of one command varies by up to 0.8k between sessions, so the window saving is a range.\n- The \"Done when\" figures for context per turn and cost come from the fixture run on 0.1.174, before this change. The orchestrator runs one more fixture run after this item.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/window-watch.py",
+        "hunks": 8
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Adds new logic to launcher.py and window-watch.py (a --lean flag that rewrites enabledPlugins in session settings, plus a new record field and config section) and changes the instructions a project lead follows.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/launcher.py: enabled_plugins, lean_settings, check_window",
+        "skills/delivered-window/scripts/window-watch.py: section_text refactor, resolve_start, launch() --lean append, cmd_start",
+        "skills/project-lead/references/simple-path.md: sed-based hand-over read replacing skill invocation",
+        "skills/orchestrator/scripts/test-launcher.sh: tests touch the real ~/.claude/settings.json (move and restore)"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "note": "new --lean flag for window; reads settings files, builds enabledPlugins false map, merges with --settings"
+        },
+        {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "note": "new --start option and window.start record field; section_model generalized to section_text; passes --lean to launcher"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "note": "new lean tests; they replace and restore $HOME/.claude/settings.json, so check cleanup on failure"
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "new tests for the Window start section, flag precedence and the --lean launcher call"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "new assertion that the park waiter gets no --lean or --full"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "instruction change: read the hand-over section with sed instead of invoking the skill; verify diff wording"
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "adds the Window start section row and updates the counts (twenty-one, thirteen)"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "documents the window.start field"
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "documents --lean and the plugin rule"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new finding §15.211, docs only"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        }
+      ],
+      "summary": "Adds an optional lean start for window sessions. `launcher.py window --lean` turns off every user-enabled plugin except crew through `enabledPlugins` in `--settings`. `window-watch.py` resolves `window.start` from the `--start` flag, then the `Window start` standing-instruction section, then `full`, and passes `--lean` to the launcher. The project lead now reads only the hand-over section of the delivered-window skill with `sed`. The change also adds tests, docs and a design finding, and bumps the version."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Adds new logic to launcher.py and window-watch.py (a --lean flag that rewrites enabledPlugins in session settings, plus a new record field and config section) and changes the instructions a project lead follows.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10868,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21372,
+              "outputTokens": 15,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021447000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1052,
+              "cacheReadInputTokens": 62973,
+              "cacheCreationInputTokens": 27360,
+              "webSearchRequests": 0,
+              "costUSD": 0.2525386,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 314,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2546833
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 535,
+            "end_line": 537,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "enabled_plugins counts a plugin only when its value is exactly `True`, so a plugin enabled by any other value form stays on in a lean window session.",
+            "evidence": "            if on is True and pid not in ids:",
+            "suggested_fix": "Treat any value except `False` or `None` as enabled, or check which value forms Claude Code accepts in `enabledPlugins`.",
+            "explanation": "If Claude Code accepts a truthy value other than the boolean `true` in `enabledPlugins`, such as a list of versions, the lean start silently keeps that plugin on.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 19809,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21376,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021471,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 2019,
+              "cacheReadInputTokens": 61963,
+              "cacheCreationInputTokens": 33369,
+              "webSearchRequests": 0,
+              "costUSD": 0.3197486,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1300,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3218957
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10941,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21372,
+              "outputTokens": 15,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021447000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 968,
+              "cacheReadInputTokens": 59673,
+              "cacheCreationInputTokens": 30667,
+              "webSearchRequests": 0,
+              "costUSD": 0.27665460000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 360,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2787993
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 10576,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 37629,
+              "outputTokens": 15,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0037704000000000006,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1063,
+              "cacheReadInputTokens": 141897,
+              "cacheCreationInputTokens": 49009,
+              "webSearchRequests": 0,
+              "costUSD": 0.2208717,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 210,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2246421
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10520,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21370,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.002146,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 934,
+              "cacheReadInputTokens": 63209,
+              "cacheCreationInputTokens": 28372,
+              "webSearchRequests": 0,
+              "costUSD": 0.2583218,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 166,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2604678
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/test-launcher.sh",
+            "start_line": 2965,
+            "end_line": 2972,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The lean tests overwrite the real user settings file ($HOME/.claude/settings.json) and restore it only at the end, with no trap.",
+            "evidence": "[ -e \"$UCFG/settings.json\" ] && mv \"$UCFG/settings.json\" \"$UCFG/settings.json.before-lean\"",
+            "suggested_fix": "Export CLAUDE_CONFIG_DIR=\"$T/user-cc\" for these cases and write the fixture settings there.",
+            "explanation": "If the script aborts or is interrupted between the move and the restore, the user's real settings are lost. The test should point CLAUDE_CONFIG_DIR at a temp directory instead.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7086,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21364,
+              "outputTokens": 15,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021439000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 683,
+              "cacheReadInputTokens": 33734,
+              "cacheCreationInputTokens": 27917,
+              "webSearchRequests": 0,
+              "costUSD": 0.1218794,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 170,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1240233
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "start_line": 2965,
+          "end_line": 2972,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The lean tests overwrite the real user settings file ($HOME/.claude/settings.json) and restore it only at the end, with no trap.",
+          "evidence": "[ -e \"$UCFG/settings.json\" ] && mv \"$UCFG/settings.json\" \"$UCFG/settings.json.before-lean\"",
+          "suggested_fix": "Export CLAUDE_CONFIG_DIR=\"$T/user-cc\" for these cases and write the fixture settings there.",
+          "explanation": "If the script aborts or is interrupted between the move and the restore, the user's real settings are lost. The test should point CLAUDE_CONFIG_DIR at a temp directory instead.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "export HOME=\"$T/home\"",
+            "UCFG=\"$HOME/.claude\""
+          ],
+          "rationale": "The script exports HOME=\\\"$T/home\\\", a temp directory, at line 32. So $HOME/.claude is not the user's real config, and a failure cannot lose real settings.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "export HOME=\"$T/home\"",
+            "T=$(mktemp -d)",
+            "trap cleanup EXIT",
+            "UCFG=\"$HOME/.claude\""
+          ],
+          "rationale": "The finding is wrong: the script sets `export HOME=\"$T/home\"` near the top, and `T` is a `mktemp -d` directory, so `$UCFG` resolves to a temp path and not the user's real settings file. An EXIT trap already deletes `$T`, so an interrupted run cannot lose real user data.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "export HOME=\"$T/home\"",
+            "T=$(mktemp -d)",
+            "trap cleanup EXIT",
+            "UCFG=\"$HOME/.claude\""
+          ],
+          "rationale": "The finding is wrong: the script sets `export HOME=\"$T/home\"` near the top, and `T` is a `mktemp -d` directory, so `$UCFG` resolves to a temp path and not the user's real settings file. An EXIT trap already deletes `$T`, so an interrupted run cannot lose real user data.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 535,
+          "end_line": 537,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "enabled_plugins counts a plugin only when its value is exactly `True`, so a plugin enabled by any other value form stays on in a lean window session.",
+          "evidence": "            if on is True and pid not in ids:",
+          "suggested_fix": "Treat any value except `False` or `None` as enabled, or check which value forms Claude Code accepts in `enabledPlugins`.",
+          "explanation": "If Claude Code accepts a truthy value other than the boolean `true` in `enabledPlugins`, such as a list of versions, the lean start silently keeps that plugin on.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if on is True and pid not in ids:"
+          ],
+          "rationale": "The code does check `on is True`, but the finding is only a conditional guess (\"if Claude Code accepts...\"). Nothing in the repo shows that `enabledPlugins` takes any value form other than booleans, and the worst case is a plugin that stays on in a lean session.",
+          "score": 20,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "for pid, on in plugins.items():",
+            "            if on is True and pid not in ids:",
+            "off = {pid: False for pid in enabled_plugins(cwd) if pid.split(\"@\", 1)[0] != \"crew\"}"
+          ],
+          "rationale": "The new enabled_plugins counts a plugin only when its value is exactly `True`, so any other truthy value would leave that plugin on in a lean session. Whether this ever matters depends on which value forms Claude Code accepts in `enabledPlugins`, and the repository does not say.",
+          "score": 55,
+          "severity": "unsure"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "for pid, on in plugins.items():",
+            "            if on is True and pid not in ids:",
+            "off = {pid: False for pid in enabled_plugins(cwd) if pid.split(\"@\", 1)[0] != \"crew\"}"
+          ],
+          "rationale": "The new enabled_plugins counts a plugin only when its value is exactly `True`, so any other truthy value would leave that plugin on in a lean session. Whether this ever matters depends on which value forms Claude Code accepts in `enabledPlugins`, and the repository does not say.",
+          "score": 55,
+          "severity": "unsure"
+        },
+        "passed": false,
+        "unsure": "claim",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 1,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6211193700,
+      "review_url": "https://github.com/jerridan/crew/pull/293#pullrequestreview-6211193700",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146117309679
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7770,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20245,
+            "outputTokens": 16,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020325,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1160,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 21021,
+            "webSearchRequests": 0,
+            "costUSD": 0.09568800000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09772050000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10576,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 37629,
+            "outputTokens": 15,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0037704000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1063,
+            "cacheReadInputTokens": 141897,
+            "cacheCreationInputTokens": 49009,
+            "webSearchRequests": 0,
+            "costUSD": 0.2208717,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 210,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2246421
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10520,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21370,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002146,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 934,
+            "cacheReadInputTokens": 63209,
+            "cacheCreationInputTokens": 28372,
+            "webSearchRequests": 0,
+            "costUSD": 0.2583218,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 166,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2604678
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10941,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21372,
+            "outputTokens": 15,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021447000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 968,
+            "cacheReadInputTokens": 59673,
+            "cacheCreationInputTokens": 30667,
+            "webSearchRequests": 0,
+            "costUSD": 0.27665460000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 360,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2787993
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 10868,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21372,
+            "outputTokens": 15,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021447000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1052,
+            "cacheReadInputTokens": 62973,
+            "cacheCreationInputTokens": 27360,
+            "webSearchRequests": 0,
+            "costUSD": 0.2525386,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 314,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2546833
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7086,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21364,
+            "outputTokens": 15,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021439000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 683,
+            "cacheReadInputTokens": 33734,
+            "cacheCreationInputTokens": 27917,
+            "webSearchRequests": 0,
+            "costUSD": 0.1218794,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 170,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1240233
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 19809,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21376,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021471,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 2019,
+            "cacheReadInputTokens": 61963,
+            "cacheCreationInputTokens": 33369,
+            "webSearchRequests": 0,
+            "costUSD": 0.3197486,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1300,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3218957
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5027,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19422,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019527,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 528,
+            "cacheReadInputTokens": 23299,
+            "cacheCreationInputTokens": 23647,
+            "webSearchRequests": 0,
+            "costUSD": 0.1022059,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 26,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1041586
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4492,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12684,
+            "outputTokens": 352,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014444000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 326,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 501,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12194,
+            "webSearchRequests": 0,
+            "costUSD": 0.0542267,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 201,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0556711
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7804,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19416,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019521,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 716,
+            "cacheReadInputTokens": 47191,
+            "cacheCreationInputTokens": 24722,
+            "webSearchRequests": 0,
+            "costUSD": 0.22155820000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 76,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22351030000000005
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7379,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12710,
+            "outputTokens": 318,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014300000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 294,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 770,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12216,
+            "webSearchRequests": 0,
+            "costUSD": 0.1140094,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 403,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1154394
+      }
+    ],
+    "total_cost_usd": 2.0610114000000004,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 40,
+      "gather": 376,
+      "scope": 21,
+      "triage": 8694,
+      "find_verify": 33613,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

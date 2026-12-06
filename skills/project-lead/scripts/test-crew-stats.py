@@ -177,7 +177,7 @@ seed("old-shape-run", {"steps_skipped": SHAPE_SKIP}, decisions=RITUAL + "\n" + N
 
 # An older record: a `light` package, a package that moved up a band with a
 # `band_history` list, and a two-band package. crew-stats.py still reads all
-# three, and no longer prints a promotion count (design section 15.175).
+# three, and no longer prints a promotion count.
 d = os.path.join(T, "old-band-run")
 os.makedirs(os.path.join(d, "reviews"))
 with open(os.path.join(d, "state.json"), "w") as f:

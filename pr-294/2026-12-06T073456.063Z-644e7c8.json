@@ -1,0 +1,728 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 294,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Move the design entries of removed features to an archive",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/294"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "ea79443601e6a0661c8c35d6816567bd76d7340e",
+    "head": "644e7c813cc2bb2268bcea661daa47289e847ac3",
+    "started_at": "2026-12-06T07:34:56.063Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Move the design entries of removed features to an archive\n\n## Summary\n\nThe design spec held many entries about features that crew removed or replaced, and its first fourteen sections still described some of them as current. This change moves each entry whose whole subject is a removed feature to a new archive file, word for word and with its number, and leaves one line in the spec for each. Entries that still hold a live fact stay, and each part of them that no longer holds now starts with a mark. The first fourteen sections now state the current design, with a short history line where a feature was removed.\n\n**Ticket:** [#219](https://github.com/jerridan/crew/issues/219)\n**Type:** Refactor\n\nCloses #219\n\n## Choices to check\n\n- **A removal entry moves only when it states no live rule.** An entry such as §15.95 (the lead tier is removed) or §15.138 (the review queue is removed) also states what replaced the feature, so it stays, with its old parts marked. The issue's own test (\"whole subject\") decides each entry. Moving every removal entry would archive live rules; keeping all of them would keep the largest entries. Reversible.\n- **An entry stays when a live script still acts on its subject for an older record.** For example `crew-stats.py` still counts the critic reports and goal checks of older records (§15.148, §15.150, §15.151) and reads `steps_skipped` (§15.77), and `crew-stats.py`, `simple-path.md` and `record-format.md` cite §15.88. This came from the plan review's one blocking finding, and it kept §15.2, §15.24, §15.88, §15.91, §15.128, §15.148, §15.150 and §15.151 in the spec with marks. So 18 entries moved, fewer than a stricter reading would move.\n- **An account of a past run takes no mark.** Only a part that states a removed feature as the current design starts with `**Superseded by §15.M:**` or `**No longer holds:**`. Entries 33, 35, 36, 47, 69, 71, 72, 98 and 108 hold past-run accounts of removed features with no mark.\n- **The new finding is numbered `§15.N`.** The orchestrator gives the real number at merge time.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15 (the findings) and §1 to §14 (the current design). The new finding `§15.N` at the end of §15 states the rule for what moves and what stays.\n- `CLAUDE.md` \"Authority\" and \"Constraints that are easy to get wrong\": `docs/` and `CLAUDE.md` take no version bump; `docs/implementation-plan.md` and `docs/stage-2-run/` are frozen.\n- `skills/project-lead/references/writing-standard.md` for the new prose and the `CLAUDE.md` row.\n\n### What changed, by file\n\n- `docs/design-archive.md` (new): a short header, then the 18 moved entries word for word, in number order: §15.3, 8, 27, 60, 70, 74, 80, 82, 83, 84, 86, 87, 103, 118, 129, 132, 135, 136.\n- `docs/design.md`: a one-line stub (number, title, \"moved to the archive\") in place of each moved entry; 111 marks at the start of the parts of kept entries that no longer hold, with no text deleted; §1 to §14 rewritten to the current design (the orchestrator in place of the lead tier, slices in place of several deliverables, the plan review in place of the critics and the plan gate, the project lead's own verification in place of the package and deliverable reviews, the `SessionEnd` and `PreCompact` rows without the portfolio parts, the escalation triggers as `autonomy-contract.md` has them); the new finding `§15.N`.\n- `CLAUDE.md`: one layout-table row for `docs/design-archive.md`.\n\n### Constraints that applied\n\n- Moved text is byte-exact against `ea79443`, and every entry keeps its number.\n- No citation in `agents/`, `skills/`, `hooks/` or `CLAUDE.md` changed: each stub keeps its number valid. Issue #217 removes the design citations from `skills/` and `agents/`.\n- No plugin version bump: the change is in `docs/` and `CLAUDE.md` only.\n- The frozen files `docs/implementation-plan.md`, `docs/stage-2-run/` and `docs/pr-body.md` are untouched.\n- `CLAUDE.md` stays over the 200-line target of `writing-standard.md` (449 to 450 lines). This change adds one row, and #217 deletes \"Build state\", which is most of the excess.\n\n### How this was verified\n\n- R1: a one-off script compared each archive entry with the same entry in `git show ea79443:docs/design.md`, byte for byte: 18 of 18 equal.\n- R2: the same script found exactly one stub line for each moved number, with its title and \"moved to the archive\": 18 stubs, 18 archive entries, 0 failures.\n- R5: a one-off script listed every `§15.N` and `§15.Nx` citation in every file of the repo, frozen files included, and resolved each against the entries, stubs and sub-item letters of both files: 0 unresolved before the change, 0 after.\n- The IC's report holds the checklist of every kept entry that mentions a removed feature (with the live fact that keeps it), the checklist of the marks, and the checklist of each subsection of §1 to §14. The project lead read the §1 to §14 diff, the archive header and the new finding, and ran the status-claim grep of `writing-standard.md` over the added lines: each hit is original text behind a new mark.\n- A plan review (Codex) read the plan before any edit and found one blocking finding (keep §15.151), which the change applies to every move candidate.\n\n### Known gaps\n\n- `skills/project-lead/references/band-rubric.md:4` cites §15.77 for the reverse of what §15.77 decided. §15.77 now carries marks. This PR edits no citation, so #217 or a later change fixes it.\n- `CLAUDE.md` \"Build state\" cites §15.103, which moved. Its stub resolves the citation, and #217 deletes that section.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design-archive.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 130
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "Docs-only change that moves 18 §15 entries to a new archive file, leaves stubs, and adds Superseded marks, so no code runs differently, but citations and verbatim moves need a check.",
+      "confidence": "medium",
+      "categories": [
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        "docs/design.md: stubs for the 18 moved entries (§15.3, 8, 27, 60, 70, 74, 80, 82, 83, 84, 86, 87, 103, 118, 129, 132, 135, 136) match the archive's numbers",
+        "docs/design-archive.md: entries are word for word copies of the removed text",
+        "docs/design.md sections 1-14: rewritten statements that cite §15 numbers (§15.185, §15.190, §15.195, §15.197, §15.142, §15.163)",
+        "docs/design.md: the new §15.N heading, which has a placeholder number",
+        "docs/design.md: Superseded marks inserted inside kept entries"
+      ],
+      "file_notes": [
+        {
+          "file": "CLAUDE.md",
+          "note": "One new Authority-table row that points at docs/design-archive.md."
+        },
+        {
+          "file": "docs/design-archive.md",
+          "note": "New file with 18 entries moved verbatim from §15. Check for dropped or altered text."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Entries replaced by one-line stubs, sections 1-14 updated to the current design, Superseded/No longer holds marks added, and a new final §15 entry with a literal 'N' for its number."
+        }
+      ],
+      "summary": "The change moves 18 §15 entries about removed or replaced features from docs/design.md to a new docs/design-archive.md, word for word. It leaves a one-line stub for each so existing citations still resolve. It also rewrites sections 1-14 to match the current design, adds Superseded marks inside kept entries, and adds a CLAUDE.md row for the archive. The only code-adjacent risk is a wrong cross-reference."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: Docs-only change that moves 18 §15 entries to a new archive file, leaves stubs, and adds Superseded marks, so no code runs differently, but citations and verbatim moves need a check.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10976,
+            "end_line": 10976,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new §15 entry starts with `§15.N.` and no blank line before it. Every other entry is a plain numbered list item (`NNN.`) with a blank line before it.",
+            "evidence": "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**",
+            "suggested_fix": "Add a blank line before it and number it as the next list item (e.g. `208.`), or keep a placeholder in the same form, like `N.`.",
+            "explanation": "Every other §15 entry is a numbered markdown list item. The `§15.N.` prefix breaks the list, so this entry does not render as part of it.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5300,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 97673,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0097758,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 487,
+              "cacheReadInputTokens": 117717,
+              "cacheCreationInputTokens": 97543,
+              "webSearchRequests": 0,
+              "costUSD": 0.8136434,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 54,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.8234192
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10975,
+            "end_line": 10976,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new §15.N entry starts right after the last bullet of §15.207 with no blank line between them, so Markdown reads it as part of that bullet.",
+            "evidence": "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**",
+            "suggested_fix": "Add a blank line before the `§15.N.` line.",
+            "explanation": "Every other §15.2xx entry has a blank line before it. Without one, the heading line continues §15.207's last list item, and the new entry renders inside §15.207.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 20469,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 97675,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.009776,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 1993,
+              "cacheReadInputTokens": 560956,
+              "cacheCreationInputTokens": 106722,
+              "webSearchRequests": 0,
+              "costUSD": 1.0058752,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 874,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 1.0156512
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10976,
+          "end_line": 10976,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new §15 entry starts with `§15.N.` and no blank line before it. Every other entry is a plain numbered list item (`NNN.`) with a blank line before it.",
+          "evidence": "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**",
+          "suggested_fix": "Add a blank line before it and number it as the next list item (e.g. `208.`), or keep a placeholder in the same form, like `N.`.",
+          "explanation": "Every other §15 entry is a numbered markdown list item. The `§15.N.` prefix breaks the list, so this entry does not render as part of it.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Exercised once each.** The in-process probe and the one tmux run above.",
+            "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**"
+          ],
+          "rationale": "The new entry follows the last bullet of §15.207 with no blank line, so it is a lazy continuation of that bullet in markdown. The \"plain numbered item\" part is wrong: §15.201 to §15.207 also use the `§15.NNN.` prefix. The `§15.N` placeholder is deliberate, because the orchestrator assigns the number at merge.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.207. **A project lead shuts down a teammate that no rule can message again — 2026-12-06, jerridan/crew#221.**",
+            "§15.201. **A restack conflict resolves the safe class with no model, or reports in the same call — 2026-12-05, `crew-step.py restack`, jerridan/crew#257.**",
+            "    - **Exercised once each.** The in-process probe and the one tmux run above. No run has exercised the moments of a scout, a lookup, an advocate, a fix round, the window or the full path.",
+            "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**"
+          ],
+          "rationale": "The finding's main claim is wrong: entries §15.201 to §15.207 just before this one also start with `§15.NNN.`, so the `§15.` prefix matches the latest entries, and the description says the orchestrator sets the real number at merge. Only the missing blank line before the entry is true, and that is a small formatting issue separate from the finding's main point.",
+          "score": 30,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.207. **A project lead shuts down a teammate that no rule can message again — 2026-12-06, jerridan/crew#221.**",
+            "§15.201. **A restack conflict resolves the safe class with no model, or reports in the same call — 2026-12-05, `crew-step.py restack`, jerridan/crew#257.**",
+            "    - **Exercised once each.** The in-process probe and the one tmux run above. No run has exercised the moments of a scout, a lookup, an advocate, a fix round, the window or the full path.",
+            "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**"
+          ],
+          "rationale": "The finding's main claim is wrong: entries §15.201 to §15.207 just before this one also start with `§15.NNN.`, so the `§15.` prefix matches the latest entries, and the description says the orchestrator sets the real number at merge. Only the missing blank line before the entry is true, and that is a small formatting issue separate from the finding's main point.",
+          "score": 30,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10975,
+          "end_line": 10976,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new §15.N entry starts right after the last bullet of §15.207 with no blank line between them, so Markdown reads it as part of that bullet.",
+          "evidence": "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**",
+          "suggested_fix": "Add a blank line before the `§15.N.` line.",
+          "explanation": "Every other §15.2xx entry has a blank line before it. Without one, the heading line continues §15.207's last list item, and the new entry renders inside §15.207.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Exercised once each.** The in-process probe and the one tmux run above. No run has exercised the moments of a scout, a lookup, an advocate, a fix round, the window or the full path.\n§15.N. **The design entries of removed features move to an archive"
+          ],
+          "rationale": "The head file has the §15.N line directly after the last bullet of §15.207 with no blank line. Markdown treats it as a lazy continuation of that bullet, and the other entries all have a blank line before them.",
+          "score": 93,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Exercised once each.** The in-process probe and the one tmux run above. No run has exercised the moments of a scout, a lookup, an advocate, a fix round, the window or the full path.\n§15.N. **The design entries of removed features move to an archive"
+          ],
+          "rationale": "The head file has the §15.N line directly after the last bullet of §15.207 with no blank line. Markdown treats it as a lazy continuation of that bullet, and the other entries all have a blank line before them.",
+          "score": 93,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "docs/design.md",
+        "start_line": 10975,
+        "end_line": 10976,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The new §15.N entry starts right after the last bullet of §15.207 with no blank line between them, so Markdown reads it as part of that bullet.",
+        "evidence": "§15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**",
+        "suggested_fix": "Add a blank line before the `§15.N.` line.",
+        "explanation": "Every other §15.2xx entry has a blank line before it. Without one, the heading line continues §15.207's last list item, and the new entry renders inside §15.207.",
+        "needs_context": false,
+        "fingerprint": "19db932be478ddfa",
+        "severity": "suggestion",
+        "score": 93,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Exercised once each.** The in-process probe and the one tmux run above. No run has exercised the moments of a scout, a lookup, an advocate, a fix round, the window or the full path.\n§15.N. **The design entries of removed features move to an archive"
+          ],
+          "rationale": "The head file has the §15.N line directly after the last bullet of §15.207 with no blank line. Markdown treats it as a lazy continuation of that bullet, and the other entries all have a blank line before them.",
+          "score": 93,
+          "severity": "suggestion"
+        },
+        "span_text": "- **Exercised once each.** The in-process probe and the one tmux run above. No run has exercised the moments of a scout, a lookup, an advocate, a fix round, the window or the full path. §15.N. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.** §15 held many entries about features that crew removed or replaced, and sections 1 to 14 still described some of them as current. A reader could not tell the current design from its history. Decision: a new file, `docs/design-archive.md`, holds each §15 entry whose whole subject is a removed feature, word for word and with its number.",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6209275093,
+      "review_url": "https://github.com/jerridan/crew/pull/294#pullrequestreview-6209275093",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "19db932be478ddfa",
+          "comment_id": 4815724358
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 146000031497
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6610,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 95019,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0095124,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 783,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 94533,
+            "webSearchRequests": 0,
+            "costUSD": 0.3860922,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3956046
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5300,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 97673,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0097758,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 487,
+            "cacheReadInputTokens": 117717,
+            "cacheCreationInputTokens": 97543,
+            "webSearchRequests": 0,
+            "costUSD": 0.8136434,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 54,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.8234192
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7140,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 91844,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0091959,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 739,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 91354,
+            "webSearchRequests": 0,
+            "costUSD": 0.37324670000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 353,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3824426
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 20469,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 97675,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.009776,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 1993,
+            "cacheReadInputTokens": 560956,
+            "cacheCreationInputTokens": 106722,
+            "webSearchRequests": 0,
+            "costUSD": 1.0058752,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 874,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 1.0156512
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11864,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 91850,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.009196000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1269,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 91356,
+            "webSearchRequests": 0,
+            "costUSD": 0.7571094,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 742,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.7663054
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6535,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 92336,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0092441,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 725,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 91846,
+            "webSearchRequests": 0,
+            "costUSD": 0.3750747,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 226,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.38431879999999996
+      }
+    ],
+    "total_cost_usd": 3.7677418000000005,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 41,
+      "gather": 650,
+      "triage": 7269,
+      "find_verify": 28052,
+      "merge": 5
+    },
+    "errors": []
+  }
+}

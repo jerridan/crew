@@ -285,6 +285,7 @@ RUN_FIELDS = (
     "delivered_at", "completed_at", "spend", "escalations", "compactions", "steps_skipped",
     "plan_review", "standing_instructions", "instruments_used", "steps",
     "slices", "goal", "slice", "gh_stack", "review_reviewers", "review_block", "review_block_history",
+    "interruptions",
 )
 DELIVERABLE_FIELDS = (
     "id", "branch", "base", "state", "state_changed_at", "pr_url", "checkout_branch", "checkout_restored", "results",

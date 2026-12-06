@@ -310,8 +310,9 @@ seconds before you start the orchestrator session:
 CREW_LAUNCHER_START_WAIT=90 claude --name my-orchestrator
 ```
 
-An item whose ticket states the whole outcome, with no design choice and no
-open preference, goes to a subagent of the orchestrator instead. Examples are
+An item whose ticket states the whole outcome, with no design choice, and
+leaves no choice of preference open that the PR would have to list, goes to a
+subagent of the orchestrator instead. Examples are
 a move of tickets to a GitHub project, or a new flag that the ticket
 specifies whole. The size of the change does not decide it. The item gets
 no tab and no project lead, and the board marks its row `subagent`. To choose for an item yourself, say so:

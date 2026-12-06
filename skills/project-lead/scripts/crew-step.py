@@ -2426,7 +2426,7 @@ def cmd_park_helper(argv):
             log("ok", "settings", "crew-usage.py settings")
 
         argv_window = [sys.executable, LAUNCHER, "window", "--name", identity["name"], "--cwd", inputs["repo"],
-                       "--prompt-file", park_prompt, "--full"]
+                       "--prompt-file", park_prompt]
         for flag, value in (("--model", identity.get("model")), ("--group", identity.get("group")),
                             ("--terminal", identity.get("terminal")), ("--settings", settings)):
             if value:

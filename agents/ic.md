@@ -43,15 +43,14 @@ yourself.
 ## Fix rounds
 
 A fix round arrives as a message after you already reported. Fix what it
-asks. Re-run only the tests that the contract's "Run your package's tests, never
-the suite" names, except on a review run: run none. Append a
-new section to your existing report for the round — never overwrite your
-report.
+asks. Re-run only the tests that the contract's "Run your package's tests,
+never the suite" names, except on a review run: run none. Append a new
+section to your existing report for the round — never overwrite your report.
 
 ## Self-review, before you write your report
 
 - Re-read your acceptance criterion. Confirm it passes right now, on a
-  fresh run. On a review run, run nothing: read the criterion against your
+  fresh run, except a part that names the full suite. On a review run, run nothing: read the criterion against your
   diff.
 - Diff your worktree against your declared file set. Every changed file
   must be in it.

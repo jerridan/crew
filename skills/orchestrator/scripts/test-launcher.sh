@@ -2959,9 +2959,9 @@ TMUX=/tmp/t,1,0 run window --name rec-ws3 --cwd "$WINDIR" --prompt-file "$T/win-
 settings_is 'window --settings reads and merges a file path value' \
   '{"permissions": {"allow": ["Bash(ls)"]}, "remoteControlAtStartup": false}'
 
-# window starts lean: each plugin that a settings file of the user or of the
-# cwd enables, except the crew plugin, gets false in enabledPlugins. --full
-# keeps the full set (the waiter of crew-step.py park). start keeps it too.
+# window --lean: each plugin that a settings file of the user or of the
+# cwd enables, except the crew plugin, gets false in enabledPlugins. Without
+# --lean the window turns off no plugin. start turns off none either.
 UCFG="$HOME/.claude"
 mkdir -p "$UCFG" "$WINDIR/.claude"
 [ -e "$UCFG/settings.json" ] && mv "$UCFG/settings.json" "$UCFG/settings.json.before-lean"
@@ -2969,34 +2969,37 @@ printf '%s' '{"enabledPlugins": {"jq@m": true, "crew@crew": true, "off@m": false
 printf '%s' '{"enabledPlugins": {"proj@m": true}}' > "$WINDIR/.claude/settings.json"
 printf '%s' '{"enabledPlugins": {"loc@m": true, "crew@other": true}}' > "$WINDIR/.claude/settings.local.json"
 reset_stub
-TMUX=/tmp/t,1,0 run window --name rec-wl1 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
-check 'window with enabled user plugins exits 0' $([ "$rc" = 0 ]; echo $?)
-settings_is 'window turns off each plugin that the user, project and local settings enable, except crew, and keeps the rest of the user settings out of --settings' \
+TMUX=/tmp/t,1,0 run window --name rec-wl1 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --lean
+check 'window --lean with enabled user plugins exits 0' $([ "$rc" = 0 ]; echo $?)
+settings_is 'window --lean turns off each plugin that the user, project and local settings enable, except crew, and keeps the rest of the user settings out of --settings' \
   '{"enabledPlugins": {"jq@m": false, "proj@m": false, "loc@m": false}, "remoteControlAtStartup": false}'
 WSID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$T/out" 2>/dev/null)
 expect_args=$(printf '%s\n' "$(cd "$WINDIR" && pwd -P)" --name rec-wl1 --session-id "$WSID" --model opus \
   --settings '{"remoteControlAtStartup": false, "enabledPlugins": {"jq@m": false, "proj@m": false, "loc@m": false}}' --plugin-dir "$ROOT" "$WPROMPT")
-check 'the lean window argv is exactly cwd, --name, --session-id, --model, --settings with enabledPlugins, --plugin-dir and the prompt, with no MCP or tool flag' \
+check 'the --lean window argv is exactly cwd, --name, --session-id, --model, --settings with enabledPlugins, --plugin-dir and the prompt, with no MCP or tool flag' \
   $([ "$(cat "$STUB_DIR/claude-args" 2>/dev/null)" = "$expect_args" ]; echo $?)
 reset_stub
-TMUX=/tmp/t,1,0 run window --name rec-wl2 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --full
-check 'window --full exits 0' $([ "$rc" = 0 ]; echo $?)
-settings_is 'window --full turns off no plugin' '{"remoteControlAtStartup": false}'
+TMUX=/tmp/t,1,0 run window --name rec-wl2 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
+check 'window with no --lean exits 0' $([ "$rc" = 0 ]; echo $?)
+settings_is 'window with no --lean turns off no plugin' '{"remoteControlAtStartup": false}'
 reset_stub
-TMUX=/tmp/t,1,0 run window --name rec-wl3 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --settings '{"enabledPlugins": {"jq@m": true}}'
-settings_is 'window keeps a plugin value that --settings gives, and turns off the others' \
+TMUX=/tmp/t,1,0 run window --name rec-wl2b --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --full
+check 'window --full is refused as an unknown argument' $([ "$rc" != 0 ] && grep -q -- '--full' "$T/err"; echo $?)
+reset_stub
+TMUX=/tmp/t,1,0 run window --name rec-wl3 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --settings '{"enabledPlugins": {"jq@m": true}}' --lean
+settings_is 'window --lean keeps a plugin value that --settings gives, and turns off the others' \
   '{"enabledPlugins": {"jq@m": true, "proj@m": false, "loc@m": false}, "remoteControlAtStartup": false}'
 mkdir -p "$T/lean-cc"
 printf '%s' '{"enabledPlugins": {"cfg@m": true}}' > "$T/lean-cc/settings.json"
 reset_stub
-CLAUDE_CONFIG_DIR="$T/lean-cc" TMUX=/tmp/t,1,0 run window --name rec-wl4 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
-settings_is 'window reads the user settings from CLAUDE_CONFIG_DIR when it is set' \
+CLAUDE_CONFIG_DIR="$T/lean-cc" TMUX=/tmp/t,1,0 run window --name rec-wl4 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --lean
+settings_is 'window --lean reads the user settings from CLAUDE_CONFIG_DIR when it is set' \
   '{"enabledPlugins": {"cfg@m": false, "proj@m": false, "loc@m": false}, "remoteControlAtStartup": false}'
 printf '%s' '{"enabledPlugins": ' > "$UCFG/settings.json"
 reset_stub
-TMUX=/tmp/t,1,0 run window --name rec-wl5 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
-check 'window with a user settings file that is not JSON exits 0' $([ "$rc" = 0 ]; echo $?)
-settings_is 'window skips a settings file that is not JSON' \
+TMUX=/tmp/t,1,0 run window --name rec-wl5 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --lean
+check 'window --lean with a user settings file that is not JSON exits 0' $([ "$rc" = 0 ]; echo $?)
+settings_is 'window --lean skips a settings file that is not JSON' \
   '{"enabledPlugins": {"proj@m": false, "loc@m": false}, "remoteControlAtStartup": false}'
 printf '%s' '{"enabledPlugins": {"jq@m": true}}' > "$UCFG/settings.json"
 reset_stub

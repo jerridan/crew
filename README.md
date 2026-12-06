@@ -624,7 +624,7 @@ It prints cost per band, fix rounds, councils, reviews, the interrupted runs in 
 plan reviews run, blocked and skipped by you, their findings by tag, the review catch rate and the finding labels the reviewers proposed for each
 review kind, over every record. It also prints the cost of each role, the project lead first, the Codex cost,
 the path each run took, and two counts per PR after the hand-over: the review comments by a person and the
-commits pushed after the PR went ready. A session that several runs share counts one time in each total.
+commits pushed after the PR went ready. A session that several runs share counts one time in each total. A last table, "Feature use", counts how much each feature was used: goal runs, review runs, plan reviews that ran, councils, window sessions, parks, subagent items and orchestrator records.
 
 ## Roles
 

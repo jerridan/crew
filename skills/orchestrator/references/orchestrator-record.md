@@ -18,7 +18,10 @@ what each implementer was told.
 The record is the directory `<record-root>/orchestrators/<name>/`. The root is
 `$CREW_RECORD_ROOT`, or `~/.claude/crew/` when that variable is unset. `<name>`
 matches `[a-z0-9][a-z0-9_-]{0,63}`. A goal record never lives under
-`orchestrators/`, and `crew-stats.py` does not read that directory.
+`orchestrators/`, and `crew-stats.py` reads no directory there as a goal
+record. It reads each `orchestrator.json` for two rows of its "Feature use"
+table only: the orchestrator records, and the subagent items, the items whose
+`subagent` field is an object.
 
 | Path | Holds |
 |---|---|

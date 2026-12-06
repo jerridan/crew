@@ -991,6 +991,23 @@ try:
           all(n in helptext for n in ("--reconcile", "transition", "exits 2")))
     check("--help no longer says the script checks no field or transition",
           "checks none of them" not in helptext and "checks no value" not in helptext)
+    # A record that the SessionEnd hook wrote `run.interruptions` into: every
+    # command still runs on it, and the field name is a known run field.
+    R_INT = os.path.join(T, "interrupted-record")
+    check("interruptions setup: init exits 0", at(R_INT, "init", "goal", "int-slug", "s1").returncode == 0)
+    with open(os.path.join(R_INT, "state.json"), encoding="utf-8") as handle:
+        seeded_state = json.load(handle)
+    entry = {"at": "2026-12-05T10:00:00Z", "stage": "before-dispatch", "reason": "logout"}
+    seeded_state["run"]["interruptions"] = [entry]
+    with open(os.path.join(R_INT, "state.json"), "w", encoding="utf-8") as handle:
+        json.dump(seeded_state, handle)
+    passes("run set on a record that holds run.interruptions", "run", "set", "principal", '"q"', d=R_INT)
+    after = json.load(open(os.path.join(R_INT, "state.json"), encoding="utf-8"))["run"]
+    check("run set keeps the interruptions entry and writes the field",
+          after.get("interruptions") == [entry] and after.get("principal") == "q")
+    passes("run set run_state on that record", "run", "set", "run_state", '"active"', "--reconcile", d=R_INT)
+    passes("run set interruptions is a known run field", "run", "set", "interruptions", "[]", d=R_INT)
+
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

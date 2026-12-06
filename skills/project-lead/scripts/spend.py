@@ -7,8 +7,8 @@ usage: spend.py <record-dir> <checkout-path> [--write] [--results]
 Sums usage per model family and per role, and prints both tables and the
 Codex line. With `--write`, stores the result in `state.json` as
 `run.spend.transcript` and `run.spend.codex`. This is the only count that
-includes the project lead's own session and the IC teammates (design §8,
-§15.50). With `--results` as well, it reads the two result counts of each
+includes the project lead's own session and the IC teammates. With `--results`
+as well, it reads the two result counts of each
 deliverable's PR from GitHub and stores them as `deliverables[].results`
 (below). `record-format.md` owns every field.
 
@@ -24,7 +24,7 @@ and its in-process teammates under `<session-id>/`. So a run is priced by
 that subtree, wherever it sits under `~/.claude/projects/` (and
 under `$CLAUDE_CONFIG_DIR/projects/` when that variable is set). Two runs that
 share one checkout are then priced apart, which the checkout window could not
-do (design §15.90).
+do.
 
 **A split-pane teammate is its own session, outside that subtree.** Under
 `--teammate-mode tmux` or `iterm2` it writes a top-level transcript whose
@@ -32,8 +32,7 @@ entries carry `teamName: session-<first 8 characters of the lead's session
 id>`. So each transcript modified since `run.created_at` whose team name
 matches a project-lead or window session of the run is priced too, with its
 own subtree. Its id never goes in `run.session_ids`: `hooks/session-end.py`
-marks the whole run `interrupted` when an id there ends (design §15.90h,
-§15.102).
+marks the whole run `interrupted` when an id there ends.
 
 **Each transcript gets one role.** A root session takes the role of the field
 that names it: `project_lead`, `reviewer`, `waiter` or `window`, and the first
@@ -186,8 +185,8 @@ def session_files(session_ids, roots: list[Path]) -> list[Path]:
 
     A session writes `<session-id>.jsonl`, and its subagents and its in-process
     teammates write under `<session-id>/`. That subtree is the whole run and
-    nothing else, so it prices a run that shares a checkout with another one
-    (design §15.90). A session id that names no file contributes nothing.
+    nothing else, so it prices a run that shares a checkout with another one.
+    A session id that names no file contributes nothing.
     """
     found = []
     for session_id in session_ids or []:
@@ -399,10 +398,10 @@ def run_files(state: dict) -> list[Path]:
     A skeptical review is a separate headless session, so its id sits in
     `run.review_session_ids` and never in `run.session_ids`: the `SessionEnd`
     hook reads the latter and would mark the whole run interrupted when the
-    review ended (design §15.90h, §15.94c). It is still this run's cost, so it
+    review ended. It is still this run's cost, so it
     is priced here. So is the waiter of each park (`waiter_ids`), each window
     session (`window_ids`), and each split-pane teammate a lead session
-    spawned, found by its team name (design §15.102). Each id is priced once.
+    spawned, found by its team name. Each id is priced once.
     """
     return [path for path, _, _ in run_tagged(state)]
 

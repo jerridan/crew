@@ -5,7 +5,7 @@ deliverable: a record whose `plan` step says `full`, or a record with no
 `plan` step that `resume.md` sends here. No new run enters it. A new goal with
 more than one PR runs `slices.md`, and each of its slices runs
 `simple-path.md`. `resume.md` sends you here, from the first step after the
-split (design §9.2).
+split.
 
 The simple path is `simple-path.md`. Nothing here applies to it, and this file
 borrows four of its rules: "Create the branch", "Verify before you believe",
@@ -21,7 +21,7 @@ borrows four of its rules: "Create the branch", "Verify before you believe",
 | Integration | nothing merges | one squashed commit per package |
 
 `SKILL.md`'s "Every dispatch is named" owns naming, the teams flag, and
-where a result is read, on both paths (design §3, §15.20b).
+where a result is read, on both paths.
 
 ## The launch conditions
 
@@ -32,15 +32,15 @@ with their answers.
 
 One more condition cannot be checked in advance: nothing in the run may stop
 for a human. A display mode is not a condition — in-process is the default and
-needs no setup (design §15.20c, §15.89d). The dispatch mode is not a
+needs no setup. The dispatch mode is not a
 condition either: both modes run this path (`SKILL.md`'s "Every dispatch is
 named"). In teammate mode, a launch that passes you
-`--teammate-mode tmux` gives each IC its own pane (design §15.93). A
+`--teammate-mode tmux` gives each IC its own pane. A
 split-pane IC is its own session, and `spend.py` and the `PreCompact` hook
-find it by its team name (design §15.102). A pane needs room: a dispatch that
+find it by its team name. A pane needs room: a dispatch that
 fails with `create pane failed: pane too small` is an `environment` block, and
 it escalates the same way a stalled one does, below. A teammate's permission
-prompts surface in your session (design §15.12, §15.20), so one un-granted
+prompts surface in your session, so one un-granted
 command stalls the whole run. `SKILL.md`'s "Every dispatch is named" says
 what holds in subagent mode. A session cannot read its own permission mode, so
 the README names this as a launch requirement and the principal owns it. You
@@ -65,14 +65,14 @@ both. Pass the `--branch`, `--held` and `--start-point` flags as "Create the
 branch" says.
 
 All territory worktrees branch from that same head, so integration is a merge
-and never a rebase (design §9.3). A `Branch names` section names the
+and never a rebase. A `Branch names` section names the
 deliverable branch alone. The territory branches keep crew's names, because
 they never reach the remote.
 
 `run.worktree_base` is the base that the `base` launch check chose
 (`crew-step.md`'s `launch-check`). A repo-local base breaks the suite: a test runner that globs
 collects every worktree's tests as well as the repo's own, so the run measures
-the wrong tree (design §15.35b). The isolated fallback is the one repo-local
+the wrong tree. The isolated fallback is the one repo-local
 base allowed, and the `base` check confirmed that the suite skips it.
 
 The call writes `worktrees.json` and every package's `ic_name`. Name each IC
@@ -85,7 +85,7 @@ One IC per territory, named as `SKILL.md`'s "Every dispatch is named"
 says for the package it starts on, at the band of that package: `crew:ic`
 for code, `crew:ic-instructions` for a `CLAUDE.md`, a `.claude/rules/`
 file, a `SKILL.md`, an agent definition, or reader-facing prose such as a
-README (design §3.1). One IC works every package in its territory in
+README. One IC works every package in its territory in
 sequence, under that same name — "The territory's next package" below sends
 it its next package by message, not by a fresh dispatch, so the name does
 not change until the IC itself is respawned.
@@ -102,9 +102,9 @@ The standing instructions go in after the contract and before the brief, as
 `SKILL.md`'s "Standing instructions" says.
 
 It also carries the record root, as an absolute path. An interactive teammate
-can write there (design §15.31b), so a full-path IC writes `plans/<id>.md` and
+can write there, so a full-path IC writes `plans/<id>.md` and
 `reports/<id>.md` itself. No run has tested that write from a background
-subagent yet (design §15.131). If a write is denied, `ic-contract.md` makes
+subagent yet. If a write is denied, `ic-contract.md` makes
 the IC's final message its plan or its report, and that message reaches you
 as its result. Transcribe it, and say in the file that you transcribed it.
 
@@ -121,7 +121,7 @@ the principal (`plan-review.md`'s "When the review cannot run"). With no
 `Plan stop: on` line, wait for no stop.
 
 Inject the contract as text. A teammate applies no `skills:` key and reads an
-agent body differently in each display mode (design §15.20d), so a link is not
+agent body differently in each display mode, so a link is not
 dependable and the prompt is.
 
 Write the spawn with one call before you spawn. `crew-step.py branch`
@@ -152,7 +152,7 @@ a failure when a single package moved.
 An IC's result — its idle notification, or its hand-back in subagent mode —
 is what tells you it stopped. This section calls both an idle. Read the record before
 you answer one, and sort the idle into one of three kinds. No hook does
-this — a message does (design §13.1, §15.29).
+this — a message does.
 
 **While `run.plan_review.status` is `planning`, an idle is a planning
 stop.** `plan-review.md`'s "The planning stop" owns it, its one nudge
@@ -207,10 +207,10 @@ deliverable base carries the previous packages' files too, and every package
 after the first would be failed for scope drift it did not cause.
 
 When you run git yourself in the IC's worktree, use the form `ic-contract.md`'s
-"The worktree rule" gives (design §15.23b, §15.126).
+"The worktree rule" gives.
 
-**You are the only reader of this package.** No review agent runs over it
-(design §15.94d), so this section and the suite run at "Integrate" are the
+**You are the only reader of this package.** No review agent runs over it, so
+this section and the suite run at "Integrate" are the
 whole check.
 
 **Run `simple-path.md`'s "Verify before you believe" here, with the IC's
@@ -227,7 +227,7 @@ IC's commit outside its own branch.
 
 A `BLOCKED` report names its cause, and `ic-contract.md`'s `BLOCKED` row owns
 the two causes. Committing on a blocked IC's behalf is a normal outcome
-here, not a failure (design §15.12).
+here, not a failure.
 
 Read the compaction lines of the call before you accept. An entry for this IC,
 dated since its last accepted package, means it lost the context it planned
@@ -238,7 +238,7 @@ your next decision.
 
 **An empty list is weak proof when your ICs run in panes.** The hook matches a
 split-pane IC by its team name, and no real split-pane compaction has tested
-that yet (design §15.102). Weigh the IC's own report as well: a fix round it
+that yet. Weigh the IC's own report as well: a fix round it
 cannot explain, or a claim about an earlier package it cannot support, is the
 same evidence an entry would have been.
 
@@ -284,7 +284,7 @@ next package's own work.
 **Respawn instead of sending** when `run.compactions` names the IC in `agent`,
 or when the IC has finished four packages. Neither you nor the IC can read its
 context, so the count is the proxy: one IC carried five packages to 66% of its
-window without compacting, and the next one may not (design §15.50). Stand the
+window without compacting, and the next one may not. Stand the
 IC down and shut it down (`SKILL.md`'s "Every dispatch is named"), then spawn
 a fresh one at the new package's band, named for that
 package as `SKILL.md`'s "Every dispatch is named" says, with the brief rule 3
@@ -313,8 +313,7 @@ sha you write as the next package's `base` at "The territory's next package".
 Apply the package's own commit range, never `merge --squash` of the territory
 branch. That branch holds every package the territory has finished, so a
 branch-level squash collapses them into one commit and one suite run, which
-loses the per-package attribution the next two paragraphs promise (design
-§15.37b).
+loses the per-package attribution the next two paragraphs promise.
 
 **Run the suite after each merge, not after all of them**, or take the
 no-suite outcome `simple-path.md`'s "Verify before you believe" defines. A
@@ -368,7 +367,7 @@ git -C <repo> diff <deliverable-base>..HEAD > <record-root>/diffs/<deliverable-i
 ```
 
 It holds every fix round and every shared-file edit you just made, and it is
-the record's evidence of what the hand-over shipped (design §15.24).
+the record's evidence of what the hand-over shipped.
 
 ## Open the PR
 
@@ -392,7 +391,7 @@ with it is `simple-path.md`'s "End the run".
 **The call never forces a removal.** A refusal means files exist nowhere else.
 Commit them to that IC's branch, or surface them. The call removes only
 worktrees this run created, proven by `worktrees.json` — a path pattern is not
-ownership (design §13.1).
+ownership.
 
 The work ends here, and your closing report says so. It lists every item
 of the PR body's `## Choices to check`, as `simple-path.md`'s "End the run"
@@ -449,7 +448,7 @@ Three rules make this work:
 
 The deliverable branch reconciles the same way: `git -C <repo> log` shows which
 packages already merged. An `integrated` package is terminal and cannot be
-revised in place — correcting it takes a new package (design §10).
+revised in place — correcting it takes a new package.
 
 An open package under a **terminal** deliverable belongs to a round of the
 delivered window, not to the original work. `crew:delivered-window`'s "A

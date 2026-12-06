@@ -1,7 +1,7 @@
 # Simple path
 
-This file owns the run phase for one deliverable with one package (design
-§9.1), from the first step after the split. `SKILL.md`'s "Start the run
+This file owns the run phase for one deliverable with one package, from the
+first step after the split. `SKILL.md`'s "Start the run
 phase" sends you here.
 
 Each slice of a goal with more than one PR runs this file from its own slice
@@ -18,12 +18,11 @@ worktree.
 **Every rule below runs, however small the change is.** A one-line edit is one
 package, dispatched to an IC and verified like any other. You edit a file in
 the target repo at "Integrate" and nowhere else, with one exception: the
-fix-round breaker in "Fix rounds" below (design §9.1, §9.3, §10).
+fix-round breaker in "Fix rounds" below.
 
 ## Create the branch
 
-This section owns where a run's git work happens. `full-path.md` borrows it
-(design §15.90).
+This section owns where a run's git work happens. `full-path.md` borrows it.
 
 **A `Branch names` section in the standing instructions replaces crew's
 branch name**, `crew/<goal-slug>/<deliverable-id>`, everywhere this section
@@ -40,7 +39,7 @@ not yours is another run's.
 Run `crew-step.py branch`, and pass `--held` when the launch message says the
 checkout is held (`crew-step.md` owns the command line). A free checkout gets
 a branch and stays shared: the project lead is idle while the IC works, so one
-tree costs the run nothing (design §9.1). A held checkout gets a worktree of
+tree costs the run nothing. A held checkout gets a worktree of
 its own under `run.worktree_base`. Two runs on one branch mix their commits,
 and the run that finishes second cannot say which are its own.
 
@@ -50,7 +49,7 @@ cuts it from there and registers the stack (`crew-step.md`), so pass no
 
 **Name the start point when the call fails for want of one.** With none, the
 held branch would start at the clone's `HEAD`, which is the other run's
-branch, so your draft PR would carry its unfinished commits (design §15.79c).
+branch, so your draft PR would carry its unfinished commits.
 `FAIL start-point` means `origin/HEAD` does not exist. Use the branch the
 charter names, record the choice in `decisions.md`, and run the call again
 with `--start-point`.
@@ -93,7 +92,7 @@ word". When the review cannot run, the run waits for the principal
 line, the IC writes its plan and goes on, and you wait for no stop.
 
 **Expect the contents instead of the file.** A dispatch shape that denies the
-IC every record write (§15.26b, §15.31b) puts the plan or report in its
+IC every record write puts the plan or report in its
 final message instead, read as `SKILL.md`'s "Every dispatch is named" says.
 Transcribe it, and say that you did.
 
@@ -117,8 +116,8 @@ the call.
 
 ## Verify before you believe
 
-**You are the only reader of this package.** No review agent runs over it
-(design §15.94d), so this section is the whole check. `full-path.md` borrows
+**You are the only reader of this package.** No review agent runs over it, so
+this section is the whole check. `full-path.md` borrows
 it, so read `<repo>` below as the checkout the calling path names:
 `run.checkout` on the simple path, the IC's worktree on the full
 path.
@@ -143,7 +142,7 @@ Choose its flags:
   `--suite` with the suite command of `scout.md`, or `--no-suite` when the
   repo has none (below).
 - Pass `--red <sha>` with the sha the IC's report gives, on a goal run, when
-  the package adds the test its criterion names (design §7). Put the build in
+  the package adds the test its criterion names. Put the build in
   `--criterion` in a repo that builds before it tests. Never pass `--red` for
   a fix package from the investigation path (below).
 - Pass `--pattern <regex>` with the finding's pattern on a fix or patch
@@ -232,8 +231,8 @@ simple path's checkout may be the principal's own, and `checkout_restored` at
 
 **A fix package from the investigation path is exempt.** Its reproduction
 failed before the dispatch and `diagnosis.md` holds that output, so run the
-criterion at the branch head only (design §7, `investigation-path.md`'s
-`Outcome: fix` ending).
+criterion at the branch head only (`investigation-path.md`'s `Outcome: fix`
+ending).
 
 ## Fix rounds
 
@@ -318,7 +317,7 @@ records `pr_url` and sets the deliverable `pr-opened` and `run_state:
 delivered`, in one write. It also starts the watcher, which queues every PR
 event and starts a window session for each burst. A human merges the PR. The call also prices the run (`autonomy-contract.md`),
 and it prints the processes the run left listening. Stop each one that is
-yours (§15.50).
+yours.
 
 When the push or `gh pr create` fails, the call prints the escalation entry
 for `launch check 3: no remote`. The preference sweep writes that entry only
@@ -341,7 +340,7 @@ branch.
 **A worktree you cut goes after the push.** The call removes it and deletes
 its `worktrees.json` entry, never with `--force` (`crew-step.md`). A refusal
 means files exist nowhere else, so commit them to the branch first. A worktree
-left registered is work for a human (design §15.88g, §15.90).
+left registered is work for a human.
 
 **The call restores the checkout at every end.** Name both branches in your
 closing report, and list in it every item of the PR body's `## Choices to

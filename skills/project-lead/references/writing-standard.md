@@ -33,8 +33,7 @@ A README, and reader-facing prose in general, is none of these four. A
 person opens it directly; nothing loads it automatically. Hold it to this
 standard's prose rules, skip the container-choice check — no cheaper
 container exists to route it to — and add the section below. It is a fifth
-container type, owned by `crew:ic-instructions` alongside the four above
-(design §15.17, §3.1).
+container type, owned by `crew:ic-instructions` alongside the four above.
 
 ## Writing for a person
 
@@ -44,8 +43,8 @@ on it. That changes what belongs in it.
 - **State the action, not the mechanism.** Say what to set, install or run.
   The reason it works that way belongs in `docs/design.md`.
 - **Never explain a design decision.** "Crew cannot detect this, because a
-  session cannot read its own permission mode" is a design fact. Cite the
-  design section instead, or say nothing.
+  session cannot read its own permission mode" is a design fact. It goes in
+  `docs/design.md`, and the README says nothing about it.
 - **Prefer a table** for anything with a repeating shape: requirements,
   state, roles, options. A reader finds a row faster than a paragraph.
 - **No bolded lead-in followed by its own explanation.** Two or three of
@@ -155,7 +154,7 @@ not done.
    to it. Count every line the file holds — blank lines included — from
    the line after the closing `---` of the frontmatter to the end. Over a
    target, split the file: move a subject into a reference file that the
-   file points at (design §15.75). Never cut a rule or a reason to fit the
+   file points at. Never cut a rule or a reason to fit the
    number. The item passes when the excess has moved to a reference, or
    when the PR says why the file stays over its target.
 5. **ASD-STE100 prose.** Every sentence is short, uses active voice, and

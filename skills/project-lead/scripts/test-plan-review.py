@@ -260,7 +260,7 @@ c = seed()
 rc = go(c, "skip", "--principal-word", "Go on.")
 check("skip fails when the review is not blocked", rc == 2 and pr_of(c)["outcome"] is None)
 
-# `codex login status` hangs on one machine while `codex exec` works (design §15.181):
+# `codex login status` hangs on one machine while `codex exec` works:
 # the script never runs it, so the review runs and the record has no skip.
 c = seed()
 t0 = time.time()

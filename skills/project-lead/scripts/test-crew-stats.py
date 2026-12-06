@@ -114,7 +114,7 @@ def goal_report(verdict, blocking, check=True):
             "Verdict: %s\nBlocking count: %d\n" % (blocking, verdict, blocking))
 
 
-# The goal checks (removed, design §15.176): a miss the project lead kept, a miss the
+# The goal checks (removed): a miss the project lead kept, a miss the
 # project lead relabelled to accepted, and an older skeptical report with no
 # `Check: goal` line, which is no goal check.
 seed("goal-miss-run", {}, {"skeptical-r1.md": goal_report("patch round needed", 2),

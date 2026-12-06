@@ -41,7 +41,7 @@ Read `state.json`, then take the first row that matches, from the top:
 The sweep writes its `sweep` entry with its last preference entry, so a
 `sweep` entry means every preference entry exists. Write none of them again.
 A spec critic report in an older record is history: adjudicate nothing from
-it, and dispatch no critic (design §15.185).
+it, and dispatch no critic.
 
 **With `diagnosis.md`, read `investigation-path.md`'s "Ending one" first.** It
 says what the diagnosis carries into the spec and the split.
@@ -118,7 +118,7 @@ and the non-goals.
 
 State requirements, never implementations. A constraint points at a file; it
 never enumerates the file's contents, because a closed list is one missed item
-from a wrong plan (design §15.50).
+from a wrong plan.
 
 **No review reads the spec alone.** The plan review checks the charter
 coverage and the acceptance criteria against the plans (`plan-review.md`).
@@ -195,7 +195,7 @@ Shape `simple` is one such section, with no slice list. Band each package by
 ## Global Constraints
 
 Project-wide requirements, copied verbatim from `spec.md` — version floors,
-dependency limits, naming rules, platform requirements (design §5). Every
+dependency limits, naming rules, platform requirements. Every
 package's requirements include these, and the project lead injects this section
 into every IC spawn prompt.
 
@@ -226,20 +226,19 @@ line. A parallel slice writes no `Lands together` line.
 **The rules the format carries:**
 
 - **Every package states an acceptance criterion that its own changes
-  satisfy, a file set and a band** (design §5). A package that misses one is
+  satisfy, a file set and a band**. A package that misses one is
   not dispatchable.
 - **Only an upper slice of a stack writes `Consumes` and `Produces`**, as
   exact signatures, not descriptions. `Consumes` names what the slice below
   produces. Every other package leaves both lines out, and its
   `interface_contract` holds two empty lists.
-- **A `deep` band needs a written justification** on the `Band` line (design
-  §8). `standard` does not.
+- **A `deep` band needs a written justification** on the `Band` line.
+  `standard` does not.
 - **The verification tool comes first.** When a criterion needs a tool the
   repo does not have — a screenshot diff, an audit, a comparison — the
   package builds it first, and its IC proves it deterministic against a
   known-equal pair before it relies on it. When several slices need the tool,
-  it is the bottom slice of their stack. Every later brief names the tool
-  (design §15.50).
+  it is the bottom slice of their stack. Every later brief names the tool.
 - **A file set leaves out the shared files**: version manifests, lockfiles,
   barrel and `index` files, and shared config. The project lead of each slice
   edits them in that slice's PR, at `simple-path.md`'s "Integrate". Two slices
@@ -285,7 +284,7 @@ always holds a `plan` step. With `run.orchestrator` set and shape `slices`,
 make the `split` stage call after it (`orchestrator-report.md`). Then end with
 `Plan phase: done`.
 
-**A re-plan (design §10) overwrites `split.md` in place.** `decisions.md`
+**A re-plan overwrites `split.md` in place.** `decisions.md`
 holds why the split changed.
 
 ## What the run phase reads

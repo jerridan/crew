@@ -1,11 +1,11 @@
 # Band rubric
 
-This file decides what a package or a council gets for its band: the model
-(design §8, §6.1). No band changes which review steps run (design §15.77).
+This file decides what a package or a council gets for its band: the model. No
+band changes which review steps run.
 
 **A band sets a model, never an effort, and a spawn-time `model` overrides an
 agent's frontmatter.** `reasoning_effort` cannot travel that way — a teammate
-inherits the project lead's effort (design §12). Do not add an effort column to
+inherits the project lead's effort. Do not add an effort column to
 this rubric. This file is the only place a model is chosen.
 
 ## Bands
@@ -50,8 +50,7 @@ Any "yes" is a signal toward `deep`.
 - Assigning `deep` requires a written justification in `split.md`. An
   unjustified `deep` assignment is a defect.
 - **Size never changes who does the work.** A one-line change is a package
-  like any other. It takes a band from the rules above, and an IC does it
-  (design §9.1).
+  like any other. It takes a band from the rules above, and an IC does it.
 - **A band never changes.** No package moves up a band after a failure. A
   failure earns a fix round, and after the second round you fix the package
   yourself or hand over with the failure named (`simple-path.md`'s "Fix
@@ -63,8 +62,8 @@ Any "yes" is a signal toward `deep`.
   package it starts on**, and keeps that model for every package the same IC
   carries, whatever those packages' own bands say. A `deep` first package therefore puts the whole
   territory on opus, and the context the IC keeps is what pays for it: one
-  run so ordered took zero fix rounds where a fresh-IC run took fifteen
-  (design §15.50). Order the territory's packages with that in mind. The
+  run so ordered took zero fix rounds where a fresh-IC run took fifteen. Order
+  the territory's packages with that in mind. The
   IC respawns at the new package's band only when `full-path.md`'s "The
   territory's next package" says to respawn.
 
@@ -79,8 +78,7 @@ A band is for a **package**. The plan review and the skeptical review of a
 review run are not packages, and neither of them gets a band. The plan
 review's model comes from the `Plan reviewer` setting (`plan-review.md`'s "The
 reviewer"), never from a band. Reviewing a plan at the package's band is the
-easy mistake: it reads like consistency and it quietly downgrades the check
-(design §15.35).
+easy mistake: it reads like consistency and it quietly downgrades the check.
 
 ## The orchestrator's dispatches
 
@@ -104,7 +102,7 @@ The plan phase runs at the project lead's own model: it makes the run's spec
 and split. Pass that model as the spawn-time `model`. `agents/plan-phase.md`
 names none. The plan phase is not a package and takes no band.
 
-## Council model rules (design §6.1)
+## Council model rules
 
 - The advocate of a council runs **sonnet**.
 - **Sonnet is the floor.** Haiku produces weak cases, which corrupts the

@@ -30,11 +30,11 @@ counts those as `auto_posts`, per run and in the totals.
 An older record's replaced step is not a Claude session, so `spend.py` cannot price it: its
 cost prints as `unmeasured` unless the record's `usage` object carries a
 dollar figure, and a `usage.tokens` count with no dollar figure prints in its
-own `tokens` column instead. Design §8 asks for these numbers to turn the
+own `tokens` column instead. These numbers turn the
 band rubric from a guess into a measurement. No figure here gates anything.
 
-One record shape is read, and only one: a run record with a `state.json`
-(§15.88). The record root is scanned recursively for one, because a record
+One record shape is read, and only one: a run record with a `state.json`. The
+record root is scanned recursively for one, because a record
 does not always sit one level down: a run launched with its own
 `CREW_RECORD_ROOT` nests under the directory that launched it. Keeping to one
 shape is what keeps one code path: a second shape is what T45's six defects
@@ -59,11 +59,11 @@ The catch rate is one number per review kind: the share of that kind's reviews
 that returned an action verdict. A review file's `Verdict:` line gives the
 verdict. On a skeptical round whose reply file holds a `Verdict after labels:`
 line, that line gives it instead, because the project lead's labels decide the
-round (the goal check, removed in design §15.176). The `skeptical review` kind
+round (the removed goal check). The `skeptical review` kind
 counts every `skeptical-r<n>.md`, a goal check's and a review run's alike, as
 it did before the goal check existed. The record carries no
 per-finding adjudication beyond that line, so a review that was accepted and
-still produced a commit counts as no catch here (§15.57).
+still produced a commit counts as no catch here.
 
 The plan review adds the review kind `plan review` (`plan-review-r<n>.md`, with
 the verdicts `plans sound` and `plan revision needed`, the second an action
@@ -92,7 +92,7 @@ shapes counts nothing.
 `--json` carries the totals under `labels`.
 
 A goal check is a `skeptical-r<n>.md` report whose header holds the line
-`Check: goal` (the removed goal check, design §15.176). An older report has none and is no goal
+`Check: goal` (the removed goal check). An older report has none and is no goal
 check. A goal check found a goal miss when its verdict is `patch round
 needed`: the reply file's `Verdict after labels:` line, or the report's own
 `Verdict:` line when no reply file holds one. That check adds its report's
@@ -105,11 +105,12 @@ Dollars come from `spend.py`, which this script imports. It never holds a
 second price table. A run is priced in this order:
 
 1. `spend.py` over the checkout a `--repo <slug>=<checkout>` flag names. An
-   explicit flag always wins, because a stored figure can be stale (§15.51).
+   explicit flag always wins, because a stored figure can be stale.
 2. `run.spend.transcript.usd_list_price`, when `spend.py --write` stored it
    and the record names no session that another record names. `--reprice`
    drops this step, so every run is measured again from its own sessions —
-   which is how a figure stored before §15.90 is corrected.
+   which is how an older stored figure that holds a neighbour run's cost is
+   corrected.
 3. Each root session the record names (`spend.run_roots`: `run.session_ids`,
    `run.review_session_ids`, the waiters and the window sessions), one at a
    time: live from its transcript, else from the stored `by_session`. When a
@@ -118,11 +119,11 @@ second price table. A run is priced in this order:
 5. Not priced. The run still counts everywhere else, and a skip line says so.
 
 Step 3 prices two runs that shared one checkout apart, because a session
-subtree belongs to one run (design §15.90). Step 4 cannot: it counts every
+subtree belongs to one run. Step 4 cannot: it counts every
 session that ran from the directory. So a run priced from a checkout closes
 its window at `run.completed_at`, or at its latest `state_changed_at`, and a
 run with no recorded end prices open-ended with a skip line to say so. That
-bound under-counts by the run's own tail (§15.51), which step 3 keeps.
+bound under-counts by the run's own tail, which step 3 keeps.
 
 Step 3 prices a root live only when that session's own transcript exists,
 and a complete stored figure is never dropped for a partial live one. Every
@@ -134,8 +135,8 @@ earliest first timestamp of the root's own transcript, then the session id.
 A session that records name in different fields takes the first role in
 that same order, whatever the order of the records.
 
-**A session that two or more records name counts one time in every total**
-(design §15.171). A first pass over the record fields finds those sessions,
+**A session that two or more records name counts one time in every total**. A
+first pass over the record fields finds those sessions,
 and each is priced once: live, or else the largest stored per-session figure.
 A record with per-session figures gets its own sessions whole and an equal
 share of each shared one. Records that hold only one stored total and share a
@@ -234,8 +235,8 @@ REVIEW_KINDS = [
     ("plan review", re.compile(r"^plan-review-r\d+\.md$")),
 ]
 
-# The package review and the deliverable review are retired (§15.94d), and so
-# are the spec and split critics (§15.185). Their
+# The package review and the deliverable review are retired, and so
+# are the spec and split critics. Their
 # patterns stay above so an older record still parses, and
 # their rows print only when a record holds one. A retired kind with no file
 # left says nothing, and a row of zeroes reads as a step that failed to run.
@@ -263,7 +264,7 @@ DRAFT_REVIEW = re.compile(r"^github-r\d+\.md$")
 # and split critics ran one round, so a second verdict started no new round;
 # older records may hold rounds 2 and 3, which are counted too)
 # (the deleted `agents/spec-critic.md` and `split-critic.md`, which older
-# records still hold reports of (§15.185), the removed `goal-check.md`,
+# records still hold reports of, the removed `goal-check.md`,
 # `references/skeptical-review.md`,
 # and the two retired reviewers). A verdict outside these gets a skip line: it
 # is a drifted string, not a clean review, and counting it as clean would
@@ -294,11 +295,11 @@ OLD_TAG = re.compile(r"^[\s#>*\-\d.)]*(?:[A-Z]\d+[.)]?\s+)?[*`]*\[(" + "|".join(
 # unsure` that a transcribed output can quote is no finding, so a label
 # followed by `|` does not count.
 SEVERITY = re.compile(r"^Severity:\s*(" + "|".join(LABELS) + r")\b(?!\s*\|)", re.M)
-# The reply file's closing line (the goal check, removed in design §15.176).
+# The reply file's closing line (the removed goal check).
 AFTER_LABELS = re.compile(r"Verdict after labels:\s*([^\n.]+)")
 SKEPTICAL_REPORT = re.compile(r"^skeptical-r(\d+)\.md$")
 # A goal check's header line, after `Reviewed:` and any `Source:` line
-# (the removed goal check, design §15.176). Only the first lines of a report are its header.
+# (the removed goal check). Only the first lines of a report are its header.
 CHECK_GOAL = re.compile(r"^Check:\s*goal\s*$", re.M | re.I)
 HEADER_LINES = 5
 # The last of the three closing lines (`review-output.md`).
@@ -435,9 +436,9 @@ def price_run(record: Path, state: dict, checkout: str | None, forced: bool, ski
     stored_sessions = stored.get("by_session") if isinstance(stored.get("by_session"), dict) else {}
     roots = spend.run_roots(run)
     names_shared = any(sid in shared for sid, _ in roots)
-    # An explicit --repo, and --reprice, both win over a stored figure. §15.51
-    # shows a stored figure can be stale, and a figure stored before §15.90
-    # holds a neighbour run's cost as well as its own.
+    # An explicit --repo, and --reprice, both win over a stored figure. A
+    # stored figure can be stale, and an older stored figure can hold a
+    # neighbour run's cost as well as its own.
     if forced:
         return checkout_figure(record, state, checkout, skips)
     if stored_ok and not reprice and not names_shared:
@@ -446,7 +447,7 @@ def price_run(record: Path, state: dict, checkout: str | None, forced: bool, ski
             per = None
         return figure(float(stored["usd_list_price"]), role_usd(stored.get("by_role")), per)
     # A session subtree holds one run and nothing else, so this prices a run
-    # that shared a checkout with another one (design §15.90). A transcript
+    # that shared a checkout with another one. A transcript
     # that moves or fails to decode between the glob and the open costs this
     # run its price, never the other records their rows.
     per, missing = {}, []
@@ -512,9 +513,9 @@ def price_checkout(record: Path, state: dict, checkout: str | None, skips: list)
     return sum(t["usd"] for t in totals.values())
 
 
-# No run skips a step by rule now (§15.174). Older records still hold skips:
-# `plan-gate` and `deliverable-review` from before T58 or T59 (§15.94d), and
-# `spec-critic` and `plan-review` from before §15.174. Every name stays here so
+# No run skips a step by rule now. Older records still hold skips:
+# `plan-gate` and `deliverable-review` from before T58 or T59, and
+# `spec-critic` and `plan-review` from older runs. Every name stays here so
 # those records still parse, and every name is retired, so the table prints a
 # row only for a step that some record skipped.
 SKIPPABLE_STEPS = ["plan-gate", "deliverable-review", "spec-critic", "plan-review"]
@@ -525,7 +526,7 @@ def read_steps_skipped(name: str, run: dict, skips: list) -> dict:
     """Count the steps that this older run skipped by rule, by step name.
 
     `steps_skipped` is the only field that says a missing review file was
-    missing by rule (`band-rubric.md`, §15.77). Without it the catch rate above
+    missing by rule. Without it the catch rate above
     reads a skipped review as a review that never ran. An entry naming a step
     outside the list is reported, never counted.
     """
@@ -641,7 +642,7 @@ def plan_review_totals(records: list[dict]) -> dict:
 
 
 # An older record names a review step that the principal replaced in plain
-# words. No run writes `steps_substituted` now (design §15.197): the reviewer of a
+# words. No run writes `steps_substituted` now: the reviewer of a
 # review run's skeptical round is the `Skeptical reviewer` setting, and
 # `run.review_reviewers` names it. `goal-check` is a goal run's name for the
 # step that a review run, and a goal run before T90, calls `skeptical-review`.
@@ -979,8 +980,8 @@ def positions_of(positions_text: str) -> list[tuple[str, str]]:
 # Below this share of overlapping words, two answers read as different claims
 # rather than the same one worded differently. Whole-word overlap forgives a
 # rewording; it still catches a dropped guard or a dropped clause, which
-# leaves fewer words shared than a rewording does (§15.64d's "prior kept,
-# guard dropped" is what this threshold has to tell apart from a paraphrase).
+# leaves fewer words shared than a rewording does ("prior kept, guard
+# dropped" is what this threshold has to tell apart from a paraphrase).
 # The number is a judgment call, not a measurement — there is no labelled
 # adversary entry on this machine yet to calibrate it against.
 SAME_CLAIM = 0.8
@@ -1010,7 +1011,7 @@ def classify_three_line(entry: str) -> str | None:
 def classify_adversary(entry: str) -> str | None:
     """One of `whole`, `part`, `overturned`, or `None` when the shape will not parse.
 
-    The comparison design §6.1 asks for: does `Answer:` read as the project
+    The comparison: does `Answer:` read as the project
     lead's own `Prior:`, a rewording of it, or the position the advocate
     argued instead. `Positions:` puts the prior first on an adversary entry,
     so its letter is `positions[0]` and the advocate's is `positions[1]`.
@@ -1700,7 +1701,7 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     # that is the reviewer's verdict, and the project lead may decline every
     # finding, so the Plan reviews section holds what was accepted.
     # That is the whole of what the record states. A review that was
-    # accepted and still produced a commit is not counted (§15.57).
+    # accepted and still produced a commit is not counted.
     print("\nCatch rate (share of reviews with an action verdict)\n")
     rows = []
     for kind, _ in REVIEW_KINDS:
@@ -1712,7 +1713,7 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
         rows.append([kind, total, acted, rate(acted, total), blank])
     print(table(["kind", "reviews", "acted", "rate", "unscored"], rows))
 
-    # The goal check is one round with one question (the removed goal check, design §15.176). Zero
+    # The goal check is one round with one question (the removed goal check). Zero
     # rows are expected on records from before it, so the table always prints.
     print("\nGoal checks (skeptical-r<n>.md reports with Check: goal)\n")
     rows = [
@@ -1724,7 +1725,7 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     print(table(["measure", "count"], rows))
 
     # A skipped review leaves no file, so it never reaches the catch rate
-    # above. This table is what says the absence was by rule (§15.77, §15.174).
+    # above. This table is what says the absence was by rule.
     print("\nSteps skipped by rule\n")
     rows = [[step, sum(r["steps_skipped"][step] for r in records)] for step in SKIPPABLE_STEPS]
     rows = [row for row in rows if row[1] or row[0] not in RETIRED_STEPS]
@@ -1879,7 +1880,7 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
 # `state.json` anywhere inside one would otherwise read as a run.
 NOT_A_RECORD = ("checkout", "worktrees", "review-worktrees", ".git")
 
-# The review queue, removed in design §15.138, kept its files in
+# The removed review queue kept its files in
 # `<record-root>/queue/`: a small record per queued PR and the full clones of
 # the repos it read. Old files can still be there, and none is a goal run. Only the top-level `queue/` is skipped, so a goal that has its own
 # `queue` directory deeper down is still read.

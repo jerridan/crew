@@ -44,7 +44,7 @@
 # PR is the one deliverable `pr_url`, and the cursor is `run.watch`. So a
 # re-armed monitor always runs this plugin version's poll, from the record's
 # current cursor. Never copy this file into the record: a copy keeps the poll
-# of the version that wrote it (design §15.123). `pr-watch.md` says what each
+# of the version that wrote it. `pr-watch.md` says what each
 # line means and what the poll leaves out.
 
 set -u

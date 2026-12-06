@@ -4821,7 +4821,7 @@ Deliberately different:
     statement of what the principal wants.
 
 77. **A `light` package skips the plan gate and, on three conditions, the
-    deliverable review — 2026-09-05, T42.** §15.73 measured where a small run
+    deliverable review — 2026-09-05, T42.** **Superseded by §15.174 and §15.175:** no band and no path skips a review step now. `crew-stats.py` still reads `steps_skipped` in an older record. §15.73 measured where a small run
     spends: T38's one-line `light` run cost $7.69 and the project lead's own
     fable seat was $6.31 of it (82 percent); T37's `standard` `truncate` run
     cost $13.75 with $12.29 at that seat (89 percent). Both figures are list
@@ -4836,7 +4836,7 @@ Deliberately different:
     review steps together; `simple-path.md`, `full-path.md` and `SKILL.md`
     point at it and restate nothing.
 
-    a. **The spec critic stays.** It has the second-highest catch rate on the
+    a. **Superseded by §15.185:** the spec critic is removed. **The spec critic stays.** It has the second-highest catch rate on the
        record — 9 of 27 spec-critic reviews across the nineteen records under
        `~/.claude/crew/`, `~/.claude/crew-t37/` and `~/.claude/crew-t38/`
        returned `re-spec needed` (33.3 percent, 2 unscored), against 10.8
@@ -4854,7 +4854,7 @@ Deliberately different:
        package has a band when the critic runs. A band cannot gate a step that
        precedes the band.
 
-    b. **The plan gate goes, on the simple path only.** Thirty plans sit on
+    b. **Superseded by §15.94d:** the plan gate is removed. **The plan gate goes, on the simple path only.** Thirty plans sit on
        disk across the nineteen records, and all thirty carry a
        `plan_approved_at`. No record names a plan sent back. The gate has
        never rejected anything, and it is the one step that leaves no review
@@ -4872,7 +4872,7 @@ Deliberately different:
        the whole plan for `deep` — moved into `band-rubric.md` so the band
        rule has one owner.
 
-    c. **The deliverable review goes on three conditions.** Twelve of the
+    c. **Superseded by §15.94d:** the deliverable review is removed. **The deliverable review goes on three conditions.** Twelve of the
        nineteen records hold a deliverable with exactly one package. Their
        twelve deliverable reviews returned `accepted` ten times, `fix round
        needed` once, and one states no parseable verdict. The one catch is

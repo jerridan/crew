@@ -333,7 +333,7 @@ The other fields are as in `start`.
 ```
 launcher.py window --name <session-name> --cwd <path> --prompt-file <file>
                    [--model <model>] [--settings <file-or-json>]
-                   [--group <name>] [--terminal iterm2|tmux|herdr]
+                   [--group <name>] [--terminal iterm2|tmux|herdr] [--full]
 ```
 
 `window` opens one interactive tab or window for a window session of a
@@ -342,14 +342,26 @@ and it takes no `--checkout`. The watcher of `window-watch.py` runs it. The
 rule that only the launcher and `crew-usage.py` start a `claude` process
 holds. `--name`, `--model`, `--settings`, `--group` and `--terminal` have the
 meanings and the checks of `start`. The `--model` default is `opus`. With no
-`--settings`, the `<json>` is `{"remoteControlAtStartup": false}`. The
-watcher gives no `--settings`. `crew-step.py park` (`park.md`) gives the value of
+`--settings`, the `<json>` is `{"remoteControlAtStartup": false}`, with the
+plugins of "The plugins" below. The watcher gives no `--settings`. `crew-step.py park` (`park.md`) gives the value of
 `crew-usage.py settings`. `window` takes no `--group-color`.
 
 | Argument | Meaning |
 |---|---|
 | `--cwd` | the directory the session runs in: `run.repo` of the delivered run |
 | `--prompt-file` | a file that holds the first prompt of the session. The tab command passes the text of the file as the prompt. It names the record directory and the event file |
+| `--full` | keep every plugin of the user on. `crew-step.py park` gives it for a waiter, because a wake makes the waiter the project lead. The watcher does not give it |
+
+**The plugins.** Without `--full`, a window session starts with only the
+crew plugin of the user's plugins. The launcher reads `enabledPlugins` from
+the user settings (`$CLAUDE_CONFIG_DIR/settings.json`, else
+`~/.claude/settings.json`), then from `<cwd>/.claude/settings.json` and
+`<cwd>/.claude/settings.local.json`. It skips a file that is absent or holds
+no JSON object. Each plugin that a file sets `true`, except a plugin whose
+name before `@` is `crew`, gets `false` in the `enabledPlugins` of the
+`<json>`. A value that `--settings` gives for a plugin stays. The user's MCP
+servers, tools and permission rules do not change. `start` and `resume` turn
+off no plugin.
 
 **The tab.** The command that runs in the tab is the command of `start`, with
 `--cwd` for the worktree, a new `--session-id`, and the text of

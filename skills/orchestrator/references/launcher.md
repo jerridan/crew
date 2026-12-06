@@ -544,20 +544,15 @@ caller knows the session.
 - A tab or pane that is already gone before the stop prints one line on
   stdout and exits 0.
 
-**Limit: the keys.** The seeded test checks only the order of the keys. Two
-live stops on tmux ran `/exit` as a command, each on a session with no
-background task. No live run has shown any of these:
+**Limit: the keys.** The seeded test checks only the order of the keys. These
+parts can fail on a live session:
 
 - Escape, Ctrl-U and `/exit` on iTerm2.
-- That a Claude Code session on Herdr runs the typed `/exit` as a command.
-  One probe ran `hc keys <t> / e x i t` on a terminal that ran `cat`: it
-  exited 0 and the screen showed `/exit`. No Claude Code session got the
-  keys.
-- The exit dialog on a screen. Its title, its option labels and its focus
-  come from the code of Claude Code 2.1.326, 2.1.330 and 2.1.331. Nobody saw
-  the dialog, so the lines that the screen check reads are a guess at its
-  layout. A check that does not match sends no key, and the tab closes over
-  the live session as before.
+- On Herdr, the typed `/exit` can show on the screen and not run as a
+  command.
+- The exit dialog. The lines that the screen check reads come from the code
+  of Claude Code, and can differ from the screen. A check that does not match
+  sends no key, and the tab closes over the live session as before.
 - Enter on the exit dialog, and the screen read, on any terminal.
 
 `stop` does not answer the other exit dialog of that code, which a session

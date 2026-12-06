@@ -407,8 +407,8 @@ Deliverables run sequentially, so at most one is ever
 | `state` | one of `pending`, `in-flight`, `integrated`, `abandoned`. See State transitions below. |
 | `state_changed_at` | ISO-8601 UTC timestamp of this package's last `state` transition |
 | `band` | one of `standard`, `deep`. `band-rubric.md` is the authority for what a band means; this field only stores the value, which never changes after the split. An older record can carry the value `light`, and a `band_history` list; both are valid history, and `crew-stats.py` still reads them. |
-| `file_set` | the package's declared, disjoint file list . The plan review's file-set question checks it (`plan-reviewer.md`). |
-| `interface_contract` | `{consumes, produces}` with exact signatures . The only channel between isolated ICs. |
+| `file_set` | the package's declared, disjoint file list. The plan review's file-set question checks it (`plan-reviewer.md`). |
+| `interface_contract` | `{consumes, produces}` with exact signatures. The only channel between isolated ICs. |
 | `acceptance_criterion` | the executable test, or the checklist the project lead applies itself, that proves the package is done. Also what makes a respawn idempotent after a crash. |
 | `base` | the sha in this package's worktree when the project lead dispatched it. For a territory's first package that equals the deliverable's `base`; for each package after it, the worktree head when the previous package was accepted. `<base>..HEAD` is what makes a review diff cover this package and not its predecessors in the same worktree. |
 | `fix_rounds_used` | integer, capped at two. After a crash, `--resume` respawns an IC from its worktree. Without this persisted, the round count resets and the breaker never fires. |

@@ -98,6 +98,9 @@ slices handed over` and changes nothing. A record with no `run.slices` exits 2.
 only; an older record keeps a `light` band and a `band_history` list, which
 `crew-stats.py` still reads.
 
+`package add` and `package <id> set red_checks` accept a list of `failed` or
+`passed` only (`record-format.md` owns the field).
+
 `init` creates state.json with `created_at`. `--path` writes `run.path`,
 `change` or `investigation`, and the first step entry,
 `{"step": "path", "at": <created_at>, "detail": "<path>"}`, in that same
@@ -294,8 +297,9 @@ DELIVERABLE_FIELDS = (
 PACKAGE_FIELDS = (
     "id", "deliverable", "territory", "state", "state_changed_at", "band", "file_set", "interface_contract",
     "acceptance_criterion", "base", "fix_rounds_used", "nudges_used", "ic_name", "round", "pushed_at", "plan_path",
-    "report_path",
+    "report_path", "red_checks",
 )
+RED_RESULTS = ("failed", "passed")
 ESCALATION_FIELDS = ("draft", "draft_changed")
 RUN_STATES = ("active", "blocked", "delivered", "interrupted", "complete")
 KINDS = ("review",)
@@ -365,6 +369,14 @@ def check_value(name: str, value, allowed: tuple) -> None:
     """Refuse a value that is not in the list, and name the list."""
     if not isinstance(value, str) or value not in allowed:
         die(f"{name} must be one of {', '.join(allowed)}: got {json.dumps(value)}")
+
+
+def check_red_checks(value) -> None:
+    """Refuse a red_checks value that is not a list of `failed` or `passed` (record-format.md)."""
+    if not isinstance(value, list):
+        die(f"red_checks must be a list of {' or '.join(RED_RESULTS)}: got {json.dumps(value)}")
+    for item in value:
+        check_value("red_checks item", item, RED_RESULTS)
 
 
 def check_band(value) -> None:
@@ -1229,6 +1241,8 @@ def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
             check_keys("a package", entry, PACKAGE_FIELDS)
             if "band" in entry:
                 check_band(entry["band"])
+            if "red_checks" in entry:
+                check_red_checks(entry["red_checks"])
             entry.setdefault("state", "pending")
             check_value("package state", entry["state"], PACKAGE_STATES)
             for key, value in (("fix_rounds_used", 0), ("nudges_used", 0), ("ic_name", None), ("base", None),
@@ -1252,6 +1266,8 @@ def apply(call: Call, kind: str, rest: list[str], reconcile: bool) -> str:
                 value = parse_json(arg(rest, 3))
                 if rest[2] == "band":
                     check_band(value)
+                if rest[2] == "red_checks":
+                    check_red_checks(value)
                 pkg[rest[2]] = value
             else:
                 usage()

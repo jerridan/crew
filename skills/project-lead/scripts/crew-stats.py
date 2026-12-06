@@ -6,7 +6,8 @@ usage: crew-stats.py [--record-root <dir>] [--repo <slug>=<checkout>] [--json]
 The record root is `--record-root`, or `$CREW_RECORD_ROOT`, or `~/.claude/crew/`
 (`record-format.md`). One directory with a `state.json` is one run.
 
-Prints cost per package by band, fix rounds by band, councils and their spend, escalations, compactions, review
+Prints cost per package by band, fix rounds by band, the red commit checks that ran and the ones that
+passed where they should have failed (from `red_checks` of each package), councils and their spend, escalations, compactions, review
 counts, the finding labels the reviewers proposed per review kind, the review
 catch rate, the steps that older records skipped by rule, a `kind` column
 (`review` for a run of `/crew:review`, `goal` otherwise), the untouched-draft
@@ -195,6 +196,11 @@ def as_list(value) -> list:
     An older record can hold a scalar, or nothing, where a list belongs.
     """
     return value if isinstance(value, list) else []
+
+
+def red_results(package: dict) -> list:
+    """The package's red check results (`failed` or `passed`); an older record or a bad entry gives none."""
+    return [x for x in as_list(package.get("red_checks")) if x in ("failed", "passed")]
 
 
 def fixes(package: dict) -> int:
@@ -1193,6 +1199,8 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
         "packages": len(packages),
         "by_band": per_band,
         "fix_rounds": sum(fixes(p) for p in packages),
+        "red_checks_run": sum(len(red_results(p)) for p in packages),
+        "red_checks_passed": sum(red_results(p).count("passed") for p in packages),
         "decisions": decisions,
         "councils": councils,
         "council_tokens": council_tokens,
@@ -1439,6 +1447,8 @@ def cost_totals(records: list[dict], price: tuple) -> dict:
             interrupted["stages"][found["stage"]] = interrupted["stages"].get(found["stage"], 0) + 1
     return {
         "interrupted": interrupted,
+        "red_checks": {"run": sum(r["red_checks_run"] for r in records),
+                       "passed": sum(r["red_checks_passed"] for r in records)},
         "usd_total": sum(r["usd_attributed"] for r in measured) if measured else None,
         "cost_by_role": {"runs": len(with_roles), "usd": sum(r["usd_attributed"] for r in with_roles),
                          "by_role": by_role},
@@ -1760,6 +1770,8 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
         ["runs priced", len(priced)],
         ["packages", sum(r["packages"] for r in records)],
         ["fix rounds", sum(r["fix_rounds"] for r in records)],
+        ["red checks run", sum(r["red_checks_run"] for r in records)],
+        ["red checks passed", sum(r["red_checks_passed"] for r in records)],
         ["decisions", sum(r["decisions"] for r in records)],
         ["councils", councils],
         ["council tokens", council_tokens],

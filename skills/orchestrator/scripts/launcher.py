@@ -101,7 +101,7 @@ RESUME_USAGE = (
 REMOVE_USAGE = "usage: launcher.py remove <worktree> [--delete-branch [--pr <number>]] [--stop-processes]"
 WINDOW_USAGE = (
     "usage: launcher.py window --name <session-name> --cwd <dir> --prompt-file <file> "
-    "[--model <model>] [--settings <file-or-json>] [--group <name>] [--terminal iterm2|tmux|herdr]"
+    "[--model <model>] [--settings <file-or-json>] [--group <name>] [--terminal iterm2|tmux|herdr] [--full]"
 )
 USAGE_LINE = (
     "usage: launcher.py start ... | resume ... | window ... | groups | find <session-name> "
@@ -382,6 +382,7 @@ def parse(argv):
     w.add_argument("--settings")
     w.add_argument("--group")
     w.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
+    w.add_argument("--full", action="store_true")
     g = sub.add_parser("groups", add_help=False)
     g.usage_line = "usage: launcher.py groups [--terminal iterm2|tmux|herdr]"
     g.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
@@ -457,6 +458,8 @@ def check_window(a):
         bad("--group is empty")
     a.group_color = None
     a.settings_json = settings_json(a.settings, bad)
+    if not a.full:
+        a.settings_json = lean_settings(a.settings_json, a.cwd)
 
 
 def check_remove(a):
@@ -504,6 +507,51 @@ def settings_json(value, bad):
         if not isinstance(obj, dict):
             bad("--settings %r is not a JSON object or a file that holds one" % value)
     obj.setdefault("remoteControlAtStartup", False)
+    return json.dumps(obj)
+
+
+def enabled_plugins(cwd):
+    """The plugin ids that a settings file of the user or of the cwd enables.
+
+    The files are the user settings (in $CLAUDE_CONFIG_DIR, else ~/.claude),
+    then <cwd>/.claude/settings.json and settings.local.json. A file that is
+    absent, cannot be read or holds no JSON object adds nothing.
+    """
+    user = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    ids = []
+    for path in (
+        os.path.join(user, "settings.json"),
+        os.path.join(cwd, ".claude", "settings.json"),
+        os.path.join(cwd, ".claude", "settings.local.json"),
+    ):
+        try:
+            with open(path) as f:
+                obj = json.load(f)
+        except (OSError, ValueError):
+            continue
+        plugins = obj.get("enabledPlugins") if isinstance(obj, dict) else None
+        if not isinstance(plugins, dict):
+            continue
+        for pid, on in plugins.items():
+            if on is True and pid not in ids:
+                ids.append(pid)
+    return ids
+
+
+def lean_settings(text, cwd):
+    """The --settings JSON of a lean window session: each plugin that the
+    user's settings enable, except the crew plugin, is off. A value that
+    --settings gives for a plugin stays."""
+    obj = json.loads(text)
+    off = {pid: False for pid in enabled_plugins(cwd) if pid.split("@", 1)[0] != "crew"}
+    if not off:
+        return text
+    given = obj.get("enabledPlugins")
+    if isinstance(given, dict):
+        for pid, value in off.items():
+            given.setdefault(pid, value)
+    else:
+        obj["enabledPlugins"] = off
     return json.dumps(obj)
 
 

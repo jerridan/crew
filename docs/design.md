@@ -34,7 +34,6 @@ behalf so you can audit them at review time.
 - A durable record you can read, audit, and resume from.
 - **Many goals at once**, through `/crew:orchestrator`: it starts one
   project-lead session per item and merges on the principal's word (§15.142).
-  The lead tier that held a portfolio before it is removed (§15.95).
 
 ### Out of scope
 
@@ -94,8 +93,6 @@ duties.
   its own scope, does not push to a remote, and dispatches no agent, a
   lookup included (§15.195).
 - A **reviewer** or an **advocate** does not edit code. It reports.
-
-The lead tier above the project lead is removed (§15.95).
 
 ---
 
@@ -280,7 +277,7 @@ could ever own them disjointly.
 
 ### The check of the split
 
-No critic reviews the split alone (§15.185). The plan reviewer reads
+The plan review checks the split (§15.185). The plan reviewer reads
 `split.md` beside the plans, before any code. Two of its questions check the
 invariant above: is each package a vertical slice in the right order, and do
 the file sets of two packages that run at the same time overlap? Its
@@ -357,16 +354,15 @@ lead's recommendation.
 The entry holds three lines of its own: `Prior`, `Answer` and `Losing`, the
 rebuttal. `council.md` owns the shape.
 
-**One form only.** The three-advocate form is cut, the investigation path
-included (§15.173). A hard question with two live answers gets one opposing
-case: the project lead names the second answer in its prior.
+**One form only.** Every council has one adversary, on the investigation path
+too (§15.173). A hard question with two live answers gets one opposing case:
+the project lead names the second answer in its prior.
 
 A council is adversarial advocacy with one judge, not a poll. Agreement between
 agents from the same base model measures shared priors, not correctness, which is
 why positions are assigned rather than discovered.
 
-`crew-stats.py` counts the councils and the changed answers from this shape
-and from the old one (§15.173).
+`crew-stats.py` counts the councils and the changed answers (§15.173).
 
 **A council the project lead cannot settle does not escalate.** The project
 lead decides, and lists the choice in the PR body (§15.173). An inline answer
@@ -384,9 +380,8 @@ Two rules on top:
 
 Raise the advocate to opus when the decision is `deep`-band.
 
-Council spend is in the run's cost, which `spend.py` measures. Three advocates
-cost about what a small package costs (§15.43, §15.47), which is the cost one
-adversary cuts.
+Council spend is in the run's cost, which `spend.py` measures. The first
+adversary used 16,027 tokens (§15.64e).
 
 ### 6.2 Precedent and competing patterns
 
@@ -511,9 +506,6 @@ Triggers are batched into one interruption where possible.
    (§15.182) or a review run's skeptical review (§15.197). The project lead
    tells the principal and waits.
 
-A goal that needs more than one PR is no longer a trigger: the plan phase
-splits it into slices and asks nothing (§15.190).
-
 Everything else the project lead settles itself and records.
 
 ### 6.4 Instruments
@@ -621,10 +613,9 @@ Rules:
 
 - The default is `standard`. Choosing `deep` requires a written justification in
   `split.md`.
-- A band never changes. No package moves up a band after a failure (§15.175).
-  The package's `band` and `fix_rounds_used` are the measurement.
-- No band and no path skips a review step. `run.steps_skipped` holds the
-  skips of older records only (§15.77, §15.174).
+- A band never changes (§15.175). The package's `band` and `fix_rounds_used`
+  are the measurement.
+- Every run runs every review step, on every band and every path (§15.174).
 
 Spend is measured from the transcripts. Every session that runs from the
 checkout — the project lead's own, each teammate, each subagent — writes its
@@ -633,17 +624,14 @@ per-request usage to `~/.claude/projects/<checkout>/`, and
 `spend.transcript`. `autonomy-contract.md` says when the project lead runs
 it.
 
-The price of a lead tier session went with the tier (§15.76, §15.95).
-
 `skills/project-lead/scripts/crew-stats.py` reads the whole record root and
 prints cost per package by band, fix rounds by band, councils and
 their spend, escalations, compactions and review counts. It imports `spend.py` for the prices, so there is
 one price table. A person runs it; no agent does. It turns this section's
 rubric into a measurement.
 
-**Nothing stops a run on cost.** The token ceiling this section once required
-is gone (§15.50), and the charter budget that replaced it is gone too
-(§15.76). Spend is measured and reported, never gated: the loops that could
+**Nothing stops a run on cost** (§15.50, §15.76). Spend is measured and
+reported, never gated: the loops that could
 run away are bounded by the fix-round cap and the nudge cap, and the subscription limit fires before the list price matters.
 
 One `crew:ic` definition serves both bands, because a spawn-time `model`
@@ -717,9 +705,8 @@ The full path finishes an older record only (§15.190).
    wait (§15.182).
 4. The IC implements test-first, **commits after every green step**, self-reviews,
    and writes its report into the record.
-5. The project lead verifies the worktree itself — no review agent runs over
-   a package (section 7, "Verify before you believe" in `simple-path.md` and
-   `full-path.md`, design §15.94d).
+5. The project lead verifies the worktree itself (section 7, "Verify before
+   you believe" in `simple-path.md` and `full-path.md`, design §15.94d).
 6. Fix rounds, two maximum. Both message the same IC, so it keeps its
    context. Then the breaker: the project lead fixes the package, or parks it
    with the failure named and hands over.
@@ -834,8 +821,8 @@ to ask where the value goes wrong. `Explore` lookups are the only evidence
 dispatch on this path, and no research agent exists (§15.172).
 
 Evidence is a file, not a memory. The project lead writes what each lookup
-found to the record, and reads the paths. The same rule as a review diff
-(§9.2 step 5), for the same reason: the reading must not inflate the judge's
+found to the record, and reads the paths. The same rule holds for a
+package's diff (§9.2 step 5), for the same reason: the reading must not inflate the judge's
 context.
 
 #### Competing hypotheses get one test each
@@ -1039,12 +1026,12 @@ Staged so each stage is independently useful and independently abandonable.
 |---|---|---|
 | 0 | Write crew's own `writing-standard.md` (open question 6) | Crew's own prompts have one standard to be written against |
 | 1 | Plugin skeleton, record format, band rubric, IC contract reference | Later stages agree on a format |
-| 2 | `crew:ic` + `crew:ic-instructions` + `crew:package-reviewer`, driven by hand | One package of each kind reaches a reviewed, accepted result with zero prompts. `crew:package-reviewer` was later removed (§15.94d) |
-| 3 | `crew:split-critic` + `split.md` format | A bad split is caught before dispatch. The split critic was later removed (§15.185) |
-| 4 | `crew:deliverable-reviewer` + `/crew:project-lead`, simple path first | One simple goal reaches a draft PR with zero prompts. `crew:deliverable-reviewer` was later removed (§15.94d) |
-| 5 | Full path: worktrees, territories, merges, promotion | One multi-package goal reaches a draft PR with zero prompts — **done 2026-09-01**, over three runs (§15.30, §15.35, §15.36). `SessionEnd` closed the stage on 2026-09-02 (§15.38). Promotion was later removed (§15.175), and the full path now only finishes an older record (§15.190) |
+| 2 | `crew:ic` + `crew:ic-instructions`, driven by hand | One package of each kind reaches an accepted result with zero prompts |
+| 3 | `split.md` format | A split holds the four parts of §5's invariant, and the plan review reads it before any code (§15.185) |
+| 4 | `/crew:project-lead`, simple path first | One simple goal reaches a PR with zero prompts |
+| 5 | Full path: worktrees, territories, merges | One multi-package goal reaches a PR with zero prompts — **done 2026-09-01**, over three runs (§15.30, §15.35, §15.36). `SessionEnd` closed the stage on 2026-09-02 (§15.38). The full path now only finishes an older record (§15.190) |
 | 6 | Council + routing + `decisions.md` | An architecture-moving question is resolved and audited without a prompt — routing and `decisions.md` **done 2026-08-31** (T4); `crew:council-advocate` and the council procedure **done 2026-09-02** (§15.41), and a run convened one the same day (§15.47) |
-| 7 | The lead tier: `/crew:lead`, a portfolio record, one project-lead session per item (§15.70; T36, T37, T9, T51) | Two concurrent goals run from one lead session, and every escalation reaches the human through the lead — the channel **proved 2026-09-05** (§15.72), the skill **built 2026-09-05** (T37, §15.74), and the two goals **proved 2026-09-06** (T9, §15.80). The lead's size triage **ran 2026-09-05 to 2026-09-07** (T39, §15.79) and moved to the project lead **2026-09-11** (T51, §15.88). The tier was removed **2026-09-16** (T57, §15.95) |
+| 7 | Many goals at once: `/crew:orchestrator`, one project-lead session per item (§15.142) | Several goals run from one orchestrator session, and it merges each on the principal's word — **built 2026-11-16** (§15.142). No crew run has used it, except the build of the skill itself |
 | 8 | The review skill: `/crew:review` (§15.107; T76) | One colleague's PR reaches its merge through it — **built 2026-10-19**, and **run once 2026-10-19** (T76, §15.108) |
 
 ### 13.1 Hooks
@@ -1059,9 +1046,8 @@ is how often it fires when no crew run is happening.
 
 | Hook | Fires | Job | Stage |
 |---|---|---|---|
-| `TeammateIdle` | only when a teammate goes idle — never in a session with no teammates | Was to exit 2 and reject an IC that idles with no report | **cut** — the project lead does this by message (below, §15.29) |
-| `SessionEnd` | once per session; it exits at once on a machine with no `crew/` directory, and on one that has it, reads a few small JSON files and returns | Marks the run interrupted in `state.json`, and appends the stage and the reason to `run.interruptions` in the same write (§15.204), and lists its worktrees as orphaned. It skips a `delivered` run, which the watcher keeps (§15.163), and the session that parked (§15.168). Deletes nothing. The portfolio mark and the wake of a lead went with the lead tier (§15.95). | **built** — `hooks/session-end.py` (§15.38) |
-| `PreCompact` | once per compaction, in any session; same guard and cost as `SessionEnd` | **Writes only.** Appends the session id and trigger to `run.compactions` when the session belongs to a live run, so the project lead learns that an IC lost the context it planned in (§15.50). The portfolio branch went with the lead tier (§15.95). | **built** — `hooks/pre-compact.py`; not yet observed firing for an in-process teammate (T19) |
+| `SessionEnd` | once per session; it exits at once on a machine with no `crew/` directory, and on one that has it, reads a few small JSON files and returns | Marks the run interrupted in `state.json`, and appends the stage and the reason to `run.interruptions` in the same write (§15.204), and lists its worktrees as orphaned. It skips a `delivered` run, which the watcher keeps (§15.163), and the session that parked (§15.168). Deletes nothing. | **built** — `hooks/session-end.py` (§15.38) |
+| `PreCompact` | once per compaction, in any session; same guard and cost as `SessionEnd` | **Writes only.** Appends the session id and trigger to `run.compactions` when the session belongs to a live run, so the project lead learns that an IC lost the context it planned in (§15.50). | **built** — `hooks/pre-compact.py`; not yet observed firing for an in-process teammate (T19) |
 | `PreToolUse` on `Bash` | **every Bash call in every session** | Auto-prefix `cd <worktree> &&` to kill the cwd hazard — non-git commands only; a `cd` before git is denied (§15 item 23b) | **deferred** |
 | `PreToolUse` on `Agent` | every agent spawn | Provision a worktree at spawn time | **not needed** — the project lead does this itself |
 
@@ -1093,38 +1079,17 @@ Removal happens where an agent can reason about it and you can see it: on
 `/crew:project-lead --resume`, which prunes the orphaned worktrees this run
 registered, and never forces.
 
-**`TeammateIdle` is cut. The project lead nudges by message instead.** The hook
-was to exit 2 when an IC idles with no report, and push it back to work. T5
-probed the mechanism and it does work (§15.29), but the same probe and its
-audit priced it, and it does not pay.
+**An idle IC gets one message, not a hook.** A project lead that sees an IC
+idle with no report sends it one message: what is missing, and where to write
+it. §7 already catches an IC that idles with no report, because the project
+lead verifies every IC's claim against `git` and the report file before it
+accepts a package. The message keeps the IC's context, and nothing fires in a
+session crew is not running.
 
-What the hook was worth: one saved dispatch. §7 already catches an IC that
-idles with no report, because the project lead verifies every IC's claim
-against `git` and the report file before it accepts a package. The hook only
-changed who fixes the miss — the IC in place, instead of a fix round.
-
-What it cost: a blocking hook that fires for every teammate on the machine,
-five guard rules, a refusal counter that needed a new file in the record with
-its own lifecycle, a payload whose published documentation is already wrong for
-this event, and a deprecated field in that payload. Crew has never observed the
-failure it prevents.
-
-And the risk was the wrong shape. The harness stops a refusal loop only after
-several *consecutive* blocks, and any tool call resets that count (§15.29). So
-a working IC can be refused forever, and the only thing standing between a bug
-in crew's counter and a teammate stuck in a loop was crew's own cap. That is a
-poor trade for a saved dispatch.
-
-The replacement is one message. A project lead that sees an IC idle with no
-report sends it one: what is missing, and where to write it. **Probed
-2026-08-31:** a teammate replied `FIRST` and went idle, its project lead sent
-`SendMessage`, and the teammate re-engaged and replied `SECOND` 1.5 seconds
-later, with its context intact. Same one-turn save, no hook, no marker, and
-nothing that fires in a session crew is not running. §7 owns the check; §9.2
-owns the nudge that follows it.
-
-`SessionEnd` is unaffected and shipped in stage 5. Nothing else marks a
-dead run, so it never depended on `TeammateIdle`.
+**Probed 2026-08-31:** a teammate replied `FIRST` and went idle, its project
+lead sent `SendMessage`, and the teammate re-engaged and replied `SECOND` 1.5
+seconds later, with its context intact (§15.29). §7 owns the check, and
+`full-path.md`'s "The idle nudge" owns the message.
 
 ---
 

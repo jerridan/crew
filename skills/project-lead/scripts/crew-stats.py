@@ -330,6 +330,26 @@ def run_end(state: dict) -> float | None:
         return None
 
 
+def interruption_of(state: dict) -> dict | None:
+    """The group of an interrupted run: `after` or `before` the hand-over, and its last stage.
+
+    `record-format.md` owns `run.interruptions`. When the list holds an entry,
+    its last stage decides alone. A record with no list is an older record:
+    `delivered_at`, or every deliverable terminal, puts it after the hand-over.
+    """
+    run = state.get("run")
+    run = run if isinstance(run, dict) else {}
+    if run.get("run_state") != "interrupted":
+        return None
+    entries = [e for e in as_list(run.get("interruptions")) if isinstance(e, dict)]
+    if entries:
+        stage = entries[-1].get("stage")
+        stage = stage if isinstance(stage, str) else None
+        return {"group": "after" if stage == "after-hand-over" else "before", "stage": stage or "unknown"}
+    after = bool(run.get("delivered_at")) or delivered(state)
+    return {"group": "after" if after else "before", "stage": None}
+
+
 def role_usd(by_role) -> dict | None:
     """`{role: usd}` from a stored `by_role` (rows) or a per-session one (numbers)."""
     if not isinstance(by_role, dict) or not by_role:
@@ -1169,6 +1189,7 @@ def read_record(record: Path, state: dict, checkout: str | None, forced: bool, s
         "results": results,
         "results_lacking": lacking,
         "run_state": run.get("run_state"),
+        "interruption": interruption_of(state),
         "packages": len(packages),
         "by_band": per_band,
         "fix_rounds": sum(fixes(p) for p in packages),
@@ -1402,7 +1423,18 @@ def cost_totals(records: list[dict], price: tuple) -> dict:
     for res in results:
         for method in res["methods"]:
             methods[method] = methods.get(method, 0) + 1
+    interrupted = {"before": {"runs": 0, "usd": 0.0}, "after": {"runs": 0, "usd": 0.0}, "stages": {}}
+    for r in records:
+        found = r.get("interruption")
+        if not found:
+            continue
+        group = interrupted[found["group"]]
+        group["runs"] += 1
+        group["usd"] += r["usd_attributed"] or 0.0
+        if found["stage"]:
+            interrupted["stages"][found["stage"]] = interrupted["stages"].get(found["stage"], 0) + 1
     return {
+        "interrupted": interrupted,
         "usd_total": sum(r["usd_attributed"] for r in measured) if measured else None,
         "cost_by_role": {"runs": len(with_roles), "usd": sum(r["usd_attributed"] for r in with_roles),
                          "by_role": by_role},
@@ -1472,6 +1504,16 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     print(table(["run", "kind", "path", "pkgs", "fixes", "decis", "councils", "advers", "escal", "auto",
                  "compact", "reviews", "untouched", "usd"],
                 rows))
+
+    stopped = totals.get("interrupted") or {}
+    if stopped.get("before", {}).get("runs") or stopped.get("after", {}).get("runs"):
+        print("\nInterrupted runs (each shared session counts once)\n")
+        print(table(["group", "runs", "usd"],
+                    [["before the hand-over", stopped["before"]["runs"], money(stopped["before"]["usd"])],
+                     ["after the hand-over", stopped["after"]["runs"], money(stopped["after"]["usd"])]]))
+        if stopped["stages"]:
+            print("\nStage of the last interruption (records with run.interruptions)\n")
+            print(table(["stage", "runs"], [[k, v] for k, v in sorted(stopped["stages"].items())]))
 
     goals = totals.get("goals") or []
     if goals:

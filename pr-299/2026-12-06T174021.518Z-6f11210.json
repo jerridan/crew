@@ -1,0 +1,1576 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 299,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Load the SendMessage schema before a shutdown request",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/299"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "2209d55a51cacbb92819d676e3a27d920a67a409",
+    "head": "6f11210b913af189c7e018abf55d579b0c88f15a",
+    "started_at": "2026-12-06T17:40:21.518Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Load the SendMessage schema before a shutdown request\n\n## Summary\n\nA project lead ends an idle IC with a shutdown request, but in most runs the tool refused that request, so each idle IC stayed until its session ended. The cause was not the wording of the rule: the message tool is a deferred tool, and until its schema is loaded, the request goes out as plain text, which the tool refuses. The rule now tells a project lead to load the tool's schema first, shows the exact request, and says what to do when the tool still refuses it. Two fixture runs, one with in-process teammates and one with tmux panes, each shut their IC down on the first try.\n\n**Ticket:** https://github.com/jerridan/crew/issues/297\n**Type:** Bug fix\n\nCloses jerridan/crew#297\n\n## Choices to check\n\n- The cause is the deferred `SendMessage` schema, not the wording of PR 292. The project lead of this run had the new fenced object form and its own call still went out as a string and was refused, until `ToolSearch select:SendMessage` loaded the schema. No transcript has a refusal after that load or a success before it.\n- A refused request gets one more send, after the schema load, and then no more. The issue says \"no retry loop\". One send after a named fix is not a loop, and it is the step that made #223 and the fixture run of PR 64 work. A second refusal takes the one report line.\n- Fixture run 2 set tmux mode with the setting `\"teammateMode\": \"tmux\"` through the launcher's `--settings`, which is the setting of the `--teammate-mode tmux` flag. The launcher has no flag for it, and this PR does not add one. The IC had its own pane, so the setting took.\n- Both fixture runs had `Plan review: off` in their goal, to keep the runs to the shutdown. They opened draft PRs, which were closed with no merge.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.207 (the shutdown rule of PR 292) and the new finding §15.N.\n- `skills/project-lead/SKILL.md`, \"Every dispatch is named\", owns the shutdown rule. No other file restates the request.\n\n### What changed, by file\n\n- `skills/project-lead/SKILL.md`: the shutdown paragraph loads the `SendMessage` schema first with `ToolSearch` and the query `select:SendMessage` when the tool is deferred, shows the whole request in one fenced block with `message` as a JSON object, says a string with the same JSON is refused, and adds the refusal step: load the schema if not done and send once more; on a second refusal, no further send, go on, one line with the teammate and the error text in the closing report (a window session: its next message to the principal).\n- `docs/design.md`: new finding §15.N with the cause from six transcripts, the decision, and one sub-bullet for each fixture run.\n\n### Constraints that applied\n\n- The plugin version is unchanged, as the orchestrator owns it. The finding is numbered `§15.N` for the orchestrator to number.\n- A rule lives in one file: `grep -rn 'shutdown_request' skills agents hooks` prints only `skills/project-lead/SKILL.md`.\n- ASD-STE100, and the \"Before you open the PR\" checklist of `writing-standard.md`. `SKILL.md` has 478 lines, under 500.\n\n### How this was verified\n\n- A script read every `SendMessage` and `ToolSearch` call in the project lead transcripts of #219 (`3d9528e7`), #217 (`66a99401`), the fixture run of PR 64 (`e4b32808`, `9479c839`), #223 (`c092f201`) and this run (`2b8f5064`). Each refused call had `message` as a string, and came before any `ToolSearch select:SendMessage` in its session. Each accepted call had `message` as an object, and came after one.\n- Fixture run 1, launched by `launcher.py start` with no teammate mode, plugin from this branch: one schema load, one object request, accepted, the team config listed only `team-lead`, `run_state: delivered`, PR jerridan/crew-fixture-string-kit#65.\n- Fixture run 2, launched the same way with `teammateMode: tmux`: the IC had pane `%179` from 17:21:43 to 17:31:42. One object request at 17:30:35 was accepted, and the pane was gone at 17:31:47. `run_state: delivered`, PR #66.\n- Each fixture PR was closed with no merge. Each session, watcher, worktree and branch was closed. The fixture main is still at 861568b with a clean tree.\n\n### Known gaps\n\n- No run has had the tool refuse the object form after a schema load, so the second-refusal step has not run.\n- Fixture run 2 took 77 minutes because each tool call waited on a PreToolUse hook of iTerm2 on this machine, outside crew.\n\n\n## Spec\n\n<details><summary>spec.md</summary>\n\n### Spec: Resolve issue #297, the shutdown request to an idle IC is refused in most runs\n\n## Context\n\nThis spec resolves issue jerridan/crew#297. The rule of PR 292 is in `skills/project-lead/SKILL.md`, section \"Every dispatch is named\", lines 320-349 in the repo at /Users/jerridan/src/crew/.claude/worktrees/t297. Its text already names \"the structured object form, `{\"type\": \"shutdown_request\", \"reason\": \"<why>\"}`\". The transcripts (scout.md, \"Transcript evidence\") show the cause. In each of the four runs, the first `SendMessage` call put that JSON in `message` as a string. The tool refuses a string that parses as a protocol frame. It accepts the same JSON only when `message` is a JSON object. In #219, #217 and the first session of the fixture run (PR 64), every call used a string. In #223 and in the second session of the fixture run, the third call used an object, and it succeeded. So the rule as written lets a project lead write the object as a quoted string.\n\n## Requirements\n\nR1. `docs/design.md` §15 holds a new finding, numbered `§15.N` (the literal N; the number is assigned later). The finding names the cause of the three refusals (#219, #217, the fixture run of PR 64) from their transcripts. It names why #223 worked. It cites each project lead session id (from scout.md) and the refusal text word for word. It says why the PR 292 wording did not prevent the fault. It points at §15.207. It states the decision: the new form of the rule and the refusal step.\n\nR2. `skills/project-lead/SKILL.md`, section \"Every dispatch is named\", states the shutdown request as the exact `SendMessage` input, so that `message` is a JSON object and never a string that holds JSON. The text says plainly that the value of `message` is an object. It also says that a quoted string with the same JSON is refused.\n\nR3. The same section says what a project lead or a window session does when the tool refuses the object form. It sends no second request to that teammate (no retry loop). It goes on with its next step. It writes one line that names the teammate and the error text, in the closing report (a window session: in its next message to the principal). A request that the tool accepts but that brings no `teammate_terminated` notice takes no line and no retry.\n\nR4. The rule stays in one owner file. No other file restates the form. `agents/ic.md`, `agents/ic-instructions.md` and `skills/project-lead/references/resume.md` keep their pointers or approve-lines unchanged unless they restate the form.\n\nR5. Two runs on the fixture repo `jerridan/crew-fixture-string-kit` (checkout /Users/jerridan/src/crew-fixture-string-kit) each reach the hand-over with the IC shut down. Each run is in a project lead session that `skills/orchestrator/scripts/launcher.py start` started, with the plugin of this branch and agent teams on. Run 1 gives no teammate mode, so the IC is in-process. Run 2 gives the tmux teammate mode, so the IC has its own tmux pane. The finding of R1 holds one sub-bullet for each run, with its evidence.\n\nR6. Each fixture run leaves the default branch and the README roadmap of the fixture checkout as found. Each run closes what it opened: its session, its worktree, its watcher, and its PR (closed with no merge).\n\nR7. The PR leaves `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` unchanged. The branch is rebased on main before the ready line.\n\n## Acceptance criteria\n\nAC1 (R1): `grep -n '^§15.N\\. ' docs/design.md` prints one line. That entry names the session ids `3d9528e7-37b1-4caf-a47b-e9ed466d3b75`, `66a99401-71b3-475c-824b-2c7907649e2d`, `e4b32808-7dac-473b-aa17-d49ac1efd2a9`, `9479c839-ee9a-4d1c-90b9-e6b2c130a689` and `c092f201-ea48-45ea-85b9-ea1ee1e101e3`. It names the string-versus-object cause. It holds the text \"message text must not be a teammate protocol frame\".\n\nAC2 (R2): A reader of the SKILL.md section finds the request as one fenced block. The block shows the `SendMessage` input with `\"message\": {\"type\": \"shutdown_request\", \"reason\": \"<why>\"}` as an object. One sentence says that a string with the same JSON is refused.\n\nAC3 (R3): The section holds the refusal step: no second request, go on, one line in the closing report (window session: next message to the principal) that names the teammate and the error text.\n\nAC4 (R4): `grep -rn 'shutdown_request' skills agents hooks` prints lines only in `skills/project-lead/SKILL.md`.\n\nAC5 (R5): For each run, the transcript of the project lead session holds a `SendMessage` call whose `message` is an object with `\"type\": \"shutdown_request\"`. Its result is `Shutdown request sent to <ic name>`. No refused shutdown call comes before it. The record holds `dispatch_modes` `\"teammate\"` for that session and reaches `run_state: delivered`. After the shutdown, `~/.claude/teams/session-<id>/config.json` lists only `team-lead`. For run 2, `tmux list-panes` showed the IC in its own pane before the shutdown, and does not show it after.\n\nAC6 (R6): After each run, `git -C /Users/jerridan/src/crew-fixture-string-kit status`, its default branch head and its README roadmap match the state before the run. `launcher.py find` lists no session of the run. The PR of the run is closed with no merge.\n\nAC7 (R7): `git diff origin/main -- .claude-plugin/` is empty. `git merge-base --is-ancestor origin/main HEAD` exits 0.\n\n## Global constraints\n\n- Write all prose in ASD-STE100 (`CLAUDE.md`, \"Writing rules\"; `/Users/jerridan/.claude/CLAUDE.md`).\n- Each edit of SKILL.md passes the \"Before you open the PR\" checklist of `skills/project-lead/references/writing-standard.md`. SKILL.md stays under 500 lines.\n- A rule lives in exactly one file (`CLAUDE.md`, \"Authority\").\n- Write **project lead** in full (`CLAUDE.md`, \"Constraints\").\n- Leave the plugin `version` unchanged (charter). This overrides the version-bump rule of `CLAUDE.md` for this run.\n- Number each new finding `§15.N` (charter).\n- A finding entry takes the form `§15.N. **Title — date, issue.**` (`docs/design.md`, §15).\n- Exercise a change against this checkout, never the installed plugin: `--plugin-dir` at /Users/jerridan/src/crew/.claude/worktrees/t297 (`CLAUDE.md`, \"Workflow\").\n- Set `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` for a session driven in tmux (`CLAUDE.md`, \"Workflow\").\n- Do not edit `docs/implementation-plan.md`, `docs/stage-2-run/` or `docs/tickets.md`.\n\n## Non-goals\n\n- No change to how an IC approves a shutdown request.\n- No change to the moments at which a teammate is shut down (§15.207 holds them).\n- No retry of a refused request, and no check of a `teammate_terminated` notice that waits.\n- No README change: no command, flag or launch requirement changes.\n- No new test script: no script reads the rule text.\n\n</details>\n\n## Decisions\n\n<details><summary>decisions.md</summary>\n\n## How does the second fixture run give the tmux teammate mode through the launcher?\nRoute: preference\nAnswer: Pass the setting through the launcher: launcher.py start --terminal tmux --settings '{\"remoteControlAtStartup\": false, \"teammateMode\": \"tmux\"}'. No launcher change. Options: (a) the teammateMode setting through the existing --settings argument, the same mode as the CLI flag --teammate-mode tmux; (b) add a --teammate-mode argument to launcher.py start, with a test and a launcher.md row.\nCitation: launcher.py has no --teammate-mode argument (scout.md, Tests); launcher.md 'start' takes --settings <file-or-json>; design.md:995 names the setting teammateMode. Option (a) keeps the PR to the rule and the finding. The run must still show the IC in its own tmux pane (spec AC5), so a setting that does not take shows as a failed run.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-06T14:50:10Z\n\n## What does a project lead do when the tool refuses the shutdown request?\nRoute: preference\nAnswer: Send no second request, go on with the next step, and write one line that names the teammate and the error text in the closing report; a window session writes it in its next message to the principal. Options: (a) that; (b) one retry in the object form, then the line; (c) a line only for a run with an orchestrator.\nCitation: Issue #297 'Change' says one line in the closing report and no retry loop. The window session has no closing report, so its next message to the principal carries the line, as orchestrator-report.md does for a failed crew-orch.py call. A refusal of the object form is a different fault from the string form, so a retry of the same form gains nothing.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-06T14:50:10Z\n\n## Who runs the two fixture runs, and where does their evidence go?\nRoute: preference\nAnswer: The project lead runs both, after the IC's package passes 'Verify before you believe', from this branch's plugin dir, and adds one sub-bullet for each run to the new finding before the hand-over. Options: (a) the project lead; (b) the IC, inside its package.\nCitation: A fixture run starts a launcher session outside the IC's worktree, and the IC contract keeps an IC to its worktree and its package's own tests (ic-contract.md, 'Run your package's tests, never the suite'). Finding 15.207 holds the evidence of its runs as sub-bullets, which sets the place.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-06T14:50:10Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 0 of 0 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nTimestamp: 2026-12-06T14:51:49Z\n\n## What is the cause of the refusals, and does a refused request get one more send?\nRoute: preference\nAnswer: The cause is the deferred SendMessage schema: before ToolSearch select:SendMessage loads it, an object value of message goes out as a string and is refused. The rule loads the schema first, and after a refusal it loads the schema if not already loaded and sends once more; a second refusal takes the one report line and no further send. This replaces the earlier answer of no second request.\nCitation: Transcripts of 3d9528e7, 66a99401, e4b32808, 9479c839, c092f201 and this session 2b8f5064: no refusal after a ToolSearch select:SendMessage, no success before one. Issue #297 forbids a retry loop; one send after the named fix is not a loop.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-06T14:53:17Z\n\n</details>\n\n---\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "SKILL.md is an instruction file that an LLM agent executes, so changing the shutdown procedure (ToolSearch first, one retry, error reporting) changes agent behavior, even though the diff is markdown.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/SKILL.md: shutdown paragraph (ToolSearch select:SendMessage, JSON example, retry-once rule)",
+        "skills/project-lead/SKILL.md: closing-report line on a second refusal, and the window-session wording",
+        "docs/design.md: new §15.N, whose placeholder number and claims should match SKILL.md"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Behavioral change to the project lead's shutdown procedure. It adds a ToolSearch step, a fenced JSON example with an object message, one retry, and a one-line error report. It replaces the old rule 'on error, go on'."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Design record for the change, with run evidence and session IDs. The section number '§15.N' looks like a placeholder. Check that the text agrees with SKILL.md."
+        }
+      ],
+      "summary": "The change fixes a failure in which the project lead's shutdown `SendMessage` goes out with `message` as a string, because the deferred tool's schema isn't loaded. SKILL.md now tells the project lead to run `ToolSearch select:SendMessage` first and to send the object form. It also allows one retry after a refusal and requires a one-line report if the retry is refused too. design.md adds a section that records the evidence from several runs and the decision."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: SKILL.md is an instruction file that an LLM agent executes, so changing the shutdown procedure (ToolSearch first, one retry, error reporting) changes agent behavior, even though the diff is markdown.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/SKILL.md",
+            "start_line": 342,
+            "end_line": 346,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The change edits a file under skills/ but does not bump `version` in .claude-plugin/plugin.json and marketplace.json.",
+            "evidence": "`SendMessage` is a deferred tool, load its schema first. Call `ToolSearch` with",
+            "suggested_fix": "Bump the version in both manifests, or confirm that the orchestrator bumps it.",
+            "explanation": "CLAUDE.md says a change to skills/ bumps `version` in both manifests. The PR says the orchestrator owns the bump, so this may be intended.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4185,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10914,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011024,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 405,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 19250,
+              "webSearchRequests": 0,
+              "costUSD": 0.162108,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 107,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1632104
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/SKILL.md",
+            "start_line": 342,
+            "end_line": 346,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "\"in the same turn, before the shutdown call\" can be read as allowing `ToolSearch` and `SendMessage` as parallel calls in one message, and then the schema is not loaded when the `SendMessage` call goes out.",
+            "evidence": "Call `ToolSearch` with\nthe query `select:SendMessage`, in the same turn, before the shutdown call.",
+            "suggested_fix": "Say to wait for the `ToolSearch` result before the `SendMessage` call, and not to make the two calls in parallel.",
+            "explanation": "The schema loads only after the `ToolSearch` result returns. A parallel call in the same message goes out before that, still as a string, so the tool refuses it and the session uses up its one retry.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/project-lead/SKILL.md",
+            "start_line": 355,
+            "end_line": 360,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new text covers only a refusal of the request and an accepted request. The old text told the session to go on after any error, and the new text drops that for other errors, such as an unknown teammate name.",
+            "evidence": "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more.",
+            "suggested_fix": "Say that any error other than the refusal of the format takes the report line with no retry, and the session goes on.",
+            "explanation": "For an error that is not a refusal of the format, the rule does not say whether the session retries, writes the report line, or goes on.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 11989,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10938,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011058,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1279,
+              "cacheReadInputTokens": 19501,
+              "cacheCreationInputTokens": 21758,
+              "webSearchRequests": 0,
+              "costUSD": 0.20356020000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 416,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.20466600000000001
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10214,
+            "end_line": 10214,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The heading of fixture run 2 names the `--teammate-mode tmux` flag, but the run passed the `teammateMode` setting through `--settings`.",
+            "evidence": "**Fixture run 2, `--teammate-mode tmux`, 2026-12-06, plugin from this branch, Claude Code 2.1.337.**",
+            "suggested_fix": "Change the heading to name the setting: `\"teammateMode\": \"tmux\"`.",
+            "explanation": "The heading names a flag that the launcher does not have and that the run did not use. The body of the same bullet says the run used the setting.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5762,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10928,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011043000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 602,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 16115,
+              "webSearchRequests": 0,
+              "costUSD": 0.1415798,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 151,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1426841
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4656,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12523,
+              "outputTokens": 28,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012663,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 439,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 21165,
+              "webSearchRequests": 0,
+              "costUSD": 0.089054,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 385,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09032029999999999
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2083,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10930,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.001105,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 162,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 19460,
+              "webSearchRequests": 0,
+              "costUSD": 0.158928,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.160033
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/SKILL.md",
+            "start_line": 342,
+            "end_line": 364,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new retry and second-refusal branch has no test, and the PR admits it never ran.",
+            "evidence": "When the tool refuses the request, load the schema with that query if you did",
+            "explanation": "No script reads the rule text and no run exercised the refusal path, so a break in that branch goes unnoticed; the spec treats this as a non-goal.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 2684,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10938,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011038,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 229,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 17188,
+              "webSearchRequests": 0,
+              "costUSD": 0.0713519,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0724557
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/SKILL.md",
+          "start_line": 342,
+          "end_line": 346,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The change edits a file under skills/ but does not bump `version` in .claude-plugin/plugin.json and marketplace.json.",
+          "evidence": "`SendMessage` is a deferred tool, load its schema first. Call `ToolSearch` with",
+          "suggested_fix": "Bump the version in both manifests, or confirm that the orchestrator bumps it.",
+          "explanation": "CLAUDE.md says a change to skills/ bumps `version` in both manifests. The PR says the orchestrator owns the bump, so this may be intended.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`SendMessage` is a deferred tool, load its schema first. Call `ToolSearch` with"
+          ],
+          "rationale": "CLAUDE.md requires a version bump for skills changes, and the PR leaves the version unchanged. The description says this is deliberate because the orchestrator owns the bump.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`SendMessage` is a deferred tool, load its schema first. Call `ToolSearch` with",
+            "- A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`. Keep the two values equal."
+          ],
+          "rationale": "The claim holds: the PR edits skills/project-lead/SKILL.md and does not bump the version, which CLAUDE.md requires. The PR description says this is on purpose, because the orchestrator owns the bump. So the finding only repeats a known process choice and has no wrong result for a user.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`SendMessage` is a deferred tool, load its schema first. Call `ToolSearch` with",
+            "- A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`. Keep the two values equal."
+          ],
+          "rationale": "The claim holds: the PR edits skills/project-lead/SKILL.md and does not bump the version, which CLAUDE.md requires. The PR description says this is on purpose, because the orchestrator owns the bump. So the finding only repeats a known process choice and has no wrong result for a user.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/SKILL.md",
+          "start_line": 342,
+          "end_line": 364,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new retry and second-refusal branch has no test, and the PR admits it never ran.",
+          "evidence": "When the tool refuses the request, load the schema with that query if you did",
+          "explanation": "No script reads the rule text and no run exercised the refusal path, so a break in that branch goes unnoticed; the spec treats this as a non-goal.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more."
+          ],
+          "rationale": "The refusal branch is new and untested, and the PR admits it never ran. But the spec lists \\\"No new test script: no script reads the rule text\\\" as a non-goal, and a prose rule has no test harness. The finding is true but not worth the author's time.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "When the tool refuses the request, load the schema with that query if you did",
+            "not already, and send the request once more. When the tool refuses it again,",
+            "send no further request. Go on with your next step."
+          ],
+          "rationale": "The claim is true. The PR adds a second-refusal branch, and its own \"Known gaps\" says that branch has not run. But the change is prose in a skill file that no script reads, and the spec names \"no new test script\" as a non-goal. So the finding only repeats a gap the description already admits.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "When the tool refuses the request, load the schema with that query if you did",
+            "not already, and send the request once more. When the tool refuses it again,",
+            "send no further request. Go on with your next step."
+          ],
+          "rationale": "The claim is true. The PR adds a second-refusal branch, and its own \"Known gaps\" says that branch has not run. But the change is prose in a skill file that no script reads, and the spec names \"no new test script\" as a non-goal. So the finding only repeats a gap the description already admits.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10214,
+          "end_line": 10214,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The heading of fixture run 2 names the `--teammate-mode tmux` flag, but the run passed the `teammateMode` setting through `--settings`.",
+          "evidence": "**Fixture run 2, `--teammate-mode tmux`, 2026-12-06, plugin from this branch, Claude Code 2.1.337.**",
+          "suggested_fix": "Change the heading to name the setting: `\"teammateMode\": \"tmux\"`.",
+          "explanation": "The heading names a flag that the launcher does not have and that the run did not use. The body of the same bullet says the run used the setting.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**Fixture run 2, `--teammate-mode tmux`, 2026-12-06, plugin from this branch, Claude Code 2.1.337.**",
+            "with the setting `\"teammateMode\": \"tmux\"`, the setting of that flag."
+          ],
+          "rationale": "The heading names the `--teammate-mode tmux` flag, but the body says the run used the `teammateMode` setting through `--settings`. The body explains this, so the effect is only a small imprecision in the heading.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Fixture run 2, `--teammate-mode tmux`, 2026-12-06, plugin from this branch, Claude Code 2.1.337.** `launcher.py start` started project lead session `b474e28e-5a71-427e-86df-7c3f758181a1` with the setting `\"teammateMode\": \"tmux\"`, the setting of that flag."
+          ],
+          "rationale": "The claim holds. The heading added by this PR names the `--teammate-mode tmux` flag, but the run passed the `\"teammateMode\": \"tmux\"` setting through `--settings`. The same sentence says this right away, so a reader is not misled for long, and the heading needs only a cheap wording fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Fixture run 2, `--teammate-mode tmux`, 2026-12-06, plugin from this branch, Claude Code 2.1.337.** `launcher.py start` started project lead session `b474e28e-5a71-427e-86df-7c3f758181a1` with the setting `\"teammateMode\": \"tmux\"`, the setting of that flag."
+          ],
+          "rationale": "The claim holds. The heading added by this PR names the `--teammate-mode tmux` flag, but the run passed the `\"teammateMode\": \"tmux\"` setting through `--settings`. The same sentence says this right away, so a reader is not misled for long, and the heading needs only a cheap wording fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/SKILL.md",
+          "start_line": 342,
+          "end_line": 346,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "\"in the same turn, before the shutdown call\" can be read as allowing `ToolSearch` and `SendMessage` as parallel calls in one message, and then the schema is not loaded when the `SendMessage` call goes out.",
+          "evidence": "Call `ToolSearch` with\nthe query `select:SendMessage`, in the same turn, before the shutdown call.",
+          "suggested_fix": "Say to wait for the `ToolSearch` result before the `SendMessage` call, and not to make the two calls in parallel.",
+          "explanation": "The schema loads only after the `ToolSearch` result returns. A parallel call in the same message goes out before that, still as a string, so the tool refuses it and the session uses up its one retry.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "the query `select:SendMessage`, in the same turn, before the shutdown call."
+          ],
+          "rationale": "The wording \\\"in the same turn, before the shutdown call\\\" doesn't say to wait for the ToolSearch result, so a parallel call is a possible reading. The schema loads only after the result returns. The refusal path gives a retry, so the harm is small.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Call `ToolSearch` with\nthe query `select:SendMessage`, in the same turn, before the shutdown call.",
+            "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more."
+          ],
+          "rationale": "The new text says \"in the same turn\". A reader can take that to allow both calls in one parallel message, and \"before\" only partly rules that out. In that case the first `SendMessage` can go out before the schema loads. The cost is small: the session's one retry then runs with the schema loaded, so the shutdown should still succeed. Adding \"wait for the result\" is a cheap wording fix.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Call `ToolSearch` with\nthe query `select:SendMessage`, in the same turn, before the shutdown call.",
+            "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more."
+          ],
+          "rationale": "The new text says \"in the same turn\". A reader can take that to allow both calls in one parallel message, and \"before\" only partly rules that out. In that case the first `SendMessage` can go out before the schema loads. The cost is small: the session's one retry then runs with the schema loaded, so the shutdown should still succeed. Adding \"wait for the result\" is a cheap wording fix.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/SKILL.md",
+          "start_line": 355,
+          "end_line": 360,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new text covers only a refusal of the request and an accepted request. The old text told the session to go on after any error, and the new text drops that for other errors, such as an unknown teammate name.",
+          "evidence": "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more.",
+          "suggested_fix": "Say that any error other than the refusal of the format takes the report line with no retry, and the session goes on.",
+          "explanation": "For an error that is not a refusal of the format, the rule does not say whether the session retries, writes the report line, or goes on.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more."
+          ],
+          "rationale": "The text says \"refuses the request\" with no limit to a format refusal, so any tool error, such as an unknown teammate name, takes the retry, then the report line, then go on. The finding reads the rule too narrowly. At most the wording is slightly loose.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more."
+          ],
+          "rationale": "The text says \"refuses the request\" with no limit to a format refusal, so any tool error, such as an unknown teammate name, takes the retry, then the report line, then go on. The finding reads the rule too narrowly. At most the wording is slightly loose.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "docs/design.md",
+        "start_line": 10214,
+        "end_line": 10214,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The heading of fixture run 2 names the `--teammate-mode tmux` flag, but the run passed the `teammateMode` setting through `--settings`.",
+        "evidence": "**Fixture run 2, `--teammate-mode tmux`, 2026-12-06, plugin from this branch, Claude Code 2.1.337.**",
+        "suggested_fix": "Change the heading to name the setting: `\"teammateMode\": \"tmux\"`.",
+        "explanation": "The heading names a flag that the launcher does not have and that the run did not use. The body of the same bullet says the run used the setting.",
+        "needs_context": false,
+        "fingerprint": "f97acb34806a9eeb",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Fixture run 2, `--teammate-mode tmux`, 2026-12-06, plugin from this branch, Claude Code 2.1.337.** `launcher.py start` started project lead session `b474e28e-5a71-427e-86df-7c3f758181a1` with the setting `\"teammateMode\": \"tmux\"`, the setting of that flag."
+          ],
+          "rationale": "The claim holds. The heading added by this PR names the `--teammate-mode tmux` flag, but the run passed the `\"teammateMode\": \"tmux\"` setting through `--settings`. The same sentence says this right away, so a reader is not misled for long, and the heading needs only a cheap wording fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "- **Fixture run 1, in-process, 2026-12-06, plugin from this branch, Claude Code 2.1.337.** `launcher.py start` started project lead session `4cf8f571-0fef-4075-8fc3-bfe733683624` in the fixture repo `crew-fixture-string-kit`, in tmux, with no teammate mode. The goal was one test of `capitalize`. The record wrote `dispatch_modes` `teammate`. After \"Verify before you believe\" passed, the session called `ToolSearch select:SendMessage` at 16:04:55, then sent one `SendMessage` to `ic-p1-r1` with `message` as an object at 16:06:01. The tool accepted it: `Shutdown request sent to ic-p1-r1. Request ID: shutdown-1796573193579@ic-p1-r1`. No call was refused. The team config then listed only `team-lead`, and the run reached `run_state: delivered` with draft PR jerridan/crew-fixture-string-kit#65. The PR was closed with no merge, and the session, the watcher, the worktree and the branches were closed.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/SKILL.md",
+        "start_line": 342,
+        "end_line": 346,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "\"in the same turn, before the shutdown call\" can be read as allowing `ToolSearch` and `SendMessage` as parallel calls in one message, and then the schema is not loaded when the `SendMessage` call goes out.",
+        "evidence": "Call `ToolSearch` with\nthe query `select:SendMessage`, in the same turn, before the shutdown call.",
+        "suggested_fix": "Say to wait for the `ToolSearch` result before the `SendMessage` call, and not to make the two calls in parallel.",
+        "explanation": "The schema loads only after the `ToolSearch` result returns. A parallel call in the same message goes out before that, still as a string, so the tool refuses it and the session uses up its one retry.",
+        "needs_context": true,
+        "fingerprint": "360fcfaefea27905",
+        "severity": "nit",
+        "score": 55,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Call `ToolSearch` with\nthe query `select:SendMessage`, in the same turn, before the shutdown call.",
+            "When the tool refuses the request, load the schema with that query if you did\nnot already, and send the request once more."
+          ],
+          "rationale": "The new text says \"in the same turn\". A reader can take that to allow both calls in one parallel message, and \"before\" only partly rules that out. In that case the first `SendMessage` can go out before the schema loads. The cost is small: the session's one retry then runs with the schema loaded, so the shutdown should still succeed. Adding \"wait for the result\" is a cheap wording fix.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "span_text": "The shutdown is one `SendMessage` to the name of the teammate. When `SendMessage` is a deferred tool, load its schema first. Call `ToolSearch` with the query `select:SendMessage`, in the same turn, before the shutdown call. Without the schema, the object goes out as a string, and the tool refuses it. Then send this input:",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6212145639,
+      "review_url": "https://github.com/jerridan/crew/pull/299#pullrequestreview-6212145639",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "f97acb34806a9eeb",
+          "comment_id": 4817965626
+        },
+        {
+          "fingerprint": "360fcfaefea27905",
+          "comment_id": 4817965627
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 146180454164
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5498,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4875,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 695,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 5649,
+            "webSearchRequests": 0,
+            "costUSD": 0.02955,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.03005
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2083,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10930,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001105,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 162,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 19460,
+            "webSearchRequests": 0,
+            "costUSD": 0.158928,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.160033
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4185,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10914,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011024,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 405,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 19250,
+            "webSearchRequests": 0,
+            "costUSD": 0.162108,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 107,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1632104
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4656,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12523,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012663,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 439,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 21165,
+            "webSearchRequests": 0,
+            "costUSD": 0.089054,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 385,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09032029999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2684,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10938,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011038,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 229,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 17188,
+            "webSearchRequests": 0,
+            "costUSD": 0.0713519,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0724557
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5762,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10928,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011043000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 602,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 16115,
+            "webSearchRequests": 0,
+            "costUSD": 0.1415798,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 151,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1426841
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4342,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21266,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021396,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 409,
+            "cacheReadInputTokens": 25141,
+            "cacheCreationInputTokens": 25351,
+            "webSearchRequests": 0,
+            "costUSD": 0.1080161,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11015570000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2962,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21185,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021325000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 311,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 20693,
+            "webSearchRequests": 0,
+            "costUSD": 0.0863227,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0884552
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3799,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32275,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0032405,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 481,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 31783,
+            "webSearchRequests": 0,
+            "costUSD": 0.1323827,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1356232
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 11989,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10938,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011058,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1279,
+            "cacheReadInputTokens": 19501,
+            "cacheCreationInputTokens": 21758,
+            "webSearchRequests": 0,
+            "costUSD": 0.20356020000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 416,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.20466600000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 4114,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21183,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021293,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 448,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 25054,
+            "webSearchRequests": 0,
+            "costUSD": 0.2094,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 101,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2115293
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2791,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21310,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002143,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 304,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 20818,
+            "webSearchRequests": 0,
+            "costUSD": 0.0867527,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08889570000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7363,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21264,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021374000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 781,
+            "cacheReadInputTokens": 50480,
+            "cacheCreationInputTokens": 26021,
+            "webSearchRequests": 0,
+            "costUSD": 0.23390799999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 139,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2360454
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5105,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21277,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021407,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 536,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 20785,
+            "webSearchRequests": 0,
+            "costUSD": 0.08894070000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 225,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0910814
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6635,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32249,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0032359000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 713,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 31753,
+            "webSearchRequests": 0,
+            "costUSD": 0.2691654,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 295,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2724013
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7656,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21310,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021455000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 770,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 20814,
+            "webSearchRequests": 0,
+            "costUSD": 0.1827934,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 378,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1849389
+      }
+    ],
+    "total_cost_usd": 2.2825456,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 55,
+      "gather": 107,
+      "triage": 6434,
+      "find_verify": 24891,
+      "merge": 13
+    },
+    "errors": []
+  }
+}

@@ -500,6 +500,38 @@ rec "$RECS/m3" run set standing_instructions "{\"repo\":\"$T/repo-crew.md\",\"ma
 ww start "$RECS/m3" --poll 1 --quiet 2 --cap 5 --model opus-x
 chk 'the --model flag wins over both sections' "$(sj m3 window.model)" '"opus-x"'
 
+# ---- the Window start section and the flag
+printf '# Machine\n\n## Window start\n\nlean\n\n## Other\n\nx\n' > "$T/machine-lean.md"
+printf '## Window start\n\nfull\n' > "$T/repo-full.md"
+printf '## Window start\n\nmedium\n' > "$T/repo-bad.md"
+mkrec ws1
+rec "$RECS/ws1" run set standing_instructions "{\"repo\":null,\"machine\":\"$T/machine-lean.md\"}" > /dev/null
+ww start "$RECS/ws1" --poll 1 --quiet 2 --cap 5
+chk 'the machine Window start section sets window.start lean' "$(sj ws1 window.start)" '"lean"'
+mkrec ws2
+rec "$RECS/ws2" run set standing_instructions "{\"repo\":\"$T/repo-full.md\",\"machine\":\"$T/machine-lean.md\"}" > /dev/null
+ww start "$RECS/ws2" --poll 1 --quiet 2 --cap 5
+chk 'the repo Window start section wins over the machine section' "$(sj ws2 window.start)" '"full"'
+mkrec ws3
+rec "$RECS/ws3" run set standing_instructions "{\"repo\":\"$T/repo-full.md\",\"machine\":\"$T/machine-lean.md\"}" > /dev/null
+ww start "$RECS/ws3" --poll 1 --quiet 2 --cap 5 --start lean
+chk 'the --start flag wins over both sections' "$(sj ws3 window.start)" '"lean"'
+mkrec ws4
+ww start "$RECS/ws4" --poll 1 --quiet 2 --cap 5
+chk 'with no flag and no section window.start is full' "$(sj ws4 window.start)" '"full"'
+mkrec ws5
+rec "$RECS/ws5" run set standing_instructions "{\"repo\":\"$T/repo-bad.md\",\"machine\":null}" > /dev/null
+ww start "$RECS/ws5" --poll 1 --quiet 2 --cap 5
+chk 'a Window start value that is not lean or full is ignored' "$(sj ws5 window.start)" '"full"'
+for r in ws1 ws4; do
+  emit $r "review 951 jo $TS COMMENTED start check"
+  waitfor 12 "[ \"\$(sj $r window.session.status)\" = '\"live\"' ]"
+done
+chk 'the launcher call of a lean record ends with --lean' \
+  "$(grep '^window --name ws1-w1 ' "$STUB_DIR/launcher.log" | sed "s#$R#REC#g; s#$REPO#REPO#; s#$RECS#RECS#")" \
+  'window --name ws1-w1 --cwd REPO --prompt-file RECS/ws1/window/prompt-1.md --model opus --lean'
+chk 'the launcher call of a full record has no --lean' "$(grep '^window --name ws4-w1 ' "$STUB_DIR/launcher.log" | grep -c -- --lean)" 0
+
 # ---- a stale session is reported, not killed
 printf '#!/bin/bash\necho "$*" >> "$STUB_DIR/orch.log"\n' > "$T/orch.sh"
 chmod +x "$T/orch.sh"

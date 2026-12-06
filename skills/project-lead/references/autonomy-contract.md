@@ -1,7 +1,7 @@
 # Autonomy contract
 
 This file decides how the project lead answers a question, when it stops to
-ask, and how it counts what a run spends (design §6, §8).
+ask, and how it counts what a run spends.
 
 The **principal** is whoever handed the project lead its goal — the human in
 the session, or another session. Every escalation goes to the principal. No
@@ -27,7 +27,7 @@ what you write before you send the question, and when `run.principal`
 changes.
 
 `SendMessage`'s own contract says to copy an incoming `from` into `to`, and a
-`from` does deliver (design §15.72f). Use `from-name` anyway. `from` is a
+`from` does deliver. Use `from-name` anyway. `from` is a
 socket path that dies with the process that opened it; a name still resolves
 through `ListAgents` after the peer restarts, so one address works live and in
 the record both.
@@ -44,8 +44,8 @@ window (`crew:delivered-window`), where the question arrived by the same
 route.
 
 **Write the ask into `escalations` before you send it, every time.** The record
-is what the run stands on, and a lost message costs latency, never correctness
-(design §15.21). When the send itself fails — the session exited, the name no
+is what the run stands on, and a lost message costs latency, never
+correctness. When the send itself fails — the session exited, the name no
 longer resolves — write the question in your own pane as well, name the record
 directory, and stay `blocked`. A failed send is the one case that puts the
 question back in your pane.
@@ -181,9 +181,9 @@ none depends on an answer.
    skips dot directories. pytest skips them. vitest, for example, does not by
    default. The check fails only when both bases fail. A refused `git -C` into
    a checkout the run never writes, such as the shared checkout, is not a
-   failure (design §15.121, §15.126).
+   failure.
 2. **`remote`: this run can push and open a PR.** The repo has a remote. A
-   checkout with no remote cannot push or open a PR (design §15.53).
+   checkout with no remote cannot push or open a PR.
 3. **`gh-stack`: `gh stack` runs.** The call records the result in
    `run.gh_stack`. Its `ask gh-stack` line asks nothing at the sweep. Only a
    slice list that holds a stack needs `gh stack`, so only that split fails
@@ -207,15 +207,15 @@ message; one that typed it answers in the session. Write each question with
 `crew-record.py escalation add` (`record-commands.md`), and set `run_state:
 blocked`. Then wait — and when the batch went by message, wait by **ending your
 turn**. A message reaches an idle session as a new turn; a project lead that
-sits inside its own turn may never see the answer (design §15.72i). `park.md`
+sits inside its own turn may never see the answer. `park.md`
 says when to park the session instead of waiting in place. Never start the
 split under an assumption.
 
 An unanswered batch never becomes an assumption. A session that dies holding
 one is marked `interrupted`, and `--resume` reopens the run `blocked` on the
 same entries (`resume.md`). Nothing else expires it. An older record
-can also hold preference questions that its sweep asked before design
-§15.186. Wait for their answers the same way.
+can also hold preference questions that its sweep asked. Wait for their
+answers the same way.
 
 ## Council
 
@@ -232,7 +232,7 @@ principal reads every choice there and can change it before the merge.
 1. No falsifiable acceptance criterion can be written for the goal. Abort
    before you do any work. On the investigation path it fires later, from
    Phase 1, because only a scouting pass can tell you that the symptom has no
-   reproduction (design §9.5). Abort there on that one pass: leave the
+   reproduction. Abort there on that one pass: leave the
    diagnosis deliverable in the state it reached, and change nothing in the
    repo.
 2. Any action outside the deliverable branch: the main branch, production,
@@ -268,8 +268,8 @@ principal reads every choice there and can change it before the merge.
    conflict` for any other PR: `crew:delivered-window`'s
    `merge-request.md`, "Rebase onto the base", owns the ask and the answer.
 
-An older record can name a trigger by its number from before design §15.186
-or §15.190. Read its trigger text, not its number.
+An older record can name a trigger by an old number. Read its trigger text,
+not its number.
 
 Do everything that does not depend on the answer first, then ask once. Batch
 what you can into one interruption.
@@ -408,14 +408,14 @@ the ship word (`crew:delivered-window`'s "The word that the work shipped"), run
 `python3 <skill-dir>/scripts/spend.py <record-dir> <checkout> --write`. It
 prices this run's own sessions — yours, your subagents' and the teammates' —
 into `spend.transcript`. Nothing else counts the project lead's own session or
-a teammate, and those were 90% of two measured runs (design §15.50).
+a teammate, and those were 90% of two measured runs.
 `<checkout>` is `run.checkout`, and the script reads it only when the run's
 sessions wrote no transcript. The script also splits the cost by role and
 prints the Codex line apart from it. State your own share and the Codex line in
 the closing report.
 
 **Spend is a report, not a gate.** No figure stops a run, and no trigger
-fires on cost (design §8, §15.76). State the run's spend in the closing
+fires on cost. State the run's spend in the closing
 report, and let the principal decide what to do with it. The loops that could
 run away are bounded by the fix-round cap and the nudge cap.
 

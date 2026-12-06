@@ -1,6 +1,6 @@
 # Investigation path
 
-This file owns the loop from a symptom to a diagnosis (design §9.5).
+This file owns the loop from a symptom to a diagnosis.
 `SKILL.md`'s "Take the goal" picks this path from the charter, and you read
 this file once the record exists. You leave in one of two ways: to the plan
 phase with a fix to build, or out of the run at `work-complete` with a
@@ -19,7 +19,7 @@ named dispatch, and it reads the dispatch mode.
 
 ## The checklist
 
-Copied word for word from `superpowers:systematic-debugging` (design §2, §14).
+Copied word for word from `superpowers:systematic-debugging`.
 You follow it, and so does every IC you dispatch on this path.
 
 > ```
@@ -72,7 +72,7 @@ Write no `split.md` yet. For a fix, the plan phase writes one at
 now and passes after the fix. The `Suite:` line of `scout.md` names the
 suite command, so run the symptom against it yourself and keep the failing output.
 That output is `diagnosis.md`'s `## Reproduction`, and it is this path's
-evidence for design §7's "fails now" clause.
+evidence that the symptom fails now.
 
 **No reproduction ends the run.** When this phase finds no way to make the
 symptom happen on demand, the goal has no falsifiable criterion. Escalation
@@ -147,7 +147,7 @@ Write `diagnosis.md` yourself, with five headings, in this order:
 `## Outcome` picks the ending below.
 
 `## Ruled out` is the part that pays. A later run on the same symptom reads it
-as precedent (design §6.2) and skips the tests this one paid for. An empty
+as precedent and skips the tests this one paid for. An empty
 list costs that run those tests.
 
 ## Ending one: `Outcome: fix`
@@ -159,9 +159,9 @@ plan phase picks the shape — usually one package on the simple path. After
 `Plan phase: done`, take `SKILL.md`'s "Start the run phase". Four things carry
 across:
 
-- **The reproduction is the package's acceptance criterion** (design §5
-  invariant 1). It already fails, so this package writes no red commit:
-  `diagnosis.md` holds the failing output instead (design §7). Verify the
+- **The reproduction is the package's acceptance criterion.** It already
+  fails, so this package writes no red commit:
+  `diagnosis.md` holds the failing output instead. Verify the
   criterion against the branch head as usual.
 - **`diagnosis.md` goes into the IC's spawn prompt and into the PR body.** The
   IC gets the absolute path; an IC that gets the symptom without the cause
@@ -184,7 +184,7 @@ across:
 **The plan phase picks the shape, and its `plan` step records it.** A
 diagnosed fix reads as small work, because you have already read the code. Size
 is not a shape: the fix is a package, and an IC makes the edit. Do not make it
-yourself (design §9.1).
+yourself.
 
 ## Ending two: `Outcome: no change`
 
@@ -198,7 +198,7 @@ when the diagnosis says there is no change to make in this repo, and
 
 **Verify the diagnosis before you end on it.** A report ending produces no
 diff, so no reviewer can run over it, and your own artifact would otherwise be
-its own evidence (design §7). Only `no change` needs this: an `Outcome: fix`
+its own evidence. Only `no change` needs this: an `Outcome: fix`
 has the fix package's own acceptance test. `council.md` owns the council. Write
 its entry first, then dispatch one `crew:council-advocate`, named for this
 council's number as `SKILL.md`'s "Every dispatch is named" says, at
@@ -242,8 +242,8 @@ already in `reviews/diagnosis-adversary.md`.
 checkout fields stay `null`, and there is no checkout to restore.
 
 Then run `scripts/spend.py --write` (`autonomy-contract.md`), and stop every
-process the run left listening — `lsof -iTCP -sTCP:LISTEN` names them
-(design §15.50). Name `diagnosis.md`'s absolute path in your last message: the
+process the run left listening — `lsof -iTCP -sTCP:LISTEN` names them. Name
+`diagnosis.md`'s absolute path in your last message: the
 record is what the principal is handed. Send that message the way the goal
 arrived (`autonomy-contract.md`). Then stay: invoke the skill
 `crew:delivered-window`, which owns the rest of the session. A report has

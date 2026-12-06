@@ -17,7 +17,7 @@ lasts until the work shipped. The principal says so, or the deploy shows. On
 a goal run whose PR merged, the watcher closes the run itself when the deploy
 shows that the work shipped, and no session starts (`references/ship.md`).
 Every question about the change, and every later change to the PR, come to a
-window session (design §15.92).
+window session.
 
 **Paths.** `<project-lead-dir>` is the `skills/project-lead` directory
 beside this skill's base directory, which the invocation names. A file this

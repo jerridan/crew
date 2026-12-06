@@ -24,7 +24,7 @@ Severity: blocking | suggestion | nit | unsure
 defines the four labels, and your instructions carry its definitions. When
 your own definition says what `blocking` means for your artifact, that
 meaning wins. Each `blocking` finding costs a full round of the
-artifact's author and of the project lead (design §15.50). A gap the next
+artifact's author and of the project lead. A gap the next
 step can absorb is not blocking.
 
 A check that passes is not a finding, so it gets no label.

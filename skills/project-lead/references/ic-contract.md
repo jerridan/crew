@@ -46,7 +46,7 @@ it against your worktree.
 
 - Do not spawn another implementer, and do not spawn a reviewer.
 - Dispatch no lookup and no other agent. Read the files yourself. A
-  subagent of a teammate cannot hand back to it (design §15.195).
+  subagent of a teammate cannot hand back to it.
 
 ## The worktree rule
 
@@ -206,7 +206,7 @@ against your diff in place of a run.
 When your brief names a verification tool — a fidelity harness, an audit
 script, a comparison — run it on your finished work and put its output in
 your report. A package that reaches the project lead without that output comes
-back as a fix round the tool would have saved (design §15.50). The project
+back as a fix round the tool would have saved. The project
 lead's
 whole list of what sends a package back is `simple-path.md`'s "Verify before
 you believe".
@@ -220,9 +220,8 @@ run that uses that port.
 You will sometimes hit a question this contract and your brief do not
 answer. When you do:
 
-1. `SendMessage` the project lead, at the address `main`. A probe showed
-   that it reaches the project lead in both dispatch modes (design
-   §15.189). Never message the human — you have no
+1. `SendMessage` the project lead, at the address `main`. It reaches the
+   project lead in both dispatch modes. Never message the human — you have no
    channel to the human, and the project lead is the one who decides whether
    to escalate. When the send fails, or no project lead is reachable, treat
    the question as unanswered and record it in your report.

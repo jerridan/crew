@@ -27,8 +27,7 @@ directory of the last `crew:delivered-window` invocation that you read.
 
 **Run the script from the plugin every time. Never copy it, and never write
 the poll into the record or a scratch file.** A copy keeps the poll of the
-plugin version that wrote it, and a later fix never reaches it (design
-§15.123).
+plugin version that wrote it, and a later fix never reaches it.
 
 The script reads its start state from `<record-dir>/state.json` at each start.
 The PR is the one deliverable with a `pr_url`. The cursor is `run.watch`:

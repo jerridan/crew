@@ -10,8 +10,8 @@ section of this file.
 A test the principal wants added, a rebase onto a moved main, behaviour the
 goal covers and the criterion never asked for. It is one more package on the
 same deliverable, and every rule of `simple-path.md` holds for it, whichever
-path the run took: an IC makes the edit, and you verify it yourself (design
-§9.1). The IC runs only the tests that `ic-contract.md`'s "Run your package's
+path the run took: an IC makes the edit, and you verify it yourself. The IC
+runs only the tests that `ic-contract.md`'s "Run your package's
 tests, never the suite" names. It gets no spec, no plan review and no
 reviewer of its own. In order:
 

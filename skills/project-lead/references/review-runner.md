@@ -124,7 +124,7 @@ with the cause `timeout`.
 ### Never review in the run's own checkout
 
 **Never review in the run's own checkout.** A probe watched one finder agent
-run `git checkout main` inside the repo under review (design §15.94c). The
+run `git checkout main` inside the repo under review. The
 review reads, and it must not be able to move the run's branch. So the script
 cuts a worktree of its own, detached at the pending head
 (`review_pending.head`), once per deliverable. The reviewer's allow list has
@@ -307,7 +307,7 @@ account, launches nothing fresh: it is a block ("When the reviewer cannot
 run").
 
 This rule is for a review run's skeptical review alone. The plan review of a
-goal run starts a fresh process in each round (design §15.108).
+goal run starts a fresh process in each round.
 
 ### Record the review's session id
 
@@ -337,14 +337,14 @@ rows own both fields.
 `spend.py` prices the Claude transcripts into the run, and `crew-stats.py`
 reports them. **Never put one in `run.session_ids`**: `hooks/session-end.py` marks the
 whole run `interrupted` when an id in that field ends, so a finished review
-would fake a dead run (design §15.90h).
+would fake a dead run.
 
 ### The run command
 
 The script writes the command to `reviews/skeptical-r<n>-run.sh` with every
 value as a literal, then runs it with `bash`. A worktree-isolated session
 refuses the command typed whole, because it names git in a compound form, and
-it allows the script (design §15.126). The command runs in the review
+it allows the script. The command runs in the review
 worktree, with the model and the effort of the reviewer line:
 
 | Runner | Fresh | Resumed |
@@ -356,19 +356,18 @@ Four rules hold for the command:
 
 - **It runs under `timeout <cap>`.** A capped process exits 124. A separate
   process with its own model and effort flag keeps the review's cost apart
-  from `band-rubric.md`'s pick for the run's own ICs (design §15.94c).
+  from `band-rubric.md`'s pick for the run's own ICs.
 - **No output alarm.** `claude -p --output-format json` prints nothing until
   it exits, so a no-output alarm would kill a healthy run. The cap alone
   stops a hung reviewer.
 - **The prompt rides on stdin, never as a positional argument.** For
   Claude, `--allowedTools` takes a variadic list, so a prompt placed after it is read
   as one more tool name, and the process exits 1 with "Input must be provided
-  either through stdin or as a prompt argument" (design §15.98b). A resumed
+  either through stdin or as a prompt argument". A resumed
   round pipes the resume prompt file instead.
 - **No slash command runs.** The bundled pull-request reviewer reads a base
   ref as the commit to review, not the whole diff against the goal, and even
-  retargeted at the right commit it wrote no report file and no verdict pair
-  (design §15.98b).
+  retargeted at the right commit it wrote no report file and no verdict pair.
 
 **Every piece of evidence goes to the record**, and the checks read it from
 there, so a session that dies between the exit and the checks finds the same

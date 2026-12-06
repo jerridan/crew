@@ -31,7 +31,7 @@ principal said, or `diagnosis.md`'s `Outcome: no change`. Move it only when
 the principal says to.
 
 **A record that holds a package and no `spec.md` is an older run that wrote
-no spec** (design §15.174), whether the package was dispatched or not. Finish
+no spec**, whether the package was dispatched or not. Finish
 it as it started: write no spec and no `split.md`, and run no plan review. An undispatched package enters `simple-path.md` at "Dispatch
 the IC". The PR body puts `charter.md` where `simple-path.md`'s "End the run"
 puts `spec.md`.

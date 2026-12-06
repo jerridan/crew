@@ -302,7 +302,7 @@ def cause_of(lines, rv, runner, report):
 
 def skip_checks(rv, o):
     # No login check. `codex login status` can hang on a machine where
-    # `codex exec` works (design §15.181), so the review call reports a
+    # `codex exec` works, so the review call reports a
     # logged-out account itself, through its exit status and its output.
     runner = o["reviewer"]["runner"]
     if not shutil.which(runner):

@@ -47,7 +47,7 @@ agent is absolute: its cwd is not yours.
 ## Before anything
 
 **Plan mode stops every dispatch.** If it is on, say so and stop — planning
-the goal yourself is not the job (design §15.32).
+the goal yourself is not the job.
 
 ## Take the goal
 
@@ -92,7 +92,7 @@ plan reviewer in the goal or at launch gets the line `Plan reviewer: <runner>
 <model> [<effort>]` (`plan-review.md`'s "The reviewer"). Add each line to a
 charter from disk the same way.
 
-**Pick the path before you judge the criterion** (design §9.5), because the
+**Pick the path before you judge the criterion**, because the
 two paths need different things of it. The test is what the goal names. A
 change to make — "add a `--json` flag" — goes on down this file. A
 **symptom** whose cause is unknown — "the export drops the last row", a bug
@@ -239,7 +239,7 @@ lookup (`ic-contract.md`).
 **The plan phase is the one exception: it takes no name.** In teammate mode
 a name makes it a teammate, and the subagents of a teammate cannot hand back
 to it. Their hand-back fails, and their reports reach your session in place
-of the plan phase's (design §15.189). With no name, the plan phase is a
+of the plan phase's. With no name, the plan phase is a
 background subagent in both modes, and its lookups hand back to it. This is
 a workaround for the harness, not a fix of it.
 
@@ -274,7 +274,7 @@ result arrives as its hand-back. No spawn prompt names the mode.
 | Your later message to it | `SendMessage` to its name reaches its mailbox | `SendMessage` to its name resumes it, with its context kept |
 
 An IC's question reaches you by the route that `ic-contract.md`'s
-"Questions" owns. Subagent mode is on trial (design §15.131). Nothing else in
+"Questions" owns. Subagent mode is on trial. Nothing else in
 a path changes between the modes. Where a reference says idle notification,
 read the hand-back in subagent mode.
 
@@ -348,14 +348,14 @@ a new name. A resume of the run sends nothing to a teammate of an earlier
 session.
 
 **A repo-local skill or agent is an instrument.** Dispatch one only when the
-charter's `Instruments:` line names it, even when the repo holds it (design
-§6.4). A charter with no such line gives the run none. Append each
+charter's `Instruments:` line names it, even when the repo holds it. A charter
+with no such line gives the run none. Append each
 instrument dispatch to `run.instruments_used` (`record-commands.md`).
 
 **Permission prompts surface here in teammate mode.** A teammate's prompt
 reaches this session, for you to approve. Pre-approve what the run needs, or
 a no-prompt run stalls on the first one. No run has shown what a background
-subagent does with an un-granted command (design §15.131). Treat its stall or
+subagent does with an un-granted command. Treat its stall or
 its denial as a stall here.
 
 **Both modes run every path.** On an older record, `full-path.md` sends an

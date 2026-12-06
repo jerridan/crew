@@ -35,7 +35,7 @@ A prompt that gives you the prior's answer and nothing else leaves you the
 answer to argue against. Say in your report that the reasoning was missing,
 and argue your own position on the repo's evidence.
 
-**A root cause.** The investigation path (design §9.5). The project lead wrote
+**A root cause.** The investigation path. The project lead wrote
 a root cause and found no change to make. The question is why a symptom
 happens, and the prompt names the evidence set. Your position is that **the
 written root cause is wrong**. You argue against it, the same as the shape
@@ -56,7 +56,7 @@ Two rules come with this shape:
   support: argue the thin case, and say it is thin. Concede only when a line in
   the evidence set rules your position out. The first shape never concedes: a
   design question has no true answer, so the strongest case for a losing
-  position is still worth writing (design §9.5).
+  position is still worth writing.
 
 Every shape takes everything below, except where the root-cause shape says
 otherwise. Nothing else changes but what you argue against.
@@ -81,7 +81,7 @@ cannot cite is an opinion, and you mark it as one.
 **Look every line number up before you cite it** — `grep -n`, or `sed -n
 '<n>p'` to confirm what sits there. A quote of real text under a line number
 that misses sends the judge searching for what the citation was meant to save,
-and it is the failure this agent has actually been caught in (design §15.44).
+and it is the failure this agent has actually been caught in.
 
 The next paragraph is the one thing the root-cause shape cancels: there the
 evidence set is your only search, and you open an instruction file only where

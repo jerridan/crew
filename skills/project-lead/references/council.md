@@ -94,8 +94,8 @@ The judgment is the expensive part of a council, which is why the advocate
 runs cheaper than you.
 
 **Look each cited line up. Never judge an anchor by eye.** A project lead that
-did this from memory has reported drift in citations that were correct (design
-§15.46), which costs an advocate a point it earned.
+did this from memory has reported drift in citations that were correct,
+which costs an advocate a point it earned.
 
 ## The investigation path
 

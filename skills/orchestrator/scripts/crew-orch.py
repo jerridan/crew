@@ -1991,9 +1991,14 @@ def close_stop_remove(rec: Record, item: dict, stop_processes: bool) -> None:
         if kept:
             parts = []
             for b in kept:
-                why = (f"checked out in {b['checked_out']}" if b.get("checked_out")
-                       else f"{len(b.get('unproven_commits') or [])} unproven commit(s)")
-                parts.append(f"{b.get('name')} ({why})")
+                unproven = b.get("unproven_commits") or []
+                reasons = []
+                if b.get("checked_out"):
+                    reasons.append(f"checked out in {b['checked_out']}")
+                if unproven or not reasons:
+                    shas = ", ".join(str(c)[:7] for c in unproven)
+                    reasons.append(f"{len(unproven)} unproven commit(s)" + (f": {shas}" if shas else ""))
+                parts.append(f"{b.get('name')} ({'; '.join(reasons)})")
             add_notice(rec, item_id, f"Kept branch of {item_id}: {'; '.join(parts)}. Never deleted by the orchestrator.")
         return
     if rc == 9 and info is not None:

@@ -817,6 +817,11 @@ check("R1 the output lines are the same as before: the result write adds no line
 rc, out, _ = step("verify", rec, "p1", "--criterion", CRIT, "--no-suite", "--red", "0" * 40)
 check("R1 a failed switch to the red sha writes no result",
       rc == 1 and has(out, "FAIL red:") and red_checks_of(rec) == ["passed", "failed"])
+rc, out, _ = step("verify", rec, "p1", "--criterion", CRIT, "--no-suite", "--red", red,
+                  script=S_WRAP, STUB_RECORD_FAIL="red_checks")
+check("R1 a failed red_checks write is FAIL record that names the red result, exit 1, and adds no entry",
+      rc == 1 and any(x.startswith("FAIL record:") and "red result" in x for x in lines(out))
+      and red_checks_of(rec) == ["passed", "failed"])
 
 d, repo, rec, base = seed_verify("v9")
 commit(repo, "src/a.py", "# TODO one\nx = 1\n# TODO two\n", "add a")

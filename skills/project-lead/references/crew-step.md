@@ -227,8 +227,9 @@ branch. In a repo that builds before it tests, put the build in
 
 **The red check result.** When the criterion ran at the red commit, the call
 appends its result to the package's `red_checks`: `failed` for a non-zero
-exit, `passed` for exit 0. It prints no extra line for the write. A check that
-ran no criterion appends nothing. `record-format.md` owns the field.
+exit, `passed` for exit 0. It prints no extra line when the write passes. When
+the write fails, it prints `FAIL record: red result: ...` and exits 1. A check
+that ran no criterion appends nothing. `record-format.md` owns the field.
 
 **The diff stays in a file.** The call prints no diff body. Read the patch
 file named on the `ok diff:` line when you need the diff, with `Read` and a

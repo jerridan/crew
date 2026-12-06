@@ -11,6 +11,7 @@ import fcntl
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 # A `delivered` run is not here. After the hand-over the project lead's
@@ -111,7 +112,33 @@ def orphan_worktrees(record_dir: Path, session_id: str) -> None:
         write_json(path, worktrees)
 
 
-def interrupt_run(state_path: Path, session_id: str) -> bool:
+def stage_of(state: dict, run: dict):
+    """The stage the run reached, from `state.json` alone.
+
+    `record-format.md` owns the six values. The first rule that matches wins.
+    Any error gives `None`: the run is still marked interrupted.
+    """
+    try:
+        if run.get("delivered_at"):
+            return "after-hand-over"
+        if run.get("slices"):
+            return "slices"
+        if run.get("kind") == "review":
+            return "review-round"
+        packages = state.get("packages") or []
+        if not isinstance(packages, list):
+            return None
+        states = [p.get("state") for p in packages if isinstance(p, dict)]
+        if "in-flight" in states:
+            return "package-in-flight"
+        if "integrated" in states:
+            return "before-hand-over"
+        return "before-dispatch"
+    except Exception:
+        return None
+
+
+def interrupt_run(state_path: Path, session_id: str, reason=None) -> bool:
     """Mark the run interrupted. `True` when this call is what changed it."""
     # The same lock `crew-record.py` takes, so this write cannot erase one.
     with (state_path.parent / "state.json.lock").open("a") as lock:
@@ -123,6 +150,13 @@ def interrupt_run(state_path: Path, session_id: str) -> bool:
         if not is_live(run) or is_retired(run, session_id):
             return False
         run["run_state"] = "interrupted"
+        entry = {
+            "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "stage": stage_of(state, run),
+            "reason": reason if isinstance(reason, str) else None,
+        }
+        history = run.get("interruptions")
+        run["interruptions"] = (history if isinstance(history, list) else []) + [entry]
         write_json(state_path, state)
         orphan_worktrees(state_path.parent, session_id)
         return True
@@ -136,10 +170,11 @@ def main() -> None:
     session_id = payload.get("session_id")
     if not session_id:
         return
+    reason = payload.get("reason")
     for root in roots:
         for state_path in sorted(root.glob("*/state.json")):
             try:
-                interrupt_run(state_path, session_id)
+                interrupt_run(state_path, session_id, reason)
             except Exception:
                 continue
 

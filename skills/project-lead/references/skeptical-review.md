@@ -257,12 +257,8 @@ earlier point:
   standing instructions hold an `Auto-review` section, this case holds only
   when the bot's review on the current head holds no claim. Otherwise, write
   the ledger for those claims, and the second case decides.
-- The round's reply file exists, **every** finding in the report carries one
-  of the dispositions, and **every** package an accepted finding named exists
-  in `packages[]`.
-
-A round that declines every finding is complete by the second rule, and so is
-one that sends every finding out of scope. Both reached the same end.
+- The round is complete, as "A round is complete" in
+  `crew:delivered-window`'s `references/ledger.md` says.
 
 **That is the ledger's "Clear `review_pending`" step above, and never the
 write of the report.**

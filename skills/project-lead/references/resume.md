@@ -11,7 +11,9 @@ read `orchestrator-report.md` before you re-enter. Append this session's id to
 re-run nothing already finished. With `worktrees.json`, `full-path.md`'s
 "Resume after a kill" owns the reconciliation; without it, `git log` on the
 deliverable branch is the whole job. A resumed run writes no second charter,
-spec or branch, and creates no record directory.
+spec or branch, and creates no record directory. It sends nothing to a
+teammate of an earlier session: `SKILL.md`'s "Every dispatch is named" owns
+the shutdown rule.
 
 **Move `run_state` out of `interrupted` first**: to `blocked` when an
 `escalations` entry has no `answer`, to `delivered` when every deliverable

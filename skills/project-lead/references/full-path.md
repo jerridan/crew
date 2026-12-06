@@ -252,11 +252,8 @@ round's message or prompt asks for the whole defect class, as
   modes, which is the point of messaging it. Tell it to append a `## Fix round <n>` section to
   `reports/<id>.md` rather than write a new file — "The idle nudge" reads that
   heading to tell this round's report from the last one's.
-- **After the second round**, fix the package yourself, or park it as
-  `abandoned` and hand over with the failure named.
-
-**Increment `fix_rounds_used` and write `state.json` first**, before the round
-runs, so a crash mid-round leaves the count true.
+- **The cap and the count** are `simple-path.md`'s "Fix rounds": two rounds,
+  and `fix_rounds_used` written before each round runs.
 
 Then the round goes back through "Verify before you believe". A fix you did
 not re-run is a claim. Leave this rule only when every check there passes.

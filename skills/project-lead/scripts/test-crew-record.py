@@ -373,6 +373,24 @@ try:
     refused_naming("escalation set of an unknown field", ["draft", "draft_changed"],
                    "escalation", "0", "set", "color", "1")
 
+    # red_checks: the result of each `crew-step.py verify --red`, oldest first.
+    RC = ["failed", "passed"]
+    passes("package set red_checks accepts a list of results", "package", "p1", "set", "red_checks",
+           '["failed", "passed"]')
+    check("package set red_checks stores the list",
+          [p for p in json.load(open(os.path.join(R, "state.json")))["packages"]
+           if p["id"] == "p1"][0].get("red_checks") == ["failed", "passed"])
+    refused_naming("package set red_checks with a bad result", RC, "package", "p1", "set", "red_checks", '["bad"]')
+    refused_naming("package set red_checks with a non-list", RC, "package", "p1", "set", "red_checks", '"failed"')
+    refused_naming("package set red_checks with a non-string item", RC, "package", "p1", "set", "red_checks", "[1]")
+    refused_naming("package add with a bad red_checks", RC, "package", "add",
+                   '{"id": "px", "red_checks": ["bad"]}')
+    passes("package add with a good red_checks", "package", "add", '{"id": "pr", "red_checks": ["passed"]}')
+    passes("package add with no red_checks", "package", "add", '{"id": "pn"}')
+    check("package add gives no default red_checks",
+          "red_checks" not in [p for p in json.load(open(os.path.join(R, "state.json")))["packages"]
+                               if p["id"] == "pn"][0])
+
     # set state names the state command.
     refused_naming("deliverable set state", ["deliverable <id> state"],
                    "deliverable", "d1", "set", "state", '"in-flight"')

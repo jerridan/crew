@@ -181,8 +181,8 @@ Run these tests, and no others:
 
 Never run the full suite. It can take longer than one Bash call allows, and
 an IC that waits on it goes idle with no report. The project lead runs the
-suite once, in `crew-step.py verify`. A failure that your tests miss comes
-back to you as a fix round.
+full suite itself, in `crew-step.py verify` and again at "Integrate". A
+failure that your tests miss comes back to you as a fix round.
 
 This rule holds for a fix round, for a patch round and for a change-request
 package. A review run keeps its exception: run no test.

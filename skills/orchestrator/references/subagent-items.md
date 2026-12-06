@@ -20,7 +20,8 @@ At intake, an item is a subagent item when all four hold:
    and the code that exists give one way to do it. Work that needs a judgment
    on how to reach the outcome has a design choice, even when the ticket
    states the whole outcome.
-4. No preference question is open for the principal.
+4. The ticket leaves no choice of preference open that the PR would have to
+   list.
 
 **The size of the diff is not the test.** A change of many lines can pass all
 four, and a change of one line can fail one.
@@ -40,7 +41,7 @@ four, and a change of one line can fail one.
 
 **The default is an implementer.** When one of the four is in doubt, the item
 gets an implementer. So does work that needs a spec, a design choice, a
-preference question or more than one package.
+choice of preference that the ticket leaves open, or more than one package.
 
 **The principal's word wins** in both directions. It makes an item a subagent
 item or an implementer item, whatever the test gives.
@@ -100,8 +101,8 @@ Before its ready line, a subagent that changes a repo does this:
 - It leaves the plugin version and any other value that the orchestrator owns
   as a placeholder.
 
-A judgment, a design choice or an open preference goes to "Larger than it
-looked".
+A judgment, a design choice or a choice of preference that the ticket leaves
+open goes to "Larger than it looked".
 
 ## Slots and pace
 
@@ -148,7 +149,8 @@ It goes through every check of `SKILL.md`'s "The merge".
 
 ## Larger than it looked
 
-On a `larger` line, and on a diff or a finding that needs a judgment:
+On a `larger` line, and on a diff or a finding that needs a judgment or a
+choice of preference that the ticket leaves open:
 
 1. End the subagent with `TaskStop` when it still runs. Its work stays
    committed on its branch.

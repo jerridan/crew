@@ -620,7 +620,7 @@ To see what runs cost, from a checkout of this repo:
 python3 skills/project-lead/scripts/crew-stats.py
 ```
 
-It prints cost per band, fix rounds, councils, reviews, the
+It prints cost per band, fix rounds, councils, reviews, the interrupted runs in two groups (before the hand-over and after it) with the count and cost of each and a count of the stage each one reached, the
 plan reviews run, blocked and skipped by you, their findings by tag, the review catch rate and the finding labels the reviewers proposed for each
 review kind, over every record. It also prints the cost of each role, the project lead first, the Codex cost,
 the path each run took, and two counts per PR after the hand-over: the review comments by a person and the

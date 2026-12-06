@@ -86,7 +86,9 @@ In order:
 8. **Take one group all the way through before you start the next.** Dispatch
    its IC. On a review run, its brief names `ic-contract.md`'s
    review-run exception to its test-first steps. Its brief
-   asks for the whole defect class, as `simple-path.md`'s "Fix rounds" says.
+   names the rule "Run your package's tests, never the suite" of the same
+   file, and asks for the whole defect class, as `simple-path.md`'s "Fix
+   rounds" says.
    Run its "Verify before you believe", which greps for the pattern each
    finding named, run its "Fix rounds" where a check fails, then run its
    "Integrate" in full, with the change that "A change request" names.

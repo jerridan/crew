@@ -31,6 +31,8 @@ yourself.
      names. The contract's "Write the failing test first" says why.
    - Write the minimal code that makes it pass.
    - Run it. Confirm it passes.
+   - Run only the tests that the contract's "Run your package's tests, never
+     the suite" names.
    - Refactor if needed. Keep the test green.
    - Commit.
 4. Repeat step 3 until your acceptance criterion passes.
@@ -41,7 +43,8 @@ yourself.
 ## Fix rounds
 
 A fix round arrives as a message after you already reported. Fix what it
-asks. Re-run the tests it covers, except on a review run: run none. Append a
+asks. Re-run only the tests that the contract's "Run your package's tests, never
+the suite" names, except on a review run: run none. Append a
 new section to your existing report for the round — never overwrite your
 report.
 

@@ -135,8 +135,8 @@ decide whether the file set gains it.
 
 **Run `crew-step.py verify` once, before you read anything else**
 (`crew-step.md` owns the command line and the output). It checks the tree, the
-log and the file list against the file set, and it prints the full diff last.
-Choose its flags:
+log and the file list against the file set, and it writes the diff to a patch
+file (`crew-step.md`'s "The diff stays in a file"). Choose its flags:
 
 - Pass `--criterion` with the acceptance criterion on a goal run, and
   `--suite` with the suite command of `scout.md`, or `--no-suite` when the
@@ -303,8 +303,12 @@ principal reads this section to find each choice before the merge.
 closes the issue when the PR merges into the default branch. A slice record
 takes `slices.md`'s "The PR body of a slice" instead.
 
-Invoke the skill `crew:delivered-window` with the `Skill` tool, so its files
-resolve, and read its "The hand-over". Write `handover.md` first, and make
+Read only the section "The hand-over" of `crew:delivered-window`. Do not
+invoke the skill: the rest of it is for a window session. The section is the
+last one in `delivered-window/SKILL.md`, in the `skills/` directory that holds
+this skill. Print it with `sed -n '/^## The hand-over$/,$p' <absolute path>`.
+Its `<window-watch>` is `window-watch.py` in `scripts/` beside that file.
+Write `handover.md` first, and make
 every other record write of the hand-over before the call. Then run `crew-step.py
 hand-over` with `--body` and `--title`, or with `--local`
 for a branch that no PR carries (`crew-step.md` owns the command line and the

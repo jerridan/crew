@@ -681,9 +681,7 @@ gates it.
 **A run is priced by its sessions, not by its checkout.** Claude Code names a
 transcript directory for the session's working directory, so two runs launched
 into one checkout write into one directory and a directory-wide count bills
-each for the other's work — $8.85 and $9.71 for two runs that cost $4.52 and
-$5.51. A session subtree holds one run and nothing
-else, so it is the bound that holds however many runs share a tree. A worktree
+each for the other's work. A session subtree holds one run and nothing else, so it is the bound that holds however many runs share a tree. A worktree
 does not separate transcripts: the session's directory was fixed at launch.
 
 `spend.py` falls back to the checkout for a record whose sessions wrote no

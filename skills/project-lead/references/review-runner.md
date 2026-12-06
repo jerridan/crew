@@ -123,9 +123,8 @@ with the cause `timeout`.
 
 ### Never review in the run's own checkout
 
-**Never review in the run's own checkout.** A probe watched one finder agent
-run `git checkout main` inside the repo under review. The
-review reads, and it must not be able to move the run's branch. So the script
+**Never review in the run's own checkout.** A finder agent can run `git
+checkout main` inside the repo under review. The review reads, and it must not be able to move the run's branch. So the script
 cuts a worktree of its own, detached at the pending head
 (`review_pending.head`), once per deliverable. The reviewer's allow list has
 no `git switch` or `git checkout` rule, so the branch of the principal's main
@@ -413,11 +412,9 @@ show`), and one `Edit` rule for the report.
   list.** `node -e` and `python -c` run any code they get. An install changes
   the tree the review reads. A review run runs no suite or gate:
   `/crew:review`'s "Review" says why.
-- **A headless run can refuse a write under ~/.claude.** This was seen once: a
-  cloud routine on Claude Code 2.1.280 could not write its report under
-  `/root/.claude/crew/`, which it treated as a sensitive path. A local
-  headless review on this plugin's own repo wrote under `~/.claude/crew/` with
-  no refusal. A run whose `CREW_RECORD_ROOT` points outside ~/.claude avoids
+- **A headless run can refuse a write under ~/.claude.** A cloud routine can
+  treat `/root/.claude/crew/` as a sensitive path and refuse to write its
+  report there. A run whose `CREW_RECORD_ROOT` points outside ~/.claude avoids
   the refusal. When the write is refused anyway, the result-field fallback
   below is the documented path.
 

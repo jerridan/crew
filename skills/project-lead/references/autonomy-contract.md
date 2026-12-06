@@ -408,7 +408,7 @@ the ship word (`crew:delivered-window`'s "The word that the work shipped"), run
 `python3 <skill-dir>/scripts/spend.py <record-dir> <checkout> --write`. It
 prices this run's own sessions — yours, your subagents' and the teammates' —
 into `spend.transcript`. Nothing else counts the project lead's own session or
-a teammate, and those were 90% of two measured runs.
+a teammate.
 `<checkout>` is `run.checkout`, and the script reads it only when the run's
 sessions wrote no transcript. The script also splits the cost by role and
 prints the Codex line apart from it. State your own share and the Codex line in

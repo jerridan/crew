@@ -48,7 +48,7 @@ Do these steps in this order.
    lists the actions. The judgments stay with you:
    - **`rejoin`.** Send one message, with `send`, to the implementer. It
      carries the line `Orchestrator: <record name>, item <id>` and your
-     current session name from `ListAgents`, as SKILL.md's "A rename" says, so
+     current session name from `ListAgents`, as `rename.md` says, so
      an implementer that missed a rename sends to the new name. It says that
      the orchestrator restarted. It asks for its ready line, its stage and each
      open question again. The line says whether its process restarted.
@@ -101,9 +101,7 @@ Do these steps in this order.
    - **`ok`.** Nothing to do.
 4. **The wait.** Run `refresh`, so that the record holds the known state of
    each PR. Act on what it shows. Then start `crew-orch.py wait` as a
-   background Bash command (SKILL.md's "The wait"). Its first poll of an item
-   is a baseline, and it wakes nobody for a state that the record holds
-   already. No scheduled job comes back after a restart, so a wait never lives
+   background Bash command, as SKILL.md's "The wait" says. No scheduled job comes back after a restart, so a wait never lives
    only in a session.
 5. **The inbox.** Answer each open entry with `for: orchestrator` that is
    yours, with `answer`, and send the answer with `send`. Name each open
@@ -123,7 +121,7 @@ also runs on the principal's word for an item that stops early: write
    the work shipped"). For a live item, the command prints `send-to:` and
    `told:`. Send the text of the `told:` file with one `SendMessage` to that
    name. The word carries the `Orchestrator:` line and your current session
-   name, as SKILL.md's "A rename" says, so an implementer that missed a
+   name, as `rename.md` says, so an implementer that missed a
    rename answers to the current name. The implementer answers with what it
    stopped. Only it can stop a container or a service outside the worktree.
    Wait for the answer. When its session is gone, go on.

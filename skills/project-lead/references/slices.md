@@ -64,11 +64,9 @@ keeps that rule with no orchestrator. With an orchestrator,
 
 A ready lower PR of a stack merges with every unmerged PR below it, and the
 PRs above stay open and get the rebase word. A stack marked to land together
-merges whole, from its top PR: a stack merges whole only to prevent a
-half-finished feature from reaching a client, or when a lower PR alone is a
-breaking change that needs the whole stack. `skills/orchestrator/SKILL.md`'s
-"The merge" owns the rule, and `plan-phase.md`'s "Choose the shape" sets the
-mark.
+merges whole, from its top PR. `skills/orchestrator/SKILL.md`'s "The merge"
+owns the rule, and `plan-phase.md`'s "Choose the shape" sets the mark and
+gives its reasons.
 
 `plan-review.md`'s "Adjudicate the findings" owns the slice that an accepted
 refactor-first finding adds below a slice.

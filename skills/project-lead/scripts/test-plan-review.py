@@ -71,6 +71,13 @@ if mode == "quota":
         sys.stderr.write("line %%d\n" %% i)
     sys.stderr.write("ERROR: You have hit your usage limit.\n")
     sys.exit(1)
+if mode == "errspell":
+    sys.stderr.write("\x1b[31mError: You have hit your usage limit.\x1b[0m\n")
+    sys.exit(1)
+if mode == "errinreport":
+    sys.stderr.write("ERROR: the plans handle a usage limit.\n")
+    sys.stdout.write("Plans reviewed: 1\nERROR: the plans handle a usage limit.\n")
+    sys.exit(3)
 if mode == "reviewtext":
     sys.stderr.write("codex\nThe plans handle a usage limit and a rate limit.\npanic: something else broke\n")
     sys.exit(3)
@@ -455,6 +462,15 @@ for label, kw in (("codex", {"mode": "reviewtext"}), ("claude", {"cmode": "revie
     rc = go(c, "run", *PLANS, **kw)
     check("%s review text that names a usage limit and a failure with no quota error blocks as failed, not quota" % label,
           rc == 22 and pr_of(c)["reason"] == "failed")
+
+c = seed()
+rc = go(c, "run", *PLANS, mode="errspell")
+check("a Codex fault line with the Error: spelling and a colour prefix gives cause quota",
+      rc == 22 and pr_of(c)["reason"] == "quota")
+c = seed()
+rc = go(c, "run", *PLANS, mode="errinreport")
+check("an ERROR line that the report also holds is review text: cause failed, not quota",
+      rc == 22 and pr_of(c)["reason"] == "failed")
 
 # a plan that names a usage limit does not make a quota block when the failure is another one
 c = seed()

@@ -416,6 +416,7 @@ Deliverables run sequentially (design §5), so at most one is ever
 | `ic_name` | the name of the agent assigned to this package. On the full path it cross-references `worktrees.json`, which maps this name to a worktree path; without it, nothing maps a package back to the worktree that must verify it. `simple-path.md`'s "Dispatch the IC" and `full-path.md`'s "Create the branch and the worktrees" write it; `SKILL.md`'s "Every dispatch is named" owns the naming rule itself. |
 | `round` | the `<round-id>` of the round that wrote this package, a key into `run.rounds`. The round holds the source and the reply, so the package holds neither. A change-request package carries this field too, when the message that raised it also raised an accepted finding — `crew:delivered-window`'s "A message that holds a finding" — and not otherwise. Absent on every other package, and that absence is what says the package belongs to no round. |
 | `pushed_at` | ISO-8601 UTC timestamp of this package's **publication**, `null` until it happens. A branch with a remote is published by a push that succeeded, and the project lead stamps this right after it — never before, and never after one that failed. A branch with no remote is published when the work commits, so `crew-record.py integrate --published` stamps it in the integration write and no push is ever owed. One push can carry several packages of one round, and it stamps each. |
+| `red_checks` | list of `failed` or `passed`, oldest first. `crew-step.py verify --red` appends one string each time it runs the criterion at the red commit, through `crew-record.py package <id> set red_checks`. `failed` is the correct result: the criterion failed at the red commit. `passed` means the criterion passed there, so the test proves nothing. A check that ran no criterion (a dirty tree, a failed switch to the red commit) appends nothing, and a later run never erases an earlier result. A package of an older record lacks the field. `crew-stats.py` counts the results, and an absent field adds nothing. |
 | `plan_path` | always `plans/<id>.md`. The IC's plan, written before its report (design §9.2 step 3, §12). |
 | `report_path` | always `reports/<id>.md`. Points into `reports/`. |
 
@@ -1137,6 +1138,7 @@ Every name this file defines, with what consumes it.
 - `fix_rounds_used` — consumer: stage 5 (the fix-round breaker, design §9.2 step 6)
 - `nudges_used` — consumer: the project lead's idle nudge (`full-path.md`'s "The idle nudge")
 - `ic_name` — consumer: `worktrees.json` (this file); stage 5 (project lead finds the worktree to verify)
+- `red_checks` — consumer: `crew-stats.py` (the red checks that ran and the ones that passed)
 - `plan_path` — consumer: Task 6 (`ic-contract.md`, "Write your plan first"); Task 7 (`crew:ic` writes it)
 - `report_path` — consumer: Task 6 (`ic-contract.md` report contract); the project lead at "Verify before you believe"
 - `round` — consumer: `crew:delivered-window`'s "Findings from a review" (which round's reply and source this package belongs to); this file's `run.rounds`

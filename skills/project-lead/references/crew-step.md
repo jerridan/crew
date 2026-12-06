@@ -225,6 +225,11 @@ detail and evidence, and the switch back discards it, so it never reaches the
 branch. In a repo that builds before it tests, put the build in
 `--criterion`, so the build runs at the red commit too.
 
+**The red check result.** When the criterion ran at the red commit, the call
+appends its result to the package's `red_checks`: `failed` for a non-zero
+exit, `passed` for exit 0. It prints no extra line for the write. A check that
+ran no criterion appends nothing. `record-format.md` owns the field.
+
 **The diff stays in a file.** The call prints no diff body. Read the patch
 file named on the `ok diff:` line when you need the diff, with `Read` and a
 line range. With `--diff`, the script also prints `--- diff` and the full

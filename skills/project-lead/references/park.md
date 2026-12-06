@@ -24,9 +24,9 @@ record, the investigation path and an older full-path record.
 
 | The wait | What you do |
 |---|---|
-| `stopped` at the usage limit | Do steps 1 to 4 of `autonomy-contract.md`'s "The usage limit line". Then arm `crew-usage.py wait`. A project lead parks with `--reason usage` and `--until <reset epoch>` when the reset is more than 30 minutes away. Otherwise it waits in place. |
+| `stopped` at the usage limit | Do steps 1 to 4 of `autonomy-contract.md`'s "The usage limit line". Then arm `crew-usage.py wait`. A project lead parks with `--reason usage` and `--until <reset epoch>` when the reset is more than one hour away. Otherwise it waits in place. The reason: the prompt cache lives one hour, so a shorter wait costs nothing in place, and a longer wait rewrites the whole context (§15.N). |
 | A pause or stop message from the orchestrator | Commit. Then park with `--reason pause --by <the principal's name>` at once, whatever the length. The principal's name is `run.principal`. With an orchestrator, that is the orchestrator. Arm no `wait` and pass no `--until`: the pause ends only at the principal's resume word, whatever its cause. |
-| An escalation, sent | When no IC works and no background task the run needs is armed, arm a background timer of 30 minutes. An answer before it ends goes on in place. When the timer exits, park with `--reason question`. |
+| An escalation, sent | The wait is for a person, and its length is unknown. When no IC works and no background task the run needs is armed, arm a background timer of 55 minutes. An answer before it ends goes on in place, at no extra cost. When the timer exits, park with `--reason question`. The reason: 55 minutes lies inside the measured cache read band, in which every wake 30 to 60 minutes after the previous turn read the cache. The park turn then reads the cache, and the waiter holds the long wait (§15.N). |
 
 **Never park while an IC or the plan phase works, or while a worktree is
 dirty.** An IC and a plan phase die with the session. A plan phase that

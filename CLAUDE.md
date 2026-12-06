@@ -45,7 +45,7 @@ lines in the same PR.
 | `hooks/` | `hooks.json`, the `SessionEnd`, `PreCompact` and `SessionStart` hooks, the board pane mod, and the tests of the hooks | the plugin loader, in every session |
 | `tests/` | the tests of the board pane mod, and its fixtures. Run them with `claude plugin test`, with `CLAUDE_CONFIG_DIR` set to a new empty directory | a person |
 | `types/` | the `$.state` contract of the board pane mod | the plugin loader, from `plugin.json` `types` |
-| `docs/` | the design, its archive, the ticket backlog and the frozen build record | a person |
+| `docs/` | the design, its archive and the frozen build records, `tickets.md` among them | a person |
 
 A run's own output — charter, spec, plan, state, reports, reviews — never
 lands in this repo. It goes to `<record-root>/<goal-slug>/`, where the root
@@ -56,6 +56,9 @@ is `$CREW_RECORD_ROOT` or, by default, `~/.claude/crew/`.
 `docs/design.md` is the spec. Read the section you are changing before you
 change behavior. §15 holds the open questions and the findings; add a new
 finding there.
+
+The backlog is the GitHub project "crew":
+https://github.com/users/jerridan/projects/2.
 
 Each reference owns one subject and is canonical for it. A path with no
 directory is in `skills/project-lead/references/`.
@@ -160,6 +163,8 @@ container-choice check is limited to the standard's four container types.
   first hand-driven run. Do not edit them, and do not repair their paths —
   they are relative to the larger plugin repo crew was built inside. Record
   what you learned from them in `docs/design.md` §15 instead.
+- `docs/tickets.md` is frozen too. Do not edit it, and do not add a ticket to
+  it. File the ticket as an issue (see Workflow).
 
 ## Communication
 
@@ -175,6 +180,8 @@ Ask when a choice is genuinely the user's. Name the option you recommend.
   when the principal says to.
 - Fill in `.github/pull_request_template.md` for every PR: a plain-language
   summary, the ticket link and the change type, then the agent context.
+- File a new ticket as an issue in jerridan/crew, and add the issue to the
+  project "crew": https://github.com/users/jerridan/projects/2.
 - Never hard wrap text you send to GitHub — `writing-standard.md` says why.
 - Exercise a change against this checkout, never the installed copy:
   `claude --plugin-dir <path to this repo>`.

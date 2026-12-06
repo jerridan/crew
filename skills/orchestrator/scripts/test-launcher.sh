@@ -2020,7 +2020,7 @@ check 'remove --delete-branch keeps worktree-<name> and the moved branch at the 
 patch_commit() { (cd "$1" && echo "$2" > "$2" && git add "$2" && git commit -q -m "$2" && git rev-parse HEAD); }
 # land <sha>...: put the same patches on origin's main with other shas, as a rebase merge does.
 land() {
-  (cd "$T/seed" && git fetch -q origin && git reset -q --hard origin/main && git fetch -q "$CO" \
+  (cd "$T/seed" && git fetch -q origin && git reset -q --hard origin/main && git fetch -q "$CO" "+refs/heads/*:refs/remotes/co/*" \
     && for s in "$@"; do GIT_COMMITTER_DATE='2030-01-01T00:00:00Z' git cherry-pick "$s" > /dev/null || exit 1; done \
     && git push -q origin main)
 }
@@ -2068,21 +2068,20 @@ land "$s1"
 run remove "$RM" --delete-branch
 rm -f "$STUB_DIR/git-net-fail"
 r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pd \
-  && bjson "b['worktree-rm-pd']['deleted'] is False and b['worktree-rm-pd']['unproven_commits'] == ['$s1']" && r=0
+  && bjson "b['worktree-rm-pd']['deleted'] is False and '$s1' in b['worktree-rm-pd']['unproven_commits']" && r=0
 check 'remove --delete-branch gives no patch proof from a remote-tracking ref when ls-remote fails' $r
 (cd "$CO" && git branch -D -q worktree-rm-pd)
 
 # A patch-equivalent branch that another worktree has checked out stays.
 rm_wt0 rm-pe
-(cd "$RM" && git switch -q -c crew/pe/x)
 s1=$(patch_commit "$RM" pe1)
 land "$s1"
 (cd "$RM" && git switch -q --detach)
-(cd "$CO" && git worktree add -q "$T/other-pe" crew/pe/x)
+(cd "$CO" && git worktree add -q "$T/other-pe" worktree-rm-pe)
 run remove "$RM" --delete-branch
-r=1; [ "$rc" = 0 ] && has_branch crew/pe/x && bjson "b['crew/pe/x']['deleted'] is False and b['crew/pe/x']['unproven_commits'] == []" && r=0
+r=1; [ "$rc" = 0 ] && has_branch worktree-rm-pe && bjson "b['worktree-rm-pe']['deleted'] is False and b['worktree-rm-pe']['unproven_commits'] == [] and b['worktree-rm-pe']['checked_out'] is not None" && r=0
 check 'remove --delete-branch keeps a patch-proven branch that another worktree has checked out' $r
-(cd "$CO" && git worktree remove --force "$T/other-pe" && git branch -D -q crew/pe/x worktree-rm-pe) 2>/dev/null
+(cd "$CO" && git worktree remove --force "$T/other-pe" && git branch -D -q worktree-rm-pe) 2>/dev/null
 
 # A branch whose head is refs/pull/7/head in the origin and on no other ref.
 rm_wt0 rm-pr

@@ -131,9 +131,12 @@ also runs on the principal's word for an item that stops early: write
    ticket check, and it prints one line for each. `launcher.md`'s "focus and
    stop" and "remove" own the rules of the two launcher commands: the check
    before a key goes to a tab, when `remove` refuses, the lock, the branch
-   candidates and the proof. The command adds an inbox notice for each
-   refusal and for each kept branch. Never force a removal, and never delete
-   a kept branch yourself. The principal decides.
+   candidates and the proof. A branch whose changes are all on the default
+   branch is deleted, and it gets no notice. The command adds an inbox
+   notice for each refusal and for each kept branch. The notice of a kept
+   branch names the branch and the short sha of each commit that the proof
+   does not cover. Never force a removal, and never delete a kept branch
+   yourself. The principal decides.
 3. **Each kept process.** The line `kept-process: <pid> <command>` means that
    `remove` refused only for processes that have no terminal. Read the
    `command` of each one:

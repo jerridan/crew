@@ -345,9 +345,10 @@ run five at a time
 When an item ships, the orchestrator ends its project lead, closes its tab,
 removes its worktree and deletes its branches. A worktree with changed or
 untracked files, or with an app or an editor open in it, stays. A branch
-stays too when it has commits that no branch or tag on the remote and no PR
-holds, or when another worktree has it checked out. The orchestrator tells
-you of each one in the inbox. To end the whole run, say so:
+whose changes are all on the default branch is deleted, also after a rebase
+merge. A branch stays when it has a change that the remote does not hold, or
+when another worktree has it checked out. The orchestrator tells you of each
+one in the inbox, and names the commits that the remote does not hold. To end the whole run, say so:
 
 ```
 close the run

@@ -701,26 +701,37 @@ worktree, so `remove` refuses while it runs.
    refs/pull/<number>/head`, and checks again with `git cat-file -e
    <sha>^{commit}`. A sha that is then present is a keeper. Any failure
    gives no keeper, and one stderr line says so.
-5. **The proof.** A candidate is proven kept when `git rev-list
-   refs/heads/<candidate> --stdin` prints nothing, with one `^<keeper sha>`
-   line on stdin for each keeper. Stdin holds a long list that the argument
-   list cannot. No local ref is a keeper: not a local branch, not a
+5. **The proof by sha.** A candidate commit is proven when `git rev-list
+   refs/heads/<candidate> --stdin` does not print it, with one `^<keeper
+   sha>` line on stdin for each keeper. Stdin holds a long list that the
+   argument list cannot. No local ref is a keeper: not a local branch, not a
    remote-tracking ref and not a local tag. A remote-tracking ref of a
    branch that origin deleted is no copy elsewhere, and the next prune
    drops it. So one candidate never proves another.
-6. **The delete.** It reads `git worktree list --porcelain` again. It
-   deletes each proven candidate that no worktree has checked out, with `git
-   branch -D`. Each commit is on a keeper, so the delete loses nothing. `git
-   branch -d` is not enough: it refuses a branch after a rebase merge,
-   because the merged commits have other shas.
+6. **The proof by patch.** After a rebase merge, the default branch of
+   origin holds the change of each merged commit with another sha. The
+   base is the sha that the `ls-remote` of "The keepers of origin" lists
+   for the default branch, when that commit is in the local object store. Never use the
+   remote-tracking ref for it: after a failed fetch, it can hold a change
+   that origin no longer holds. `git cherry <base> refs/heads/<candidate>`
+   marks each commit with `-` or `+`. A commit with the mark `-` is proven.
+   When origin names no default branch, or the base is not in the local
+   object store, or `git cherry` fails, no commit is proven by patch, and
+   the proof is the proof by sha.
+7. **The delete.** It reads `git worktree list --porcelain` again. It
+   deletes each candidate that has no unproven commit and that no worktree
+   has checked out, with `git branch -D`. Each commit is on a keeper, or
+   its change is on the default branch of origin, so the delete loses no
+   change. `git branch -d` is not enough: it refuses a branch after a
+   rebase merge, because the merged commits have other shas.
 
-Every other candidate stays. A candidate with commits that no keeper holds
-gets one stderr line that names it and the count. A candidate that another
-worktree has checked out stays, and that is not an error. It gets one
-stderr line that names it and that worktree. A rebased branch
-that was then changed stays unproven, because `remove` compares commits,
-not patches. Push the branch or merge the commits, then delete the branch
-yourself.
+Every other candidate stays. A candidate with a commit that no keeper holds
+and that has no equivalent on the default branch gets one stderr line that
+names it and the count. A candidate that another worktree has checked out
+stays, and that is not an error. It gets one stderr line that names it and
+that worktree. A branch that was changed after a rebase stays when a
+changed commit has no equivalent. Push the branch or merge the commits,
+then delete the branch yourself.
 
 **The output.** Stdout carries one line: one JSON object with exactly these
 eight fields. A refusal prints it too.
@@ -733,7 +744,7 @@ eight fields. A refusal prints it too.
 | `kept` | one `{"pid", "tty", "command"}` object for each process that `remove` did not stop. On a refusal in step 2: each process in the worktree, because that refusal stops none. On a refusal in step 3: each process that the last read of step 3 found. On a failed `ps` or `lsof` in step 3: each process in the worktree, because `remove` cannot tell which ones stopped. `tty` is `null` for a process with no terminal. An empty list when `remove` removed the worktree |
 | `changed` | each line of `git status --porcelain`, unchanged |
 | `branch` | the branch that the worktree had checked out, or `null` when its `HEAD` was detached |
-| `branches` | one `{"name", "deleted", "unproven_commits", "checked_out"}` object for each candidate, in the order of "The candidates". `deleted` is `true` when step 6 deleted it. `unproven_commits` lists the sha of each commit that no keeper holds. `checked_out` is the real path of the worktree that has it checked out, or `null`. An empty list without `--delete-branch`, and before step 6 |
+| `branches` | one `{"name", "deleted", "unproven_commits", "checked_out"}` object for each candidate, in the order of "The candidates". `deleted` is `true` when step 6 deleted it. `unproven_commits` lists the sha of each commit that no keeper holds and that has no patch-equivalent commit on the default branch of origin. `checked_out` is the real path of the worktree that has it checked out, or `null`. An empty list without `--delete-branch`, and before step 6 |
 | `lock` | `null` when the worktree has no lock. Else `{"reason", "pid", "unlocked"}`: the lock reason, `""` for no reason; the one pid that it names, or `null`; and `true` when step 4 unlocked the worktree |
 
 A refusal exits 9, and one line on stderr names each reason. A refusal in

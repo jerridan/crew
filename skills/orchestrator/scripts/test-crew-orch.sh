@@ -1646,14 +1646,18 @@ pass
 
 STEP="R4 the notice of a kept branch names the short sha of each unproven commit"
 echo '{"worktree": "x", "removed": true, "stopped": [], "kept": [], "changed": [], "branch": "worktree-c3", "branches": [{"name": "worktree-c3", "deleted": false, "unproven_commits": ["1234567890abcdef1234567890abcdef12345678", "fedcba0987654321fedcba0987654321fedcba09"], "checked_out": null}, {"name": "crew/x/d1", "deleted": false, "unproven_commits": [], "checked_out": "/w/other"}], "lock": null}' >"$TMP/remove-c3.json"
+before=$(python3 "$ORCH_PY" --orch cls show | python3 -c 'import json,sys; print(len([e for e in json.load(sys.stdin)["inbox"] if e["kind"] == "notice" and e["item"] == "c3"]))')
 expect_exit 0 corch close-item c3 --continue
-cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c3" and "worktree-c3" in e["text"] and "1234567" in e["text"] and "fedcba0" in e["text"] and "1234567890abcdef" not in e["text"]]) >= 1'
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c3"]) == '"$((before + 1))"
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c3" and "worktree-c3" in e["text"] and "1234567" in e["text"] and "fedcba0" in e["text"] and "1234567890abcdef" not in e["text"] and "/w/other" in e["text"]]) == 1'
 pass
 
 STEP="R4 a branch that is checked out and has unproven commits names both reasons"
-echo '{"worktree": "x", "removed": true, "stopped": [], "kept": [], "changed": [], "branch": "worktree-c3", "branches": [{"name": "worktree-c3", "deleted": false, "unproven_commits": ["1234567890abcdef1234567890abcdef12345678"], "checked_out": "/w/other"}], "lock": null}' >"$TMP/remove-c3.json"
+echo '{"worktree": "x", "removed": true, "stopped": [], "kept": [], "changed": [], "branch": "worktree-c3", "branches": [{"name": "worktree-c3", "deleted": false, "unproven_commits": ["abcdef0123456789abcdef0123456789abcdef01"], "checked_out": "/w/second"}], "lock": null}' >"$TMP/remove-c3.json"
+before=$(python3 "$ORCH_PY" --orch cls show | python3 -c 'import json,sys; print(len([e for e in json.load(sys.stdin)["inbox"] if e["kind"] == "notice" and e["item"] == "c3"]))')
 expect_exit 0 corch close-item c3 --continue
-cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c3" and "/w/other" in e["text"] and "1234567" in e["text"]]) >= 1'
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c3"]) == '"$((before + 1))"
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c3" and "/w/second" in e["text"] and "abcdef0" in e["text"]]) == 1'
 rm -f "$TMP/remove-c3.json"
 pass
 

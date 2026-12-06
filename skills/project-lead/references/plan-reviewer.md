@@ -168,6 +168,9 @@ below. With no slice list, ask them between the plans.
 - A practice that the codebase does not follow anywhere. Judge the plan by
   the standards that the codebase keeps. Recommend a new standard only as a
   refactor recommendation.
+- A plan that runs only its package's tests and no full suite. It follows
+  `ic-contract.md`'s "Run your package's tests, never the suite", and the
+  project lead runs the suite.
 - A problem that was already in the code, except as a refactor finding that
   this change needs, or as a refactor recommendation.
 

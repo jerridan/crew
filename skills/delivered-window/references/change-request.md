@@ -12,7 +12,8 @@ goal covers and the criterion never asked for. It is one more package on the
 same deliverable, and every rule of `simple-path.md` holds for it, whichever
 path the run took: an IC makes the edit, and you verify it yourself (design
 §9.1). The IC runs only the tests that `ic-contract.md`'s "Run your package's
-tests, never the suite" names. It gets no spec, no plan review and no reviewer of its own. In order:
+tests, never the suite" names. It gets no spec, no plan review and no
+reviewer of its own. In order:
 
 1. **Check it is inside the charter's goal.** Work outside the goal is a new
    goal, and the principal opens a new item for it. Say so, and take nothing. A

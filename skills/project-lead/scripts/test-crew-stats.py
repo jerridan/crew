@@ -366,6 +366,16 @@ scenario("interrupted", "i-history", {"run_state": "interrupted", "spend": store
                                       "delivered_at": "2026-01-02T00:00:00Z",
                                       "interruptions": [stop("package-in-flight")]}, {"deliverables": DONE})
 scenario("interrupted", "i-delivered", {"spend": stored(64)}, {"deliverables": DONE})
+# Interrupted runs with no measured cost, and a last entry whose stage is
+# null or not a string, which `session-end.py` writes when it fails to read it.
+scenario("interrupted-gap", "g-measured", {"run_state": "interrupted", "spend": stored(1),
+                                           "interruptions": [stop("before-dispatch")]}, {"deliverables": OPEN})
+scenario("interrupted-gap", "g-null-stage", {"run_state": "interrupted",
+                                             "interruptions": [stop(None)]}, {"deliverables": OPEN})
+scenario("interrupted-gap", "g-number-stage", {"run_state": "interrupted", "spend": stored(2),
+                                               "interruptions": [stop(7)]}, {"deliverables": OPEN})
+scenario("interrupted-gap", "g-after-unmeasured", {"run_state": "interrupted",
+                                                   "interruptions": [stop("after-hand-over")]}, {"deliverables": DONE})
 
 
 def entries(n, messages, checkout="-x-checkout", **extra):
@@ -458,9 +468,26 @@ def interrupted_checks():
     out = run([], os.path.join(ROOTS, "interrupted")).stdout
     lines = [line.split() for line in out.splitlines()]
     check("interrupted: the text report names both groups with count and cost",
-          ["before", "the", "hand-over", "3", "49.00"] in lines and ["after", "the", "hand-over", "3", "14.00"] in lines)
+          ["before", "the", "hand-over", "3", "0", "49.00"] in lines and ["after", "the", "hand-over", "3", "0", "14.00"] in lines)
     check("interrupted: the text report counts each stage",
           ["after-hand-over", "1"] in lines and ["package-in-flight", "1"] in lines and ["before-dispatch", "1"] in lines)
+
+
+def interrupted_gap_checks():
+    r, data, recs = stats("interrupted-gap")
+    got = data.get("interrupted") or {}
+    before, after = got.get("before") or {}, got.get("after") or {}
+    check("interrupted-gap: a null or non-string stage puts the run before the hand-over, stage unknown",
+          before.get("runs") == 3 and got.get("stages", {}).get("unknown") == 2)
+    check("interrupted-gap: the unmeasured runs count apart and add nothing to usd",
+          before.get("unmeasured") == 1 and near(before.get("usd"), 3)
+          and after.get("runs") == 1 and after.get("unmeasured") == 1 and near(after.get("usd"), 0))
+    out = run([], os.path.join(ROOTS, "interrupted-gap")).stdout
+    lines = [line.split() for line in out.splitlines()]
+    check("interrupted-gap: the text report prints the unmeasured count of each group",
+          ["before", "the", "hand-over", "3", "1", "3.00"] in lines
+          and ["after", "the", "hand-over", "1", "1", "0.00"] in lines)
+    check("interrupted-gap: the text report counts the stage unknown", ["unknown", "2"] in lines)
 
 
 def dedup_checks():
@@ -804,6 +831,7 @@ def main():
         slices_checks()
         dedup_checks()
         interrupted_checks()
+        interrupted_gap_checks()
         state_name_checks()
         reviewer_checks()
     except Exception as e:  # a crash counts as one failed check

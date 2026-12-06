@@ -575,7 +575,7 @@ time> ok|FAIL <step>: <detail>`, and the line `<UTC time> end` last.
 |---|---|
 | `prompt` | Writes the waiter's first prompt to `run.park.prompt`. It names the record directory, the goal slug, and the section `## The waiter` of `park.md`, by its absolute path beside this file. |
 | `settings` | `crew-usage.py settings --cwd <run.repo>`. |
-| `window` | `launcher.py window --name <name> --cwd <run.repo> --prompt-file <prompt> --full --model <model> --group <group> --terminal <terminal> --settings <value>`. `--full` keeps the user's plugins on (`launcher.md`, "window"). |
+| `window` | `launcher.py window --name <name> --cwd <run.repo> --prompt-file <prompt> --model <model> --group <group> --terminal <terminal> --settings <value>`. |
 | `record` | `crew-record.py run set park.waiter <json> --if park.at=<json> --if park.from_session=<json>`. `waiter` is `{name, session_id, tab, terminal, tab_group, model, started_at}`, from the launcher's output. |
 | `orch` | `crew-orch.py --orch <name> item <item> set launch.tab <json>`, then `set launch.session_id <json>`, with the waiter's values. One line per call. |
 | `wait` | Waits `--delay` seconds. |

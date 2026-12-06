@@ -158,11 +158,11 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Twenty exist. The orchestrator
+**Each file holds optional `##` sections.** Twenty-one exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
 model`. `scripts/spend.py` reads `Codex price`, `scripts/plan-review.py` reads
 `Plan reviewer`, and `scripts/review-run.py` reads `Skeptical reviewer`. You
-act on the other twelve:
+act on the other thirteen:
 
 | Section | What you do with it |
 |---|---|
@@ -181,6 +181,7 @@ act on the other twelve:
 | `Deploy` | what shows that a merge is live, read as below. `crew:delivered-window`'s "The word that the work shipped" acts on it |
 | `Review request` | prose steps that ask a reviewer for an approval again after a push dismissed it, such as a post in a review thread. They replace crew's default, a PR comment and a new review request. `crew:delivered-window`'s `merge-request.md`, "A dismissed line", acts on it |
 | `Window model` | a model name for the window sessions. The most specific source wins, and the default is `opus`. `window-watch.py start` reads it, and its `--model` flag overrides it (`record-format.md`'s `window.model` row) |
+| `Window start` | `lean` or `full`: how a window session starts. The default is `full`, and a value that is neither is ignored. `lean` turns off every plugin of the user except crew. `window-watch.py start` reads it, and its `--start` flag overrides it (`record-format.md`'s `window.start` row; `launcher.md` owns the plugin rule) |
 | `Usage limit` | the plan usage limit of an orchestrator, a percent of the five-hour window. Only an orchestrator reads it; `skills/orchestrator/references/usage.md`'s "The limit" owns it |
 | `Merge` | prose steps that replace part of the orchestrator's merge procedure. `skills/orchestrator/SKILL.md` acts on it |
 | `Concurrency` | machine file only: how many implementers an orchestrator runs at once. `skills/orchestrator/SKILL.md` acts on it |

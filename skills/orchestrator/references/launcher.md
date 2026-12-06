@@ -333,7 +333,7 @@ The other fields are as in `start`.
 ```
 launcher.py window --name <session-name> --cwd <path> --prompt-file <file>
                    [--model <model>] [--settings <file-or-json>]
-                   [--group <name>] [--terminal iterm2|tmux|herdr] [--full]
+                   [--group <name>] [--terminal iterm2|tmux|herdr] [--lean]
 ```
 
 `window` opens one interactive tab or window for a window session of a
@@ -344,7 +344,7 @@ holds. `--name`, `--model`, `--settings`, `--group` and `--terminal` have the
 meanings and the checks of `start`. The `--model` default is `opus`. With no
 `--settings`, the `<json>` is `{"remoteControlAtStartup": false}`. With or
 without `--settings`, the launcher adds the plugin values of the paragraph
-"The plugins" below, unless `--full` is given. The watcher gives no
+"The plugins" below, only when `--lean` is given. The watcher gives no
 `--settings`. `crew-step.py park` (`park.md`) gives the value of
 `crew-usage.py settings`. `window` takes no `--group-color`.
 
@@ -352,9 +352,9 @@ without `--settings`, the launcher adds the plugin values of the paragraph
 |---|---|
 | `--cwd` | the directory the session runs in: `run.repo` of the delivered run |
 | `--prompt-file` | a file that holds the first prompt of the session. The tab command passes the text of the file as the prompt. It names the record directory and the event file |
-| `--full` | keep every plugin of the user on. `crew-step.py park` gives it for a waiter, because a wake makes the waiter the project lead. The watcher does not give it |
+| `--lean` | start with only the crew plugin of the user's plugins. The watcher gives it when `window.start` is `lean` (`record-format.md`). `crew-step.py park` gives neither it nor any other plugin flag, because a wake makes the waiter the project lead. Without `--lean`, the session loads every plugin of the user |
 
-**The plugins.** Without `--full`, a window session starts with only the
+**The plugins.** With `--lean`, a window session starts with only the
 crew plugin of the user's plugins. The launcher reads `enabledPlugins` from
 the user settings (`$CLAUDE_CONFIG_DIR/settings.json`, else
 `~/.claude/settings.json`), then from `<cwd>/.claude/settings.json` and

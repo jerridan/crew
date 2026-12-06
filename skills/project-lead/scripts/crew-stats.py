@@ -1423,14 +1423,18 @@ def cost_totals(records: list[dict], price: tuple) -> dict:
     for res in results:
         for method in res["methods"]:
             methods[method] = methods.get(method, 0) + 1
-    interrupted = {"before": {"runs": 0, "usd": 0.0}, "after": {"runs": 0, "usd": 0.0}, "stages": {}}
+    interrupted = {"before": {"runs": 0, "unmeasured": 0, "usd": 0.0}, "after": {"runs": 0, "unmeasured": 0, "usd": 0.0},
+                   "stages": {}}
     for r in records:
         found = r.get("interruption")
         if not found:
             continue
         group = interrupted[found["group"]]
         group["runs"] += 1
-        group["usd"] += r["usd_attributed"] or 0.0
+        if r["usd_attributed"] is None:
+            group["unmeasured"] += 1  # its cost stays out of `usd`
+        else:
+            group["usd"] += r["usd_attributed"]
         if found["stage"]:
             interrupted["stages"][found["stage"]] = interrupted["stages"].get(found["stage"], 0) + 1
     return {
@@ -1508,9 +1512,9 @@ def report(records: list[dict], skips: list[str], shared_rows: list | None = Non
     stopped = totals.get("interrupted") or {}
     if stopped.get("before", {}).get("runs") or stopped.get("after", {}).get("runs"):
         print("\nInterrupted runs (each shared session counts once)\n")
-        print(table(["group", "runs", "usd"],
-                    [["before the hand-over", stopped["before"]["runs"], money(stopped["before"]["usd"])],
-                     ["after the hand-over", stopped["after"]["runs"], money(stopped["after"]["usd"])]]))
+        print(table(["group", "runs", "unmeasured", "usd"],
+                    [[label, stopped[key]["runs"], stopped[key]["unmeasured"], money(stopped[key]["usd"])]
+                     for label, key in (("before the hand-over", "before"), ("after the hand-over", "after"))]))
         if stopped["stages"]:
             print("\nStage of the last interruption (records with run.interruptions)\n")
             print(table(["stage", "runs"], [[k, v] for k, v in sorted(stopped["stages"].items())]))

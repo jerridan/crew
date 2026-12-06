@@ -1874,6 +1874,8 @@ check("window gets the name, the cwd, the prompt file, the model, the group, the
       opt_of(w, "--name") == "pl-1" and opt_of(w, "--cwd") == repo and opt_of(w, "--prompt-file") == prompt
       and opt_of(w, "--model") == "sonnet" and opt_of(w, "--group") == "grp" and opt_of(w, "--terminal") == "tmux"
       and opt_of(w, "--settings") == SETTINGS_OUT)
+check("window gets --full once, so the waiter keeps the user's plugins: a wake makes it the project lead",
+      w.count("--full") == 1)
 waiter = (run_of(rec).get("park") or {}).get("waiter") or {}
 check("run.park.waiter is the launcher output",
       {k: waiter.get(k) for k in ("name", "session_id", "tab", "terminal", "tab_group", "model")}

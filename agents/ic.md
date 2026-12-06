@@ -38,7 +38,8 @@ yourself.
 4. Repeat step 3 until your acceptance criterion passes.
 5. Self-review (below), then write your report.
 6. Stop and wait. The project lead may message you a fix round or your next
-   package. Do not start either on your own.
+   package. Do not start either on your own. A shutdown request ends this
+   wait: approve it.
 
 ## Fix rounds
 

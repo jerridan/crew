@@ -52,7 +52,9 @@ a council.
    is named" says, or give it no name in the plan phase (`plan-phase.md`). Take the model from `band-rubric.md`. Pass no
    `reasoning_effort`. When it ends with no report, take "An advocate with
    no report" below.
-3. **Adjudicate at your own model**, as "How to adjudicate" says.
+3. **Adjudicate at your own model**, as "How to adjudicate" says. Once you
+   read the case, shut down the advocate, as `SKILL.md`'s "Every dispatch is
+   named" says.
 4. **Rebut the case in writing, or change your answer.** To keep your prior,
    write one rebuttal of the advocate's strongest point, with a citation. A
    prior you cannot rebut in writing does not stand: adopt the advocate's

@@ -240,8 +240,10 @@ round unless every item in it is a notice.
 Answer it from the record and from the repo. Dispatch `Explore` subagents at
 `sonnet` for the code, named as a lookup per `SKILL.md`'s "Every dispatch is
 named", and read `decisions.md`, the reviews and the reports yourself.
-Edit nothing. An answer that settles a preference goes into `decisions.md` on
-the preference route, as any other does.
+Edit nothing. Shut each lookup down after you read its result, as
+`SKILL.md`'s "Every dispatch is named" says. An answer that settles a
+preference goes into `decisions.md` on the preference route, as any other
+does.
 
 ### A change request
 

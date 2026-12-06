@@ -210,7 +210,8 @@ shows, and `Prior:` holds your root cause.
 advocate writes nothing outside its report (`agents/council-advocate.md`), so
 read its case as `SKILL.md`'s "Every dispatch is named" says. Copy it into
 that file whole. You have to read it to judge it, so nothing is saved by
-asking it to write.
+asking it to write. Then shut the advocate down, and each scout and lookup
+after you read its result, as the same section says.
 
 Rebut the case in writing on the entry's `Losing:` line, or change the
 diagnosis. A root cause you cannot defend in writing does not stand.

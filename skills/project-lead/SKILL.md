@@ -316,6 +316,35 @@ table above says where the result arrives. Where an agent also writes a
 record file — an IC, a review — that file stays the durable copy
 in both modes.
 
+**Shut a teammate down when no rule can message it again.** This holds in
+teammate mode only. A background subagent ends at its hand-back, and the plan
+phase takes no shutdown. A teammate that nobody ends stays idle and holds a
+process, and a pane under a display mode. A project lead session and a window
+session shut down each teammate they dispatched, at these moments:
+
+- A scout, a lookup or an advocate: after you read its result.
+- An IC on the simple path or in the delivered window: after "Verify before
+  you believe" passes for its package, or when a fix round replaces it with a
+  new dispatch.
+- An IC of an older full-path record: only after the last package of its
+  territory integrates, or at the stand-down before a respawn. That path runs
+  "Verify before you believe" once per package and then messages the same IC,
+  so a passed check is no moment there.
+
+Never shut down a teammate that a rule can still message. That covers an IC
+that waits for a nudge, for the start word, for a `Revise` or `Write` word, or,
+on the full path, for a fix round or its next package. Read the result and the
+evidence file first. A shutdown removes no file, worktree, branch or commit.
+
+The shutdown is one `SendMessage` to the name of the teammate. Its `message` is
+the structured object form, `{"type": "shutdown_request", "reason": "<why>"}`.
+The same JSON inside a text message is refused. Do not wait for approval. When
+the call returns an error, or no `teammate_terminated` notice arrives, go on
+with your next step. After a shutdown, send nothing to that name: a message
+resumes the teammate from its transcript. A later round is a new dispatch with
+a new name. A resume of the run sends nothing to a teammate of an earlier
+session.
+
 **A repo-local skill or agent is an instrument.** Dispatch one only when the
 charter's `Instruments:` line names it, even when the repo holds it (design
 §6.4). A charter with no such line gives the run none. Append each

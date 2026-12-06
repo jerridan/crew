@@ -69,8 +69,11 @@ if mode == "hang":
 if mode == "quota":
     for i in range(25):
         sys.stderr.write("line %%d\n" %% i)
-    sys.stderr.write("You have hit your usage limit.\n")
+    sys.stderr.write("ERROR: You have hit your usage limit.\n")
     sys.exit(1)
+if mode == "reviewtext":
+    sys.stderr.write("codex\nThe plans handle a usage limit and a rate limit.\npanic: something else broke\n")
+    sys.exit(3)
 if mode == "echo":
     sys.stderr.write(prompt + "\npanic: something else broke\n")
     sys.exit(3)
@@ -113,6 +116,9 @@ open(state + ".claude", "w").write(str(n + 1))
 open(state + ".clog", "a").write(json.dumps({"args": a, "prompt_len": len(prompt), "cwd": os.getcwd()}) + "\n")
 if mode == "loggedout":
     sys.stdout.write("Invalid API key · Please run /login\n")
+    sys.exit(1)
+if mode == "reviewtext":
+    sys.stdout.write("Plans reviewed: 1\n\nThe plan handles a usage limit and a rate limit.\n")
     sys.exit(1)
 if mode == "url":
     sys.stdout.write("error: GET https://example.com/api/login failed with 500\n")
@@ -442,6 +448,13 @@ c = seed()
 rc = go(c, "run", *PLANS, mode="long")
 check("the evidence is cut to the last 600 characters", rc == 22 and len(pr_of(c)["evidence"]) <= 600
       and pr_of(c)["evidence"].endswith("END"))
+
+# review text that names a quota does not make a quota block when the runner states no quota fault
+for label, kw in (("codex", {"mode": "reviewtext"}), ("claude", {"cmode": "reviewtext"})):
+    c = seed(charter="Plan reviewer: claude m1\n" if label == "claude" else "")
+    rc = go(c, "run", *PLANS, **kw)
+    check("%s review text that names a usage limit and a failure with no quota error blocks as failed, not quota" % label,
+          rc == 22 and pr_of(c)["reason"] == "failed")
 
 # a plan that names a usage limit does not make a quota block when the failure is another one
 c = seed()

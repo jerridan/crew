@@ -1,0 +1,1189 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 288,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Read the cause of a plan-review fault only from runner fault lines",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/288"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "40a352abd58bff341b9d171394631685a93e6bbd",
+    "head": "25937addf78321776076d2ce736c5186dcc9d607",
+    "started_at": "2026-12-06T02:30:07.689Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Read the cause of a plan-review fault only from runner fault lines\n\n## Summary\n\nWhen a plan review fails, the script now reads the cause of the fault only from lines that state a fault of the runner. Before, a review text that named a usage limit or a rate limit made the script block with the cause `quota`, although the runner had no quota fault. A run then waited for the principal for no reason. Closes #279\n\n**Ticket:** [#279](https://github.com/jerridan/crew/issues/279)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\n`skills/project-lead/references/plan-review.md` owns the plan review and its block causes. PR 277 made the same fix in `review-run.py`.\n\n### What changed, by file\n\n`skills/project-lead/scripts/plan-review.py`: `cause_of` takes the runner and the review text. For Codex it reads only stderr lines that start with `ERROR:` or `Error:` and that the report does not hold. For Claude it skips stdout when stdout holds a `Plans reviewed:` line. It has no shared helper with `review-run.py`.\n\n`skills/project-lead/scripts/test-plan-review.py`: new cases where the review text names a usage limit and the runner fails with no quota error, for Codex and for Claude. The Codex stub now prefixes its quota and login faults with `ERROR:`, as Codex does.\n\n### Constraints that applied\n\nNo version bump, as the principal owns it. No shared helper, as the issue says.\n\n### How this was verified\n\nThe new test failed before the change (commit 1) and passes after it. `python3 skills/project-lead/scripts/test-plan-review.py` gives 114 of 114 checks passed.\n\n### Known gaps\n\nNone.\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "skills/project-lead/scripts/plan-review.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-plan-review.py",
+        "hunks": 4
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the error-cause classification logic (cause_of signature and filtering by runner) in the plan-review script, which decides blocking reasons.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/plan-review.py: cause_of (codex ERROR_PREFIX filter, claude 'Plans reviewed:' filter)",
+        "skills/project-lead/scripts/plan-review.py: cmd_run non-zero exit path (report/lines_all construction, runner_of(o) call)",
+        "skills/project-lead/scripts/test-plan-review.py: stub modes changed to 'ERROR:' prefix and new reviewtext tests"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "note": "cause_of now takes runner and report; codex lines must start with ERROR:/Error: and not be in the report; claude lines in the report are dropped when the report has 'Plans reviewed:'. Callers updated. Check that real codex or claude fault output still matches, and that lines_all containing the report for claude is filtered correctly."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-plan-review.py",
+          "note": "Stub outputs changed to the ERROR: prefix; new reviewtext mode for codex and claude, plus a test that expects reason 'failed' rather than quota."
+        }
+      ],
+      "summary": "Narrows how plan-review.py reads the cause of a runner failure. Codex stderr now counts only on lines that start with ERROR: or Error:, and are not in the report. Claude stdout that holds a 'Plans reviewed:' review is no longer scanned for quota or login text. Tests are updated, and new tests check that review text naming a usage limit blocks as failed, not quota."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the error-cause classification logic (cause_of signature and filtering by runner) in the plan-review script, which decides blocking reasons.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2058,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4938,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005048,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 140,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 14735,
+              "webSearchRequests": 0,
+              "costUSD": 0.120688,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 37,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1211928
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 16395,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4936,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005056,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1587,
+              "cacheReadInputTokens": 37419,
+              "cacheCreationInputTokens": 17987,
+              "webSearchRequests": 0,
+              "costUSD": 0.18314380000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 894,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.18364940000000002
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/plan-review.md",
+            "start_line": 192,
+            "end_line": 193,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "high",
+            "claim": "The block cause table still says quota and login causes come from the last 20 lines of the runner's output. After this change they come only from Codex `ERROR:`/`Error:` lines that are not in the report, and Claude stdout that holds a `Plans reviewed:` line is skipped.",
+            "evidence": "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+            "suggested_fix": "Say that the match reads only Codex stderr lines that start with `ERROR:` or `Error:` and are not in the report, and that it skips Claude stdout when it holds a `Plans reviewed:` line.",
+            "explanation": "cause_of now reads only lines that state a runner fault, so the reference that owns the block causes describes the old matching rule.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6473,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4952,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005067,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 645,
+              "cacheReadInputTokens": 32614,
+              "cacheCreationInputTokens": 12350,
+              "webSearchRequests": 0,
+              "costUSD": 0.1182468,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1187535
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 5180,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8301,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008416,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 474,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 18404,
+              "webSearchRequests": 0,
+              "costUSD": 0.07836,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 420,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0792016
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1669,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4946,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005056,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 68,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 11878,
+              "webSearchRequests": 0,
+              "costUSD": 0.0970038,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 14,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0975094
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/plan-review.py",
+            "start_line": 276,
+            "end_line": 293,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "New filter branches (the `Error:` spelling, the ANSI colour prefix, and the exclusion of ERROR lines that the report also holds) have no test.",
+            "evidence": "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "suggested_fix": "Add a codex case where the report holds an `ERROR: ... usage limit` line with no real quota fault, and a case with `Error:` and an ANSI-coloured prefix.",
+            "explanation": "The stubs only use `ERROR:` lines that are not in the report, so dropping the `said` exclusion, the `Error:` alternative or the ANSI handling would not fail any test.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 6628,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4940,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.000505,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 754,
+              "cacheReadInputTokens": 18769,
+              "cacheCreationInputTokens": 13158,
+              "webSearchRequests": 0,
+              "costUSD": 0.0620569,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 257,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0625619
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/references/plan-review.md",
+          "start_line": 192,
+          "end_line": 193,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "high",
+          "claim": "The block cause table still says quota and login causes come from the last 20 lines of the runner's output. After this change they come only from Codex `ERROR:`/`Error:` lines that are not in the report, and Claude stdout that holds a `Plans reviewed:` line is skipped.",
+          "evidence": "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+          "suggested_fix": "Say that the match reads only Codex stderr lines that start with `ERROR:` or `Error:` and are not in the report, and that it skips Claude stdout when it holds a `Plans reviewed:` line.",
+          "explanation": "cause_of now reads only lines that state a runner fault, so the reference that owns the block causes describes the old matching rule.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |"
+          ],
+          "rationale": "The doc still describes matching on the last 20 lines of runner output, while the description says the script now reads only Codex ERROR:/Error: lines absent from the report and skips Claude stdout holding a Plans reviewed: line. The doc, which owns the block causes, was not updated.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "elif any(x.startswith(\"Plans reviewed: \") for x in report):",
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")"
+          ],
+          "rationale": "The changed `cause_of` now keeps only Codex `ERROR:`/`Error:` lines that are not in the report, and it drops Claude report lines when the output holds a `Plans reviewed:` line. The reference file, which the description names as the owner of the block causes, was not updated and still describes the old rule of the last 20 lines of output. The change therefore left this documentation stale.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "elif any(x.startswith(\"Plans reviewed: \") for x in report):",
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")"
+          ],
+          "rationale": "The changed `cause_of` now keeps only Codex `ERROR:`/`Error:` lines that are not in the report, and it drops Claude report lines when the output holds a `Plans reviewed:` line. The reference file, which the description names as the owner of the block causes, was not updated and still describes the old rule of the last 20 lines of output. The change therefore left this documentation stale.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "start_line": 276,
+          "end_line": 293,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "New filter branches (the `Error:` spelling, the ANSI colour prefix, and the exclusion of ERROR lines that the report also holds) have no test.",
+          "evidence": "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+          "suggested_fix": "Add a codex case where the report holds an `ERROR: ... usage limit` line with no real quota fault, and a case with `Error:` and an ANSI-coloured prefix.",
+          "explanation": "The stubs only use `ERROR:` lines that are not in the report, so dropping the `said` exclusion, the `Error:` alternative or the ANSI handling would not fail any test.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")"
+          ],
+          "rationale": "The tests use only plain `ERROR:` lines, none of which the report also holds. The `Error:` spelling, the ANSI prefix and the `said` exclusion have no test.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "sys.stderr.write(\"ERROR: You have hit your usage limit.\\n\")",
+            "sys.stderr.write(\"codex\\nThe plans handle a usage limit and a rate limit.\\npanic: something else broke\\n\")"
+          ],
+          "rationale": "The Codex stub writes only `ERROR:` lines with no ANSI prefix and no stdout in failing modes, so no test reaches the `Error:` spelling, the ANSI handling or the `said` exclusion. Removing any of the three would leave every test passing.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "sys.stderr.write(\"ERROR: You have hit your usage limit.\\n\")",
+            "sys.stderr.write(\"codex\\nThe plans handle a usage limit and a rate limit.\\npanic: something else broke\\n\")"
+          ],
+          "rationale": "The Codex stub writes only `ERROR:` lines with no ANSI prefix and no stdout in failing modes, so no test reaches the `Error:` spelling, the ANSI handling or the `said` exclusion. Removing any of the three would leave every test passing.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/references/plan-review.md",
+        "start_line": 192,
+        "end_line": 193,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "high",
+        "claim": "The block cause table still says quota and login causes come from the last 20 lines of the runner's output. After this change they come only from Codex `ERROR:`/`Error:` lines that are not in the report, and Claude stdout that holds a `Plans reviewed:` line is skipped.",
+        "evidence": "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+        "suggested_fix": "Say that the match reads only Codex stderr lines that start with `ERROR:` or `Error:` and are not in the report, and that it skips Claude stdout when it holds a `Plans reviewed:` line.",
+        "explanation": "cause_of now reads only lines that state a runner fault, so the reference that owns the block causes describes the old matching rule.",
+        "needs_context": false,
+        "fingerprint": "cc8034702155a999",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "elif any(x.startswith(\"Plans reviewed: \") for x in report):",
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")"
+          ],
+          "rationale": "The changed `cause_of` now keeps only Codex `ERROR:`/`Error:` lines that are not in the report, and it drops Claude report lines when the output holds a `Plans reviewed:` line. The reference file, which the description names as the owner of the block causes, was not updated and still describes the old rule of the last 20 lines of output. The change therefore left this documentation stale.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit | | `not logged in` | `-result.exit` is non-zero, and those lines say the account is not logged in, or ask for `/login` |",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 276,
+        "end_line": 293,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "New filter branches (the `Error:` spelling, the ANSI colour prefix, and the exclusion of ERROR lines that the report also holds) have no test.",
+        "evidence": "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+        "suggested_fix": "Add a codex case where the report holds an `ERROR: ... usage limit` line with no real quota fault, and a case with `Error:` and an ANSI-coloured prefix.",
+        "explanation": "The stubs only use `ERROR:` lines that are not in the report, so dropping the `said` exclusion, the `Error:` alternative or the ANSI handling would not fail any test.",
+        "needs_context": false,
+        "fingerprint": "95993f9133751b5e",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "sys.stderr.write(\"ERROR: You have hit your usage limit.\\n\")",
+            "sys.stderr.write(\"codex\\nThe plans handle a usage limit and a rate limit.\\npanic: something else broke\\n\")"
+          ],
+          "rationale": "The Codex stub writes only `ERROR:` lines with no ANSI prefix and no stdout in failing modes, so no test reaches the `Error:` spelling, the ANSI handling or the `said` exclusion. Removing any of the three would leave every test passing.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\") def cause_of(lines, rv, runner, report): # Read the cause only from lines that state a fault of the runner. The # stderr of Codex holds its messages and the output of its commands, and # the stdout of Claude holds the review when it wrote one. A line of # that text can say \"usage limit\" and state no fault. Codex starts a # fault line with `ERROR:` or `Error:`. Claude prints a fault alone: a # stdout with a `Plans reviewed:` line is a review, so it states none. # The runner echoes the prompt to stderr, so the match skips every line # that the instructions file holds. prompt = {x.strip() for x in (read_text(rv.f(\"-instructions.md\")) or \"\").split(\"\\n\")} if runner == \"codex\": said = {x.strip() for x in report if x.strip()} lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said] elif any(x.startswith(\"Plans reviewed: \") for x in report): lines = [x for x in lines if x not in report]",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6207791183,
+      "review_url": "https://github.com/jerridan/crew/pull/288#pullrequestreview-6207791183",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "95993f9133751b5e",
+          "comment_id": 4814664073
+        }
+      ],
+      "in_body": [
+        "cc8034702155a999"
+      ],
+      "check_run": {
+        "id": 145921374435
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5360,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3853,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00039480000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 738,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 4626,
+            "webSearchRequests": 0,
+            "costUSD": 0.025888,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.026282800000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1669,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4946,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005056,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 68,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 11878,
+            "webSearchRequests": 0,
+            "costUSD": 0.0970038,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 14,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0975094
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2058,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4938,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005048,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 140,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 14735,
+            "webSearchRequests": 0,
+            "costUSD": 0.120688,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 37,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1211928
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5180,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8301,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008416,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 474,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 18404,
+            "webSearchRequests": 0,
+            "costUSD": 0.07836,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 420,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0792016
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6473,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4952,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005067,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 645,
+            "cacheReadInputTokens": 32614,
+            "cacheCreationInputTokens": 12350,
+            "webSearchRequests": 0,
+            "costUSD": 0.1182468,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1187535
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6628,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4940,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000505,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 754,
+            "cacheReadInputTokens": 18769,
+            "cacheCreationInputTokens": 13158,
+            "webSearchRequests": 0,
+            "costUSD": 0.0620569,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 257,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0625619
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3950,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13529,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013618999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 505,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 17403,
+            "webSearchRequests": 0,
+            "costUSD": 0.074666,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 169,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0760279
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5135,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 603,
+            "cacheReadInputTokens": 19850,
+            "cacheCreationInputTokens": 11707,
+            "webSearchRequests": 0,
+            "costUSD": 0.054851,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 102,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 11609,
+            "outputTokens": 345,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013334,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 323,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.056184399999999995
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 16395,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4936,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005056,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1587,
+            "cacheReadInputTokens": 37419,
+            "cacheCreationInputTokens": 17987,
+            "webSearchRequests": 0,
+            "costUSD": 0.18314380000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 894,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18364940000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8345,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13533,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013622999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 873,
+            "cacheReadInputTokens": 17403,
+            "cacheCreationInputTokens": 19709,
+            "webSearchRequests": 0,
+            "costUSD": 0.17862859999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 214,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1799909
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12071,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11625,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011730000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1281,
+            "cacheReadInputTokens": 35968,
+            "cacheCreationInputTokens": 14741,
+            "webSearchRequests": 0,
+            "costUSD": 0.1507656,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 133,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15193859999999998
+      }
+    ],
+    "total_cost_usd": 1.1532932,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 49,
+      "gather": 131,
+      "triage": 6252,
+      "find_verify": 28745,
+      "merge": 8
+    },
+    "errors": []
+  }
+}

@@ -14,7 +14,7 @@ usage:
                      [--terminal iterm2|tmux|herdr]
   launcher.py window --name <session-name> --cwd <dir> --prompt-file <file>
                      [--model <model>] [--settings <file-or-json>]
-                     [--group <name>] [--terminal iterm2|tmux|herdr] [--full]
+                     [--group <name>] [--terminal iterm2|tmux|herdr] [--lean]
   launcher.py groups [--terminal iterm2|tmux|herdr]
   launcher.py find <session-name> [--worktree <path>] [--session-id <id>]
                    [--terminal iterm2|tmux|herdr]
@@ -101,7 +101,7 @@ RESUME_USAGE = (
 REMOVE_USAGE = "usage: launcher.py remove <worktree> [--delete-branch [--pr <number>]] [--stop-processes]"
 WINDOW_USAGE = (
     "usage: launcher.py window --name <session-name> --cwd <dir> --prompt-file <file> "
-    "[--model <model>] [--settings <file-or-json>] [--group <name>] [--terminal iterm2|tmux|herdr] [--full]"
+    "[--model <model>] [--settings <file-or-json>] [--group <name>] [--terminal iterm2|tmux|herdr] [--lean]"
 )
 USAGE_LINE = (
     "usage: launcher.py start ... | resume ... | window ... | groups | find <session-name> "
@@ -382,7 +382,7 @@ def parse(argv):
     w.add_argument("--settings")
     w.add_argument("--group")
     w.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
-    w.add_argument("--full", action="store_true")
+    w.add_argument("--lean", action="store_true")
     g = sub.add_parser("groups", add_help=False)
     g.usage_line = "usage: launcher.py groups [--terminal iterm2|tmux|herdr]"
     g.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
@@ -458,7 +458,7 @@ def check_window(a):
         bad("--group is empty")
     a.group_color = None
     a.settings_json = settings_json(a.settings, bad)
-    if not a.full:
+    if a.lean:
         a.settings_json = lean_settings(a.settings_json, a.cwd)
 
 

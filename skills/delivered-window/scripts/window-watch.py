@@ -2,7 +2,7 @@
 """The watcher of a delivered run: no model, one process per run.
 
 usage:
-  window-watch.py start <record-dir> [--model <m>] [--poll <s>] [--quiet <s>] [--cap <s>]
+  window-watch.py start <record-dir> [--model <m>] [--start lean|full] [--poll <s>] [--quiet <s>] [--cap <s>]
   window-watch.py ensure <record-dir>
   window-watch.py claim <record-dir> --session <name>
   window-watch.py next <record-dir> --session <name>
@@ -234,7 +234,7 @@ def event(source, line, sender=None):
 # -- the model, from the flag or the standing instructions ------------------
 
 
-def section_model(path):
+def section_text(path, title):
     if not path or not Path(path).is_file():
         return None
     inside = False
@@ -242,7 +242,7 @@ def section_model(path):
         if re.match(r"^#{1,6}\s*", raw):
             if inside:
                 return None
-            inside = bool(re.fullmatch(r"#{1,6}\s*window model\s*", raw.strip(), re.I))
+            inside = bool(re.fullmatch(r"#{1,6}\s*" + re.escape(title) + r"\s*", raw.strip(), re.I))
             continue
         if inside and raw.strip():
             return raw.strip().strip("`").strip() or None
@@ -254,10 +254,23 @@ def resolve_model(state, flag):
         return flag
     si = (state.get("run") or {}).get("standing_instructions") or {}
     for key in ("repo", "machine"):
-        found = section_model(si.get(key))
+        found = section_text(si.get(key), "window model")
         if found:
             return found
     return "opus"
+
+
+def resolve_start(state, flag):
+    """lean or full: the flag, else the section `Window start` (repo file,
+    then machine file; a value that is neither is ignored), else full."""
+    if flag:
+        return flag
+    si = (state.get("run") or {}).get("standing_instructions") or {}
+    for key in ("repo", "machine"):
+        found = (section_text(si.get(key), "window start") or "").lower()
+        if found in ("lean", "full"):
+            return found
+    return "full"
 
 
 # -- commands ---------------------------------------------------------------
@@ -290,6 +303,7 @@ def cmd_start(a):
     for name in ("pending.jsonl", "inbox.jsonl", "watcher.log"):
         (record / "window" / name).touch()
     rec_set(record, "model", resolve_model(state, a.model))
+    rec_set(record, "start", resolve_start(state, a.start))
     rec_set(record, "poll", a.poll)
     rec_set(record, "quiet", a.quiet)
     rec_set(record, "cap", a.cap)
@@ -440,6 +454,7 @@ def cmd_status(a):
     print(f"heartbeat: {wj.get('heartbeat_at') or 'none'}")
     print(f"intake: {'off' if w.get('intake') is False else 'on'}")
     print(f"model: {w.get('model')}")
+    print(f"start: {w.get('start') or 'full'}")
     sess = w.get("session")
     print("session: " + (f"{sess.get('name')} {sess.get('status')} {sess.get('handle')}" if sess else "none"))
     if sess and sess.get("stale_at"):
@@ -539,6 +554,8 @@ def launch(record, name, find_first, wj, poll):
             return
         cmd = launcher_cmd() + ["window", "--name", name, "--cwd", cwd, "--prompt-file", str(prompt),
                                 "--model", str(w.get("model") or "opus")]
+        if w.get("start") == "lean":
+            cmd.append("--lean")
         try:
             done = subprocess.run(cmd, capture_output=True, text=True, timeout=LAUNCH_TIMEOUT)
             out = json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 and done.stdout.strip() else None
@@ -988,6 +1005,7 @@ def build():
     s = sub.add_parser("start")
     s.add_argument("record")
     s.add_argument("--model")
+    s.add_argument("--start", choices=["lean", "full"])
     s.add_argument("--poll", type=int, default=60)
     s.add_argument("--quiet", type=int, default=120)
     s.add_argument("--cap", type=int, default=600)

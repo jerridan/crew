@@ -1166,14 +1166,14 @@ Deliberately different:
 1. **Plugin name.** `crew`, with `/crew:project-lead` as the entry point.
    Rename now if another name reads better; it is cheap today and annoying
    later.
-2. **Resolved: the spec critic is crew-owned.** `crew` is now distributed alone, which
+2. **Resolved: the spec critic is crew-owned.** **Superseded by §15.185:** the spec critic and the split critic are removed. `crew` is now distributed alone, which
    forces the decision the earlier draft deferred: the spec critic cannot
    depend on another plugin's agent. Stage 3, which builds the split critic,
    must also supply a crew-owned spec critic — its own agent definition,
    reviewing the spec on crew's own terms, with no dependency outside this
    plugin.
 
-   Built 2026-08-30 (T2): `agents/spec-critic.md`, unnamed, opus at high
+   **Superseded by §15.185:** the spec critic and the split critic are removed. Built 2026-08-30 (T2): `agents/spec-critic.md`, unnamed, opus at high
    effort, seven checks against the charter, no dependency outside crew. It
    reports and never edits, and its review lands at
    `reviews/spec-critic-r<n>.md`. Nothing dispatches it until stage 4.
@@ -1369,7 +1369,7 @@ Deliberately different:
     design decision above this fix wave; this item does not decide it.
 
     Decided 2026-08-29: the causes split. A `BLOCKED` report names its
-    cause, `capability` or `environment`. Capability promotes
+    cause, `capability` or `environment`. **Superseded by §15.175:** a `capability` block now earns a fix round, and no band changes. Capability promotes
     (`band-rubric.md`). Environment never does — the project lead fixes the
     environment or performs the blocked action itself, and item 23's
     pre-approval rules make that case rare. `ic-contract.md` and
@@ -1386,7 +1386,7 @@ Deliberately different:
     `docs/stage-2-run/` and `docs/pr-body.md` keep the old wording — they are
     the frozen record of a run that happened under it.
 
-    **The reservation is spent.** §15.70 put the tier in this plugin and T37
+    **Superseded by §15.95:** the lead tier is removed. The naming rule still holds. **The reservation is spent.** §15.70 put the tier in this plugin and T37
     built it as `/crew:lead` (§15.74). The naming rule below it does not
     change: `lead` means the top tier and nothing else, and the tier under it
     is written "project lead" in full.
@@ -1467,7 +1467,7 @@ Deliberately different:
     parallelism §5 exists to provide. (Whether a split-pane teammate is
     likewise forced is not stated in the docs; unprobed.)
 
-    Decided 2026-08-29: the hierarchy is one interactive session per
+    **Superseded in part by §15.95:** no lead tier exists. Each project lead is still its own session. Decided 2026-08-29: the hierarchy is one interactive session per
     project lead. The future lead is a session. Each project lead is its
     own session — exactly the thing this plugin already builds. ICs are
     that session's teammates on the full path, or its subagents on the
@@ -1486,7 +1486,7 @@ Deliberately different:
       fan-out, but the script decides what runs, not a conversation. The
       same §9.1 rule puts every tier above the ICs out of its reach.
 
-    The channel between a lead and its project leads exists now:
+    **Superseded in part by §15.95:** no lead tier exists. The channel still holds, and an orchestrator uses it (§15.142). The channel between a lead and its project leads exists now:
     cross-session messaging (`code.claude.com/docs/en/cross-session-messaging`,
     v2.1.224+, fetched 2026-08-29). Local sessions on one machine discover
     each other with `ListAgents` and message each other with `SendMessage`,
@@ -1528,7 +1528,7 @@ Deliberately different:
        folder-trust dialog before it registers, so nothing can list it or
        message it.
 
-    Until a lead exists, the human is the lead: they hold the portfolio,
+    **No longer holds:** the lead tier is removed (§15.95). Until a lead exists, the human is the lead: they hold the portfolio,
     write or approve charters, and answer escalations. That is the target
     division of attention already, minus the automation. **T37 built the
     lead** and §15.74 records what it decided, this item's fourth rule
@@ -1590,7 +1590,7 @@ Deliberately different:
     the idiom split right regardless.
 
 24. **The deliverable reviewer works from the split, not from the diff
-    alone — validated 2026-08-30 (T3).** `agents/deliverable-reviewer.md`
+    alone — validated 2026-08-30 (T3).** **Superseded by §15.94d:** the deliverable review is removed. The finding on the merged suite still holds for the full path. `agents/deliverable-reviewer.md`
     is built: unnamed, opus at high effort, `Read Glob Grep Bash`. It
     keeps the package reviewer's posture — report never fix, `git -C
     <worktree>` for git, the same two verdict lines — and takes five
@@ -1646,12 +1646,12 @@ Deliberately different:
     The run also caught that the branch under review was not the branch
     `split.md` names.
 25. **The simple path needs three rules the full path does not — built
-    2026-08-31 (T4).** `skills/project-lead/SKILL.md` now carries the
+    2026-08-31 (T4).** **Superseded in part by §15.94d and §15.185:** the loop no longer runs the spec critic, the package review or the deliverable review. `skills/project-lead/SKILL.md` now carries the
     stage-4 loop: charter, scout, spec, spec critic, one package, package
     review, fix rounds, integration, deliverable review, draft PR. Writing
     it forced three decisions the design had not stated.
 
-    a. **The plan gate is two dispatches on the simple path.** §9.2 step 3
+    a. **Superseded by §15.94d:** the plan gate is removed. **The plan gate is two dispatches on the simple path.** §9.2 step 3
        has the IC write its plan and wait for the project lead's go-ahead
        by message. A subagent has no message channel — ending its turn is
        the only wait it can perform. So the first dispatch writes
@@ -1661,7 +1661,7 @@ Deliberately different:
        branch. The full path keeps the message form, because a teammate
        does have the channel.
 
-    b. **The simple path still writes `split.md`, and still runs the
+    b. **Superseded by §15.94d:** the deliverable review is removed. **The simple path still writes `split.md`, and still runs the
        deliverable reviewer.** §9.1 skips the critic, the merge and the
        cleanup, but item 24 showed four of the deliverable reviewer's
        seven checks read `split.md` and `spec.md` rather than the diff.
@@ -1669,7 +1669,7 @@ Deliberately different:
        (§9.3), and no package reviewer ever sees those edits. So one
        package is not a reason to skip either one.
 
-    c. **Two caps the design left open.** A spec that keeps failing its
+    c. **Superseded by §15.175 and §15.185:** the re-spec cap went with the spec critic, and the fix-round cap is two. **Two caps the design left open.** A spec that keeps failing its
        critic loops forever, so `SKILL.md` caps re-specs at three and then
        escalates. Fix rounds already had §9.2's cap of five. Neither cap is
        measured; both are placeholders, like the spend ceiling in item 3.
@@ -1775,7 +1775,7 @@ Deliberately different:
     `agents/ic-instructions.md`'s path idiom works because its reference is a
     quality standard, not a parsed contract.
 
-    One rule is deliberately stated twice. `crew:package-reviewer` and
+    **Superseded by §15.94d:** both agents are removed. One rule is deliberately stated twice. `crew:package-reviewer` and
     `crew:deliverable-reviewer` hold `Bash`, so each restates "never edit a
     file" in its own body as well. The reference owns the rule; the inline copy
     is a guard on a capability that can change the tree under review. A
@@ -1811,7 +1811,7 @@ Deliberately different:
     now cites §5 and says plainly that a test helper two packages both touch is
     a collision inside the split, not a project-lead file.
 
-    Left open on purpose: `agents/researcher.md` accepting `medium-high` as a
+    **Superseded by §15.172:** `crew:researcher` is removed. Left open on purpose: `agents/researcher.md` accepting `medium-high` as a
     confidence value (item 27's other note). It is not a duplication, so T15
     does not carry it.
 29. **`TeammateIdle`: exit 2 blocks the idle, and only the harness's own cap
@@ -1905,7 +1905,7 @@ Deliberately different:
     hook, and the project lead refused because the config belonged to another
     session. That was judgment, not instruction.
 30. **The full path is written — five decisions the design had not stated,
-    2026-09-01 (T6).** `skills/project-lead/references/full-path.md` carries
+    2026-09-01 (T6).** **Superseded in part by §15.94d, §15.175 and §15.185:** the full path no longer runs the split critic, the plan gate or promotion. `skills/project-lead/references/full-path.md` carries
     the loop for a deliverable with more than one package: launch conditions,
     the split critic, worktrees, named IC teammates, the plan gate by
     message, per-package squash merges with a suite run each, promotion,
@@ -2213,7 +2213,7 @@ Deliberately different:
        has this problem, and `full-path.md` step 3 creates a worktree and
        hands it over without a word about dependencies.
 
-    d. **Both critics ran at sonnet, though their definitions say opus.**
+    d. **Superseded by §15.185:** the spec critic and the split critic are removed. **Both critics ran at sonnet, though their definitions say opus.**
        `agents/spec-critic.md` and `agents/split-critic.md` carry
        `model: opus`; both reviews report `sonnet`. A spawn-time model
        overrides frontmatter (§12), and no file told the project lead not to
@@ -2427,7 +2427,7 @@ Deliberately different:
        review — the two artifacts `record-format.md` declares are never
        overwritten. Both files now increment first.
 
-    e. **Rounds 4 and 5 promoted with no top-band guard**, contradicting
+    e. **Superseded by §15.175:** a band never changes, and promotion is removed. **Rounds 4 and 5 promoted with no top-band guard**, contradicting
        `band-rubric.md`'s "a `deep` package cannot promote further". Both files
        now escalate instead.
 
@@ -2574,7 +2574,7 @@ Deliberately different:
        had matched an id this author seeded; this one matched an id crew
        produced.
 
-    c. **The plan gate takes no nudge, on a real run.** Both ICs wrote
+    c. **Superseded by §15.94d:** the plan gate is removed. **The plan gate takes no nudge, on a real run.** Both ICs wrote
        `plans/<id>.md` and idled with `plan_approved_at` null. Both were
        approved and neither was nudged, `nudges_used` staying 0 through the
        whole run. That branch of `full-path.md` step 5a is now exercised.
@@ -2632,7 +2632,7 @@ Deliberately different:
     and a council runs two or three of them in parallel while ICs hold
     worktrees. An advocate that can edit is a hazard with no upside — it
     argues, it never builds. `writing-standard.md` states the rule this rests
-    on: `tools` is a capability boundary, not a formality. Every other crew
+    on: `tools` is a capability boundary, not a formality. **Superseded by §15.94d, §15.172 and §15.185:** the five agents named next are removed. Every other crew
     role that must not edit already carries its own definition and its own
     tool list: `spec-critic`, `split-critic`, `package-reviewer`,
     `deliverable-reviewer`, `researcher`. The advocate is the same shape, and
@@ -2660,7 +2660,7 @@ Deliberately different:
     own question and proves less than it appears to.
 
 43. **The first council ran, by hand, and the mechanism worked — 2026-09-02,
-    T8.** Three advocates, one batch, on a real open question from this repo:
+    T8.** **Superseded by §15.173:** a council runs one adversary; the several-advocate form is removed. The dispatch-shape finding below still holds. Three advocates, one batch, on a real open question from this repo:
     T10's owner for reader-facing prose. Positions were assigned, not
     discovered — A grow `crew:ic-instructions`, B add a second prose
     specialist, C the project lead owns it. §15.17 carries the decision.
@@ -2918,7 +2918,7 @@ Deliberately different:
        "`git log`, `git blame`, and nothing else". The verification the file
        exists to require was outside the tool boundary the same file sets.
 
-    b. `record-format.md` ordered `Positions` "winner first", while
+    b. **Superseded by §15.173:** a council entry has no `Positions` line now. `record-format.md` ordered `Positions` "winner first", while
        `autonomy-contract.md` orders that same line written **before** dispatch,
        when there is no winner. Following both means silently reordering the
        line after adjudication — which also destroys the evidence §15.47 relied
@@ -3066,7 +3066,7 @@ Deliberately different:
     records a compaction into the run, and step 8a respawns after four
     packages as the proxy the project lead can count.
 
-    **The record's spend count is an order of magnitude short.** Opus's
+    **Superseded in part by §15.76:** the charter `Budget:` line below is removed too. **The record's spend count is an order of magnitude short.** Opus's
     record said 1.56M tokens; its transcripts held 389M, of which 232M were
     the lead's own cache reads. The lead's session and the teammates were
     never counted, and the 2M default ceiling could not have protected the
@@ -3094,10 +3094,10 @@ Deliberately different:
     | The most expensive model writes the longest documents | 324-line spec, 273-line split, as project-lead output | A sonnet subagent drafts from the lead's outline (`SKILL.md` step 3) |
     | Fix rounds as the quality mechanism | 15 rounds vs 0, decided by harness order | Verification tool is package one; ICs run it before reporting (`full-path.md` step 1, `ic-contract.md`) |
     | Record bookkeeping by hand | hundreds of heredoc turns; the invented session id | `scripts/crew-record.py` |
-    | Critic rounds on enumerations | 3 spec rounds, each one item missing from a closed list | `[Critical]` redefined; enumerations are `[Concern]` (`review-output.md`, `agents/spec-critic.md`, `SKILL.md` step 3) |
-    | Plan gate round trip per package | late idle notices, no findings | Two-check approval for `standard` and `light` (`full-path.md` step 5) |
+    | Critic rounds on enumerations | 3 spec rounds, each one item missing from a closed list | **Superseded by §15.125 and §15.185.** `[Critical]` redefined; enumerations are `[Concern]` (`review-output.md`, `agents/spec-critic.md`, `SKILL.md` step 3) |
+    | Plan gate round trip per package | late idle notices, no findings | **Superseded by §15.94d:** the plan gate is removed. Two-check approval for `standard` and `light` (`full-path.md` step 5) |
     | Package count | 10 packages vs 5 for one goal | Fewer, larger packages per territory (`full-path.md` step 1) |
-    | Spend blind spots | 1.56M recorded vs 389M real | Token ceiling removed; `scripts/spend.py`, `spend.transcript`, charter `Budget:` |
+    | Spend blind spots | 1.56M recorded vs 389M real | **Superseded in part by §15.76:** the charter `Budget:` is removed. Token ceiling removed; `scripts/spend.py`, `spend.transcript`, charter `Budget:` |
     | Compaction invisible | 66% of window, unobserved | `PreCompact` hook records the compacting agent's name, `run.compactions`, respawn rule |
     | Time-versus-spend unstated | parallel cost 15 rounds; sequential cost hours | Charter `Favour:` line (`record-format.md`) |
     | Stale processes | `next start` on 3002 in both arms | Process sweep in `ic-contract.md` and `SKILL.md` step 14 |
@@ -3205,7 +3205,7 @@ Deliberately different:
     **The owner is the project lead, at `SKILL.md` step 12.** That is where
     it already edits the shared files a stale claim lives in, and it is the
     only seat that sees the whole diff before the PR opens.
-    `crew:deliverable-reviewer` does not get an eighth check: two owners for
+    **Superseded by §15.94d:** the deliverable review is removed. `crew:deliverable-reviewer` does not get an eighth check: two owners for
     one check means each one can assume the other ran it.
 
     **The vocabulary list lives in `writing-standard.md`**, in a
@@ -3351,7 +3351,7 @@ Deliberately different:
     it — which is the shape this repo uses wherever one path borrows
     another's rule.
 
-55. **Instruments are designed, not yet dispatched — 2026-09-04, T14.** §6.4
+55. **Instruments are designed, not yet dispatched — 2026-09-04, T14.** **Superseded in part by §15.172:** only the project lead dispatches an instrument now. §6.4
     gives a target repo's own investigation skills or agents a name and a
     gate: the charter's optional `Instruments:` line lists them, and only the
     project lead or a researcher may dispatch one, during scouting or
@@ -3428,7 +3428,7 @@ Deliberately different:
     hypotheses are what the *next* run needs: §6.2 reads them as precedent,
     so an empty `## Ruled out` costs the next run on the same symptom the
     councils this one already paid for. That is the same reason §8 logs a
-    band promotion nobody reads until later.
+    band promotion nobody reads until later. **Superseded by §15.175:** no band promotion exists now.
 
     **What the design did not settle.** Whether the fix rejoins as a package
     in the same run or as a second deliverable is left to T12 — one run has
@@ -3529,7 +3529,7 @@ Deliberately different:
       had survived six rounds of the harness's own use. The escapes sit
       outside one package's diff, where no model in that seat can reach them.
 
-    So `agents/package-reviewer.md` keeps `model: sonnet`, `band-rubric.md`
+    **Superseded by §15.94d:** the package review is removed. So `agents/package-reviewer.md` keeps `model: sonnet`, `band-rubric.md`
     keeps its rule that a reviewer takes no band, and both paths keep the
     review. The layer that caught the cross-package class is the deliverable
     review, which already has the scope.
@@ -3756,7 +3756,7 @@ Deliberately different:
        prompt (§15.20d), so the two had to agree.
 
 62. **The remote check moved into the preference sweep, and a run proved it
-    asks once — 2026-09-04, T29.** Two T17 runs on 2026-09-04 (item 54) reused
+    asks once — 2026-09-04, T29.** **Superseded in part by §15.73:** the bounded edit below is removed. Two T17 runs on 2026-09-04 (item 54) reused
     a fixture with no remote and reached step 14 before finding out, asking
     only after the whole loop had already run. `full-path.md` step 0 gains a
     third launch check — can this run push and open a draft PR, checked with
@@ -3799,7 +3799,7 @@ Deliberately different:
     instruction files. `record-format.md`'s sweep entry ends each `Answer:`
     line with the file the rule landed in, or `not recorded` on a refusal.
 
-    a. **The project lead writes it, and dispatches nothing.** A repo's
+    a. **Superseded in part by §15.94d:** the plan gate named below is removed. **The project lead writes it, and dispatches nothing.** A repo's
        instruction files are shared files, and §5 gives every shared file to
        the project lead; an IC editing a root `CLAUDE.md` from its worktree
        collides with every other package. The project lead also holds the
@@ -3881,7 +3881,7 @@ Deliberately different:
        ratification, which is the question this change opens and item 64d
        leaves open.
 
-    b. **A council entry now carries five extra lines, not four.**
+    b. **Superseded by §15.173:** a council runs one adversary; the several-advocate form is removed. The entry has `Prior`, `Answer` and `Losing` lines. **A council entry now carries five extra lines, not four.**
        `record-format.md` owns them: `Prior`, `Positions`, `Losing`, `Models`,
        `Spend`. `Models` gained the singular — `1 advocate, <model>`.
        `agents/council-advocate.md` gained a two-shape section: against a
@@ -3947,7 +3947,7 @@ Deliberately different:
     landing note says the same.
 
 66. **An advocate can argue a root cause, and one conceded — 2026-09-04,
-    T31.** §9.5 sends competing hypotheses to a council, and
+    T31.** **Superseded by §15.173:** a council runs one adversary; the several-advocate form is removed. The root-cause shape holds, against a `no change` diagnosis. §9.5 sends competing hypotheses to a council, and
     `agents/council-advocate.md` served only design questions. It now carries a
     third dispatch shape beside "against a prior" and "one of several": **a
     root cause**, which takes an assigned hypothesis and the evidence set the
@@ -3956,7 +3956,7 @@ Deliberately different:
     single adversary against a written root cause. It stays one agent, because
     everything below the shape section is the same for all three.
 
-    a. **Two rules ride on that shape.** The advocate cites the given evidence
+    a. **Superseded by §15.173:** a council runs one adversary; the several-advocate form is removed. **Two rules ride on that shape.** The advocate cites the given evidence
        files, and a repo file only where an evidence line points into it. It
        never searches for a fact the other advocates do not have, so the three
        cases argue about one bug. And it concedes a hypothesis the evidence
@@ -4032,7 +4032,7 @@ Deliberately different:
        "denied" string in those transcripts belongs to the injected
        contract text, not to an agent's answer.
 
-    b. **The dispatch shape that produced it.** An interactive project lead,
+    b. **Superseded by §15.94d and §15.185:** the four agents named below are removed. **The dispatch shape that produced it.** An interactive project lead,
        in `auto` permission mode, spawns each reviewer with the `Agent` tool
        as an unnamed background subagent, with no spawn-time `model`. The
        agent frontmatter therefore picks the model: opus for
@@ -4108,7 +4108,7 @@ Deliberately different:
        nothing was saved by merging them, and the merge would have cost
        every simple-path run the diagnosis text it never needs.
 
-    b. **A fix rejoins at step 3, not at step 5.** §9.5 says the diagnosed
+    b. **Superseded in part by §15.94d and §15.185:** the deliverable review and the spec critic are removed. **A fix rejoins at step 3, not at step 5.** §9.5 says the diagnosed
        fix "goes back to §9.1's table", which is step 5. Entering there
        would skip steps 3, 4 and 4a, and three later steps need what those
        produce: `crew:deliverable-reviewer` takes `spec.md` as an input
@@ -4118,7 +4118,7 @@ Deliberately different:
        run as written. Step 5's table still picks the shape, which is what
        §9.5 meant.
 
-    c. **Evidence needed a directory.** §9.5 says each scout writes what it
+    c. **Superseded by §15.172:** `crew:researcher` is removed. The project lead writes every `evidence/` file. **Evidence needed a directory.** §9.5 says each scout writes what it
        found to the record and the project lead reads the paths, but
        `record-format.md` named no place to write it. The four per-run
        directories all have another writer and another consumer, so a fifth
@@ -4158,7 +4158,7 @@ Deliberately different:
        the trigger list is a floor and the project lead escalates on its own
        judgment.
 
-    g. **Two of the path's files have no agent that can write them.** The
+    g. **Superseded by §15.172:** `crew:researcher` is removed. The project lead writes every `evidence/` file. **Two of the path's files have no agent that can write them.** The
        code review on this branch caught both. `agents/council-advocate.md`
        grants `Read, Glob, Grep, Bash` and says an advocate writes nothing
        outside its report, so `reviews/diagnosis-adversary.md` cannot come
@@ -4653,7 +4653,7 @@ Deliberately different:
     lead that edits code is busy, and busy at the most expensive seat in the
     run.
 
-    The row is gone, and this item supersedes §15.60, which wrote the rules
+    **Superseded in part by §15.94d and §15.175:** the package review and the `light` band are removed. The row is gone, and this item supersedes §15.60, which wrote the rules
     that carried it. A one-line change is one package on the simple path, at
     the band `band-rubric.md` gives it, dispatched to one unnamed IC, with the
     package review it used to skip. Five files carried the exception and lost
@@ -4731,7 +4731,7 @@ Deliberately different:
     changes to spend, both from §15.74's run, and they point opposite ways:
     measure more, gate less.
 
-    **`lead.spend`, because nothing could price the tier above.** `spend.py`
+    **No longer holds:** the lead tier is removed (§15.95). **`lead.spend`, because nothing could price the tier above.** `spend.py`
     finds a run's sessions through its checkout, and a lead has none: it runs
     from a directory it never touches and writes no `state.json`. So the seat
     that writes every charter and answers every escalation cost an unknown
@@ -4744,7 +4744,7 @@ Deliberately different:
     portfolio — a cleaner bound than the checkout window §15.51 had to
     invent. The lead runs it with `--write` each time an item closes.
 
-    **The first number: the lead tier is a third of what it drives.** §15.74's
+    **No longer holds:** the lead tier is removed (§15.95). **The first number: the lead tier is a third of what it drives.** §15.74's
     portfolio, copied to `~/.claude/crew-t43/` and priced read-only, is
     **$6.01** across its two lead sessions — 41 fable messages, 2.98M tokens,
     almost all of it cache reads — against **$13.75** for the one run under
@@ -4753,7 +4753,7 @@ Deliberately different:
     without it under-reports the tier by that much. `crew-stats.py` prints a
     `Leads` table with both figures side by side and totals them.
 
-    **The two figures add up only while the lead runs outside every item's
+    **No longer holds:** the lead tier is removed (§15.95). **The two figures add up only while the lead runs outside every item's
     checkout.** `spend.py` prices whatever ran from a checkout, with no
     session filter, so a lead started inside an item repo is already inside
     that item's price and the `Leads` row would count it twice. The rule was
@@ -4777,7 +4777,7 @@ Deliberately different:
     holding. So the lead tier is a third to a half of what it drives, on two
     portfolios: 30.4% on §15.74's and 46.7% here.
 
-    **A task item's workers sit inside `lead.spend`, not in a run.** A task
+    **No longer holds:** the lead tier is removed (§15.95). **A task item's workers sit inside `lead.spend`, not in a run.** A task
     has no project-lead session and no `state.json`, so the IC and the
     reviewer the lead dispatched ran under the lead's own session and their
     cost is priced as the lead's. The `Leads` row reads `items 2` and
@@ -4785,7 +4785,7 @@ Deliberately different:
     Read `lead usd` on a portfolio holding tasks as the lead **and** its own
     workers, and the share against `runs usd` as higher than the seat alone.
 
-    **The close turn is not in its own figure.** The last `--write` runs
+    **No longer holds:** the lead tier is removed (§15.95). **The close turn is not in its own figure.** The last `--write` runs
     inside the turn that writes it, so that turn's remaining tokens land
     after the measurement: priced again afterwards, the same portfolio reads
     $5.66 against the stored $5.59. It is the tail §15.51 already named, one
@@ -5011,7 +5011,7 @@ Deliberately different:
     gate, verify step and package review `simple-path.md` runs. Nothing about
     the work changes; only the seat that arranges it.
 
-    a. **The sizing test is four questions, and it is answered from text.**
+    a. **No longer holds:** the lead tier is removed (§15.95). **The sizing test is four questions, and it is answered from text.**
        Which files change, what proves it done, does the repo hold the
        pattern already, and does the change stay inside those files. An
        answer that needs the code read is a "no", because the lead reads no
@@ -5026,14 +5026,14 @@ Deliberately different:
        every wider change, and a task may now carry one registration line the
        repo's instruction file names. The other four stand as written.
 
-    b. **Promotion after the dispatch is the same decision made later.** The
+    b. **No longer holds:** the lead tier is removed (§15.95). **Promotion after the dispatch is the same decision made later.** The
        lead stops the task, re-files the item as a goal with its branch named
        in the new charter, and records why. It does not ask: the triage is
        its own call, and asking would put a human turn in the middle of the
        thing the tier exists to remove. The principal learns of it in the
        next batch, as information.
 
-    c. **"You never touch a target repo" gained one carve-out, and only
+    c. **No longer holds:** the lead tier is removed (§15.95). **"You never touch a target repo" gained one carve-out, and only
        one.** In a task's **own** worktree the lead runs `git`, the
        acceptance criterion, the repo's suite and `gh`. Verifying a claim and
        opening a PR is not reading code, and the diff goes to a file by shell
@@ -5049,7 +5049,7 @@ Deliberately different:
        default branch and not from whatever branch the principal left the
        checkout on, or the draft PR carries that branch's commits as well.
 
-    d. **The task record is the portfolio plus four files.** No `state.json`,
+    d. **No longer holds:** the lead tier is removed (§15.95). **The task record is the portfolio plus four files.** No `state.json`,
        no `spec.md`, no `split.md`, no `worktrees.json`, no second
        `decisions.md`: `runs/<item-id>/` holds the plan, the report, the
        diffs and the reviews under the goal record's own names, with the item
@@ -5064,7 +5064,7 @@ Deliberately different:
        by an accepted review on disk and a PR url, not by a `state.json` it
        never writes.
 
-    e. **A task escalates three things, and promotes the rest.** Every
+    e. **No longer holds:** the lead tier is removed (§15.95). **A task escalates three things, and promotes the rest.** Every
        question about what the work *is* makes the item a goal, so most of
        §6's triggers cannot fire in that shape. What reaches the principal is
        an `environment` block the lead cannot clear without acting inside the
@@ -5075,7 +5075,7 @@ Deliberately different:
        block promotes the band once; a `standard` task that blocks again is a
        goal, since `deep` is a band no task carries.
 
-    f. **`crew-portfolio.py`'s `item set` now takes a dotted field.** It
+    f. **No longer holds:** the lead tier is removed (§15.95). **`crew-portfolio.py`'s `item set` now takes a dotted field.** It
        reuses the `set_dotted` helper `lead set` already had. One call writes
        one field of the `task` object, which is the same rule that keeps
        `escalations` off `lead set`: a whole-object rewrite drops what the
@@ -5136,7 +5136,7 @@ Deliberately different:
        carried one triage entry per item, `Route: precedent`, each citing
        "Triage every item by size".
 
-    j. **"End every turn quickly" is still unexercised.** The task ran inside
+    j. **No longer holds:** the lead tier is removed (§15.95). **"End every turn quickly" is still unexercised.** The task ran inside
        one long turn: the lead dispatched the IC as a background subagent and
        the completion notification re-woke the same turn, so no message
        arrived mid-turn to be delayed. What the run does prove is the other
@@ -5208,7 +5208,7 @@ Deliberately different:
     check by hand, from a throwaway record root. Nothing in the repo re-runs
     it, and no ticket owns it yet.
 
-    **What this ticket did not close.** A task's `review_verdict` still has no
+    **No longer holds:** the lead tier is removed (§15.95). **What this ticket did not close.** A task's `review_verdict` still has no
     consumer: `crew-stats.py`'s catch rate reads run records, and a task has
     none, so a portfolio of tasks now reports its skipped steps and none of
     its package reviews. The two tables disagree by design until a task's
@@ -5288,13 +5288,13 @@ Deliberately different:
     lead escalates what only the principal can settle; this is its first run
     against a message from another session.
 
-    That answer came from judgment, not from a rule. No file says who may add
+    **No longer holds:** the lead tier is removed (§15.95). That answer came from judgment, not from a rule. No file says who may add
     a portfolio item, and `autonomy-contract.md` defines the principal as
     whoever handed the work over — under which a peer session is a plausible
     principal. The lead read it the way the human wanted, and the next lead has
     nothing to read. T50 owns writing the rule.
 
-    **No turn rule changed.** `skills/lead/SKILL.md`'s "A task runs under you"
+    **No longer holds:** the lead tier is removed (§15.95). **No turn rule changed.** `skills/lead/SKILL.md`'s "A task runs under you"
     already says one step per turn, and the run shows why that is enough: the
     step boundary is what made the typed message immediate, and mid-turn
     delivery covers the run where the boundary does not arrive. This ticket
@@ -5314,13 +5314,13 @@ Deliberately different:
     2026-09-11, is the opposite: the lead is the one session the principal talks
     to, and it stands ready for the next instruction.
 
-    So the size call moved down a tier. The lead hands **every** item to a
+    **Superseded by §15.174:** the light path is removed. The lead tier is removed too (§15.95). So the size call moved down a tier. The lead hands **every** item to a
     project-lead session, and the project lead sizes its own work after the
     scout, where the code is already read. Three parts landed together: the
     lead lost its triage, its task loop and the task record; `SKILL.md` gained
     "Size the work" and a **light path**; and the portfolio holds one shape.
 
-    a. **The light path lives in `simple-path.md`, not in a file of its own.**
+    a. **Superseded by §15.174:** the light path is removed. **The light path lives in `simple-path.md`, not in a file of its own.**
        The light path is the simple path with two steps removed. Every step it
        runs — create the branch, dispatch, verify, review, fix rounds,
        integrate, end the run — is already a section of that file. A separate
@@ -5331,7 +5331,7 @@ Deliberately different:
        registration-line rule, and promotion in place. `band-rubric.md` keeps
        what is skipped, because it already owns that subject for bands.
 
-    b. **The four questions are answered after the scout, and by the project
+    b. **Superseded by §15.174:** the light path is removed. **The four questions are answered after the scout, and by the project
        lead alone.** One package; the charter's criterion is the whole
        specification; `band-rubric.md` bands the work `light` or `standard`;
        no preference question is open. Four yeses take the light path. The
@@ -5341,7 +5341,7 @@ Deliberately different:
        because the lead could not read, and the questions it could not ask are
        the ones that decide the answer.
 
-    c. **The registration-line rule moved with the sizing.** §15.83 attached it
+    c. **Superseded by §15.174:** the light path is removed. **The registration-line rule moved with the sizing.** §15.83 attached it
        to the lead's triage, and there is no triage now. It attaches to the
        light-path package instead, unchanged in substance: one IC on one
        branch merges nothing, so the shared-file ban's conflict cannot occur.
@@ -5446,7 +5446,7 @@ Deliberately different:
        at the end. §15.90 also fixes (f)'s double count, which a second
        checkout turns out not to touch.
 
-    h. **A high-effort review of the branch found five seams the light path
+    h. **Superseded by §15.174:** the light path is removed. **A high-effort review of the branch found five seams the light path
        opened.** The path reuses seven of `simple-path.md`'s sections, and the
        first draft assumed each one held for a run that entered halfway down
        the file. Four did not.
@@ -5564,7 +5564,7 @@ Deliberately different:
        delete that rule: it was right when it was written, and one probe on one
        version is not a guarantee.
 
-    f. **Kill and resume, one for one.** `tmux kill-window -t <name>` becomes
+    f. **Superseded by §15.95 and §15.140:** `session-launch.md` is removed, and `launcher.py` starts and stops sessions. **Kill and resume, one for one.** `tmux kill-window -t <name>` becomes
        `app.get_session_by_id(<id>)` and `async_close(force=True)`, on the id
        the launch script printed. `app.get_session_by_id` returning `None` is
        the same evidence as a name absent from `ListAgents`. A lead that lost
@@ -5576,7 +5576,7 @@ Deliberately different:
        the same name and the same `CREW_RECORD_ROOT`, then the same resume
        message.
 
-    g. **The branch was missing, and the review found it.** The first draft
+    g. **Superseded by §15.95 and §15.140:** `session-launch.md` is removed, and `launcher.py` starts and stops sessions. **The branch was missing, and the review found it.** The first draft
        said what `CREW_LAUNCH=iterm2` does and never told the lead to read the
        variable. `## The launch` still gave the tmux command with no condition,
        so a lead reading top-down would start a tmux server whatever the
@@ -5614,7 +5614,7 @@ Deliberately different:
        sentence the lead adds, and `skills/lead/SKILL.md` gains a constraint
        that points here. Nothing states the rule twice.
 
-    b. **The project lead cuts the checkout, and the lead never does.** The lead
+    b. **Superseded in part by §15.95:** no lead tier exists. The project lead's rule holds. **The project lead cuts the checkout, and the lead never does.** The lead
        runs read-only git in a checkout and nothing else (§15.79c, §15.88h), so
        `git worktree add` is not available to it. It has one thing the project
        lead cannot get for itself: it knows a second item is already running in
@@ -5668,7 +5668,7 @@ Deliberately different:
        priced a lead. The checkout scan stays as the fallback, for a record
        whose sessions wrote no transcript.
 
-       **One rule weakened with it.** A lead that starts inside an item's
+       **No longer holds:** the lead tier is removed (§15.95). **One rule weakened with it.** A lead that starts inside an item's
        checkout was counted twice, because the run swallowed its transcripts.
        It is not, now: a lead's session id is in no run's `session_ids`. The
        rule stands, because the fallback still counts a directory whole, but
@@ -5815,7 +5815,7 @@ Deliberately different:
        seam therefore needs a repo big enough that the scout misses something,
        and the fixture is thirteen files.
 
-    c. **Both runs broke the one-shared-file cap, and neither noticed.** The
+    c. **Superseded by §15.174:** the light path is removed. **Both runs broke the one-shared-file cap, and neither noticed.** The
        light path allows one shared file, the registration point the repo's
        instruction file marks. Seed A's package named `src/index.js` and
        `bin/kit.js`: two registration points. Seed B's named those two plus
@@ -5826,7 +5826,7 @@ Deliberately different:
        (`src/index.js` was the IC's one registration line)" as the reason it
        skipped the deliverable review. The IC said four; the record says one.
 
-    d. **So the cap becomes a count, and it promotes the run in one case.**
+    d. **Superseded by §15.174:** the light path is removed. Promotion is removed too (§15.175). **So the cap becomes a count, and it promotes the run in one case.**
        The four triggers are all post-dispatch discoveries, and (b) says a
        small repo makes none. The cap in (c) is the bound question 1 needed,
        and it was written as a permission on the package — "may name one shared
@@ -5836,7 +5836,7 @@ Deliberately different:
        "Integrate", which is where a shared file goes on every other path and
        which makes the deliverable review run.
 
-       **One case cannot be split that way, and it promotes.** Seed B's
+       **Superseded by §15.174:** the light path is removed. Promotion is removed too (§15.175). **One case cannot be split that way, and it promotes.** Seed B's
        contract test reads `src/index.js` and `bin/kit.js` together, so the
        suite is red between the two edits. Its IC saw that and said so in its
        report: it put both edits in one commit, "since registering the export
@@ -5851,7 +5851,7 @@ Deliberately different:
        shared file belonged at "Integrate" and its deliverable review should
        have run.
 
-    e. **`run.steps_skipped` drops its `spec-critic` entry on a promotion.**
+    e. **Superseded by §15.174 and §15.175:** no new run writes `steps_skipped` or promotes. An older record still reads this way. **`run.steps_skipped` drops its `spec-critic` entry on a promotion.**
        The ticket left the choice to `record-format.md`, and that file now
        carries it. A promoted run goes back to "Write the spec", writes one and
        dispatches the critic, so the step runs. An entry that stays says a step
@@ -5926,7 +5926,7 @@ Deliberately different:
        resume re-entering "End the run" and opening a refused PR, and
        `delivered` keeps a resume out of that step the way `complete` did.
 
-    b. **Only the principal's word ends the window.** Shipped means merged and
+    b. **Superseded by §15.95 and §15.127:** no lead tier exists, and a successful deploy of the merge commit is the ship word. **Only the principal's word ends the window.** Shipped means merged and
        deployed, and the second half happens outside the repo where no `gh`
        command sees it. So neither tier decides it: a merged PR is not a go,
        on the reasoning §15.87e gave for a matched gate check. The word goes
@@ -5935,7 +5935,7 @@ Deliberately different:
        portfolio is the word for every `delivered` item it holds, so a
        portfolio never closes over a live session.
 
-    c. **Three kinds of message, answered where they arrived.** A question is
+    c. **Superseded in part by §15.94d and §15.178:** no reviewer reviews a follow-up package, and the deliverable state is `pr-opened`. **Three kinds of message, answered where they arrived.** A question is
        answered from the record and from `Explore` subagents, with no edit. A
        follow-up is one more package on the same deliverable, run with the
        simple path's loop on every path: an IC edits, the project lead
@@ -5949,21 +5949,21 @@ Deliberately different:
        free checkout, a second cut of the same worktree on a held one — and
        restores it again at the end.
 
-    d. **The lead's item gets a matching state.** `running → delivered` when
+    d. **No longer holds:** the lead tier is removed (§15.95). **The lead's item gets a matching state.** `running → delivered` when
        `state.json` shows it, `delivered → done` when it shows `complete`.
        `outcome` fills at `delivered`, since the PR url is known then. The
        delivery is information for the batch, not an escalation entry: an
        entry would set the item `blocked` and re-send on every restart, and
        nothing is blocked. The `expect` line carries what the lead waits for.
 
-    e. **Both hooks count a `delivered` run as live.** `SessionEnd` marks it
+    e. **Superseded by §15.95 and §15.163:** `SessionEnd` leaves a `delivered` run to the watcher, and no lead exists. **Both hooks count a `delivered` run as live.** `SessionEnd` marks it
        `interrupted` and wakes the lead; `PreCompact` logs its compactions. A
        resumed run whose deliverables are all terminal re-enters the delivered
        window with `run_state: delivered`. A `delivered` item with no live
        session is resumed like a `running` one: a relaunch costs one session
        start, and the alternative is a question with nobody to answer it.
 
-    f. **What it costs.** An idle session spends no tokens, so the window is
+    f. **Superseded by §15.163:** the project lead ends at the hand-over, and a window session starts for each burst of events. **What it costs.** An idle session spends no tokens, so the window is
        free until a message arrives. What it holds is a tmux window, or an
        iTerm2 tab, per delivered item until the ship word, and a lead's
        `ListAgents` grows with them. `spend.py --write` runs at the hand-over,
@@ -6009,7 +6009,7 @@ Deliberately different:
     i. **A high-effort review of the branch found ten seams the new state
        opened.**
 
-       - The gate and `depends_on` fired on the upstream item reaching
+       - **No longer holds:** the lead tier is removed (§15.95). The gate and `depends_on` fired on the upstream item reaching
          `done`, which now lands at the ship word. Both now fire on
          `delivered`, the moment the PR opens — when they fired before.
        - `--resume` keyed on deliverable state alone, and would have skipped
@@ -6074,7 +6074,7 @@ Deliberately different:
        attached. The principal, in session `2`, pressed Ctrl-b n and saw
        nothing: `crew` was not a window inside session `2` to cycle to.
 
-    c. **The decision.** One tmux session, named `crew`, holds every project
+    c. **Superseded by §15.95 and §15.140:** `session-launch.md` is removed, and `launcher.py` starts each session. The split panes of `--teammate-mode tmux` still hold. **The decision.** One tmux session, named `crew`, holds every project
        lead. Each project lead gets one window in it, named by its
        `session_name`. Each window splits into the project lead's own pane
        plus one pane per IC teammate, by passing `--teammate-mode tmux` on the
@@ -6268,7 +6268,7 @@ Deliberately different:
        would flatten the band rubric for every IC as well. A separate process
        with `--model` is the way.
 
-    d. **Five decisions.** (1) The plan gate goes, on every path and every
+    d. **Superseded in part by §15.176 and §15.197:** a goal run runs no review step after the hand-over, and the `Skeptical reviewer` setting replaced (5). **Five decisions.** (1) The plan gate goes, on every path and every
        band. The IC still writes `plans/<id>.md`, and nothing approves it
        (T58). (2) The package review goes, at every band and on every path.
        The project lead verifies each package itself: it runs the acceptance
@@ -6295,7 +6295,7 @@ Deliberately different:
        The project lead runs the replacement in that step's slot and records
        it (T61).
 
-    e. **Deferred, and one open question.** Two items are filed and not
+    e. **Superseded by §15.174:** the light path is removed. Substitution is removed too (§15.197). **Deferred, and one open question.** Two items are filed and not
        scheduled: a layered config file that reads the same replacement
        section as (d)(5) (T63), and a crew-owned skill that wraps `codex exec`
        with a pinned model for both the spec review and the diff review (T64).
@@ -6316,7 +6316,7 @@ Deliberately different:
        goes dormant on the day it lands and the lead tier goes. It is recorded
        here for the day a lead comes back.
 
-    g. **`crew-stats.py` mis-counts promotions.** The script reported 7
+    g. **Superseded by §15.175:** a band never changes, and promotion is removed. `crew-stats.py` prints no promotion count. **`crew-stats.py` mis-counts promotions.** The script reported 7
        promotions for the AGI-3057 run, one per package. The record holds
        none: every package has one `band_history` entry, its prediction, and
        package 5 was assigned `deep` at prediction, not promoted to it. The
@@ -6395,7 +6395,7 @@ Deliberately different:
        calls prompted the principal. The same run's two `crew:ic` dispatches
        ran at `sonnet` and prompted for nothing.
 
-    c. **The cost.** `band-rubric.md`'s "Haiku runs only an agent whose
+    c. **Superseded by §15.175:** the `light` band is removed. **The cost.** `band-rubric.md`'s "Haiku runs only an agent whose
        tools need no approval" holds the rule. Applying it costs the
        `light` band its saving: a `light` package now runs on `sonnet`, the
        same model as `standard`, because every IC carries `Bash`, `Write`,
@@ -6522,7 +6522,7 @@ Deliberately different:
     reviewers. The principal wants those reviewers to start after the
     skeptical review is done, not at the hand-over.
 
-    a. **The rule.** `simple-path.md`'s "End the run" still opens a draft.
+    a. **Superseded by §15.176 and §15.178:** the hand-over opens the PR ready unless the charter holds `PR: draft`. **The rule.** `simple-path.md`'s "End the run" still opens a draft.
        `skeptical-review.md`'s "Mark the PR ready" runs `gh pr ready` when
        the review loop is idle: no review owed, no follow-up package open,
        and every round replied to. That happens when the reviewer returns
@@ -6547,7 +6547,7 @@ Deliberately different:
     e. **Unexercised.** No run has marked a PR ready yet.
 
 100. **A config file names a review replacement for every run — 2026-09-29,
-     T63.** T61 let the principal name a replacement for a review step, one
+     T63.** **Superseded by §15.197:** substitution is removed; the `Skeptical reviewer` setting names the reviewer. T61 let the principal name a replacement for a review step, one
      run at a time. The principal uses Codex for the skeptical review on a
      work machine, and has no Codex on a personal machine. So the same words
      had to go with every goal on one machine, and never on the other.
@@ -6567,12 +6567,12 @@ Deliberately different:
         root. In the default root the file sits beside the records, and
         `crew-stats.py`'s walk reads only directories and `state.json`, so
         the file changes no count.
-     d. **The record names the source.** `run.substitutions_requested`
+     d. **Superseded by §15.197:** substitution is removed; the `Skeptical reviewer` setting names the reviewer. An older record keeps the field. **The record names the source.** `run.substitutions_requested`
         gains `repo` and `machine` as values of `source`. T63 first asked
         for the layer on `run.steps_substituted`. It stays off that field:
         `steps_substituted` logs each invocation, and the request field
         already names where the words came from.
-     e. **Resolved once.** The sources are read at "Take the goal", and a
+     e. **Superseded by §15.197:** substitution is removed; the `Skeptical reviewer` setting names the reviewer. **Resolved once.** The sources are read at "Take the goal", and a
         resumed session reads `substitutions_requested` only. A file edited
         after the run starts changes nothing in that run.
      f. **No Codex skill.** T64 would have wrapped `codex exec` in a
@@ -6622,7 +6622,7 @@ Deliberately different:
         window" says an idle session spends nothing. The idle time is free,
         but the first message after an hour of it costs a full rewrite of
         the context, and a late run's context is its largest.
-     f. **The cut to try.** A cache read resets the 1-hour timer, and on
+     f. **Superseded by §15.163:** the keep-alive that this cut proposed is removed. **The cut to try.** A cache read resets the 1-hour timer, and on
         Fable 5.1 a read costs $0.25 a million tokens. So a small turn about
         every 50 minutes while the run waits costs about $0.15 an hour on a
         500k context, against $4.67 to $11.53 for one rewrite. That breaks
@@ -6696,7 +6696,7 @@ Deliberately different:
         pointer. The skill names the project lead's skill directory once as
         `<project-lead-dir>`, because the references and scripts it uses stay
         under `skills/project-lead/`.
-     b. **A monitor replaces the cron keep-alive.** A `Monitor` command polls
+     b. **Superseded by §15.163:** a watcher with no model replaced the `Monitor` watch. The cron keep-alive is removed too. **A monitor replaces the cron keep-alive.** A `Monitor` command polls
         the PR every 60 seconds through `gh`: its draft state, its reviews, its
         review and conversation comments, and the `fail` bucket of `gh pr
         checks`. It prints a line only for a new item, so a quiet poll costs no
@@ -6821,7 +6821,7 @@ Deliberately different:
      Not probed: PR 100 was merged before the rule was written.
 
 106. **The review mechanics and the replacement rule get their own files —
-     2026-10-19, T75.** A second crew skill that reviews a colleague's PR
+     2026-10-19, T75.** **Superseded in part by §15.197:** `substitution.md` is removed. `review-runner.md` holds. A second crew skill that reviews a colleague's PR
      needs two things the project lead's lifecycle held. It needs the
      mechanics of a headless review: the detached worktree, the
      instructions file, the runner, the four checks and the session id. It
@@ -6859,7 +6859,7 @@ Deliberately different:
         itself, behind the gate. It refuses a fork.
      4. **The merge.** The watch path leaves it to the author. The assist
         path merges on the principal's word.
-     5. **A replacement for the review.** "Use Codex for the review" works
+     5. **Superseded by §15.197:** substitution is removed; the `Skeptical reviewer` setting names the reviewer. **A replacement for the review.** "Use Codex for the review" works
         as in the project lead: the same five sources and the same rule
         (`substitution.md`).
      6. **One role.** The orchestrator is the project lead in both skills,
@@ -6869,7 +6869,7 @@ Deliberately different:
         own rounds.
      8. **The refactor first.** `review-runner.md` and `substitution.md`
         were split out in the PR this one is stacked on (T75, §15.106).
-     9. **The watch.** A background `Monitor`, as the window already uses,
+     9. **Superseded by §15.163:** a watcher with no model replaced the `Monitor` watch. **The watch.** A background `Monitor`, as the window already uses,
         with `push` and `merged` added to its kinds. A review run has no
         review round cap.
      10. **The trust data.** Each gate stop records the draft and whether
@@ -7246,7 +7246,7 @@ Deliberately different:
      the same Critical three times, for about 345k Codex tokens and no
      package.
 
-     The cap stays at three rounds, counted as before. That is the principal's
+     **Superseded by §15.151 and §15.176 for a goal run:** a goal run runs no review step. The rules for a review run still hold. The cap stays at three rounds, counted as before. That is the principal's
      constraint, so the issue's proposal that a round with nothing above
      `[Nit]` spends no cap is not adopted. Instead, an `accepted` verdict
      stops the review. The patch round for its findings integrates with
@@ -7536,7 +7536,7 @@ Deliberately different:
      `skeptical-review.md`'s dispositions then decide what a finding
      becomes. `github-review.md` stays the owner on a review run.
 
-     A round with no finding the project lead labels `blocking` is the last
+     **Superseded in part by §15.176 and §15.185:** the critic rounds and a goal run's skeptical round are removed. A round with no finding the project lead labels `blocking` is the last
      of its kind. A spec-critic round goes on to the sweep, and a
      split-critic round to dispatch. A skeptical verdict is `accepted`
      exactly when no finding is blocking, and the project lead's labels
@@ -7769,7 +7769,7 @@ Deliberately different:
      checks once per checkout that the repo ignores the folder, and tells the
      principal once when it does not.
 
-     Fourth, add the `Gates` value `ci`. With it, a review reads the check
+     **Superseded by §15.133:** a review run runs no local check, and `Gates: ci` is gone. Fourth, add the `Gates` value `ci`. With it, a review reads the check
      runs and commit statuses of the reviewed head in place of a local suite
      and local gates, and no setup command runs. The project lead waits up
      to 30 minutes for a running check, and lists one still running as
@@ -7969,7 +7969,7 @@ Deliberately different:
      the ship word. Only the workflows read tests the name or the path: there
      a match only keeps the wait.
 
-     `Deploy: none` and `manual` are unchanged. With a default `Deploy`, the
+     **Superseded in part by §15.163:** the watcher arms the deploy watch, not a `Monitor`. `Deploy: none` and `manual` are unchanged. With a default `Deploy`, the
      window arms the `Monitor` at the merge, and the watch's `no-deploy` line
      is the ship word.
 
@@ -8177,7 +8177,7 @@ Deliberately different:
      start in a directory that `claude` already trusts, or the trust
      dialog stops the status line.
 
-     The levels are `normal`, `slowed` at the limit minus 15 or on a
+     **Superseded in part by §15.200:** a forecast no longer sets `slowed`. The levels are `normal`, `slowed` at the limit minus 15 or on a
      forecast that reaches the limit before the reset, and `stopped` at the
      limit, default 95. The 15-point margin covers 5 minutes at the 2
      points a minute that experiment 1 of issue 149 measured. `watch`
@@ -8600,7 +8600,7 @@ Deliberately different:
      Only the seeded test has run the changes. No orchestrator has closed an
      item with them yet.
 
-148. **The spec critic runs one round — 2026-11-23, T88.** The principal
+148. **The spec critic runs one round — 2026-11-23, T88.** **Superseded by §15.185:** the spec critic is removed. `crew-stats.py` still counts an older report. The principal
      decided that the spec critic runs one round. §15.118 capped it at two
      rounds, and a round with a `blocking` finding sent the spec to a spec
      writer and to a new critic round. The records of 81 reviewed specs
@@ -8653,7 +8653,7 @@ Deliberately different:
      count line, 6 of 8 at round 1 hold a `blocking` finding (12 blocking
      findings), against 1 of 6 at round 2 (1 blocking finding).
 
-     The recommendation: the shape matches the spec critic's, so the split
+     **Superseded by §15.150 and §15.185.** The recommendation: the shape matches the spec critic's, so the split
      critic can take the same one-round rule, in its own change, after the
      sample grows past 6 counted round 2 reports or the principal accepts
      the small sample.
@@ -8735,7 +8735,7 @@ Deliberately different:
      timeout stays a skip that the hand-over names, because a longer wait
      holds every IC idle.
 
-150. **The split critic runs one round — 2026-11-23, T89.** The principal
+150. **The split critic runs one round — 2026-11-23, T89.** **Superseded by §15.185:** the split critic is removed. `crew-stats.py` still counts an older report. The principal
      decided that the split critic runs one round, as §15.148 did for the
      spec critic. "Have the split reviewed" in `full-path.md` allowed up to
      three re-splits, and a round with a `blocking` finding sent the split
@@ -8779,7 +8779,7 @@ Deliberately different:
      No run has exercised the one-round rule for the split critic.
 
 151. **The end-of-run review becomes one goal check — 2026-11-23, T90,
-     version 0.1.118.** The principal narrowed the review of the finished
+     version 0.1.118.** **Superseded by §15.176:** the goal check is removed. `crew-stats.py` still reports goal checks in older records. The principal narrowed the review of the finished
      diff on every goal run. In the principal's words, it "shouldn't depend
      on whether it's in a repo using pr-review. Nearly every repo has its own
      method of doing a review, and I'm finding this part of crew hasn't been
@@ -8804,7 +8804,7 @@ Deliberately different:
 
      The decisions:
 
-     a. **D1, the name.** On a goal run the step is the **goal check**, and
+     a. **Superseded by §15.176:** the goal check is removed. **D1, the name.** On a goal run the step is the **goal check**, and
         `goal-check.md` owns it. A review run's review keeps the name
         skeptical review. The record's names do not change: a goal check
         writes `reviews/skeptical-r<n>.md` and its companions, and
@@ -8812,14 +8812,14 @@ Deliberately different:
         the same way. A goal check's report carries the line `Check: goal`
         after its `Reviewed:` line and after any `Source:` line. The verdict
         strings stay `accepted` and `patch round needed`.
-     b. **D1b, the labels.** The goal check asks one question: does the
+     b. **Superseded by §15.176:** the goal check is removed. **D1b, the labels.** The goal check asks one question: does the
         finished change do what the charter asked, with every constraint
         that the principal stated? It reads the diff against `charter.md`
         and the repo, never against `spec.md`, and looks for the three
         shapes above. Only a goal miss can be `blocking`. A code defect that
         it sees in passing is a `suggestion` at most, in its report and in
         the project lead's label. The repo's own review owns code defects.
-     c. **D2, no suite.** The goal check runs no suite and no gate. What is
+     c. **Superseded by §15.176:** the goal check is removed. **D2, no suite.** The goal check runs no suite and no gate. What is
         lost: a second suite run at the final head, in a separate process, by
         a reader other than the project lead. What still covers it: the
         project lead runs the suite on the branch head at "Integrate", each
@@ -8827,20 +8827,20 @@ Deliberately different:
         baseline stays: the project lead still writes `reviews/baseline.md`
         for the delivered window's ICs and its adjudication, and the goal
         check does not read it.
-     d. **D3, the runner.** The goal check runs `claude -p --model sonnet
+     d. **Superseded by §15.176:** the goal check is removed. **D3, the runner.** The goal check runs `claude -p --model sonnet
         --effort high` under `timeout 900`, 15 minutes. It reads less than a
         skeptical round did: no suite, and one question. A review run keeps
         `--model opus --effort high` under `timeout 2700`.
-     e. **D4, Mark the PR ready.** On a goal run the PR leaves draft when the
+     e. **Superseded by §15.176 and §15.178:** the hand-over opens the PR ready unless the charter holds `PR: draft`. **D4, Mark the PR ready.** On a goal run the PR leaves draft when the
         deliverable has a `pr_url`, the charter has no `PR: draft` line,
         `review_pending` is `null` (the one goal check is adjudicated), no
         package is `pending` or `in-flight` (a goal-miss patch has
         integrated), and every `run.rounds` entry has a `replied_at`.
-     f. **D4b, the orchestrator.** The ready line and the stage `pr` go when
+     f. **Superseded by §15.176:** the goal check is removed. **D4b, the orchestrator.** The ready line and the stage `pr` go when
         "Mark the PR ready" runs: after a goal-miss patch is pushed, not at
         the goal check's report. With `PR: draft`, they go when the same
         conditions hold.
-     g. **D5, one round.** A goal run runs one goal check, on the head
+     g. **Superseded by §15.176:** the goal check is removed. **D5, one round.** A goal run runs one goal check, on the head
         handed over. No later round runs on any head move: not after a
         goal-miss patch, a push for a PR comment, a CI finding, a change
         request or a rebase. After the check, an arming arms nothing, and
@@ -8865,7 +8865,7 @@ Deliberately different:
      resume of the reviewer for a review run. `skills/review` changed only in
      pointers and names.
 
-     **Substitution.** The `Reviewers` words "goal check" and "skeptical
+     **Superseded by §15.197:** substitution is removed; the `Skeptical reviewer` setting names the reviewer. The goal check is removed too (§15.176). **Substitution.** The `Reviewers` words "goal check" and "skeptical
      review" both name the goal check on a goal run. A new goal run writes
      the step `goal-check` to `run.substitutions_requested` and
      `run.steps_substituted`, and `skeptical-review` stays valid in old
@@ -9267,7 +9267,7 @@ Deliberately different:
     context to the cache again, up to 960K tokens. The `Monitor` watch
     expired every 30 minutes, and 206 wakes in the sample only armed it
     again.
-    - **Decision.** The project lead ends at the hand-over. `crew-step.py
+    - **Superseded in part by §15.176:** the project lead runs no goal check. **Decision.** The project lead ends at the hand-over. `crew-step.py
       hand-over` starts a watcher with no model, `window-watch.py`, held. The
       project lead runs the goal check, marks the PR ready, writes
       `handover.md` and runs `window-watch.py release` as its last call. The
@@ -9409,7 +9409,7 @@ Deliberately different:
     small waiter with the same name, directory and model. The waiter holds a
     short prompt. The wake rewrites that prompt, and the resumed run reads the
     record (`handover.md`, `run.park`).
-    - **The 30-minute threshold.** The prompt cache lives for a short time, and
+    - **Superseded by §15.206.** **The 30-minute threshold.** The prompt cache lives for a short time, and
       a wait shorter than that costs less in place. A wait longer than 30
       minutes pays the rewrite anyway, so the park removes the large rewrite.
       A pause from the orchestrator parks at once, because its length is
@@ -9426,7 +9426,7 @@ Deliberately different:
     - **Only a real wake ends a park.** A `rejoin` message after an
       orchestrator restart and a failed `crew-usage.py wait` (exit 1) leave
       the waiter parked.
-    - **Waits found and left out.** The plan review run, the goal check and
+    - **Superseded in part by §15.176:** the goal check is removed. **Waits found and left out.** The plan review run, the goal check and
       `crew-step.py verify` are short and in the foreground. A wait for a
       working IC cannot park, because the IC dies with the session. Waits
       after the hand-over belong to the window sessions. A `/crew:review` run

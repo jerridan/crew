@@ -136,7 +136,7 @@ decide whether the file set gains it.
 **Run `crew-step.py verify` once, before you read anything else**
 (`crew-step.md` owns the command line and the output). It checks the tree, the
 log and the file list against the file set, and it writes the diff to a patch
-file (`crew-step.md`'s "The diff stays in a file"). Choose its flags:
+file (the section "verify" of `crew-step.md`, paragraph "The diff stays in a file"). Choose its flags:
 
 - Pass `--criterion` with the acceptance criterion on a goal run, and
   `--suite` with the suite command of `scout.md`, or `--no-suite` when the

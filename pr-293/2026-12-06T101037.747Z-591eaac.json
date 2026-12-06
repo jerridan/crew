@@ -1,0 +1,185 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 293,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Measure turn 1 by part, start a window session lean and read only the hand-over section",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/293"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "a47d3ae66dfd9fa34cb9429f2abd2e05ce4f18a8",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-293/2026-12-06T070430.533Z-a47d3ae.json",
+      "open": [],
+      "dismissed": [
+        "2bab06d8273d5ce3"
+      ],
+      "fetch_failed": false
+    },
+    "base": "727a1d5e1a527751ed56e8f1a0ddbc8de4aa330d",
+    "head": "591eaaca34e7b650011f4df25c57fa31a81bae62",
+    "started_at": "2026-12-06T10:10:37.747Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Measure turn 1 by part, start a window session lean and read only the hand-over section\n\n## Summary\n\nThis PR measures what a crew session holds at its first turn, and makes two cuts from that measure. A project lead session launched in the fixture repo holds 47.2k tokens at turn 1, and only about 1.7k of that is crew's own: the rest is the built-in tools, the system prompt and the user's own plugins, MCP servers and skills. A window session now starts with the user's other plugins off, which takes 2.3k to 3.2k from its turn 1. At the hand-over, the project lead now reads only the one section of the window skill that it needs, about 0.6k, in place of the whole skill, about 6.3k. The design finding records the measure by part, the answer to each part of the issue, and the decision that the plan phase stays a subagent.\n\n**Ticket:** [jerridan/crew#262](https://github.com/jerridan/crew/issues/262)\n**Type:** New feature\n\nCloses jerridan/crew#262\n\n## Choices to check\n\n- The window session starts lean, and the implementer and the waiter keep the user's full set. An implementer's goal can need any MCP server or plugin of the user. A waiter becomes the project lead on a wake (`park.md`, \"The wake\"), so `crew-step.py park` passes the new `window --full`.\n- The lean window session turns off the user's other plugins and keeps every MCP server. `--strict-mcp-config` was measured and made turn 1 larger (57.4k against 47.1k), so it is not used. Its cause was not found.\n- The turn 1 measure uses `/context` in an interactive session that the launcher's own command starts, cross-checked against the transcript usage of the first assistant message. The error is 0.19k (0.4%).\n- Part 3 changes only the hand-over read. `autonomy-contract.md` stays whole: the measured run read none of it whole. The `verify` diff already prints only with `--diff`; the stale sentence in `simple-path.md` that said otherwise is fixed.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.189 (#204, the plan phase as a subagent), §15.198 (#214, the window session reads on demand), and the new finding `§15.N`.\n- `skills/orchestrator/references/launcher.md` owns the launcher command line, `window --full` included.\n- `skills/project-lead/references/simple-path.md` owns the hand-over steps of the project lead; `skills/project-lead/references/crew-step.md` owns the `park` step lines.\n\n### What changed, by file\n\n- `docs/design.md`: new finding `§15.N` with turn 1 by part, the answer to each of the four parts of the issue, and the evidence for each \"Done when\" line.\n- `skills/orchestrator/scripts/launcher.py`: `window` gives `enabledPlugins` `false` for each plugin that the user settings or the cwd's `.claude/settings.json` and `settings.local.json` enable, except `crew`. A value that `--settings` gives stays. The new flag `--full` keeps every plugin on. `start` and `resume` do not change.\n- `skills/orchestrator/scripts/test-launcher.sh`: exact argv checks of the lean `window`, of `window --full` and of `start`.\n- `skills/orchestrator/references/launcher.md`: states `--full` and the plugin rule of a window session.\n- `skills/project-lead/scripts/crew-step.py`: `park` starts the waiter with `launcher.py window --full`.\n- `skills/project-lead/scripts/test-crew-step.py`: checks the `--full` of the park's window call.\n- `skills/project-lead/references/crew-step.md`: the park's `window` step line shows `--full`.\n- `skills/project-lead/references/simple-path.md`: the project lead prints only \"The hand-over\" section of `crew:delivered-window` with `sed`, in place of a `Skill` load; the `verify` sentence says the diff goes to a patch file.\n\n### Constraints that applied\n\n- The plugin `version` stays unchanged: the orchestrator owns it and sets it before the merge.\n- The new finding number is the literal `§15.N`: the orchestrator sets it before the merge.\n- A window session keeps the crew plugin, the `Skill` tool, slash commands, the user's permission rules and every MCP server, so its unattended Bash and `gh` calls still run. The measure session loaded `crew:delivered-window` and ran `gh` with no permission prompt.\n- ASD-STE100 in all prose. A rule lives in one file: `launcher.md` owns `--full`, and `crew-step.md` points at it.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-launcher.sh`: 405 of 405 checks passed, after the rebase on main.\n- `python3 skills/project-lead/scripts/test-crew-step.py`: 559 of 559 checks passed, after the rebase on main.\n- Measure sessions in tmux on the fixture repo, with the launcher's own command builders: turn 1 of an implementer (47,232), of a window session before (47,130) and after (43,966 and 44,799), of a waiter (47,147), and of a window session with `--strict-mcp-config` (57,442). Each figure is the input, cache read and cache write of the first assistant message in the transcript.\n- The project lead read the diff against the spec and checked that `sed -n '/^## The hand-over$/,$p'` prints the whole last section of `skills/delivered-window/SKILL.md`.\n- Plan review: ran, with 1 suggestion, which the IC applied to the token method of part 3.\n\n### Known gaps\n\n- No crew run has started a lean window session through the watcher, or a waiter with `--full`; only the seeded tests ran them.\n- No project lead has read the hand-over section with `sed` yet.\n- The cause of the larger built-in tools under `--strict-mcp-config` was not found.\n- Turn 1 of one command varies by up to 0.8k between sessions, so the window saving is a range.\n- The \"Done when\" figures for context per turn and cost come from the fixture run on 0.1.174, before this change. The orchestrator runs one more fixture run after this item.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "skip",
+    "tier_reason": "No new hunks since a47d3ae.",
+    "selected_reviewers": [],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "skipped",
+    "coverage": {
+      "reviewers_ran": [],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": null,
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [],
+    "total_cost_usd": 0,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 37,
+      "gather": 296,
+      "scope": 24,
+      "find_verify": 3,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

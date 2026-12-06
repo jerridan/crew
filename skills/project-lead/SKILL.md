@@ -341,9 +341,10 @@ evidence file first. A shutdown removes no file, worktree, branch or commit.
 
 The shutdown is one `SendMessage` to the name of the teammate. When
 `SendMessage` is a deferred tool, load its schema first. Call `ToolSearch` with
-the query `select:SendMessage`, in the same turn, before the shutdown call.
-Without the schema, the object goes out as a string, and the tool refuses it.
-Then send this input:
+the query `select:SendMessage`, and send nothing else in that message. Send the
+shutdown call in a later message, after the `ToolSearch` result returned. The
+schema loads only when that result returns. A shutdown call in the same message
+goes out as a string, and the tool refuses it. Then send this input:
 
 ```json
 {"to": "<teammate name>", "message": {"type": "shutdown_request", "reason": "<why>"}}

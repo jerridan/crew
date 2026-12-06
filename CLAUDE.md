@@ -82,6 +82,7 @@ directory, runs `tests/orch-board.test.tsx` against the TypeScript mod
 | `hooks/orch-board.tsx`, `types/index.d.ts` | the board pane mod: `/orch-board` draws `crew-orch.py board --json` in a pane, with its last routine events, and a row number brings that implementer's tab to the front; the mod's `$.state` contract, named in `plugin.json` `types` | the plugin loader, from `modules` in `hooks/hooks.json` |
 | `tests/orch-board.test.tsx`, `tests/fixtures/` | the mod's tests, with a stub board command and a stub launcher; the board fixtures, which `test-crew-orch.sh` writes and checks | `claude plugin test`, run by a person |
 | `docs/design.md` | the living spec | a person |
+| `docs/design-archive.md` | the §15 entries of removed or replaced features, word for word, with their numbers; `docs/design.md` §15 keeps one line for each | a person |
 | `docs/tickets.md` | the build backlog, one ticket per hand-off | a session taking a ticket |
 | `docs/implementation-plan.md`, `docs/stage-2-run/`, `docs/pr-body.md` | frozen build record | a person |
 | `.github/pull_request_template.md` | the PR body skeleton | GitHub, when you open a PR |

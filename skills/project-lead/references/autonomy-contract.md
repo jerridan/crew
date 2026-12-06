@@ -335,8 +335,8 @@ already, so a dispatch would re-send the contract, the brief and the
 checklist to deliver one line.
 
 Write the wording the principal approved, and **commit it in that step**. An
-uncommitted rule reaches no reviewer and no PR: the stale-status sweep and the
-final diff both read committed history.
+uncommitted rule reaches no reviewer and no PR: the final diff reads committed
+history.
 
 `writing-standard.md`'s `## Before you open the PR` checklist picks the
 container for a rule about the code: a rule every session in the repo needs

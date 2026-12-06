@@ -276,9 +276,6 @@ Each becomes one rule in this repo's own instruction files. Commit them here,
 or the next two rules never see them. `autonomy-contract.md`'s "Record the
 answer as precedent" owns the rule.
 
-**Sweep for stale status claims.** You own this check alone. Run the block in
-`writing-standard.md`'s "Keep the status true" over the deliverable branch.
-
 **Write the diff now**, to `diffs/<deliverable-id>-final.patch`:
 `git -C <repo> diff <base>..HEAD > <path>`, `base` being the deliverable's.
 Write it to the file so it never enters your context. It holds the fix rounds

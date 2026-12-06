@@ -348,10 +348,6 @@ Each becomes one rule in this repo's own instruction files. Commit them here,
 or the next two rules never see them. `autonomy-contract.md`'s "Record the
 answer as precedent" owns the rule.
 
-Then sweep for stale status claims, as `simple-path.md`'s "Integrate" does: run
-the block in `writing-standard.md`'s "Keep the status true" over the
-deliverable branch.
-
 **When the package was the last of its territory, shut down its IC**, as
 `SKILL.md`'s "Every dispatch is named" says. An IC with another package, a fix
 round or a nudge still due stays up.

@@ -789,6 +789,35 @@ check("PR5 a criterion that dirties the tree at HEAD makes FAIL red before the s
       rc == 1 and any(x.startswith("FAIL red:") and "before the switch" in x for x in lines(out))
       and g(repo, "reflog") == reflog and g(repo, "branch", "--show-current") == DEL_BRANCH)
 
+
+def red_checks_of(rec):
+    with open(os.path.join(rec, "state.json")) as f:
+        pk = [p for p in json.load(f)["packages"] if p["id"] == "p1"][0]
+    return pk.get("red_checks")
+
+
+# R1: each verify --red keeps its result on the package. v8 ran four red checks
+# above: one failed at the red sha (correct), one passed there, and two ran no
+# criterion (dirty tree, dirty tree before the switch).
+check("R1 the record holds both results, oldest first, and none for a check that ran no criterion",
+      red_checks_of(rec) == ["failed", "passed"])
+d, repo, rec, base = seed_verify("v8b")
+red = commit(repo, "tests/test_a.py", "test\n", "red test")
+green = commit(repo, "src/a.py", "x = 1\n", "fix")
+check("R1 a record with no red check has no red_checks", red_checks_of(rec) is None)
+rc, out_a, _ = step("verify", rec, "p1", "--criterion", CRIT, "--no-suite", "--red", green)
+rc2, out_b, _ = step("verify", rec, "p1", "--criterion", CRIT, "--no-suite", "--red", red)
+check("R1 a passed result is kept after a later failed one", red_checks_of(rec) == ["passed", "failed"])
+check("R1 the output lines are the same as before: the result write adds no line",
+      has(out_b, "ok red:") and rc == 1 and rc2 == 0
+      and [x.split(":")[0] for x in lines(out_b) if x.split(" ")[0] in ("ok", "FAIL")]
+      == [x.split(":")[0] for x in lines(out_b) if x.split(" ")[0] in ("ok", "FAIL")
+          and "result" not in x]
+      and sum(1 for x in lines(out_b) if x.startswith(("ok record:", "FAIL record:"))) == 1)
+rc, out, _ = step("verify", rec, "p1", "--criterion", CRIT, "--no-suite", "--red", "0" * 40)
+check("R1 a failed switch to the red sha writes no result",
+      rc == 1 and has(out, "FAIL red:") and red_checks_of(rec) == ["passed", "failed"])
+
 d, repo, rec, base = seed_verify("v9")
 commit(repo, "src/a.py", "# TODO one\nx = 1\n# TODO two\n", "add a")
 rc, out, _ = step("verify", rec, "p1", "--no-suite", "--pattern", "TODO")

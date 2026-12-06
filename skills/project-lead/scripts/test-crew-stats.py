@@ -366,6 +366,12 @@ scenario("interrupted", "i-history", {"run_state": "interrupted", "spend": store
                                       "delivered_at": "2026-01-02T00:00:00Z",
                                       "interruptions": [stop("package-in-flight")]}, {"deliverables": DONE})
 scenario("interrupted", "i-delivered", {"spend": stored(64)}, {"deliverables": DONE})
+# The red commit check: `red_checks` holds each result of `verify --red`.
+scenario("red", "r-two", {}, {"packages": [{"id": "p1", "band": "standard", "red_checks": ["passed", "failed"]}]})
+scenario("red", "r-one", {}, {"packages": [{"id": "p1", "band": "standard", "red_checks": ["failed"]},
+                                           {"id": "p2", "band": "standard", "red_checks": ["passed", "failed"]}]})
+scenario("red", "r-old", {})
+scenario("red", "r-bad", {}, {"packages": [{"id": "p1", "band": "standard", "red_checks": ["failed", 7, "x"]}]})
 # Interrupted runs with no measured cost, and a last entry whose stage is
 # null or not a string, which `session-end.py` writes when it fails to read it.
 scenario("interrupted-gap", "g-measured", {"run_state": "interrupted", "spend": stored(1),
@@ -488,6 +494,23 @@ def interrupted_gap_checks():
           ["before", "the", "hand-over", "3", "1", "3.00"] in lines
           and ["after", "the", "hand-over", "1", "1", "0.00"] in lines)
     check("interrupted-gap: the text report counts the stage unknown", ["unknown", "2"] in lines)
+
+
+def red_check_checks():
+    r, data, recs = stats("red")
+    tot = data.get("red_checks") or {}
+    check("red: the totals count 6 red checks run, 2 passed at the red commit, over every record",
+          tot.get("run") == 6 and tot.get("passed") == 2)
+    check("red: a package with two results counts both",
+          recs["r-two"]["red_checks_run"] == 2 and recs["r-two"]["red_checks_passed"] == 1)
+    check("red: a record from before the field adds nothing and does not fail the report",
+          r.returncode == 0 and recs["r-old"]["red_checks_run"] == 0 and recs["r-old"]["red_checks_passed"] == 0)
+    check("red: a malformed field adds nothing",
+          recs["r-bad"]["red_checks_run"] == 1 and recs["r-bad"]["red_checks_passed"] == 0)
+    out = run([], os.path.join(ROOTS, "red")).stdout
+    lines = [line.split() for line in out.splitlines()]
+    check("red: the text report shows both counts",
+          ["red", "checks", "run", "6"] in lines and ["red", "checks", "passed", "2"] in lines)
 
 
 def dedup_checks():
@@ -831,6 +854,7 @@ def main():
         slices_checks()
         dedup_checks()
         interrupted_checks()
+        red_check_checks()
         interrupted_gap_checks()
         state_name_checks()
         reviewer_checks()

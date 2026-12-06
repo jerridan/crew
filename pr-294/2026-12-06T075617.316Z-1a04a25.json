@@ -1,0 +1,2144 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 294,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Move the design entries of removed features to an archive",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/294"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "5a927a9481af9b3b041ce2fcb8d6f75bcab6c449",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-294/2026-12-06T074757.382Z-5a927a9.json",
+      "open": [],
+      "dismissed": [
+        "19db932be478ddfa"
+      ],
+      "fetch_failed": false
+    },
+    "base": "ea79443601e6a0661c8c35d6816567bd76d7340e",
+    "head": "1a04a25f945a3e0abe2cba1dfca6ed647c4a04d0",
+    "started_at": "2026-12-06T07:56:17.316Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Move the design entries of removed features to an archive\n\n## Summary\n\nThe design spec held many entries about features that crew removed or replaced, and its first fourteen sections still described some of them as current. This change moves each entry whose whole subject is a removed feature to a new archive file, word for word and with its number, and leaves one line in the spec for each. Entries that still hold a live fact stay, and each part of them that no longer holds now starts with a mark. The first fourteen sections now state the current design, with a short history line where a feature was removed.\n\n**Ticket:** [#219](https://github.com/jerridan/crew/issues/219)\n**Type:** Refactor\n\nCloses #219\n\n## Choices to check\n\n- **A removal entry moves only when it states no live rule.** An entry such as §15.95 (the lead tier is removed) or §15.138 (the review queue is removed) also states what replaced the feature, so it stays, with its old parts marked. The issue's own test (\"whole subject\") decides each entry. Moving every removal entry would archive live rules; keeping all of them would keep the largest entries. Reversible.\n- **An entry stays when a live script still acts on its subject for an older record.** For example `crew-stats.py` still counts the critic reports and goal checks of older records (§15.148, §15.150, §15.151) and reads `steps_skipped` (§15.77), and `crew-stats.py`, `simple-path.md` and `record-format.md` cite §15.88. This came from the plan review's one blocking finding, and it kept §15.2, §15.24, §15.88, §15.91, §15.128, §15.148, §15.150 and §15.151 in the spec with marks. So 18 entries moved, fewer than a stricter reading would move.\n- **An account of a past run takes no mark.** Only a part that states a removed feature as the current design starts with `**Superseded by §15.M:**` or `**No longer holds:**`. Entries 33, 35, 36, 47, 69, 71, 72, 98 and 108 hold past-run accounts of removed features with no mark.\n- **The new finding is numbered `§15.N`.** The orchestrator gives the real number at merge time.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15 (the findings) and §1 to §14 (the current design). The new finding `§15.N` at the end of §15 states the rule for what moves and what stays.\n- `CLAUDE.md` \"Authority\" and \"Constraints that are easy to get wrong\": `docs/` and `CLAUDE.md` take no version bump; `docs/implementation-plan.md` and `docs/stage-2-run/` are frozen.\n- `skills/project-lead/references/writing-standard.md` for the new prose and the `CLAUDE.md` row.\n\n### What changed, by file\n\n- `docs/design-archive.md` (new): a short header, then the 18 moved entries word for word, in number order: §15.3, 8, 27, 60, 70, 74, 80, 82, 83, 84, 86, 87, 103, 118, 129, 132, 135, 136.\n- `docs/design.md`: a one-line stub (number, title, \"moved to the archive\") in place of each moved entry; 111 marks at the start of the parts of kept entries that no longer hold, with no text deleted; §1 to §14 rewritten to the current design (the orchestrator in place of the lead tier, slices in place of several deliverables, the plan review in place of the critics and the plan gate, the project lead's own verification in place of the package and deliverable reviews, the `SessionEnd` and `PreCompact` rows without the portfolio parts, the escalation triggers as `autonomy-contract.md` has them); the new finding `§15.N`.\n- `CLAUDE.md`: one layout-table row for `docs/design-archive.md`.\n\n### Constraints that applied\n\n- Moved text is byte-exact against `ea79443`, and every entry keeps its number.\n- No citation in `agents/`, `skills/`, `hooks/` or `CLAUDE.md` changed: each stub keeps its number valid. Issue #217 removes the design citations from `skills/` and `agents/`.\n- No plugin version bump: the change is in `docs/` and `CLAUDE.md` only.\n- The frozen files `docs/implementation-plan.md`, `docs/stage-2-run/` and `docs/pr-body.md` are untouched.\n- `CLAUDE.md` stays over the 200-line target of `writing-standard.md` (449 to 450 lines). This change adds one row, and #217 deletes \"Build state\", which is most of the excess.\n\n### How this was verified\n\n- R1: a one-off script compared each archive entry with the same entry in `git show ea79443:docs/design.md`, byte for byte: 18 of 18 equal.\n- R2: the same script found exactly one stub line for each moved number, with its title and \"moved to the archive\": 18 stubs, 18 archive entries, 0 failures.\n- R5: a one-off script listed every `§15.N` and `§15.Nx` citation in every file of the repo, frozen files included, and resolved each against the entries, stubs and sub-item letters of both files: 0 unresolved before the change, 0 after.\n- The IC's report holds the checklist of every kept entry that mentions a removed feature (with the live fact that keeps it), the checklist of the marks, and the checklist of each subsection of §1 to §14. The project lead read the §1 to §14 diff, the archive header and the new finding, and ran the status-claim grep of `writing-standard.md` over the added lines: each hit is original text behind a new mark.\n- A plan review (Codex) read the plan before any edit and found one blocking finding (keep §15.151), which the change applies to every move candidate.\n\n### Known gaps\n\n- `skills/project-lead/references/band-rubric.md:4` cites §15.77 for the reverse of what §15.77 decided. §15.77 now carries marks. This PR edits no citation, so #217 or a later change fixes it.\n- `CLAUDE.md` \"Build state\" cites §15.103, which moved. Its stub resolves the citation, and #217 deletes that section.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design-archive.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 121
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "full",
+    "tier_reason": "Triage failed, so the review is full.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10159,
+            "end_line": 10159,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new §15 entry's heading starts with `§15.208.` instead of a plain number like every other §15 entry.",
+            "evidence": "§15.208. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**",
+            "suggested_fix": "Start the heading with `208. **...**`, indented like the other entries.",
+            "explanation": "Every other §15 entry starts with a plain number, like `80. **...**`, so this one breaks the pattern.",
+            "needs_context": false
+          },
+          {
+            "file": "docs/design.md",
+            "start_line": 10163,
+            "end_line": 10166,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new entry says 29 entries moved and lists §15.77, §15.88, §15.148, §15.150 and §15.151 as moved. The PR body says 18 moved and that those entries stayed in the spec with marks.",
+            "evidence": "    - **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "suggested_fix": "Make the count, the moved list and the bullet that says older-record readers keep no entry match what the change actually did.",
+            "explanation": "The spec's entry about the archive has to match what the archive and the stubs hold.",
+            "needs_context": true
+          },
+          {
+            "file": "docs/design-archive.md",
+            "start_line": 1,
+            "end_line": 8,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "`CLAUDE.md` gets no layout-table row for the new `docs/design-archive.md`, although the PR body says it adds one.",
+            "evidence": "# crew design: the archive",
+            "suggested_fix": "Add a `docs/design-archive.md` row to the `CLAUDE.md` layout table.",
+            "explanation": "The `CLAUDE.md` layout table lists every file under `docs/`, and `CLAUDE.md` is not among the changed files.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 12530,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 56265,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.005635,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1381,
+              "cacheReadInputTokens": 76308,
+              "cacheCreationInputTokens": 56378,
+              "webSearchRequests": 0,
+              "costUSD": 0.4939216,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 126,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.4995566
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10159,
+            "end_line": 10166,
+            "category": "other",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new §15.208 archives §15.88 (and §15.24, §15.77, §15.148, §15.150, §15.151), although live files still cite these entries for current rules. This breaks §15.208's own rule that an entry stays when one part of it still holds, and it also contradicts the PR description (18 moved, these kept with marks).",
+            "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "suggested_fix": "Keep §15.88 and the other entries still cited for live behaviour (§15.24, §15.77, §15.148, §15.150, §15.151, as the description says) in design.md, with their removed parts marked. Then update the count and the bullet \"A script that reads older records keeps no entry\" to match.",
+            "explanation": "`crew-stats.py:37` cites §15.88 for its live one-record-shape rule (\"One record shape is read, and only one: a run record with a `state.json` (§15.88)\"), and `full-path.md:371` cites §15.24. Their only target is now an archive that §15.208 says to read as history, not as the current design.",
+            "needs_context": false
+          },
+          {
+            "file": "docs/design.md",
+            "start_line": 4761,
+            "end_line": 4765,
+            "category": "other",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new superseded mark in §15.79 tells the reader to \"read the project lead (§15.88)\", but this same change moves §15.88 to the archive. The mark therefore points the reader at an archived entry for the current rule.",
+            "evidence": "\"the lead\", read the project lead (§15.88) or the principal.",
+            "suggested_fix": "Keep §15.88 in design.md, or point the mark at the live entry or reference that owns project-lead sizing.",
+            "explanation": "A mark meant to point at the current design now resolves only to a stub and an archived history entry.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 26582,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 56261,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0056346,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 2773,
+              "cacheReadInputTokens": 432748,
+              "cacheCreationInputTokens": 62694,
+              "webSearchRequests": 0,
+              "costUSD": 0.6436176000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 939,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.6492522000000002
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 4779,
+            "end_line": 4781,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new marks in §15.79 cite §15.88 as the current design, but §15.88 has moved to the archive as a removed feature.",
+            "evidence": "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and",
+            "suggested_fix": "Cite the live entry that now owns sizing, or drop §15.88 from the mark.",
+            "explanation": "The archive rule in §15.208 says moved entries are history, so a 'Superseded by' mark should point to a live entry, not an archived one.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8641,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 56245,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.005634500000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 849,
+              "cacheReadInputTokens": 76108,
+              "cacheCreationInputTokens": 56998,
+              "webSearchRequests": 0,
+              "costUSD": 0.4882016,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 423,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.4938361
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10159,
+            "end_line": 10166,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new finding §15.208 and the archive header disagree with the PR description about which entries moved and why.",
+            "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "suggested_fix": "Decide which set is right, then align §15.208, the archive contents and the description.",
+            "explanation": "The description says only 18 entries moved and that §15.2, §15.24, §15.88, §15.91, §15.128, §15.148, §15.150 and §15.151 stay with marks because live scripts cite or read them. The diff moves all of them, and §15.208 states a rule that a script reading older records keeps no entry, which is the opposite of the plan-review decision the description reports. The spec, the archive and the description now conflict.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 11732,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 85686,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0085771,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1280,
+              "cacheReadInputTokens": 106337,
+              "cacheCreationInputTokens": 86049,
+              "webSearchRequests": 0,
+              "costUSD": 0.3676377,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 615,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3762148
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3289,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 56249,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0056334,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 242,
+              "cacheReadInputTokens": 10461,
+              "cacheCreationInputTokens": 55758,
+              "webSearchRequests": 0,
+              "costUSD": 0.4530042,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 35,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.45863760000000003
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10166,
+            "end_line": 10166,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new finding says 29 entries moved, including §15.2, 24, 77, 88, 91, 114, 148, 150 and 151. The PR description says 18 moved and that §15.2, 24, 88, 91, 128, 148, 150 and 151 stayed.",
+            "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27,",
+            "suggested_fix": "Reconcile the finding's count and list with what actually moved. Fix the description or the finding, and re-run the byte-comparison check over the final set.",
+            "explanation": "The spec's stated count and list disagree with the description's rule about scripts that read older records. They also disagree with the archive file's own header, which says no script runs these features. One of the two is wrong, and the PR's verification (18 of 18 entries byte-equal) covers only the smaller set.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8982,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 56249,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0056354000000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 821,
+              "cacheReadInputTokens": 78234,
+              "cacheCreationInputTokens": 56394,
+              "webSearchRequests": 0,
+              "costUSD": 0.24161739999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 280,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2472528
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 4779,
+          "end_line": 4781,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new marks in §15.79 cite §15.88 as the current design, but §15.88 has moved to the archive as a removed feature.",
+          "evidence": "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and",
+          "suggested_fix": "Cite the live entry that now owns sizing, or drop §15.88 from the mark.",
+          "explanation": "The archive rule in §15.208 says moved entries are history, so a 'Superseded by' mark should point to a live entry, not an archived one.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and"
+          ],
+          "rationale": "§15.88 is now a one-line stub that says it moved to the archive, but the new mark in §15.79a and the §15.79 intro point to it as the live owner of sizing. The change also contradicts its own description, which says §15.88 stays in the spec.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "\"the lead\", read the project lead (§15.88) or the principal."
+          ],
+          "rationale": "The new mark in §15.79a cites §15.88 as the superseding entry, but in this same change §15.88 became a stub that says \"moved to the archive\", so it is no longer a live entry. The citation still resolves through the stub, and §15.174 is also cited, so a reader is pointed to history rather than misled outright.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "\"the lead\", read the project lead (§15.88) or the principal."
+          ],
+          "rationale": "The new mark in §15.79a cites §15.88 as the superseding entry, but in this same change §15.88 became a stub that says \"moved to the archive\", so it is no longer a live entry. The citation still resolves through the stub, and §15.174 is also cited, so a reader is pointed to history rather than misled outright.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10159,
+          "end_line": 10166,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new finding §15.208 and the archive header disagree with the PR description about which entries moved and why.",
+          "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+          "suggested_fix": "Decide which set is right, then align §15.208, the archive contents and the description.",
+          "explanation": "The description says only 18 entries moved and that §15.2, §15.24, §15.88, §15.91, §15.128, §15.148, §15.150 and §15.151 stay with marks because live scripts cite or read them. The diff moves all of them, and §15.208 states a rule that a script reading older records keeps no entry, which is the opposite of the plan-review decision the description reports. The spec, the archive and the description now conflict.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved."
+          ],
+          "rationale": "The spec text says 29 entries moved, including §15.77, §15.88, §15.148, §15.150 and §15.151. The PR description says 18 moved and that those entries stay. The mismatch is real, but the description is most likely stale after later commits, and the spec is the authoritative text. It is not a code defect.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "- **A script that reads older records keeps no entry.** `crew-stats.py` still counts the critic reports, the goal checks and the `steps_skipped` entries of older records. That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved.",
+            "88. **The project lead sizes the work, and a small item runs on the light path",
+            "151. **The end-of-run review becomes one goal check — 2026-11-23, T90,"
+          ],
+          "rationale": "The new §15.208 and the archive both hold 29 entries, including §15.2, 24, 88, 91, 128, 148, 150 and 151. The PR description says only 18 moved and that those eight stayed with marks because of the plan review's blocking finding. §15.208 also states the opposite rule. The spec and the archive agree with each other, so the description is stale or the plan-review decision was reversed without notice, and a reviewer cannot tell which.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "- **A script that reads older records keeps no entry.** `crew-stats.py` still counts the critic reports, the goal checks and the `steps_skipped` entries of older records. That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved.",
+            "88. **The project lead sizes the work, and a small item runs on the light path",
+            "151. **The end-of-run review becomes one goal check — 2026-11-23, T90,"
+          ],
+          "rationale": "The new §15.208 and the archive both hold 29 entries, including §15.2, 24, 88, 91, 128, 148, 150 and 151. The PR description says only 18 moved and that those eight stayed with marks because of the plan review's blocking finding. §15.208 also states the opposite rule. The spec and the archive agree with each other, so the description is stale or the plan-review decision was reversed without notice, and a reviewer cannot tell which.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10159,
+          "end_line": 10159,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new §15 entry's heading starts with `§15.208.` instead of a plain number like every other §15 entry.",
+          "evidence": "§15.208. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.**",
+          "suggested_fix": "Start the heading with `208. **...**`, indented like the other entries.",
+          "explanation": "Every other §15 entry starts with a plain number, like `80. **...**`, so this one breaks the pattern.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "§15.207. **A project lead shuts down a teammate that no rule can message again — 2026-12-06, jerridan/crew#221.**",
+            "§15.206. **The red commit check is counted, and the park times come from the cache measurement"
+          ],
+          "rationale": "The preceding entries §15.201 to §15.207 use the same `§15.N.` heading form, so the claim that every other entry starts with a plain number is false.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "§15.207. **A project lead shuts down a teammate that no rule can message again — 2026-12-06, jerridan/crew#221.**",
+            "§15.206. **The red commit check is counted, and the park times come from the cache measurement"
+          ],
+          "rationale": "The preceding entries §15.201 to §15.207 use the same `§15.N.` heading form, so the claim that every other entry starts with a plain number is false.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10163,
+          "end_line": 10166,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new entry says 29 entries moved and lists §15.77, §15.88, §15.148, §15.150 and §15.151 as moved. The PR body says 18 moved and that those entries stayed in the spec with marks.",
+          "evidence": "    - **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+          "suggested_fix": "Make the count, the moved list and the bullet that says older-record readers keep no entry match what the change actually did.",
+          "explanation": "The spec's entry about the archive has to match what the archive and the stubs hold.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "77. **A `light` package skips the plan gate and, on three conditions, the deliverable review — 2026-09-05, T42.** This entry moved to the archive, `docs/design-archive.md`.",
+            "- **The count.** 29 entries moved: §15.2, §15.3,"
+          ],
+          "rationale": "design.md has 29 stubs saying 'moved to the archive' (30 hits, one is §15.208's own text), and §15.77, 88, 148, 150 and 151 are stubs. The spec entry matches the code; only the PR body is stale.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "151. **The end-of-run review becomes one goal check — 2026-11-23, T90,",
+            "88. **The project lead sizes the work, and a small item runs on the light path",
+            "80. **Two goals from one lead, and both recoveries — 2026-09-06, T9.** This entry moved to the archive, `docs/design-archive.md`."
+          ],
+          "rationale": "The entry and the PR body do disagree. But `docs/design-archive.md` holds exactly 29 entries, including §15.77, §15.88, §15.148, §15.150 and §15.151, and design.md has 29 matching stubs, so the spec entry is correct and only the PR description is stale. Changing the entry as the suggested fix asks would make it wrong.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "151. **The end-of-run review becomes one goal check — 2026-11-23, T90,",
+            "88. **The project lead sizes the work, and a small item runs on the light path",
+            "80. **Two goals from one lead, and both recoveries — 2026-09-06, T9.** This entry moved to the archive, `docs/design-archive.md`."
+          ],
+          "rationale": "The entry and the PR body do disagree. But `docs/design-archive.md` holds exactly 29 entries, including §15.77, §15.88, §15.148, §15.150 and §15.151, and design.md has 29 matching stubs, so the spec entry is correct and only the PR description is stale. Changing the entry as the suggested fix asks would make it wrong.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design-archive.md",
+          "start_line": 1,
+          "end_line": 8,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "`CLAUDE.md` gets no layout-table row for the new `docs/design-archive.md`, although the PR body says it adds one.",
+          "evidence": "# crew design: the archive",
+          "suggested_fix": "Add a `docs/design-archive.md` row to the `CLAUDE.md` layout table.",
+          "explanation": "The `CLAUDE.md` layout table lists every file under `docs/`, and `CLAUDE.md` is not among the changed files.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "| `docs/design-archive.md` | the §15 entries of removed or replaced features, word for word, with their numbers; `docs/design.md` §15 keeps one line for each | a person |"
+          ],
+          "rationale": "CLAUDE.md at head already has a layout-table row for docs/design-archive.md (line 85), so the claim that no row was added is false.",
+          "score": 2,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "| `docs/design-archive.md` | the §15 entries of removed or replaced features, word for word, with their numbers; `docs/design.md` §15 keeps one line for each | a person |"
+          ],
+          "rationale": "CLAUDE.md at head already has a layout-table row for docs/design-archive.md (line 85), so the claim that no row was added is false.",
+          "score": 2,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10166,
+          "end_line": 10166,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new finding says 29 entries moved, including §15.2, 24, 77, 88, 91, 114, 148, 150 and 151. The PR description says 18 moved and that §15.2, 24, 88, 91, 128, 148, 150 and 151 stayed.",
+          "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27,",
+          "suggested_fix": "Reconcile the finding's count and list with what actually moved. Fix the description or the finding, and re-run the byte-comparison check over the final set.",
+          "explanation": "The spec's stated count and list disagree with the description's rule about scripts that read older records. They also disagree with the archive file's own header, which says no script runs these features. One of the two is wrong, and the PR's verification (18 of 18 entries byte-equal) covers only the smaller set.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27,"
+          ],
+          "rationale": "The spec's count of 29 matches the repo. design.md has 29 stubs that say \\\"moved to the archive\\\" (§15.2, 24, 77, 88, 91, 114, 148, 150 and 151 among them), and design-archive.md has 29 entries. Only the PR description is stale, and it says 18. That is not a defect in the code, so the finding is not real.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "- **A script that reads older records keeps no entry.** `crew-stats.py` still counts the critic reports, the goal checks and the `steps_skipped` entries of older records. That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved.",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "151. **The end-of-run review becomes one goal check — 2026-11-23, T90,"
+          ],
+          "rationale": "The code has 29 stubs in design.md and 29 entries in design-archive.md, including §15.2, 24, 88, 91, 128, 148, 150 and 151, so §15.208 is right and the PR description (\"18 entries moved\", R1/R2 \"18 of 18\") is out of date. Its byte-exact check, as described, does not cover the 11 extra moves. The tension with the archive header is weak, but the main mismatch is real and worth fixing.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "- **A script that reads older records keeps no entry.** `crew-stats.py` still counts the critic reports, the goal checks and the `steps_skipped` entries of older records. That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved.",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "151. **The end-of-run review becomes one goal check — 2026-11-23, T90,"
+          ],
+          "rationale": "The code has 29 stubs in design.md and 29 entries in design-archive.md, including §15.2, 24, 88, 91, 128, 148, 150 and 151, so §15.208 is right and the PR description (\"18 entries moved\", R1/R2 \"18 of 18\") is out of date. Its byte-exact check, as described, does not cover the 11 extra moves. The tension with the archive header is weak, but the main mismatch is real and worth fixing.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10159,
+          "end_line": 10166,
+          "category": "other",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new §15.208 archives §15.88 (and §15.24, §15.77, §15.148, §15.150, §15.151), although live files still cite these entries for current rules. This breaks §15.208's own rule that an entry stays when one part of it still holds, and it also contradicts the PR description (18 moved, these kept with marks).",
+          "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+          "suggested_fix": "Keep §15.88 and the other entries still cited for live behaviour (§15.24, §15.77, §15.148, §15.150, §15.151, as the description says) in design.md, with their removed parts marked. Then update the count and the bullet \"A script that reads older records keeps no entry\" to match.",
+          "explanation": "`crew-stats.py:37` cites §15.88 for its live one-record-shape rule (\"One record shape is read, and only one: a run record with a `state.json` (§15.88)\"), and `full-path.md:371` cites §15.24. Their only target is now an archive that §15.208 says to read as history, not as the current design.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "77. "
+          ],
+          "rationale": "§15.88 is archived, with only a stub in design.md. crew-stats.py:37 still cites it for a live rule. §15.208 says 29 entries moved, but the description says 18 moved and the others stayed with marks.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "24. **The deliverable reviewer works from the split, not from the diff alone — validated 2026-08-30 (T3).** This entry moved to the archive, `docs/design-archive.md`.",
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "One record shape is read, and only one: a run record with a `state.json`\n(§15.88).",
+            "the record's evidence of what the hand-over shipped (design §15.24)."
+          ],
+          "rationale": "At head, §15.88 and §15.24 are stubs and the archive holds 29 entries, but `crew-stats.py` and `full-path.md` still cite them for live rules. The PR description says 18 entries moved and that §15.2, 24, 88, 91, 128, 148, 150 and 151 stayed with marks. For §15.77, 148, 150 and 151, the move does follow §15.208's own \"older records keep no entry\" rule, so that part of the claim is weaker. The citations still resolve through the stubs.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "24. **The deliverable reviewer works from the split, not from the diff alone — validated 2026-08-30 (T3).** This entry moved to the archive, `docs/design-archive.md`.",
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "One record shape is read, and only one: a run record with a `state.json`\n(§15.88).",
+            "the record's evidence of what the hand-over shipped (design §15.24)."
+          ],
+          "rationale": "At head, §15.88 and §15.24 are stubs and the archive holds 29 entries, but `crew-stats.py` and `full-path.md` still cite them for live rules. The PR description says 18 entries moved and that §15.2, 24, 88, 91, 128, 148, 150 and 151 stayed with marks. For §15.77, 148, 150 and 151, the move does follow §15.208's own \"older records keep no entry\" rule, so that part of the claim is weaker. The citations still resolve through the stubs.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 4761,
+          "end_line": 4765,
+          "category": "other",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new superseded mark in §15.79 tells the reader to \"read the project lead (§15.88)\", but this same change moves §15.88 to the archive. The mark therefore points the reader at an archived entry for the current rule.",
+          "evidence": "\"the lead\", read the project lead (§15.88) or the principal.",
+          "suggested_fix": "Keep §15.88 in design.md, or point the mark at the live entry or reference that owns project-lead sizing.",
+          "explanation": "A mark meant to point at the current design now resolves only to a stub and an archived history entry.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "\"the lead\", read the project lead (§15.88) or the principal."
+          ],
+          "rationale": "§15.88 is now a one-line stub pointing to the archive, and the added mark in §15.79 tells readers to read the project lead (§15.88). That sends them to an archived entry for the current rule. This also conflicts with the PR description, which says §15.88 stays.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"the lead\", read the project lead (§15.88) or the principal. The",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`."
+          ],
+          "rationale": "The mark added to §15.79 cites §15.88 as the reference for the current reading, but in the head commit §15.88 is only a stub and its text is in design-archive.md. The citation still resolves through the stub, and only the reader's route to the current rule suffers.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"the lead\", read the project lead (§15.88) or the principal. The",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`."
+          ],
+          "rationale": "The mark added to §15.79 cites §15.88 as the reference for the current reading, but in the head commit §15.88 is only a stub and its text is in design-archive.md. The citation still resolves through the stub, and only the reader's route to the current rule suffers.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [
+      {
+        "group": [
+          1,
+          2,
+          3
+        ],
+        "result": {
+          "merged": [
+            {
+              "member_index": 0,
+              "claim": "The new §15.208 says 29 entries moved, including §15.2, §15.24, §15.88, §15.91, §15.148, §15.150 and §15.151. The PR description says only 18 moved and that these stayed with marks.",
+              "explanation": "The spec, the archive header and the PR description disagree on which entries moved and on the rule for scripts that read older records. The byte-equal check (18 of 18) also covers only the smaller set.",
+              "suggested_fix": "Decide which set is right, then align §15.208, the archive contents and the description. Re-run the byte-comparison check over the final set.",
+              "severity": "suggestion"
+            },
+            {
+              "member_index": 2,
+              "claim": "§15.208 archives §15.88 (and §15.24, §15.77, §15.148, §15.150, §15.151), but live files still cite these entries for current rules.",
+              "explanation": "`crew-stats.py:37` cites §15.88 for its live one-record-shape rule and `full-path.md:371` cites §15.24. Their only target is now an archive that §15.208 says to read as history, which breaks §15.208's own rule that an entry stays when one part of it still holds.",
+              "suggested_fix": "Keep §15.88 and the other entries still cited for live behaviour (§15.24, §15.77, §15.148, §15.150, §15.151) in design.md, with their removed parts marked. Then update the count and the bullet \"A script that reads older records keeps no entry\" to match.",
+              "severity": "suggestion"
+            }
+          ]
+        }
+      }
+    ],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6209395054,
+      "review_url": "https://github.com/jerridan/crew/pull/294#pullrequestreview-6209395054",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146005569916
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "docs/design.md",
+        "start_line": 10159,
+        "end_line": 10166,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The new §15.208 says 29 entries moved, including §15.2, §15.24, §15.88, §15.91, §15.148, §15.150 and §15.151. The PR description says only 18 moved and that these stayed with marks.",
+        "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+        "explanation": "The spec, the archive header and the PR description disagree on which entries moved and on the rule for scripts that read older records. The byte-equal check (18 of 18) also covers only the smaller set.",
+        "needs_context": true,
+        "fingerprint": "205106b2e13717d5",
+        "severity": "suggestion",
+        "score": 95,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "- **A script that reads older records keeps no entry.** `crew-stats.py` still counts the critic reports, the goal checks and the `steps_skipped` entries of older records. That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved.",
+            "88. **The project lead sizes the work, and a small item runs on the light path",
+            "151. **The end-of-run review becomes one goal check — 2026-11-23, T90,"
+          ],
+          "rationale": "The new §15.208 and the archive both hold 29 entries, including §15.2, 24, 88, 91, 128, 148, 150 and 151. The PR description says only 18 moved and that those eight stayed with marks because of the plan review's blocking finding. §15.208 also states the opposite rule. The spec and the archive agree with each other, so the description is stale or the plan-review decision was reversed without notice, and a reviewer cannot tell which.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "span_text": "§15.208. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.** §15 held many entries about features that crew removed or replaced, and sections 1 to 14 still described some of them as current. A reader could not tell the current design from its history. Decision: a new file, `docs/design-archive.md`, holds each §15 entry whose whole subject is a removed feature, word for word and with its number. - **What moves.** An entry moves when every part of it is about a removed feature. A removal entry moves only when it states no live rule. - **What stays.** An entry stays when one part still holds for a live feature: a rule, a fact, a finding or a platform fact that a live feature uses. Examples: §15.79 states a measurement of the cost of a project-lead seat and a rule for what may run in a checkout, and it stays with its removed parts marked, §15.73 states that a one-line change is one package, and §15.57 states how `crew-stats.py` counts a catch, which it still does for the skeptical review and the plan review. - **A script that reads older records keeps no entry.** `crew-stats.py` still counts the critic reports, the goal checks and the `steps_skipped` entries of older records. That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved. Their stubs say what the script still reads. - **The marks.** Each part of a kept entry that states a removed feature as current starts with `**Superseded by §15.M:**` or `**No longer holds:**`, with the entry that removed the feature. No text of a kept entry is deleted. An account of a past run takes no mark. - **The stubs.** One line in §15 stays for each moved entry: its number, its title and the words \"moved to the archive\". So every citation of the number still resolves, and no citation in `agents/`, `skills/`, `hooks/` or `CLAUDE.md` changes. - **Sections 1 to 14.** They state the current design and name no removed feature. A citation of a §15 entry keeps the history one step away. - **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          },
+          {
+            "reviewer": "history",
+            "pass": 1
+          },
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Decide which set is right, then align §15.208, the archive contents and the description. Re-run the byte-comparison check over the final set."
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 10159,
+        "end_line": 10166,
+        "category": "other",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "§15.208 archives §15.88 (and §15.24, §15.77, §15.148, §15.150, §15.151), but live files still cite these entries for current rules.",
+        "evidence": "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+        "explanation": "`crew-stats.py:37` cites §15.88 for its live one-record-shape rule and `full-path.md:371` cites §15.24. Their only target is now an archive that §15.208 says to read as history, which breaks §15.208's own rule that an entry stays when one part of it still holds.",
+        "needs_context": false,
+        "fingerprint": "1c6e00d1c6af717b",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "24. **The deliverable reviewer works from the split, not from the diff alone — validated 2026-08-30 (T3).** This entry moved to the archive, `docs/design-archive.md`.",
+            "- **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+            "One record shape is read, and only one: a run record with a `state.json`\n(§15.88).",
+            "the record's evidence of what the hand-over shipped (design §15.24)."
+          ],
+          "rationale": "At head, §15.88 and §15.24 are stubs and the archive holds 29 entries, but `crew-stats.py` and `full-path.md` still cite them for live rules. The PR description says 18 entries moved and that §15.2, 24, 88, 91, 128, 148, 150 and 151 stayed with marks. For §15.77, 148, 150 and 151, the move does follow §15.208's own \"older records keep no entry\" rule, so that part of the claim is weaker. The citations still resolve through the stubs.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "§15.208. **The design entries of removed features move to an archive — 2026-12-06, jerridan/crew#219.** §15 held many entries about features that crew removed or replaced, and sections 1 to 14 still described some of them as current. A reader could not tell the current design from its history. Decision: a new file, `docs/design-archive.md`, holds each §15 entry whose whole subject is a removed feature, word for word and with its number. - **What moves.** An entry moves when every part of it is about a removed feature. A removal entry moves only when it states no live rule. - **What stays.** An entry stays when one part still holds for a live feature: a rule, a fact, a finding or a platform fact that a live feature uses. Examples: §15.79 states a measurement of the cost of a project-lead seat and a rule for what may run in a checkout, and it stays with its removed parts marked, §15.73 states that a one-line change is one package, and §15.57 states how `crew-stats.py` counts a catch, which it still does for the skeptical review and the plan review. - **A script that reads older records keeps no entry.** `crew-stats.py` still counts the critic reports, the goal checks and the `steps_skipped` entries of older records. That reading is not a live feature of the design, so §15.77, §15.148, §15.150 and §15.151 moved. Their stubs say what the script still reads. - **The marks.** Each part of a kept entry that states a removed feature as current starts with `**Superseded by §15.M:**` or `**No longer holds:**`, with the entry that removed the feature. No text of a kept entry is deleted. An account of a past run takes no mark. - **The stubs.** One line in §15 stays for each moved entry: its number, its title and the words \"moved to the archive\". So every citation of the number still resolves, and no citation in `agents/`, `skills/`, `hooks/` or `CLAUDE.md` changes. - **Sections 1 to 14.** They state the current design and name no removed feature. A citation of a §15 entry keeps the history one step away. - **The count.** 29 entries moved: §15.2, §15.3, §15.8, §15.9, §15.24, §15.27, §15.60, §15.70, §15.74, §15.77, §15.80, §15.82, §15.83, §15.84, §15.86, §15.87, §15.88, §15.91, §15.103, §15.114, §15.118, §15.128, §15.129, §15.132, §15.135, §15.136, §15.148, §15.150 and §15.151.",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          },
+          {
+            "reviewer": "history",
+            "pass": 1
+          },
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Keep §15.88 and the other entries still cited for live behaviour (§15.24, §15.77, §15.148, §15.150, §15.151) in design.md, with their removed parts marked. Then update the count and the bullet \"A script that reads older records keeps no entry\" to match."
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 4761,
+        "end_line": 4765,
+        "category": "other",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The new superseded mark in §15.79 tells the reader to \"read the project lead (§15.88)\", but this same change moves §15.88 to the archive. The mark therefore points the reader at an archived entry for the current rule.",
+        "evidence": "\"the lead\", read the project lead (§15.88) or the principal.",
+        "suggested_fix": "Keep §15.88 in design.md, or point the mark at the live entry or reference that owns project-lead sizing.",
+        "explanation": "A mark meant to point at the current design now resolves only to a stub and an archived history entry.",
+        "needs_context": false,
+        "fingerprint": "b529c6085d38ef2a",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"the lead\", read the project lead (§15.88) or the principal. The",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`."
+          ],
+          "rationale": "The mark added to §15.79 cites §15.88 as the reference for the current reading, but in the head commit §15.88 is only a stub and its text is in design-archive.md. The citation still resolves through the stub, and only the reader's route to the current rule suffers.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "**Superseded by §15.95:** the lead tier and `/crew:lead` are removed, and so are `skills/lead/SKILL.md` and `crew-portfolio.py`. Where this entry says \"the lead\", read the project lead (§15.88) or the principal. The light path and the task loop are removed (§15.174), and promotion is removed (§15.175). Item g's measurement and item h's audit rule still hold.",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 4779,
+        "end_line": 4781,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The new marks in §15.79 cite §15.88 as the current design, but §15.88 has moved to the archive as a removed feature.",
+        "evidence": "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and",
+        "suggested_fix": "Cite the live entry that now owns sizing, or drop §15.88 from the mark.",
+        "explanation": "The archive rule in §15.208 says moved entries are history, so a 'Superseded by' mark should point to a live entry, not an archived one.",
+        "needs_context": true,
+        "fingerprint": "89ae0dbdd4cabbe1",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and",
+            "88. **The project lead sizes the work, and a small item runs on the light path — 2026-09-11, T51.** This entry moved to the archive, `docs/design-archive.md`.",
+            "\"the lead\", read the project lead (§15.88) or the principal."
+          ],
+          "rationale": "The new mark in §15.79a cites §15.88 as the superseding entry, but in this same change §15.88 became a stub that says \"moved to the archive\", so it is no longer a live entry. The citation still resolves through the stub, and §15.174 is also cited, so a reader is pointed to history rather than misled outright.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "a. **Superseded by §15.88 and §15.174:** the project lead sizes the work, and the task loop is removed. **Superseded by §15.175:** promotion is removed. **The sizing test is four questions, and it is answered from text.**",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9403,
+        "stop_reason": "tool_use",
+        "subtype": "error_max_budget_usd",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 129598,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.06485149999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 736,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 129111,
+            "webSearchRequests": 0,
+            "costUSD": 0.5239342,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.5887857
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3289,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 56249,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0056334,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 242,
+            "cacheReadInputTokens": 10461,
+            "cacheCreationInputTokens": 55758,
+            "webSearchRequests": 0,
+            "costUSD": 0.4530042,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 35,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.45863760000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8641,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 56245,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.005634500000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 849,
+            "cacheReadInputTokens": 76108,
+            "cacheCreationInputTokens": 56998,
+            "webSearchRequests": 0,
+            "costUSD": 0.4882016,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 423,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4938361
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11732,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 85686,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0085771,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1280,
+            "cacheReadInputTokens": 106337,
+            "cacheCreationInputTokens": 86049,
+            "webSearchRequests": 0,
+            "costUSD": 0.3676377,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 615,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3762148
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 12530,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 56265,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.005635,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1381,
+            "cacheReadInputTokens": 76308,
+            "cacheCreationInputTokens": 56378,
+            "webSearchRequests": 0,
+            "costUSD": 0.4939216,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 126,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4995566
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8982,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 56249,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0056354000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 821,
+            "cacheReadInputTokens": 78234,
+            "cacheCreationInputTokens": 56394,
+            "webSearchRequests": 0,
+            "costUSD": 0.24161739999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 280,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2472528
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6859,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 26389,
+            "outputTokens": 302,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0027899,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 278,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 715,
+            "cacheReadInputTokens": 34632,
+            "cacheCreationInputTokens": 26228,
+            "webSearchRequests": 0,
+            "costUSD": 0.1155332,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 207,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11832310000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4870,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33084,
+            "outputTokens": 285,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0034509000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 265,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 579,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 32593,
+            "webSearchRequests": 0,
+            "costUSD": 0.1366027,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 134,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1400536
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6668,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33287,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033372,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 864,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 32796,
+            "webSearchRequests": 0,
+            "costUSD": 0.1402647,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 364,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1436019
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5769,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 53731,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0053816,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 500,
+            "cacheReadInputTokens": 61974,
+            "cacheCreationInputTokens": 53485,
+            "webSearchRequests": 0,
+            "costUSD": 0.2251454,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.230527
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11397,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32262,
+            "outputTokens": 244,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033482000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 228,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1195,
+            "cacheReadInputTokens": 77138,
+            "cacheCreationInputTokens": 32961,
+            "webSearchRequests": 0,
+            "costUSD": 0.15151979999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 169,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15486799999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 26582,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 56261,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0056346,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 2773,
+            "cacheReadInputTokens": 432748,
+            "cacheCreationInputTokens": 62694,
+            "webSearchRequests": 0,
+            "costUSD": 0.6436176000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 939,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6492522000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8339,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 26365,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0026479999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 962,
+            "cacheReadInputTokens": 34604,
+            "cacheCreationInputTokens": 26438,
+            "webSearchRequests": 0,
+            "costUSD": 0.2376808,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 324,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2403288
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9524,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 31802,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0031926999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1056,
+            "cacheReadInputTokens": 76952,
+            "cacheCreationInputTokens": 32920,
+            "webSearchRequests": 0,
+            "costUSD": 0.14994719999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 212,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15313989999999997
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5493,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33425,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033535000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 578,
+            "cacheReadInputTokens": 41668,
+            "cacheCreationInputTokens": 33449,
+            "webSearchRequests": 0,
+            "costUSD": 0.14375079999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 70,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1471043
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11595,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33289,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033374,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1312,
+            "cacheReadInputTokens": 80010,
+            "cacheCreationInputTokens": 34566,
+            "webSearchRequests": 0,
+            "costUSD": 0.318794,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 334,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3221314
+      },
+      {
+        "role": "verifier",
+        "verification": 7,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6568,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 26529,
+            "outputTokens": 358,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028319,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 335,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 675,
+            "cacheReadInputTokens": 34772,
+            "cacheCreationInputTokens": 26543,
+            "webSearchRequests": 0,
+            "costUSD": 0.11640719999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 62,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11923909999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11297,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32260,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.003237,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1309,
+            "cacheReadInputTokens": 40499,
+            "cacheCreationInputTokens": 33370,
+            "webSearchRequests": 0,
+            "costUSD": 0.3012558,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 478,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3044928
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 13545,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 31804,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0031914,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1506,
+            "cacheReadInputTokens": 78809,
+            "cacheCreationInputTokens": 34849,
+            "webSearchRequests": 0,
+            "costUSD": 0.32469780000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 490,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3278892
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 7,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8990,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 26527,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0026652,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 921,
+            "cacheReadInputTokens": 34766,
+            "cacheCreationInputTokens": 26575,
+            "webSearchRequests": 0,
+            "costUSD": 0.23798919999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 337,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2406544
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14862,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33419,
+            "outputTokens": 403,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0035434,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 386,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1659,
+            "cacheReadInputTokens": 118848,
+            "cacheCreationInputTokens": 34898,
+            "webSearchRequests": 0,
+            "costUSD": 0.33616560000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 340,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.33970900000000004
+      },
+      {
+        "role": "merge",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5753,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2693,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0002798,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 768,
+            "cacheReadInputTokens": 1062,
+            "cacheCreationInputTokens": 2206,
+            "webSearchRequests": 0,
+            "costUSD": 0.0166142,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 224,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.016894
+      }
+    ],
+    "total_cost_usd": 6.312492300000001,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 45,
+      "gather": 743,
+      "scope": 22,
+      "triage": 10392,
+      "find_verify": 49416,
+      "merge": 6301
+    },
+    "errors": [
+      {
+        "stage": "triage",
+        "message": "limit: The result subtype is error_max_budget_usd: Reached maximum budget ($0.5)"
+      }
+    ]
+  }
+}

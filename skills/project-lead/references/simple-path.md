@@ -260,7 +260,8 @@ IC of the round that failed, as `SKILL.md`'s "Every dispatch is named" says,
 when you dispatch the next round. Increment
 `fix_rounds_used` **before** the round runs, so a crash mid-round leaves the
 count true. Two is the cap: after the second round, fix the package yourself,
-or park it as `abandoned` and hand over with the failure named.
+or park it as `abandoned` and hand over with the failure named. Shut down the
+IC at that moment too (`SKILL.md`'s "Every dispatch is named").
 
 ## Integrate
 

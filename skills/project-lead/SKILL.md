@@ -324,8 +324,10 @@ session shut down each teammate they dispatched, at these moments:
 
 - A scout, a lookup or an advocate: after you read its result.
 - An IC on the simple path or in the delivered window: after "Verify before
-  you believe" passes for its package, or when a fix round replaces it with a
-  new dispatch.
+  you believe" passes for its package, when a fix round replaces it with a
+  new dispatch, or when its package leaves its hands with neither: you fix the
+  package yourself after the fix-round cap, or you park it `abandoned` (after
+  the cap, or after a `BLOCKED` report).
 - An IC of an older full-path record: only after the last package of its
   territory integrates, or at the stand-down before a respawn. That path runs
   "Verify before you believe" once per package and then messages the same IC,

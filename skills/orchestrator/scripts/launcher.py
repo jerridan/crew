@@ -14,7 +14,7 @@ usage:
                      [--terminal iterm2|tmux|herdr]
   launcher.py window --name <session-name> --cwd <dir> --prompt-file <file>
                      [--model <model>] [--settings <file-or-json>]
-                     [--group <name>] [--terminal iterm2|tmux|herdr]
+                     [--group <name>] [--terminal iterm2|tmux|herdr] [--full]
   launcher.py groups [--terminal iterm2|tmux|herdr]
   launcher.py find <session-name> [--worktree <path>] [--session-id <id>]
                    [--terminal iterm2|tmux|herdr]

@@ -1,0 +1,1595 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 289,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Record the stage and reason of an interrupted run, and report interrupted runs in two groups",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/289"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "7610da8f8bef876bc36fcd229ca8ca5aff070622",
+    "head": "4f053b19de05131fdf1c934a297ec0257a7927b5",
+    "started_at": "2026-12-06T02:56:06.495Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Record the stage and reason of an interrupted run, and report interrupted runs in two groups\n\n## Summary\n\nWhen a session ended, crew marked its run \"interrupted\" and kept no note of where the run was or why it stopped. A reader could not tell a run that lost work from a run that a person closed after the PR was open. Now the end-of-session hook writes the stage the run reached and the reason the session ended, and the stats report splits the interrupted runs into those that ended before the hand-over and those that ended after it, with the cost of each group.\n\nCloses jerridan/crew#218\n\n**Ticket:** [#218 — Record where and why a run was interrupted](https://github.com/jerridan/crew/issues/218)\n**Type:** New feature\n\n## Choices to check\n\n- The stage is a list `run.interruptions`, one entry `{at, stage, reason}` per interruption, not one object that the last interruption overwrites. A run that is interrupted, resumed and interrupted again keeps both stages.\n- Six stage values, not the four of the issue: `slices` and `before-hand-over` are added, so every live record maps to one stage.\n- `crew-stats.py` prints a count per stage beside the two groups, for the records that hold the list.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §13.1 (the `SessionEnd` row) and the new finding `§15.N` (the orchestrator gives the number).\n- `skills/project-lead/references/record-format.md` owns the field `run.interruptions` (new row).\n\n### What changed, by file\n\n- `hooks/session-end.py`: `stage_of()` reads the stage from `state.json`; `interrupt_run()` appends `{at, stage, reason}` to `run.interruptions` in the same locked write that sets `run_state: interrupted`. The reason is the `reason` of the `SessionEnd` input, or `null`.\n- `hooks/test-session-end.sh`: one case per stage, a case with no reason, and a check that a skipped run gets no entry.\n- `skills/project-lead/scripts/crew-stats.py`: `interruption_of()` puts each interrupted run in the group before or after the hand-over; the text report and `--json` give the count and the deduplicated cost of each group, and the count per stage.\n- `skills/project-lead/scripts/test-crew-stats.py`: five seeded interrupted records, the groups and the stage counts, in text and JSON.\n- `skills/project-lead/scripts/crew-record.py`: `interruptions` is a known run field.\n- `skills/project-lead/scripts/test-crew-record.py`: `run set` on a record that holds the field.\n- `skills/project-lead/references/record-format.md`: the `interruptions` row.\n- `README.md`: the `crew-stats.py` paragraph names the two groups.\n- `docs/design.md`: the `SessionEnd` row names the new write; finding `§15.N`.\n\n### Constraints that applied\n\n- The plugin `version` is unchanged: the orchestrator owns it.\n- The hook still exits 0 on every error and writes under the `state.json.lock` flock in one write. A stage it cannot read is `null`, and the run still goes interrupted.\n- The hook marks the same runs as before.\n\n### How this was verified\n\n- `bash hooks/test-session-end.sh`: all checks passed. `python3 skills/project-lead/scripts/test-crew-stats.py`: 122 of 122. `python3 skills/project-lead/scripts/test-crew-record.py`: 1317 of 1317. `bash skills/delivered-window/scripts/test-window-watch.sh`: passed.\n- Each new test failed at its red commit before the code.\n- `crew-stats.py` over the real records of this machine prints 1 interrupted run before the hand-over and 6 after it.\n- A plan review by Codex read the plan before code: 3 findings, 2 sent to the IC.\n\n### Known gaps\n\n- No session end of a real run has written an entry yet.\n- The issue's 22 interrupted review runs are on a second machine. The note on the issue covers this machine only, which holds no interrupted review run, so no rule for a review run comes with this PR.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 2
+      },
+      {
+        "path": "hooks/session-end.py",
+        "hunks": 4
+      },
+      {
+        "path": "hooks/test-session-end.sh",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the SessionEnd hook's locked state.json write, adds a new record field and new stats grouping logic, which are logic and data-format changes.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "hooks/session-end.py: interrupt_run and stage_of (write under lock, error handling, stage rule order)",
+        "skills/project-lead/scripts/crew-stats.py: interruption_of, cost_totals interrupted aggregation, report",
+        "skills/project-lead/scripts/crew-record.py: RUN_FIELDS addition",
+        "skills/project-lead/references/record-format.md: stage rule spec vs implementation",
+        "hooks/test-session-end.sh: new helpers and stage cases"
+      ],
+      "file_notes": [
+        {
+          "file": "hooks/session-end.py",
+          "note": "New stage_of; interrupt_run appends {at,stage,reason} to run.interruptions in the same locked write; main passes the payload reason."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "New interruption_of grouping, aggregation of runs and cost into before/after groups, and new report tables. Check that usd_attributed can be None, and that stage 'unknown' is handled."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "Adds 'interruptions' to the known RUN_FIELDS."
+        },
+        {
+          "file": "hooks/test-session-end.sh",
+          "note": "New tests for the six stages, reasons, null cases and repeated interruption."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "New interrupted scenarios and checks."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "Test that run set accepts the interruptions field."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Documents the interruptions field and its stage rules."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New §15.N entry and an updated hook table row. The section number is a placeholder 'N'."
+        },
+        {
+          "file": "README.md",
+          "note": "Describes the new stats output."
+        }
+      ],
+      "summary": "The SessionEnd hook now records an entry {at, stage, reason} in run.interruptions when it marks a run interrupted. The entry is written in the same locked write. The stage comes from state.json by a first-match rule over six values. crew-stats.py groups interrupted runs into before and after the hand-over, with count, cost and per-stage counts. Tests and docs are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the SessionEnd hook's locked state.json write, adds a new record field and new stats grouping logic, which are logic and data-format changes.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "CLAUDE.md",
+            "start_line": 73,
+            "end_line": 73,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The CLAUDE.md layout row lists everything that `crew-stats.py` reports and what each seeded test covers, but the change adds the interrupted-run groups and their tests without updating that row.",
+            "evidence": "a `kind` column and the untouched-draft rate",
+            "suggested_fix": "Add the interrupted runs before and after the hand-over, with the per-stage counts, to the crew-stats.py description. Also add the new cases to the descriptions of test-crew-stats.py and test-crew-record.py.",
+            "explanation": "The CLAUDE.md layout row for crew-stats.py, test-crew-stats.py and test-crew-record.py lists each report section and each test case. It now leaves out the interrupted groups, the per-stage counts and the interruptions test case.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8321,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18388,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018518000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 834,
+              "cacheReadInputTokens": 67012,
+              "cacheCreationInputTokens": 18461,
+              "webSearchRequests": 0,
+              "costUSD": 0.1777944,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 183,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.17964619999999998
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-stats.py",
+            "start_line": 1427,
+            "end_line": 1433,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "An interrupted run with no measured cost adds $0 to its group, so the group total reads as a complete sum when it leaves out runs that were not priced.",
+            "evidence": "group[\"usd\"] += r[\"usd_attributed\"] or 0.0",
+            "suggested_fix": "Count the unmeasured runs of each group apart (for example an `unmeasured` count), or show the group's usd as unmeasured or partial when one of its runs has no attributed cost.",
+            "explanation": "When `usd_attributed` is None (the run was not measured, or it has an opaque shared figure), the run still counts in `runs` but adds nothing to `usd`. Nothing in the report says that runs are missing from the total, unlike the other cost tables, which keep measured and unmeasured runs apart.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 18867,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18390,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018520000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1956,
+              "cacheReadInputTokens": 106239,
+              "cacheCreationInputTokens": 24895,
+              "webSearchRequests": 0,
+              "costUSD": 0.2595598,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 887,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2614118
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8673,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18390,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018520000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 773,
+              "cacheReadInputTokens": 10200,
+              "cacheCreationInputTokens": 17899,
+              "webSearchRequests": 0,
+              "costUSD": 0.1607,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 385,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.162552
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-stats.py",
+            "start_line": 345,
+            "end_line": 351,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "Every stage other than `after-hand-over` counts as before the hand-over, so a goal record in stage `slices` and a review run in stage `review-round` are reported before the hand-over even when their PRs are already open.",
+            "evidence": "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "suggested_fix": "Check `delivered_at` or the slice and deliverable state when the stage is `slices` or `review-round`, or document the limit in the report.",
+            "explanation": "The `slices` and `review-round` rules in `stage_of` run before any check of the hand-over, so those runs can land in the wrong group and skew the before and after costs.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 10004,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 32881,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0032981000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1078,
+              "cacheReadInputTokens": 53578,
+              "cacheCreationInputTokens": 33416,
+              "webSearchRequests": 0,
+              "costUSD": 0.1498098,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 396,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1531079
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1783,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18392,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018522,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 91,
+              "cacheReadInputTokens": 10484,
+              "cacheCreationInputTokens": 17901,
+              "webSearchRequests": 0,
+              "costUSD": 0.1471328,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.148985
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-stats.py",
+            "start_line": 345,
+            "end_line": 348,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The branch for an entry whose stage is null or not a string (counted as stage 'unknown', group before) has no test.",
+            "evidence": "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "suggested_fix": "Seed an interrupted record with an entry whose stage is null. Check that it lands in the group before the hand-over and is counted as 'unknown' in stages.",
+            "explanation": "The hook writes a null stage on error, so this path is real. The seeded stats records all carry valid stages, so a change to this fallback would go unnoticed.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 10448,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18392,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018522,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1175,
+              "cacheReadInputTokens": 70256,
+              "cacheCreationInputTokens": 19255,
+              "webSearchRequests": 0,
+              "costUSD": 0.09580759999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 355,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09765979999999999
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "CLAUDE.md",
+          "start_line": 73,
+          "end_line": 73,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The CLAUDE.md layout row lists everything that `crew-stats.py` reports and what each seeded test covers, but the change adds the interrupted-run groups and their tests without updating that row.",
+          "evidence": "a `kind` column and the untouched-draft rate",
+          "suggested_fix": "Add the interrupted runs before and after the hand-over, with the per-stage counts, to the crew-stats.py description. Also add the new cases to the descriptions of test-crew-stats.py and test-crew-record.py.",
+          "explanation": "The CLAUDE.md layout row for crew-stats.py, test-crew-stats.py and test-crew-record.py lists each report section and each test case. It now leaves out the interrupted groups, the per-stage counts and the interruptions test case.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`"
+          ],
+          "rationale": "Row 73 of CLAUDE.md enumerates crew-stats.py's report sections in detail, and it has no mention of interrupted groups or per-stage counts. The PR adds those and doesn't touch CLAUDE.md, so the row is now incomplete. The omission is a small docs drift.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`",
+            "def interruption_of(state: dict) -> dict | None:",
+            "print(\"\\nStage of the last interruption (records with run.interruptions)\\n\")"
+          ],
+          "rationale": "The CLAUDE.md row lists what crew-stats.py reports, one item at a time, and it leaves out the new interrupted-run groups and per-stage counts that the change adds. But the row does not list each case of test-crew-stats.py, so that part of the claim is overstated, and the only new test-crew-record.py case is small.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`",
+            "def interruption_of(state: dict) -> dict | None:",
+            "print(\"\\nStage of the last interruption (records with run.interruptions)\\n\")"
+          ],
+          "rationale": "The CLAUDE.md row lists what crew-stats.py reports, one item at a time, and it leaves out the new interrupted-run groups and per-stage counts that the change adds. But the row does not list each case of test-crew-stats.py, so that part of the claim is overstated, and the only new test-crew-record.py case is small.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "start_line": 345,
+          "end_line": 351,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "Every stage other than `after-hand-over` counts as before the hand-over, so a goal record in stage `slices` and a review run in stage `review-round` are reported before the hand-over even when their PRs are already open.",
+          "evidence": "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+          "suggested_fix": "Check `delivered_at` or the slice and deliverable state when the stage is `slices` or `review-round`, or document the limit in the report.",
+          "explanation": "The `slices` and `review-round` rules in `stage_of` run before any check of the hand-over, so those runs can land in the wrong group and skew the before and after costs.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "if run.get(\"delivered_at\"):\n            return \"after-hand-over\"\n        if run.get(\"slices\"):\n            return \"slices\""
+          ],
+          "rationale": "The hook's stage_of checks delivered_at first and returns \"after-hand-over\", so \"slices\" and \"review-round\" are only recorded when no hand-over was stamped. They are before the hand-over by the record's own definition. Review runs have no hand-over rule yet, which the description lists as a known gap.",
+          "score": 12,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "        if run.get(\"delivered_at\"):\n            return \"after-hand-over\"\n        if run.get(\"slices\"):\n            return \"slices\"",
+            "`crew-record.py deliver` writes the deliverable's state and `run_state: delivered` in one write."
+          ],
+          "rationale": "In `stage_of` in hooks/session-end.py, the `delivered_at` check runs first, before the `slices` and `review-round` rules. A run that has handed over its work therefore records `after-hand-over`, and the stats correctly put it in the after group. `delivered_at` is stamped in the same write that opens the PR or makes the hand-over, so a run with an open PR cannot reach the `slices` or `review-round` rule.",
+          "score": 10,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "        if run.get(\"delivered_at\"):\n            return \"after-hand-over\"\n        if run.get(\"slices\"):\n            return \"slices\"",
+            "`crew-record.py deliver` writes the deliverable's state and `run_state: delivered` in one write."
+          ],
+          "rationale": "In `stage_of` in hooks/session-end.py, the `delivered_at` check runs first, before the `slices` and `review-round` rules. A run that has handed over its work therefore records `after-hand-over`, and the stats correctly put it in the after group. `delivered_at` is stamped in the same write that opens the PR or makes the hand-over, so a run with an open PR cannot reach the `slices` or `review-round` rule.",
+          "score": 10,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "start_line": 345,
+          "end_line": 348,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The branch for an entry whose stage is null or not a string (counted as stage 'unknown', group before) has no test.",
+          "evidence": "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+          "suggested_fix": "Seed an interrupted record with an entry whose stage is null. Check that it lands in the group before the hand-over and is counted as 'unknown' in stages.",
+          "explanation": "The hook writes a null stage on error, so this path is real. The seeded stats records all carry valid stages, so a change to this fallback would go unnoticed.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "stage = stage if isinstance(stage, str) else None",
+            "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}"
+          ],
+          "rationale": "The tests seed only interruptions with valid stages (before-dispatch, package-in-flight, after-hand-over). No case has a null or non-string stage, so the 'unknown' fallback is untested.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "stage = stage if isinstance(stage, str) else None",
+            "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "return {\"at\": \"2026-01-03T00:00:00Z\", \"stage\": stage, \"reason\": \"logout\"}",
+            "\"interruptions\": [stop(\"before-dispatch\")]}, {\"deliverables\": OPEN})"
+          ],
+          "rationale": "The seeded interrupted records in test-crew-stats.py all use string stages (before-dispatch, package-in-flight, after-hand-over), so the null-stage → 'unknown' fallback that the new code adds has no test. The hook's stage_of can return None, so this path can happen. The gap is a small, cheap test to add.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "stage = stage if isinstance(stage, str) else None",
+            "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "return {\"at\": \"2026-01-03T00:00:00Z\", \"stage\": stage, \"reason\": \"logout\"}",
+            "\"interruptions\": [stop(\"before-dispatch\")]}, {\"deliverables\": OPEN})"
+          ],
+          "rationale": "The seeded interrupted records in test-crew-stats.py all use string stages (before-dispatch, package-in-flight, after-hand-over), so the null-stage → 'unknown' fallback that the new code adds has no test. The hook's stage_of can return None, so this path can happen. The gap is a small, cheap test to add.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "start_line": 1427,
+          "end_line": 1433,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "An interrupted run with no measured cost adds $0 to its group, so the group total reads as a complete sum when it leaves out runs that were not priced.",
+          "evidence": "group[\"usd\"] += r[\"usd_attributed\"] or 0.0",
+          "suggested_fix": "Count the unmeasured runs of each group apart (for example an `unmeasured` count), or show the group's usd as unmeasured or partial when one of its runs has no attributed cost.",
+          "explanation": "When `usd_attributed` is None (the run was not measured, or it has an opaque shared figure), the run still counts in `runs` but adds nothing to `usd`. Nothing in the report says that runs are missing from the total, unlike the other cost tables, which keep measured and unmeasured runs apart.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "group[\"usd\"] += r[\"usd_attributed\"] or 0.0"
+          ],
+          "rationale": "An unmeasured interrupted run counts in `runs` but adds $0 to `usd`, and the table has no partial or unmeasured marker. This is real but minor, and the PR added it.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "group[\"runs\"] += 1",
+            "group[\"usd\"] += r[\"usd_attributed\"] or 0.0",
+            "\"unmeasured_records\": len(group) - len(measured)})",
+            "[\"before the hand-over\", stopped[\"before\"][\"runs\"], money(stopped[\"before\"][\"usd\"])]"
+          ],
+          "rationale": "The new interrupted-group code counts every run in `runs` but adds 0.0 for a run whose `usd_attributed` is None. The report then prints that sum as a plain total, even when every run in the group was unmeasured and the true figure is unknown. By contrast, `goals_of` keeps an `unmeasured_records` count and the cost-by-role table says how many runs it covers.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "group[\"runs\"] += 1",
+            "group[\"usd\"] += r[\"usd_attributed\"] or 0.0",
+            "\"unmeasured_records\": len(group) - len(measured)})",
+            "[\"before the hand-over\", stopped[\"before\"][\"runs\"], money(stopped[\"before\"][\"usd\"])]"
+          ],
+          "rationale": "The new interrupted-group code counts every run in `runs` but adds 0.0 for a run whose `usd_attributed` is None. The report then prints that sum as a plain total, even when every run in the group was unmeasured and the true figure is unknown. By contrast, `goals_of` keeps an `unmeasured_records` count and the cost-by-role table says how many runs it covers.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/scripts/crew-stats.py",
+        "start_line": 1427,
+        "end_line": 1433,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "An interrupted run with no measured cost adds $0 to its group, so the group total reads as a complete sum when it leaves out runs that were not priced.",
+        "evidence": "group[\"usd\"] += r[\"usd_attributed\"] or 0.0",
+        "suggested_fix": "Count the unmeasured runs of each group apart (for example an `unmeasured` count), or show the group's usd as unmeasured or partial when one of its runs has no attributed cost.",
+        "explanation": "When `usd_attributed` is None (the run was not measured, or it has an opaque shared figure), the run still counts in `runs` but adds nothing to `usd`. Nothing in the report says that runs are missing from the total, unlike the other cost tables, which keep measured and unmeasured runs apart.",
+        "needs_context": false,
+        "fingerprint": "725505d2bbeeb6da",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "group[\"runs\"] += 1",
+            "group[\"usd\"] += r[\"usd_attributed\"] or 0.0",
+            "\"unmeasured_records\": len(group) - len(measured)})",
+            "[\"before the hand-over\", stopped[\"before\"][\"runs\"], money(stopped[\"before\"][\"usd\"])]"
+          ],
+          "rationale": "The new interrupted-group code counts every run in `runs` but adds 0.0 for a run whose `usd_attributed` is None. The report then prints that sum as a plain total, even when every run in the group was unmeasured and the true figure is unknown. By contrast, `goals_of` keeps an `unmeasured_records` count and the cost-by-role table says how many runs it covers.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "for r in records: found = r.get(\"interruption\") if not found: continue group = interrupted[found[\"group\"]] group[\"runs\"] += 1 group[\"usd\"] += r[\"usd_attributed\"] or 0.0",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-stats.py",
+        "start_line": 345,
+        "end_line": 348,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The branch for an entry whose stage is null or not a string (counted as stage 'unknown', group before) has no test.",
+        "evidence": "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+        "suggested_fix": "Seed an interrupted record with an entry whose stage is null. Check that it lands in the group before the hand-over and is counted as 'unknown' in stages.",
+        "explanation": "The hook writes a null stage on error, so this path is real. The seeded stats records all carry valid stages, so a change to this fallback would go unnoticed.",
+        "needs_context": false,
+        "fingerprint": "af0a630a37393e91",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "stage = stage if isinstance(stage, str) else None",
+            "return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+            "return {\"at\": \"2026-01-03T00:00:00Z\", \"stage\": stage, \"reason\": \"logout\"}",
+            "\"interruptions\": [stop(\"before-dispatch\")]}, {\"deliverables\": OPEN})"
+          ],
+          "rationale": "The seeded interrupted records in test-crew-stats.py all use string stages (before-dispatch, package-in-flight, after-hand-over), so the null-stage → 'unknown' fallback that the new code adds has no test. The hook's stage_of can return None, so this path can happen. The gap is a small, cheap test to add.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "if entries: stage = entries[-1].get(\"stage\") stage = stage if isinstance(stage, str) else None return {\"group\": \"after\" if stage == \"after-hand-over\" else \"before\", \"stage\": stage or \"unknown\"}",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "CLAUDE.md",
+        "start_line": 73,
+        "end_line": 73,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The CLAUDE.md layout row lists everything that `crew-stats.py` reports and what each seeded test covers, but the change adds the interrupted-run groups and their tests without updating that row.",
+        "evidence": "a `kind` column and the untouched-draft rate",
+        "suggested_fix": "Add the interrupted runs before and after the hand-over, with the per-stage counts, to the crew-stats.py description. Also add the new cases to the descriptions of test-crew-stats.py and test-crew-record.py.",
+        "explanation": "The CLAUDE.md layout row for crew-stats.py, test-crew-stats.py and test-crew-record.py lists each report section and each test case. It now leaves out the interrupted groups, the per-stage counts and the interruptions test case.",
+        "needs_context": false,
+        "fingerprint": "fdc2354f29a23cf7",
+        "severity": "nit",
+        "score": 80,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`",
+            "def interruption_of(state: dict) -> dict | None:",
+            "print(\"\\nStage of the last interruption (records with run.interruptions)\\n\")"
+          ],
+          "rationale": "The CLAUDE.md row lists what crew-stats.py reports, one item at a time, and it leaves out the new interrupted-run groups and per-stage counts that the change adds. But the row does not list each case of test-crew-stats.py, so that part of the claim is overstated, and the only new test-crew-record.py case is small.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "span_text": "| `skills/project-lead/scripts/crew-record.py`, `spend.py`, `crew-stats.py`, `test-crew-stats.py` | `crew-record.py` writes one `state.json` field, appends to or deletes from one list or object of `run`, writes a `decisions.md` entry or a round stamp, appends one entry to the step log with `step`, runs several of these writes in one atomic call with `--then`, adds a slice entry to `run.slices` with `slice add` (`--below` puts it under a slice), sets the goal `delivered` when every slice record handed over with `slice reconcile`, and, with an `--if` condition, writes a `run set` or `run append` only when a field matches; `test-crew-record.py` is the seeded test of `run append`, `run delete` and `run remove`, of `step` and its refusals, of the plan step and its detail `simple` or `slices`, of the `--then` form and its atomic refusal, of the `--if` condition of `run set` and `run append`, of the two-band check of `package add`, of the `--path` of `init`, of the refusal of a bad field name, value or state transition, of `--reconcile`, of an unknown package or deliverable id, of the defaults of `deliverable add` and `package add`, of the go-ahead gate of `round replied` (an ungated round, a gated round with and without its go-ahead, and the gated round of an older record), of `slice add`, its refusals and `--below`, of `slice reconcile` with a goal that two calls close at one time, of the fields and step names a slice run adds, of an older record with a plan step `full`, and of the arming that only a review run takes; `spend.py` prices a run from its transcripts, by model and by role, prices its Codex tokens apart, and with `--results` reads the two result counts of each PR; `crew-stats.py` reports cost, the cost by role, the shared sessions counted once, the Codex cost, the paths, the result counts, bands, fix rounds, councils, reviews, the review catch rate, the finding labels the reviewers proposed per review kind, the skipped steps, the steps the principal of an older record replaced, the reviewer of each skeptical round, the plan reviews run, blocked and skipped by the principal with their finding labels, a `kind` column and the untouched-draft rate over every record; `test-crew-stats.py` is the seeded test of `crew-stats.py`, and `test-spend.py` the seeded test of the sessions and roles that `spend.py` prices, its Codex line and its results | the project lead, from Bash; a person runs `crew-stats.py` and `test-crew-record.py` |",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6207925281,
+      "review_url": "https://github.com/jerridan/crew/pull/289#pullrequestreview-6207925281",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "725505d2bbeeb6da",
+          "comment_id": 4814772427
+        },
+        {
+          "fingerprint": "af0a630a37393e91",
+          "comment_id": 4814772429
+        }
+      ],
+      "in_body": [
+        "fdc2354f29a23cf7"
+      ],
+      "check_run": {
+        "id": 145928176567
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6794,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16491,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016591,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 979,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 16004,
+            "webSearchRequests": 0,
+            "costUSD": 0.07393620000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0755953
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1783,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18392,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018522,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 91,
+            "cacheReadInputTokens": 10484,
+            "cacheCreationInputTokens": 17901,
+            "webSearchRequests": 0,
+            "costUSD": 0.1471328,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.148985
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8321,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18388,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018518000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 834,
+            "cacheReadInputTokens": 67012,
+            "cacheCreationInputTokens": 18461,
+            "webSearchRequests": 0,
+            "costUSD": 0.1777944,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 183,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.17964619999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8673,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18390,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018520000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 773,
+            "cacheReadInputTokens": 10200,
+            "cacheCreationInputTokens": 17899,
+            "webSearchRequests": 0,
+            "costUSD": 0.1607,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 385,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.162552
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10004,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32881,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0032981000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1078,
+            "cacheReadInputTokens": 53578,
+            "cacheCreationInputTokens": 33416,
+            "webSearchRequests": 0,
+            "costUSD": 0.1498098,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 396,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1531079
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10448,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18392,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018522,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1175,
+            "cacheReadInputTokens": 70256,
+            "cacheCreationInputTokens": 19255,
+            "webSearchRequests": 0,
+            "costUSD": 0.09580759999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 355,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09765979999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4363,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17655,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017785000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 562,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 17164,
+            "webSearchRequests": 0,
+            "costUSD": 0.0747167,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 219,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0764952
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6469,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13417,
+            "outputTokens": 304,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014937000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 281,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 791,
+            "cacheReadInputTokens": 21660,
+            "cacheCreationInputTokens": 13411,
+            "webSearchRequests": 0,
+            "costUSD": 0.063728,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 226,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06522170000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 18867,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18390,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018520000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1956,
+            "cacheReadInputTokens": 106239,
+            "cacheCreationInputTokens": 24895,
+            "webSearchRequests": 0,
+            "costUSD": 0.2595598,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 887,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2614118
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5544,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13280,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013400000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 700,
+            "cacheReadInputTokens": 21523,
+            "cacheCreationInputTokens": 13336,
+            "webSearchRequests": 0,
+            "costUSD": 0.0625043,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06384429999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9427,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17671,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017771,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1015,
+            "cacheReadInputTokens": 25910,
+            "cacheCreationInputTokens": 17903,
+            "webSearchRequests": 0,
+            "costUSD": 0.168722,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 472,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.17049910000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4247,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13286,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013421000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 509,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12795,
+            "webSearchRequests": 0,
+            "costUSD": 0.0567107,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0580528
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9742,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13284,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013404000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1061,
+            "cacheReadInputTokens": 57869,
+            "cacheCreationInputTokens": 14886,
+            "webSearchRequests": 0,
+            "costUSD": 0.15191380000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 84,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1532542
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11770,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1278,
+            "cacheReadInputTokens": 58884,
+            "cacheCreationInputTokens": 15812,
+            "webSearchRequests": 0,
+            "costUSD": 0.16386479999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 424,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 13419,
+            "outputTokens": 328,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015059000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 306,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16537069999999998
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5718,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13292,
+            "outputTokens": 266,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014622,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 241,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 595,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12797,
+            "webSearchRequests": 0,
+            "costUSD": 0.1151574,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 156,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11661959999999999
+      }
+    ],
+    "total_cost_usd": 1.9483156,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 47,
+      "gather": 1065,
+      "triage": 8243,
+      "find_verify": 31112,
+      "merge": 8
+    },
+    "errors": []
+  }
+}

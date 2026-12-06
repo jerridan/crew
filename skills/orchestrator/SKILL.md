@@ -11,7 +11,7 @@ worktree. A subagent item gets one subagent instead (`subagent-items.md`). You
 are the principal of each implementer. The person who started you is your
 principal.
 
-Five references beside this file own every command line, file format,
+Six references beside this file own every command line, file format,
 value and procedure that you use. Name the command, then read its owner:
 
 | File | What it owns |
@@ -21,6 +21,7 @@ value and procedure that you use. Name the command, then read its owner:
 | `references/usage.md` | the plan usage figures, the levels, the slow-down rule and the limit, and every `crew-usage.py` command |
 | `references/resume-and-close.md` | the resume after a compaction or a restart, the close of an item after its end, and the close of a run |
 | `references/subagent-items.md` | the test that makes an item a subagent item, and its dispatch, PR window, escalation and close |
+| `references/rename.md` | the steps after the principal renames your session |
 
 `skills/project-lead/references/autonomy-contract.md` owns who a principal is
 and how a project lead escalates.
@@ -205,15 +206,11 @@ Remote Control setting of your own session.
 The tab starts with a wait prompt. The goal arrives later, as a cross-session
 message from you. That makes you the implementer's principal
 (`autonomy-contract.md`). Send it on the line `goal-ready: <session name>`
-that `launch` prints. On iTerm2, `goal-wait` means that a `claude` process
-runs in the tab and has not registered. It can wait on the trust dialog
-(`launcher.md`'s "start"). On tmux and Herdr, the launcher does not check for
-the process, so `goal-wait` says only that no session has registered. When no
-`claude` process starts in the tab on iTerm2, `launcher.py` exits 10, and
-`launch` fails with the line of the launcher and prints no
-`goal-wait`. When the tab also does not close, `launcher.py` exits 6, the
-line names the tab, and the tab stays open: close it before you retry. Put a notice for the principal in the inbox, with
-the item and its `tab`, and send the goal when `ListAgents` shows the name.
+that `launch` prints. `orchestrator-record.md`'s "`launch`" owns what
+`goal-wait` and a failed `launch` mean. A failed `launch` that leaves its tab
+open names the tab: close it before you retry. On `goal-wait`, put a notice
+for the principal in the inbox, with the item and its `tab`, and send the goal
+when `ListAgents` shows the name.
 
 The goal message carries:
 
@@ -259,24 +256,8 @@ which records it.
 
 ## A rename
 
-The principal can rename your session at any time, with `/rename <new name>`.
-Only the principal can tell you the new name, because no event tells you.
-When the principal says that the session has a new name, do these steps:
-
-1. Run `ListAgents`. Its first line shows your current name. Do not use a name
-   from your context.
-2. Send one message to each item whose implementer is alive (`ListAgents`
-   shows its name) and whose goal you already sent. A `shipped` or `closed`
-   item that is still in its close handshake counts. Send none to an
-   implementer that has not got its goal: its wait prompt cannot tell it
-   about a name, and the goal's envelope gives the name. Send none for a
-   subagent item.
-3. Send each message with `send`. It carries the line `Orchestrator: <record
-   name>, item <id>` for that item, and says that your session has the new
-   name and that the implementer sends to the new name from now on.
-
-Keep the record name in every `crew-orch.py` call. `orchestrator-report.md`
-says what the implementer does with the message.
+When the principal says that your session has a new name, do the steps of
+`references/rename.md`.
 
 ## Questions and the inbox
 
@@ -408,10 +389,8 @@ below it first, then merges their PRs and its own, bottom first.
 open. The open item right above gets the stack rebase word, and its window
 restacks it onto the default branch. **A stack marked to land together merges
 whole, from its top item.** `merge` refuses a lower item of it with `order`.
-The reason, in the principal's words: a stack merges whole only to prevent a
-half-finished feature from reaching a client, or when a lower PR alone is a
-breaking change that needs the whole stack. The plan phase sets the mark
-(`plan-phase.md`'s "Choose the shape"). `orchestrator-record.md`'s "`merge`"
+The plan phase sets the mark, for the reasons that `plan-phase.md`'s "Choose
+the shape" gives. `orchestrator-record.md`'s "`merge`"
 owns the checks. Never run `gh pr merge` on an upper PR alone.
 
 A ready line that reports the head as unreviewed approves nothing. Put a

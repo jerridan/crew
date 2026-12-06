@@ -1,0 +1,1961 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 298,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Delete a kept branch whose changes are all on the default branch",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/298"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "aa70903e1695c39f566dd001759435a54642bccd",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-298/2026-12-06T153225.910Z-aa70903.json",
+      "open": [],
+      "dismissed": [
+        "4fd12565afaa43d6",
+        "51603273e98b19b1",
+        "6cb6be904175583d",
+        "cab68c6d277d7c77"
+      ],
+      "fetch_failed": false
+    },
+    "base": "93fc9745db7437bba53b70aea06421e77d6574e4",
+    "head": "51b6563ebea00bd1b24dfd80140c51a740dd220e",
+    "started_at": "2026-12-06T16:07:58.771Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Delete a kept branch whose changes are all on the default branch\n\n## Summary\n\nWhen the orchestrator closes an item whose PR merged, it now deletes a local branch of that item when each change of the branch is already on the default branch, also when a rebase merge gave the merged commits other ids. Before this change, such a branch stayed, the inbox got a notice, and the principal deleted the branch by hand. A branch with a change that the remote does not hold still stays, and its inbox notice now names the commits that hold that change.\n\n**Ticket:** https://github.com/jerridan/crew/issues/197\n**Type:** New feature\n\nCloses jerridan/crew#197\n\n## Choices to check\n\n- `unproven_commits` in the output of `launcher.py remove` changes its meaning and gets no new field beside it. It now lists only the commits that no keeper holds and that have no patch-equivalent commit on the default branch of origin. A new field would leave a deleted branch with a non-empty `unproven_commits`, which reads as a contradiction to `close-item`, its one reader.\n- The inbox notice of a kept branch names the short sha (7 characters) of each unproven commit. Full shas make one notice hard to read when a branch holds many commits; the case of the issue held 36.\n- Plan review finding F3 asked for an end-to-end seeded test of the close. I declined it. The `branches` JSON of `remove` is the one interface between the two scripts: `test-launcher.sh` seeds real git histories for both outcomes, and `test-crew-orch.sh` gives both outcomes to `close-item` through its launcher stub.\n\n## How the rule stands beside the rule of issue 156\n\nIssue 156 set the rule that no command deletes a commit that exists nowhere else, and issue 167 kept it. A patch-equivalent commit keeps the change, not the commit object. So for this one case the old commit object can be lost while its change stays on the default branch of origin. The principal accepted that in the issue. The patch proof uses only the sha that `git ls-remote origin` lists now for the default branch, never the remote-tracking ref, so a stale ref after a failed fetch proves nothing. The case of issue 167 stays as it was: a later fix commit that changed a patch has no equivalent, and its branch stays with a notice.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15, new finding `§15.N` (the number comes from the orchestrator at merge).\n- `skills/orchestrator/references/launcher.md`, \"The branches\": the branch proof of `remove`.\n- `skills/orchestrator/references/resume-and-close.md`: the close of an item.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/launcher.py`: `delete_branches` adds the proof by patch. `origin_keepers` also returns the `refs/heads/` shas of `ls-remote`. A new `patch_equivalent` runs `git cherry <base> refs/heads/<name>` and returns the commits marked `-`. The base is the `ls-remote` sha of the default branch when it is in the local object store; otherwise no commit is proven by patch.\n- `skills/orchestrator/scripts/crew-orch.py`: the kept-branch notice of `close-item` names the short sha of each unproven commit, and names both reasons for a branch that is checked out and has unproven commits.\n- `skills/orchestrator/scripts/test-launcher.sh`: seeded cases for a branch whose commits all have equivalents (deleted), one equivalent and one other commit (kept, only the other listed), a later fix commit (kept), a failed `ls-remote` (no patch proof from the remote-tracking ref), and a patch-proven branch that another worktree has checked out (kept).\n- `skills/orchestrator/scripts/test-crew-orch.sh`: a deleted branch gives no notice; a kept branch's notice names the branch and the short shas; a checked-out branch with unproven commits names both reasons.\n- `skills/orchestrator/references/launcher.md`: \"The branches\" has the proof by sha (step 5), the proof by patch (step 6) and the delete (step 7); the `unproven_commits` row states the new meaning; the sentence \"compares commits, not patches\" is gone.\n- `skills/orchestrator/references/resume-and-close.md`: the close states that a branch whose changes are all on the default branch is deleted with no notice, and that the notice of a kept branch names the branch and the short shas. It points at `launcher.md` for the proof.\n- `README.md`: the paragraph on kept branches under the orchestrator states the new rule.\n- `docs/design.md`: finding `§15.N`.\n\n### Constraints that applied\n\n- Python 3.9: the change uses no newer syntax.\n- The plugin `version` stays 0.1.181 in both manifests: the orchestrator sets it at merge.\n- One rule in one file: `launcher.md` owns the proof, and `resume-and-close.md` points at it.\n- The machine file `~/.claude/crew/config.md` is not changed. Its section \"Kept branches\" is no longer needed for this behavior.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-launcher.sh` and `bash skills/orchestrator/scripts/test-crew-orch.sh` pass in full at the head (`crew-step.py verify`). At the red commit 833efb9 the criterion exits 1.\n- A grep of `skills/` for \"compares commits\" and \"not patches\" finds nothing.\n- The project lead read the whole diff against the spec below.\n\n### Known gaps\n\n- No seeded case covers a default-branch sha that `ls-remote` lists but that is missing from the local object store. The code gives no patch proof then, the same as for a failed `ls-remote`, which is covered.\n- No live orchestrator close has run this code yet.\n\n---\n\n<details><summary>spec.md</summary>\n\n# Spec: Delete a kept branch whose changes are all on the default branch (issue jerridan/crew#197)\n\n## Background\n\nToday `launcher.py remove --delete-branch` proves a branch by comparing commits by sha. A commit is proven when a keeper holds it. A keeper is a branch or tag of origin, or the PR head.\n\nAfter a rebase merge, the default branch holds new commits with other shas. The IC's old working branch holds the old commits. The proof finds no keeper for them. The close keeps the branch and adds an inbox notice.\n\nThe principal must then delete each such branch by hand. This spec adds a second proof: a patch proof. It follows issue jerridan/crew#197.\n\n## Requirements\n\n### R1. Patch proof in `launcher.py remove --delete-branch`\n\nA candidate branch is proven when each of its commits meets one of two tests. Either a keeper holds the commit (today's rule, unchanged). Or the commit has a patch-equivalent commit on the remote default branch.\n\n`git cherry` defines patch equivalence. A commit that `git cherry <default> <branch>` marks with `-` has a patch equivalent.\n\nA proven branch is deleted under the existing delete rules. It is not deleted when another worktree has it checked out.\n\nThe remote default branch is origin's default branch, as `remove` already finds it. Use the state origin holds after the fetch of `remove`. No local branch counts.\n\nWhen origin names no default branch, no commit is proven by patch. The proof is then today's proof.\n\nAcceptance: `test-launcher.sh` holds a seeded case that does these steps. It makes a branch with commits that no origin ref holds. It puts patch-equivalent commits with other shas on origin's default branch, as a rebase merge does. It runs `remove --delete-branch`. It checks that the branch is deleted. It checks that the `branches` entry has `deleted: true` and an empty `unproven_commits`.\n\n### R2. A branch with an unproven commit stays\n\nA branch stays when at least one of its commits meets both conditions. No keeper holds the commit. The commit has no patch equivalent on the remote default branch.\n\nThe `unproven_commits` field of the branch lists exactly those commits. A commit with a patch equivalent is not listed.\n\nThe stderr line for a kept branch states, in substance, what it states now: the name and the count.\n\nThis rule also covers the case that issue 167 found. A branch whose later fix commits changed the patches stays.\n\nAcceptance: `test-launcher.sh` holds a seeded case with one patch-equivalent commit and one commit with no equivalent. The branch stays. `unproven_commits` holds only the commit with no equivalent.\n\n### R3. The inbox notice names the branch and its unproven commits\n\n`crew-orch.py close-item` adds one inbox notice per item for its kept branches, as today.\n\nThe notice names each kept branch. For a branch kept for unproven commits, the notice also gives the sha of each such commit, not only a count. The short form of a sha is allowed.\n\nA deleted branch gives no notice.\n\nAcceptance: `test-crew-orch.sh` holds two cases. In the first case, the remove result has one deleted branch and no kept branch. The test checks that `close-item` adds no inbox notice. In the second case, the remove result keeps a branch with unproven commits. The test checks that `close-item` adds one notice, and that the notice names the branch and each of those commits.\n\n### R4. References\n\n`skills/orchestrator/references/launcher.md`, section \"The branches\", states the patch proof as part of the proof steps. The `unproven_commits` row of the output table states its new meaning. The sentence that says `remove` compares commits and not patches is replaced.\n\n`skills/orchestrator/references/resume-and-close.md` states these two rules for the close of an item. A branch whose changes are all on the default branch is deleted with no notice. The notice of a kept branch names the branch and its commits. The file points at `launcher.md` for the proof and does not restate it.\n\nEach rule lives in one file.\n\nAcceptance: a read of both files shows each rule once, in its owning file. `resume-and-close.md` holds no copy of the proof steps. A grep for \"compares commits\" and for \"not patches\" in `skills/` finds no stale statement.\n\n### R5. README\n\nThe sentence in `README.md` on when a branch stays matches the new rule. It is at `README.md:345-350`, under \"Run many goals with an orchestrator\". It uses plain words and no citation.\n\nAcceptance: a read of that paragraph shows two facts. A branch whose changes are all on the default branch is deleted. A branch with a change that the remote does not hold stays, and the inbox names it.\n\n### R6. Finding\n\n`docs/design.md` §15 gets one new finding, numbered `§15.N`. It has the shape of the last finding, §15.211.\n\nThe finding states these points:\n- The change.\n- The case that asked for it: orchestrator run walle-orchestrator, a branch with 36 commits that `git cherry` marked `-`.\n- How the new rule stands beside the rule of issue 156. That rule says no command deletes a commit that exists nowhere else. Issue 167 kept that rule. A patch-equivalent commit keeps the change and not the commit object. The principal accepts that for this case.\n- The \"Kept branches\" section of the machine file was an interim step. It is no longer needed for this behavior.\n\nAcceptance: the finding exists as `§15.N` and holds each of those points.\n\n## Global constraints\n\n- The scripts run on Python 3.9, the `python3` that macOS ships. See `README.md`, section \"What a run needs\", and `docs/design.md` §15.144.\n- Leave `version` unchanged at 0.1.181 in `.claude-plugin/plugin.json` and in `.claude-plugin/marketplace.json`. The orchestrator sets it at merge. Write the number of the new finding as `§15.N`.\n- Each script's seeded test is beside it and is named `test-<script>`. The tests are `bash skills/orchestrator/scripts/test-launcher.sh` and `bash skills/orchestrator/scripts/test-crew-orch.sh`. Both must pass in full.\n- Instruction prose follows `skills/project-lead/references/writing-standard.md`. Its checklist \"Before you open the PR\" defines done. Write ASD-STE100 in every file, commit message and PR body.\n- One rule lives in one file (`CLAUDE.md`, section \"Authority\"). `launcher.md` owns the branch proof. `resume-and-close.md` owns the close of an item.\n- Do not change `~/.claude/crew/config.md`. It is the principal's machine file.\n- The PR body carries `Closes #197`. It says how the new rule stands beside the rule of issue 156.\n\n## Non-goals\n\n- No change to which branches are candidates, to the keepers, or to the checked-out rule.\n- No deletion of a branch that is not a candidate today.\n- No deletion outside `remove --delete-branch`. The close of an unmerged item stays as today. A subagent item with no worktree stays as today.\n- No change to the machine file. The closing report says whether its \"Kept branches\" section is still needed.\n- No version bump and no fixed finding number.\n\n</details>\n\n<details><summary>decisions.md</summary>\n\n## Does remove's JSON report the commits that the patch proof proves in a field of their own?\nRoute: preference\nAnswer: No. unproven_commits lists only the commits that no keeper holds and that have no patch equivalent on the remote default branch, and no new field is added. Options: change the meaning of unproven_commits (chosen), or keep its old meaning and add a field such as patch_equivalent_commits.\nCitation: charter.md and the issue are silent on the output shape. crew-orch.py:1988-1997 is the one reader of branches and reads unproven_commits to explain a kept branch; with the old meaning a deleted branch would carry a non-empty unproven_commits, which reads as a contradiction. launcher.md's output table says 'exactly these eight fields'.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-06T14:52:56Z\n\n## How does the inbox notice name the commits of a kept branch?\nRoute: preference\nAnswer: The short sha of each unproven commit, after the branch name, in the one notice per item of today. Options: short shas (chosen); full shas; short shas with each commit subject.\nCitation: The issue asks that the notice name the branch and those commits, and gives no form. Short shas keep one notice readable when a branch holds many commits (the walle case held 36), and git resolves a short sha in the checkout.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-06T14:52:56Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 2 of 3 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 blocking (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\nFinding: F2 blocking (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\nFinding: F3 suggestion (reviewer: blocking, tag: coverage) — declined: the branches JSON of launcher.py remove is the one interface between the two scripts; test-launcher.sh seeds real git histories for both outcomes and test-crew-orch.sh feeds both outcomes to close-item through its launcher stub, as spec R1-R3 set; a full close needs terminal and process stubs beyond this package\nTimestamp: 2026-12-06T14:55:01Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/references/resume-and-close.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the branch-deletion logic in launcher.py (git branch -D based on a new patch-id proof), which can destroy commits if the proof is wrong, plus changes to the notice output.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/launcher.py: patch_equivalent",
+        "skills/orchestrator/scripts/launcher.py: verbatim_ids",
+        "skills/orchestrator/scripts/launcher.py: delete_branches (base selection, unproven filtering, default var)",
+        "skills/orchestrator/scripts/launcher.py: origin_keepers heads dict",
+        "skills/orchestrator/scripts/crew-orch.py: close_stop_remove notice construction"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "note": "New patch-equivalence proof that lets `git branch -D` delete branches. Check that the base comes from ls-remote, that the verbatim patch ids are right, that a merge commit and a failed git step give no proof, and that `default` and `has_commit` are defined."
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "Kept-branch notice now lists both reasons and the short shas."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "note": "New tests for the patch proof: equivalent, partial, fix commit, ls-remote failure, checked out, whitespace, merge commit."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "New notice tests."
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "Spec for the proof by patch. Steps are renumbered."
+        },
+        {
+          "file": "skills/orchestrator/references/resume-and-close.md",
+          "note": "Doc update."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design finding §15.212."
+        },
+        {
+          "file": "README.md",
+          "note": "Doc text on branch deletion."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump."
+        }
+      ],
+      "summary": "`remove --delete-branch` now also counts a commit as proven when `git cherry` marks it `-` and its verbatim patch id matches a commit on origin's default branch. The base is the sha that ls-remote lists for that branch. This deletes branches after a rebase merge. `close-item` notices now name the short shas of the unproven commits and both reasons a branch was kept. The change adds tests, doc updates and a version bump."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the branch-deletion logic in launcher.py (git branch -D based on a new patch-id proof), which can destroy commits if the proof is wrong, plus changes to the notice output.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10207,
+            "end_line": 10207,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The behavior change to kept branches does not update the README paragraph or resume-and-close.md, though the finding names resume-and-close.md and the PR body says both changed.",
+            "evidence": "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.**",
+            "suggested_fix": "Update the kept-branch paragraph in README.md and the close rule in resume-and-close.md in this PR.",
+            "explanation": "CLAUDE.md says that `.claude/rules/readme.md` names the README section that a change must update in the same PR, and `resume-and-close.md` owns the close of an item, but neither file is in this diff.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8802,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17887,
+              "outputTokens": 28,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018027,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 867,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 17396,
+              "webSearchRequests": 0,
+              "costUSD": 0.1582816,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 271,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16008429999999998
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 2273,
+            "end_line": 2286,
+            "category": "performance",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "patch_equivalent runs `git diff-tree -p` and `git patch-id` again for every commit in `<name>..<base>`, once per candidate branch, and holds the whole patch text in memory.",
+            "evidence": "rc, out, err = run([\"git\", \"-C\", top, \"rev-list\", \"--no-merges\", \"refs/heads/%s..%s\" % (name, base)])\n    if rc != 0:",
+            "suggested_fix": "Cache the verbatim ids of the base commits across candidates, or compute ids only for base commits whose paths match the paths of the marked commits.",
+            "explanation": "When a branch forked long ago, or a close has several candidate branches, the full diff of many default-branch commits is built and parsed more than once with no timeout. This can make `remove` slow, and the work repeats for each candidate.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 44833,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17885,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018015000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 4301,
+              "cacheReadInputTokens": 94642,
+              "cacheCreationInputTokens": 26668,
+              "webSearchRequests": 0,
+              "costUSD": 0.3183244,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 3485,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3201259
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 13481,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17893,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0017998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1287,
+              "cacheReadInputTokens": 61714,
+              "cacheCreationInputTokens": 19282,
+              "webSearchRequests": 0,
+              "costUSD": 0.1923628,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 258,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1941626
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The diff bumps the plugin version to 0.1.182 in both manifests, though the PR description and spec say the version stays 0.1.181 because the orchestrator sets it at merge.",
+            "evidence": "\"version\": \"0.1.182\",",
+            "explanation": "The spec's global constraints say to leave version unchanged at 0.1.181. A bump here can clash with the orchestrator's own bump at merge. The change is under skills/, so CLAUDE.md would otherwise require a bump, which makes the instructions conflict.",
+            "needs_context": true
+          },
+          {
+            "file": "docs/design.md",
+            "start_line": 10207,
+            "end_line": 10207,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new finding has the fixed number §15.212, but the spec and PR description say to write it as `§15.N` and let the orchestrator number it at merge.",
+            "evidence": "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch",
+            "explanation": "A number fixed in the PR can collide with another finding that merges first. The spec says no fixed finding number.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 11359,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 29109,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0029239,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1383,
+              "cacheReadInputTokens": 86023,
+              "cacheCreationInputTokens": 32775,
+              "webSearchRequests": 0,
+              "costUSD": 0.15354430000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 350,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1564682
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9071,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17887,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 733,
+              "cacheReadInputTokens": 35440,
+              "cacheCreationInputTokens": 18346,
+              "webSearchRequests": 0,
+              "costUSD": 0.168532,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 112,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1703322
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 2231,
+            "end_line": 2288,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new error paths of verbatim_ids and patch_equivalent have no test: a failed git cherry, a failed rev-list and a failed patch-id.",
+            "evidence": "return None\n    ids = {}",
+            "suggested_fix": "Add a seeded case that makes git cherry or patch-id fail through the git stub, and check that the branch stays and stderr names the failure.",
+            "explanation": "These paths must give no patch proof and one stderr line, but only the ls-remote failure is seeded, so a regression that deletes a branch after a git failure goes unnoticed.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 2260,
+            "end_line": 2262,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "No test covers a default-branch sha from ls-remote that is missing from the local object store, so the base-is-None path has no check. The PR lists this as a known gap.",
+            "evidence": "if base is None:\n        return set()",
+            "explanation": "The new base selection branch has no test, and a regression could use a stale or missing base.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+            "start_line": 1640,
+            "end_line": 1662,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The close-item notice tests cover code in crew-orch.py that this diff does not change, and the tests pass against the base code. They guard the behavior but do not show a change.",
+            "evidence": "STEP=\"R4 the notice of a kept branch names the short sha of each unproven commit\"",
+            "explanation": "crew-orch.py is not in the diff and already prints short shas and both reasons, so these cases are new coverage only; the description's claim of a crew-orch.py change does not match the diff.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 9630,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17885,
+              "outputTokens": 28,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018025,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1215,
+              "cacheReadInputTokens": 36992,
+              "cacheCreationInputTokens": 18094,
+              "webSearchRequests": 0,
+              "costUSD": 0.08823320000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 329,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09003570000000001
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10207,
+          "end_line": 10207,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The behavior change to kept branches does not update the README paragraph or resume-and-close.md, though the finding names resume-and-close.md and the PR body says both changed.",
+          "evidence": "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.**",
+          "suggested_fix": "Update the kept-branch paragraph in README.md and the close rule in resume-and-close.md in this PR.",
+          "explanation": "CLAUDE.md says that `.claude/rules/readme.md` names the README section that a change must update in the same PR, and `resume-and-close.md` owns the close of an item, but neither file is in this diff.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "whose changes are all on the default branch is deleted, also after a rebase",
+            "candidates and the proof. A branch whose changes are all on the default"
+          ],
+          "rationale": "The head checkout's README.md (lines 345-351) and resume-and-close.md (line 134 onward) already state the new kept-branch rule. The finding's premise that those files are missing from the PR is wrong. The diff shown is only the design.md part.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.**",
+            "whose changes are all on the default branch is deleted, also after a rebase",
+            "merge. A branch stays when it has a change that the remote does not hold, or",
+            "branch names the branch and the short sha of each commit that the proof"
+          ],
+          "rationale": "At the head commit, README.md and resume-and-close.md both already state the new rule. The README says that a branch whose changes are all on the default branch is deleted after a rebase merge. resume-and-close.md says that the notice of a kept branch names the short sha of each unproven commit. So the claim that neither file was updated is false.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.**",
+            "whose changes are all on the default branch is deleted, also after a rebase",
+            "merge. A branch stays when it has a change that the remote does not hold, or",
+            "branch names the branch and the short sha of each commit that the proof"
+          ],
+          "rationale": "At the head commit, README.md and resume-and-close.md both already state the new rule. The README says that a branch whose changes are all on the default branch is deleted after a rebase merge. resume-and-close.md says that the notice of a kept branch names the short sha of each unproven commit. So the claim that neither file was updated is false.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The diff bumps the plugin version to 0.1.182 in both manifests, though the PR description and spec say the version stays 0.1.181 because the orchestrator sets it at merge.",
+          "evidence": "\"version\": \"0.1.182\",",
+          "explanation": "The spec's global constraints say to leave version unchanged at 0.1.181. A bump here can clash with the orchestrator's own bump at merge. The change is under skills/, so CLAUDE.md would otherwise require a bump, which makes the instructions conflict.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.182\","
+          ],
+          "rationale": "The head file shows 0.1.182, which differs from the description's stated 0.1.181. The repo history shows the maintainer bumps the version in the merge-time \"number the finding and bump\" commits, so this is probably the orchestrator's own merge-time bump. It is not a defect.",
+          "score": 75,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.182\",",
+            "15.212. **The close of an item deletes a kept "
+          ],
+          "rationale": "Both manifests do read 0.1.182, which does not match what the description says. But the head also numbers the finding 15.212 instead of §15.N. That matches the repo's usual pattern for the orchestrator's merge-time step (\"Number the finding 15.211 and bump to 0.1.181\"). So the bump looks like the orchestrator's intended step, and the description is out of date.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.182\",",
+            "15.212. **The close of an item deletes a kept "
+          ],
+          "rationale": "Both manifests do read 0.1.182, which does not match what the description says. But the head also numbers the finding 15.212 instead of §15.N. That matches the repo's usual pattern for the orchestrator's merge-time step (\"Number the finding 15.211 and bump to 0.1.181\"). So the bump looks like the orchestrator's intended step, and the description is out of date.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10207,
+          "end_line": 10207,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new finding has the fixed number §15.212, but the spec and PR description say to write it as `§15.N` and let the orchestrator number it at merge.",
+          "evidence": "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch",
+          "explanation": "A number fixed in the PR can collide with another finding that merges first. The spec says no fixed finding number.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch"
+          ],
+          "rationale": "The diff adds the finding with the fixed number §15.212. The description and spec say to write it as `§15.N` so the orchestrator numbers it at merge, so a collision with another finding is possible.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.**"
+          ],
+          "rationale": "The finding this change adds uses the fixed number §15.212. The spec says \"Write the number of the new finding as `§15.N`\" and \"no fixed finding number\", and the PR's own Authority list says the orchestrator sets the number at merge. The git history shows that §15.211 was also written as 15.N and numbered at merge, so a fixed number here could collide with another finding that merges first. The fix is cheap.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.**"
+          ],
+          "rationale": "The finding this change adds uses the fixed number §15.212. The spec says \"Write the number of the new finding as `§15.N`\" and \"no fixed finding number\", and the PR's own Authority list says the orchestrator sets the number at merge. The git history shows that §15.211 was also written as 15.N and numbered at merge, so a fixed number here could collide with another finding that merges first. The fix is cheap.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 2231,
+          "end_line": 2288,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new error paths of verbatim_ids and patch_equivalent have no test: a failed git cherry, a failed rev-list and a failed patch-id.",
+          "evidence": "return None\n    ids = {}",
+          "suggested_fix": "Add a seeded case that makes git cherry or patch-id fail through the git stub, and check that the branch stays and stderr names the failure.",
+          "explanation": "These paths must give no patch proof and one stderr line, but only the ls-remote failure is seeded, so a regression that deletes a branch after a git failure goes unnoticed.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rc, out, err = run([\"git\", \"-C\", top, \"cherry\", base, \"refs/heads/\" + name])",
+            "    if theirs is None or ours is None:\n        return set()"
+          ],
+          "rationale": "The code has three new git-failure paths: `git cherry`, `rev-list` and `patch-id`. `test-launcher.sh` seeds no failure of any of them. It seeds only the failed `ls-remote`.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rc, out, err = run([\"git\", \"-C\", top, \"cherry\", base, \"refs/heads/\" + name])",
+            "\"launcher: git patch-id failed (%s); no commit of it is proven by patch\" % (one_line(err) or \"exit %d\" % rc),",
+            "\"launcher: git rev-list refs/heads/%s..%s failed (%s); no commit of it is proven by patch\"",
+            ": > \"$STUB_DIR/git-net-fail\"",
+            "check 'remove --delete-branch gives no patch proof from a remote-tracking ref when ls-remote fails' $r"
+          ],
+          "rationale": "The new seeded cases in test-launcher.sh cover the patch-proof outcomes and an ls-remote failure. No case makes git cherry, rev-list, diff-tree or patch-id fail, and the git stub has no switch for those failures, so the new fail-closed paths have no test. The code handles these paths correctly today, so this is a coverage gap on a safety boundary, not a bug.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rc, out, err = run([\"git\", \"-C\", top, \"cherry\", base, \"refs/heads/\" + name])",
+            "\"launcher: git patch-id failed (%s); no commit of it is proven by patch\" % (one_line(err) or \"exit %d\" % rc),",
+            "\"launcher: git rev-list refs/heads/%s..%s failed (%s); no commit of it is proven by patch\"",
+            ": > \"$STUB_DIR/git-net-fail\"",
+            "check 'remove --delete-branch gives no patch proof from a remote-tracking ref when ls-remote fails' $r"
+          ],
+          "rationale": "The new seeded cases in test-launcher.sh cover the patch-proof outcomes and an ls-remote failure. No case makes git cherry, rev-list, diff-tree or patch-id fail, and the git stub has no switch for those failures, so the new fail-closed paths have no test. The code handles these paths correctly today, so this is a coverage gap on a safety boundary, not a bug.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 2260,
+          "end_line": 2262,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "No test covers a default-branch sha from ls-remote that is missing from the local object store, so the base-is-None path has no check. The PR lists this as a known gap.",
+          "evidence": "if base is None:\n        return set()",
+          "explanation": "The new base selection branch has no test, and a regression could use a stale or missing base.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if base is not None and not has_commit(top, base):\n        base = None",
+            "if base is None:\n        return set()"
+          ],
+          "rationale": "The missing-sha case has no seeded test, but the PR lists this as a known gap. The `base is None` return in `patch_equivalent` is already reached by the failed ls-remote test. The fallback is safe: it proves nothing by patch and keeps the branch.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if base is not None and not has_commit(top, base):\n        base = None",
+            "if base is None:\n        return set()",
+            "check 'remove --delete-branch gives no patch proof from a remote-tracking ref when ls-remote fails' $r"
+          ],
+          "rationale": "No seeded test reaches the `has_commit` false branch, so that gap is real. But the `base is None` return in patch_equivalent does get tested through the failed ls-remote case, and the PR body already lists this gap, so the finding only repeats the description.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if base is not None and not has_commit(top, base):\n        base = None",
+            "if base is None:\n        return set()",
+            "check 'remove --delete-branch gives no patch proof from a remote-tracking ref when ls-remote fails' $r"
+          ],
+          "rationale": "No seeded test reaches the `has_commit` false branch, so that gap is real. But the `base is None` return in patch_equivalent does get tested through the failed ls-remote case, and the PR body already lists this gap, so the finding only repeats the description.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "start_line": 1640,
+          "end_line": 1662,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The close-item notice tests cover code in crew-orch.py that this diff does not change, and the tests pass against the base code. They guard the behavior but do not show a change.",
+          "evidence": "STEP=\"R4 the notice of a kept branch names the short sha of each unproven commit\"",
+          "explanation": "crew-orch.py is not in the diff and already prints short shas and both reasons, so these cases are new coverage only; the description's claim of a crew-orch.py change does not match the diff.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": false,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "shas = \", \".join(str(c)[:7] for c in unproven)",
+            "reasons.append(f\"checked out in {b['checked_out']}\")"
+          ],
+          "rationale": "The finding assumes crew-orch.py is not in the change, but only this file's diff was shown, and the description says crew-orch.py changed. The tests cover the notice code that the change adds, and the finding gives no actionable defect.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": false,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "shas = \", \".join(str(c)[:7] for c in unproven)",
+            "reasons.append(f\"checked out in {b['checked_out']}\")"
+          ],
+          "rationale": "The finding assumes crew-orch.py is not in the change, but only this file's diff was shown, and the description says crew-orch.py changed. The tests cover the notice code that the change adds, and the finding gives no actionable defect.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 2273,
+          "end_line": 2286,
+          "category": "performance",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "patch_equivalent runs `git diff-tree -p` and `git patch-id` again for every commit in `<name>..<base>`, once per candidate branch, and holds the whole patch text in memory.",
+          "evidence": "rc, out, err = run([\"git\", \"-C\", top, \"rev-list\", \"--no-merges\", \"refs/heads/%s..%s\" % (name, base)])\n    if rc != 0:",
+          "suggested_fix": "Cache the verbatim ids of the base commits across candidates, or compute ids only for base commits whose paths match the paths of the marked commits.",
+          "explanation": "When a branch forked long ago, or a close has several candidate branches, the full diff of many default-branch commits is built and parsed more than once with no timeout. This can make `remove` slow, and the work repeats for each candidate.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rc, out, err = run([\"git\", \"-C\", top, \"rev-list\", \"--no-merges\", \"refs/heads/%s..%s\" % (name, base)])",
+            "theirs = verbatim_ids(top, out.split())"
+          ],
+          "rationale": "The code does recompute base-commit patch ids per candidate with no cache, but this only runs when cherry marks commits and the cost is a one-off in a rare close path. A performance concern, not a correctness one.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rc, out, err = run([\"git\", \"-C\", top, \"rev-list\", \"--no-merges\", \"refs/heads/%s..%s\" % (name, base)])",
+            "theirs = verbatim_ids(top, out.split())",
+            "rc, out, err = run([\"git\", \"-C\", top, \"diff-tree\", \"-p\", \"--root\", \"--stdin\"], stdin=\"\".join(s + \"\\n\" for s in shas))",
+            "equal = patch_equivalent(top, base, n)"
+          ],
+          "rationale": "The claim is accurate: for each candidate with unproven commits, `patch_equivalent` lists `name..base`, then runs `diff-tree -p` and `patch-id` on all of those commits, holding the full patch text in memory, with no cache shared across candidates. The cost matters little in practice. There are only a few candidates, they often name the same branch, the step runs only when `git cherry` marks some commits, and `git cherry` already computes patch ids over the same range. So this is not worth posting.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rc, out, err = run([\"git\", \"-C\", top, \"rev-list\", \"--no-merges\", \"refs/heads/%s..%s\" % (name, base)])",
+            "theirs = verbatim_ids(top, out.split())",
+            "rc, out, err = run([\"git\", \"-C\", top, \"diff-tree\", \"-p\", \"--root\", \"--stdin\"], stdin=\"\".join(s + \"\\n\" for s in shas))",
+            "equal = patch_equivalent(top, base, n)"
+          ],
+          "rationale": "The claim is accurate: for each candidate with unproven commits, `patch_equivalent` lists `name..base`, then runs `diff-tree -p` and `patch-id` on all of those commits, holding the full patch text in memory, with no cache shared across candidates. The cost matters little in practice. There are only a few candidates, they often name the same branch, the step runs only when `git cherry` marks some commits, and `git cherry` already computes patch ids over the same range. So this is not worth posting.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6211729806,
+      "review_url": "https://github.com/jerridan/crew/pull/298#pullrequestreview-6211729806",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146150659738
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "docs/design.md",
+        "start_line": 10207,
+        "end_line": 10207,
+        "category": "convention",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The new finding has the fixed number §15.212, but the spec and PR description say to write it as `§15.N` and let the orchestrator number it at merge.",
+        "evidence": "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch",
+        "explanation": "A number fixed in the PR can collide with another finding that merges first. The spec says no fixed finding number.",
+        "needs_context": true,
+        "fingerprint": "5b1c98c2def35ae1",
+        "severity": "suggestion",
+        "score": 95,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.**"
+          ],
+          "rationale": "The finding this change adds uses the fixed number §15.212. The spec says \"Write the number of the new finding as `§15.N`\" and \"no fixed finding number\", and the PR's own Authority list says the orchestrator sets the number at merge. The git history shows that §15.211 was also written as 15.N and numbered at merge, so a fixed number here could collide with another finding that merges first. The fix is cheap.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "span_text": "§15.212. **The close of an item deletes a kept branch whose changes are all on the default branch — 2026-12-06, `launcher.py remove`, `crew-orch.py close-item`, `launcher.md`, `resume-and-close.md`, jerridan/crew#197.** `remove --delete-branch` proved a branch by sha only: each commit had to be on a keeper. After a rebase merge, the default branch holds the merged changes as commits with other shas, so the close kept the IC's old branch and added an inbox notice, and the principal deleted the branch by hand.",
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/launcher.py",
+        "start_line": 2231,
+        "end_line": 2288,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The new error paths of verbatim_ids and patch_equivalent have no test: a failed git cherry, a failed rev-list and a failed patch-id.",
+        "evidence": "return None\n    ids = {}",
+        "suggested_fix": "Add a seeded case that makes git cherry or patch-id fail through the git stub, and check that the branch stays and stderr names the failure.",
+        "explanation": "These paths must give no patch proof and one stderr line, but only the ls-remote failure is seeded, so a regression that deletes a branch after a git failure goes unnoticed.",
+        "needs_context": true,
+        "fingerprint": "be66ebbc4e87712c",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "rc, out, err = run([\"git\", \"-C\", top, \"cherry\", base, \"refs/heads/\" + name])",
+            "\"launcher: git patch-id failed (%s); no commit of it is proven by patch\" % (one_line(err) or \"exit %d\" % rc),",
+            "\"launcher: git rev-list refs/heads/%s..%s failed (%s); no commit of it is proven by patch\"",
+            ": > \"$STUB_DIR/git-net-fail\"",
+            "check 'remove --delete-branch gives no patch proof from a remote-tracking ref when ls-remote fails' $r"
+          ],
+          "rationale": "The new seeded cases in test-launcher.sh cover the patch-proof outcomes and an ls-remote failure. No case makes git cherry, rev-list, diff-tree or patch-id fail, and the git stub has no switch for those failures, so the new fail-closed paths have no test. The code handles these paths correctly today, so this is a coverage gap on a safety boundary, not a bug.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "def verbatim_ids(top, shas): \"\"\"Map each commit of `shas` to its verbatim patch id: `git patch-id --verbatim` on the `git diff-tree -p` output. A commit with no patch has no id. None when a git step fails, after one stderr line.\"\"\" if not shas: return {} rc, out, err = run([\"git\", \"-C\", top, \"diff-tree\", \"-p\", \"--root\", \"--stdin\"], stdin=\"\".join(s + \"\\n\" for s in shas)) if rc == 0: rc, out, err = run([\"git\", \"-C\", top, \"patch-id\", \"--verbatim\"], stdin=out) if rc != 0: print( \"launcher: git patch-id failed (%s); no commit of it is proven by patch\" % (one_line(err) or \"exit %d\" % rc), file=sys.stderr, ) return None ids = {} for line in out.splitlines(): parts = line.split() if len(parts) == 2: ids[parts[1]] = parts[0] return ids def patch_equivalent(top, base, name): \"\"\"The shas of the commits of refs/heads/<name> that have a patch-equivalent commit in <base>: `git cherry <base>` marks the commit with `-`, and its verbatim patch id equals that of a commit of <base> that the branch does not hold. Whitespace counts: cherry ignores it, the verbatim id does not. An empty set when base is None or a git step fails, after one stderr line.\"\"\" if base is None: return set() rc, out, err = run([\"git\", \"-C\", top, \"cherry\", base, \"refs/heads/\" + name]) if rc != 0: print( \"launcher: git cherry %s %s failed (%s); no commit of it is proven by patch\" % (base, name, one_line(err) or \"exit %d\" % rc), file=sys.stderr, ) return set() marked = [l.split()[1] for l in out.splitlines() if l.startswith(\"- \") and len(l.split()) == 2] if not marked: return set() rc, out, err = run([\"git\", \"-C\", top, \"rev-list\", \"--no-merges\", \"refs/heads/%s..%s\" % (name, base)]) if rc != 0: print( \"launcher: git rev-list refs/heads/%s..%s failed (%s); no commit of it is proven by patch\" % (name, base, one_line(err) or \"exit %d\" % rc), file=sys.stderr, ) return set() theirs = verbatim_ids(top, out.split()) ours = verbatim_ids(top, marked) if theirs is None or ours is None: return set() held = set(theirs.values()) return {c for c in marked if ours.get(c) in held}",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6930,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15050,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015170000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1016,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 14563,
+            "webSearchRequests": 0,
+            "costUSD": 0.0685422,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0700592
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8802,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17887,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018027,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 867,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 17396,
+            "webSearchRequests": 0,
+            "costUSD": 0.1582816,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 271,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16008429999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9071,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17887,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 733,
+            "cacheReadInputTokens": 35440,
+            "cacheCreationInputTokens": 18346,
+            "webSearchRequests": 0,
+            "costUSD": 0.168532,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 112,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1703322
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 11359,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29109,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029239,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1383,
+            "cacheReadInputTokens": 86023,
+            "cacheCreationInputTokens": 32775,
+            "webSearchRequests": 0,
+            "costUSD": 0.15354430000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 350,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1564682
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 13481,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17893,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1287,
+            "cacheReadInputTokens": 61714,
+            "cacheCreationInputTokens": 19282,
+            "webSearchRequests": 0,
+            "costUSD": 0.1923628,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 258,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1941626
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4932,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8196,
+            "outputTokens": 367,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010031,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 340,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 558,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 7705,
+            "webSearchRequests": 0,
+            "costUSD": 0.0368407,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 255,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0378438
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8236,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29427,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029541999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 922,
+            "cacheReadInputTokens": 105353,
+            "cacheCreationInputTokens": 30068,
+            "webSearchRequests": 0,
+            "costUSD": 0.1400433,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 96,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1429975
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4346,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29292,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029411999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 493,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 28801,
+            "webSearchRequests": 0,
+            "costUSD": 0.1205747,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 200,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12351590000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9630,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17885,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018025,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1215,
+            "cacheReadInputTokens": 36992,
+            "cacheCreationInputTokens": 18094,
+            "webSearchRequests": 0,
+            "costUSD": 0.08823320000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 329,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09003570000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7425,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18433,
+            "outputTokens": 35,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018608000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 649,
+            "cacheReadInputTokens": 26676,
+            "cacheCreationInputTokens": 18491,
+            "webSearchRequests": 0,
+            "costUSD": 0.0831296,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 23,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0849904
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10900,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1170,
+            "cacheReadInputTokens": 41382,
+            "cacheCreationInputTokens": 8690,
+            "webSearchRequests": 0,
+            "costUSD": 0.10122840000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 309,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 8184,
+            "outputTokens": 285,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009609,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 267,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1021893
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10529,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29417,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029542,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1107,
+            "cacheReadInputTokens": 71761,
+            "cacheCreationInputTokens": 30130,
+            "webSearchRequests": 0,
+            "costUSD": 0.2775562,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 92,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.28051039999999994
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10082,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29286,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029421,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 998,
+            "cacheReadInputTokens": 37525,
+            "cacheCreationInputTokens": 29346,
+            "webSearchRequests": 0,
+            "costUSD": 0.262249,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 405,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2651911
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3596,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17301,
+            "outputTokens": 274,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018671,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 248,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 427,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16810,
+            "webSearchRequests": 0,
+            "costUSD": 0.07195069999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 107,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07381779999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5830,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20266,
+            "outputTokens": 368,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022106,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 346,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 680,
+            "cacheReadInputTokens": 28509,
+            "cacheCreationInputTokens": 20470,
+            "webSearchRequests": 0,
+            "costUSD": 0.0915389,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 197,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09374950000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8625,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17303,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017412999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 737,
+            "cacheReadInputTokens": 25542,
+            "cacheCreationInputTokens": 18312,
+            "webSearchRequests": 0,
+            "costUSD": 0.16636040000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 228,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16810170000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12318,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18421,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018531,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1206,
+            "cacheReadInputTokens": 79278,
+            "cacheCreationInputTokens": 27762,
+            "webSearchRequests": 0,
+            "costUSD": 0.2621036,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 265,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2639567
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 44833,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17885,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018015000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 4301,
+            "cacheReadInputTokens": 94642,
+            "cacheCreationInputTokens": 26668,
+            "webSearchRequests": 0,
+            "costUSD": 0.3183244,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 3485,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3201259
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3249,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17696,
+            "outputTokens": 472,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020056,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 448,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 345,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 17205,
+            "webSearchRequests": 0,
+            "costUSD": 0.0727107,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0747163
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6821,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17706,
+            "outputTokens": 377,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019591,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 350,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 747,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 17211,
+            "webSearchRequests": 0,
+            "costUSD": 0.15350940000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 209,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1554685
+      }
+    ],
+    "total_cost_usd": 3.028317,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 46,
+      "gather": 371,
+      "scope": 16,
+      "triage": 7768,
+      "find_verify": 57621,
+      "merge": 10
+    },
+    "errors": []
+  }
+}

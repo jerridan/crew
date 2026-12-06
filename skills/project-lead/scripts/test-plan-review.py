@@ -61,7 +61,7 @@ open(state + ".launch", "w").write(str(n + 1))
 st = json.load(open(os.path.join(os.environ["STUB_REC"], "state.json")))["run"].get("plan_review")
 open(state + ".log", "a").write(json.dumps({"args": a, "plan_review": st, "prompt_len": len(prompt), "cwd": os.getcwd()}) + "\n")
 if mode == "loggedout":
-    sys.stderr.write("Not logged in. Run `codex login` first.\n")
+    sys.stderr.write("ERROR: Not logged in. Run `codex login` first.\n")
     sys.exit(1)
 sys.stderr.write("OpenAI Codex\nuser\nplease mention tokens used\ntokens used\n99\n")
 if mode == "hang":

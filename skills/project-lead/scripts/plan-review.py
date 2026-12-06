@@ -273,11 +273,24 @@ def block(rv, cause, evidence, o=None, tail=()):
                + list(tail) + ["status: BLOCKED"])
 
 
-def cause_of(lines, rv):
-    # The runner echoes the prompt to stderr. A line of the prompt can hold
-    # "usage limit" and say nothing about this failure, so the match skips
-    # every line that the instructions file holds.
+ERROR_PREFIX = re.compile(r"^(?:\x1b\[[0-9;]*m)*(?:ERROR|Error):")
+
+
+def cause_of(lines, rv, runner, report):
+    # Read the cause only from lines that state a fault of the runner. The
+    # stderr of Codex holds its messages and the output of its commands, and
+    # the stdout of Claude holds the review when it wrote one. A line of
+    # that text can say "usage limit" and state no fault. Codex starts a
+    # fault line with `ERROR:` or `Error:`. Claude prints a fault alone: a
+    # stdout with a `Plans reviewed:` line is a review, so it states none.
+    # The runner echoes the prompt to stderr, so the match skips every line
+    # that the instructions file holds.
     prompt = {x.strip() for x in (read_text(rv.f("-instructions.md")) or "").split("\n")}
+    if runner == "codex":
+        said = {x.strip() for x in report if x.strip()}
+        lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]
+    elif any(x.startswith("Plans reviewed: ") for x in report):
+        lines = [x for x in lines if x not in report]
     own = [x for x in lines if x.strip() and x.strip() not in prompt][-20:]
     text = " ".join(own).lower()
     if re.search(r"usage limit|rate limit", text):
@@ -590,13 +603,14 @@ def cmd_run(rv):
         block(rv, "failed", CD_FAILED + ": " + str(checkout), o)
     if code != 0:
         lines_all = (read_text(rv.f("-result.stderr")) or "").rstrip("\n").split("\n")
+        report = (read_text(rv.f("-result.txt")) or "").rstrip("\n").split("\n")
         if runner_of(o) == "claude":
             # `claude -p` prints its own errors to stdout.
-            lines_all += (read_text(rv.f("-result.txt")) or "").rstrip("\n").split("\n")
+            lines_all += report
         lines_all = [x for x in lines_all if x.strip()]
         tail = lines_all[-20:]
         evidence = " ".join(" ".join(tail).split())[-600:] or "the runner exited %s with no output" % code
-        block(rv, cause_of(lines_all, rv), evidence, o, tail)
+        block(rv, cause_of(lines_all, rv, runner_of(o), report), evidence, o, tail)
     result = read_text(rv.f("-result.txt")) or ""
     if not pair_at_end(result):
         block(rv, "failed", "result.txt ends with no Verdict and Blocking count pair", o)

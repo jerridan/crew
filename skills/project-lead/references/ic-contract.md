@@ -176,10 +176,8 @@ Run these tests, and no others:
    covers the changed file by the repo's own naming convention, next to it or
    in a paired `tests/` file. A changed file with no such test file adds
    nothing.
-3. Your acceptance criterion.
-
-When your criterion names the full suite, run every other part of the
-criterion. The project lead runs the suite part, in `crew-step.py verify`.
+3. Your acceptance criterion. When it names the full suite, run every other
+   part of it.
 
 Never run the full suite. It can take longer than one Bash call allows, and
 an IC that waits on it goes idle with no report. The project lead runs the
@@ -199,9 +197,9 @@ after it.
 
 ## When you are done
 
-The project lead gives you an acceptance criterion at spawn time. Run it, except a part that names the full suite (see "Run
-your package's tests, never the suite"). It must
-pass — that is your only definition of done. Do not report `DONE`, and do
+The project lead gives you an acceptance criterion at spawn time. Run it as
+"Run your package's tests, never the suite" says. It must pass — that is
+your only definition of done. Do not report `DONE`, and do
 not stop, before it passes. On a review run, read the criterion
 against your diff in place of a run.
 

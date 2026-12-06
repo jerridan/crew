@@ -50,8 +50,8 @@ section to your existing report for the round — never overwrite your report.
 ## Self-review, before you write your report
 
 - Re-read your acceptance criterion. Confirm it passes right now, on a
-  fresh run, except a part that names the full suite. On a review run, run nothing: read the criterion against your
-  diff.
+  fresh run, except a part that names the full suite. On a review run, run
+  nothing: read the criterion against your diff.
 - Diff your worktree against your declared file set. Every changed file
   must be in it.
 - Re-read every command you ran. Confirm each one followed the contract's

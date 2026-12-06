@@ -1,0 +1,1059 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 289,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Record the stage and reason of an interrupted run, and report interrupted runs in two groups",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/289"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "4f053b19de05131fdf1c934a297ec0257a7927b5",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-289/2026-12-06T025606.495Z-4f053b1.json",
+      "open": [
+        "fdc2354f29a23cf7"
+      ],
+      "dismissed": [
+        "725505d2bbeeb6da",
+        "af0a630a37393e91"
+      ],
+      "fetch_failed": false
+    },
+    "base": "7610da8f8bef876bc36fcd229ca8ca5aff070622",
+    "head": "e7168f254d9e7465dab6e4b5c4158d0b7cabb637",
+    "started_at": "2026-12-06T03:12:59.861Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Record the stage and reason of an interrupted run, and report interrupted runs in two groups\n\n## Summary\n\nWhen a session ended, crew marked its run \"interrupted\" and kept no note of where the run was or why it stopped. A reader could not tell a run that lost work from a run that a person closed after the PR was open. Now the end-of-session hook writes the stage the run reached and the reason the session ended, and the stats report splits the interrupted runs into those that ended before the hand-over and those that ended after it, with the cost of each group.\n\nCloses jerridan/crew#218\n\n**Ticket:** [#218 — Record where and why a run was interrupted](https://github.com/jerridan/crew/issues/218)\n**Type:** New feature\n\n## Choices to check\n\n- The stage is a list `run.interruptions`, one entry `{at, stage, reason}` per interruption, not one object that the last interruption overwrites. A run that is interrupted, resumed and interrupted again keeps both stages.\n- Six stage values, not the four of the issue: `slices` and `before-hand-over` are added, so every live record maps to one stage.\n- `crew-stats.py` prints a count per stage beside the two groups, for the records that hold the list.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §13.1 (the `SessionEnd` row) and the new finding `§15.N` (the orchestrator gives the number).\n- `skills/project-lead/references/record-format.md` owns the field `run.interruptions` (new row).\n\n### What changed, by file\n\n- `hooks/session-end.py`: `stage_of()` reads the stage from `state.json`; `interrupt_run()` appends `{at, stage, reason}` to `run.interruptions` in the same locked write that sets `run_state: interrupted`. The reason is the `reason` of the `SessionEnd` input, or `null`.\n- `hooks/test-session-end.sh`: one case per stage, a case with no reason, and a check that a skipped run gets no entry.\n- `skills/project-lead/scripts/crew-stats.py`: `interruption_of()` puts each interrupted run in the group before or after the hand-over; the text report and `--json` give the count and the deduplicated cost of each group, and the count per stage.\n- `skills/project-lead/scripts/test-crew-stats.py`: five seeded interrupted records, the groups and the stage counts, in text and JSON.\n- `skills/project-lead/scripts/crew-record.py`: `interruptions` is a known run field.\n- `skills/project-lead/scripts/test-crew-record.py`: `run set` on a record that holds the field.\n- `skills/project-lead/references/record-format.md`: the `interruptions` row.\n- `README.md`: the `crew-stats.py` paragraph names the two groups.\n- `docs/design.md`: the `SessionEnd` row names the new write; finding `§15.N`.\n\n### Constraints that applied\n\n- The plugin `version` is unchanged: the orchestrator owns it.\n- The hook still exits 0 on every error and writes under the `state.json.lock` flock in one write. A stage it cannot read is `null`, and the run still goes interrupted.\n- The hook marks the same runs as before.\n\n### How this was verified\n\n- `bash hooks/test-session-end.sh`: all checks passed. `python3 skills/project-lead/scripts/test-crew-stats.py`: 122 of 122. `python3 skills/project-lead/scripts/test-crew-record.py`: 1317 of 1317. `bash skills/delivered-window/scripts/test-window-watch.sh`: passed.\n- Each new test failed at its red commit before the code.\n- `crew-stats.py` over the real records of this machine prints 1 interrupted run before the hand-over and 6 after it.\n- A plan review by Codex read the plan before code: 3 findings, 2 sent to the IC.\n\n### Known gaps\n\n- No session end of a real run has written an entry yet.\n- The issue's 22 interrupted review runs are on a second machine. The note on the issue covers this machine only, which holds no interrupted review run, so no rule for a review run comes with this PR.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 2
+      },
+      {
+        "path": "hooks/session-end.py",
+        "hunks": 4
+      },
+      {
+        "path": "hooks/test-session-end.sh",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-record.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the SessionEnd hook's locked state.json write and adds new stats aggregation logic, so this is a logic and data change.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "hooks/session-end.py: interrupt_run (new entry write inside the lock) and stage_of (rule order)",
+        "skills/project-lead/scripts/crew-stats.py: interruption_of and the new aggregation in cost_totals",
+        "skills/project-lead/scripts/crew-stats.py: report (new tables, and the case where usd_attributed is None)",
+        "skills/project-lead/scripts/crew-record.py: RUN_FIELDS now allows interruptions",
+        "skills/project-lead/references/record-format.md: the stage rules must match the code"
+      ],
+      "file_notes": [
+        {
+          "file": "hooks/session-end.py",
+          "note": "Adds stage_of and an interruptions entry {at, stage, reason}, appended in the same write that sets run_state. main now passes the reason through."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "New interruption_of grouping, aggregation in cost_totals and two new report tables. The 'unknown' stage and the unmeasured-cost handling are the risky parts."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-record.py",
+          "note": "Adds interruptions to RUN_FIELDS, so it is a known run field for run set."
+        },
+        {
+          "file": "hooks/test-session-end.sh",
+          "note": "New cases for each of the six stages, reason handling, a null stage, and two interruptions."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "New scenarios and checks for the two groups, old records, and unmeasured and unknown stages."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-record.py",
+          "note": "Test that run set works with interruptions present."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Documents the interruptions field and the stage rules."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds §15.204 and updates the SessionEnd hook row."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Doc table update."
+        },
+        {
+          "file": "README.md",
+          "note": "Doc update for the stats output."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.176."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.176."
+        }
+      ],
+      "summary": "The SessionEnd hook now appends an {at, stage, reason} entry to run.interruptions in the same locked write that marks a run interrupted. The stage is one of six values, taken from state.json by first-match rules. crew-stats.py groups interrupted runs into before and after the hand-over, with counts, unmeasured counts, cost and a count per stage. The change also adds tests, docs, a design entry and a version bump."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the SessionEnd hook's locked state.json write and adds new stats aggregation logic, so this is a logic and data change.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The plugin version is bumped, but the PR's own constraint says the orchestrator owns the version and it stays unchanged.",
+            "evidence": "\"version\": \"0.1.176\",",
+            "suggested_fix": "Revert the version bump in both manifests, or remove the claim from the PR body.",
+            "explanation": "The PR body says 'The plugin `version` is unchanged: the orchestrator owns it', but this diff bumps it in plugin.json and marketplace.json.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4272,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15343,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015473000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 389,
+              "cacheReadInputTokens": 10290,
+              "cacheCreationInputTokens": 14851,
+              "webSearchRequests": 0,
+              "costUSD": 0.128654,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 116,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1302013
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 16597,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15341,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015471,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 1666,
+              "cacheReadInputTokens": 151996,
+              "cacheCreationInputTokens": 24178,
+              "webSearchRequests": 0,
+              "costUSD": 0.2571912,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 574,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2587383
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 11013,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15345,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015475,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 984,
+              "cacheReadInputTokens": 88280,
+              "cacheCreationInputTokens": 17438,
+              "webSearchRequests": 0,
+              "costUSD": 0.17687200000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 194,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1784195
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8861,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 33738,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0033867999999999997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 988,
+              "cacheReadInputTokens": 99279,
+              "cacheCreationInputTokens": 35932,
+              "webSearchRequests": 0,
+              "costUSD": 0.1635479,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 420,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1669347
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3304,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15363,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015493,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 269,
+              "cacheReadInputTokens": 10484,
+              "cacheCreationInputTokens": 14871,
+              "webSearchRequests": 0,
+              "costUSD": 0.1264528,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 21,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1280021
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [
+          {
+            "finding": {
+              "file": "skills/project-lead/scripts/test-crew-stats.py",
+              "start_line": 458,
+              "end_line": 475,
+              "category": "test",
+              "severity_estimate": "suggestion",
+              "confidence": "low",
+              "claim": "The report claims each shared session counts once in the interrupted groups, but no seeded case has two interrupted runs that share a session.",
+              "evidence": "print(\"\\nInterrupted runs (each shared session counts once)\\n\")",
+              "suggested_fix": "Seed two interrupted runs that share a message id or session, and check that the group usd counts it once.",
+              "explanation": "The group cost sums `usd_attributed` per run. The seeded interrupted records all use separate stored spend, so a regression that double-counts a shared session would pass.",
+              "needs_context": true
+            },
+            "reason": "bad-quote"
+          }
+        ],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8023,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15331,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015461,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 908,
+              "cacheReadInputTokens": 65625,
+              "cacheCreationInputTokens": 18098,
+              "webSearchRequests": 0,
+              "costUSD": 0.0880465,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 323,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0895926
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The plugin version is bumped, but the PR's own constraint says the orchestrator owns the version and it stays unchanged.",
+          "evidence": "\"version\": \"0.1.176\",",
+          "suggested_fix": "Revert the version bump in both manifests, or remove the claim from the PR body.",
+          "explanation": "The PR body says 'The plugin `version` is unchanged: the orchestrator owns it', but this diff bumps it in plugin.json and marketplace.json.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.176\","
+          ],
+          "rationale": "The diff bumps the version while the PR body says it is unchanged. The repo history shows the orchestrator bumps the version routinely, so the description is probably stale and nothing breaks.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.176\","
+          ],
+          "rationale": "The diff does change the version from 0.1.175 to 0.1.176, while the PR body says the version is unchanged. However, the history shows the orchestrator bumps the version on every change. The bump is likely the orchestrator's own normal step, and the version is correct, so only the wording of the PR body is off.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.176\","
+          ],
+          "rationale": "The diff does change the version from 0.1.175 to 0.1.176, while the PR body says the version is unchanged. However, the history shows the orchestrator bumps the version on every change. The bump is likely the orchestrator's own normal step, and the version is correct, so only the wording of the PR body is off.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6208002849,
+      "review_url": "https://github.com/jerridan/crew/pull/289#pullrequestreview-6208002849",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 145932567585
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7543,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20549,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020669,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1113,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 20061,
+            "webSearchRequests": 0,
+            "costUSD": 0.0915042,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09357109999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3304,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15363,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015493,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 269,
+            "cacheReadInputTokens": 10484,
+            "cacheCreationInputTokens": 14871,
+            "webSearchRequests": 0,
+            "costUSD": 0.1264528,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 21,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1280021
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4272,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15343,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015473000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 389,
+            "cacheReadInputTokens": 10290,
+            "cacheCreationInputTokens": 14851,
+            "webSearchRequests": 0,
+            "costUSD": 0.128654,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 116,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1302013
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3178,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4364,
+            "outputTokens": 220,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005463999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 203,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 409,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 3872,
+            "webSearchRequests": 0,
+            "costUSD": 0.0200187,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0205651
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8861,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33738,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033867999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 988,
+            "cacheReadInputTokens": 99279,
+            "cacheCreationInputTokens": 35932,
+            "webSearchRequests": 0,
+            "costUSD": 0.1635479,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 420,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1669347
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 11013,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15345,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015475,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 984,
+            "cacheReadInputTokens": 88280,
+            "cacheCreationInputTokens": 17438,
+            "webSearchRequests": 0,
+            "costUSD": 0.17687200000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 194,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1784195
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8023,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15331,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015461,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 908,
+            "cacheReadInputTokens": 65625,
+            "cacheCreationInputTokens": 18098,
+            "webSearchRequests": 0,
+            "costUSD": 0.0880465,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 323,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0895926
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5644,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4376,
+            "outputTokens": 458,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006666,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 440,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 565,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 3880,
+            "webSearchRequests": 0,
+            "costUSD": 0.0432214,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 255,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.043888
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 16597,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15341,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015471,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 1666,
+            "cacheReadInputTokens": 151996,
+            "cacheCreationInputTokens": 24178,
+            "webSearchRequests": 0,
+            "costUSD": 0.2571912,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 574,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2587383
+      }
+    ],
+    "total_cost_usd": 1.1099127,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 40,
+      "gather": 946,
+      "scope": 11,
+      "triage": 8508,
+      "find_verify": 17485,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

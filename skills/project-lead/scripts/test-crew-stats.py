@@ -3,7 +3,7 @@
 session that several records share, the cost by role, the paths, the Codex
 cost, the result counts, the escalation count of an older record, and the
 decision count of a record with the step log and of an older record with the
-ritual entries.
+ritual entries, and the feature-use table.
 
 usage: python3 skills/project-lead/scripts/test-crew-stats.py
 
@@ -513,6 +513,68 @@ def red_check_checks():
           ["red", "checks", "run", "6"] in lines and ["red", "checks", "passed", "2"] in lines)
 
 
+FEATURES = ["goal runs", "review runs", "plan reviews", "councils", "window sessions", "parks",
+            "subagent items", "orchestrator records"]
+
+
+def seed_features():
+    """Root `features`: each feature used, and two orchestrator directories, one with no state file."""
+    council = "## A council\nRoute: council\nTokens: 10\nTimestamp: 2026-12-01T10:00:00Z\n\n"
+    scenario("features", "g-absent", {
+        "plan_review": {"outcome": "ran", "labels": {}},
+        "window": {"session": {"name": "g-absent-w3"},
+                   "sessions": [{"name": "g-absent-w1"}, {"name": "g-absent-w2"}]},
+        "parks": [{"reason": "usage"}], "park": {"reason": "pause"}})
+    with open(os.path.join(ROOTS, "features", "g-absent", "decisions.md"), "w") as f:
+        f.write(council + council.replace("A council", "B council")
+                + "## A choice\nRoute: preference\nTimestamp: 2026-12-01T10:00:00Z\n")
+    scenario("features", "g-goal", {
+        "kind": "goal", "plan_review": {"outcome": "skipped", "reason": "x", "labels": {}},
+        "window": {"session": {"name": "g-goal-w1"}, "sessions": [{"name": "g-goal-w1"}]},
+        "park": None})
+    scenario("features", "r-review", {
+        "kind": "review", "plan_review": {"outcome": None, "status": "blocked", "labels": {}}})
+    orch = os.path.join(ROOTS, "features", "orchestrators")
+    os.makedirs(os.path.join(orch, "o1"))
+    os.makedirs(os.path.join(orch, "o2"))
+    with open(os.path.join(orch, "o1", "orchestrator.json"), "w") as f:
+        json.dump({"items": {"t1": {"subagent": {"name": "t1-sub", "model": "sonnet"}},
+                             "t2": {"subagent": None}, "t3": {}}}, f)
+    # Root `features-none`: one goal record that uses no feature.
+    scenario("features-none", "g-plain", {})
+
+
+def feature_use_checks():
+    r, data, recs = stats("features")
+    got = data.get("feature_use")
+    check("features: --json carries feature_use, eight rows in order",
+          isinstance(got, list) and [x.get("feature") for x in got] == FEATURES)
+    counts = {x.get("feature"): x.get("count") for x in got or []}
+    check("features: goal runs count a record with no kind and one with kind goal: 2", counts.get("goal runs") == 2)
+    check("features: review runs: 1", counts.get("review runs") == 1)
+    check("features: plan reviews count only the review that ran: 1", counts.get("plan reviews") == 1)
+    check("features: councils count the Route: council entries: 2", counts.get("councils") == 2)
+    check("features: window sessions count the list and a set session not in it: 4",
+          counts.get("window sessions") == 4)
+    check("features: parks count the list and a set park: 2", counts.get("parks") == 2)
+    check("features: subagent items count an object subagent only: 1", counts.get("subagent items") == 1)
+    check("features: orchestrator records count a directory with orchestrator.json: 1, and none reads as a goal record",
+          counts.get("orchestrator records") == 1 and sorted(recs) == ["g-absent", "g-goal", "r-review"])
+    out = text("features").stdout
+    lines = [line.split() for line in out.splitlines()]
+    check("features: the text report has the heading Feature use", "Feature use" in out.splitlines())
+    check("features: the text report has a row for each feature with its count",
+          all(f.split() + [str(counts.get(f))] in lines for f in FEATURES))
+    r, data, recs = stats("features-none")
+    got = data.get("feature_use") or []
+    check("features-none: an unused feature counts 0",
+          [x.get("count") for x in got] == [1, 0, 0, 0, 0, 0, 0, 0])
+    out = text("features-none").stdout
+    lines = [line.split() for line in out.splitlines()]
+    check("features-none: the text report still prints each row",
+          all(f.split() + ["0"] in lines for f in FEATURES[1:]))
+
+
 def dedup_checks():
     r, data, recs = stats("dup")
     check("dup: a message id that two roots of one run hold counts once", near(data.get("usd_total"), 7))
@@ -858,6 +920,8 @@ def main():
         interrupted_gap_checks()
         state_name_checks()
         reviewer_checks()
+        seed_features()
+        feature_use_checks()
     except Exception as e:  # a crash counts as one failed check
         check("crashed: %r" % (e,), False)
     finally:

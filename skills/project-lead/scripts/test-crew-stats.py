@@ -345,6 +345,29 @@ scenario("misc", "k4", {"kind": "review", "spend": stored(1, by_role={"reviewer"
          {"deliverables": [{"id": "d1", "pr_url": "u4"}]})
 
 
+# Interrupted runs (jerridan/crew#218), in two groups: before and after the
+# hand-over. The costs are powers of two, so each sum names its members.
+DONE = [{"id": "d1", "state": "pr-opened", "pr_url": "https://x/pull/1"}]
+OPEN = [{"id": "d1", "state": "in-flight"}]
+def stop(stage):
+    return {"at": "2026-01-03T00:00:00Z", "stage": stage, "reason": "logout"}
+scenario("interrupted", "i-before", {"run_state": "interrupted", "spend": stored(1),
+                                     "interruptions": [stop("before-dispatch")]}, {"deliverables": OPEN})
+scenario("interrupted", "i-after", {"run_state": "interrupted", "spend": stored(2),
+                                    "interruptions": [stop("package-in-flight"), stop("after-hand-over")]},
+         {"deliverables": OPEN})
+scenario("interrupted", "i-old-delivered-at", {"run_state": "interrupted", "spend": stored(4),
+                                               "delivered_at": "2026-01-02T00:00:00Z"}, {"deliverables": OPEN})
+scenario("interrupted", "i-old-terminal", {"run_state": "interrupted", "spend": stored(8)}, {"deliverables": DONE})
+scenario("interrupted", "i-old-before", {"run_state": "interrupted", "spend": stored(16)}, {"deliverables": OPEN})
+# The history decides: a run that was interrupted before the hand-over, then
+# resumed and delivered, stays in the group before it.
+scenario("interrupted", "i-history", {"run_state": "interrupted", "spend": stored(32),
+                                      "delivered_at": "2026-01-02T00:00:00Z",
+                                      "interruptions": [stop("package-in-flight")]}, {"deliverables": DONE})
+scenario("interrupted", "i-delivered", {"spend": stored(64)}, {"deliverables": DONE})
+
+
 def entries(n, messages, checkout="-x-checkout", **extra):
     """A transcript of session `n`: each message is `(id, usd, timestamp)`."""
     path = os.path.join(PROJECTS, checkout, sid(n) + ".jsonl")
@@ -420,6 +443,24 @@ def slices_checks():
           "Goals with slices" in out and "goal-s" in out.split("Goals with slices")[1].split("\n\n")[1])
     r, data, recs = stats("misc")
     check("slices: a root with no slices prints an empty goals list", data.get("goals") == [])
+
+
+def interrupted_checks():
+    r, data, recs = stats("interrupted")
+    got = data.get("interrupted") or {}
+    before, after = got.get("before") or {}, got.get("after") or {}
+    check("interrupted: before the hand-over, an old record and a run with a history give 3 runs and $49",
+          before.get("runs") == 3 and near(before.get("usd"), 1 + 16 + 32))
+    check("interrupted: after the hand-over, a last stage, delivered_at and the terminal rule give 3 runs and $14",
+          after.get("runs") == 3 and near(after.get("usd"), 2 + 4 + 8))
+    check("interrupted: the stage counts hold the records with the field only",
+          got.get("stages") == {"before-dispatch": 1, "after-hand-over": 1, "package-in-flight": 1})
+    out = run([], os.path.join(ROOTS, "interrupted")).stdout
+    lines = [line.split() for line in out.splitlines()]
+    check("interrupted: the text report names both groups with count and cost",
+          ["before", "the", "hand-over", "3", "49.00"] in lines and ["after", "the", "hand-over", "3", "14.00"] in lines)
+    check("interrupted: the text report counts each stage",
+          ["after-hand-over", "1"] in lines and ["package-in-flight", "1"] in lines and ["before-dispatch", "1"] in lines)
 
 
 def dedup_checks():
@@ -762,6 +803,7 @@ def main():
         cost_checks()
         slices_checks()
         dedup_checks()
+        interrupted_checks()
         state_name_checks()
         reviewer_checks()
     except Exception as e:  # a crash counts as one failed check

@@ -20,8 +20,9 @@ almost everything runs on Opus at high effort — including the parts that did n
 need it.
 
 `crew` removes both problems for one goal at a time. You hand a goal to the
-project lead. The project lead investigates, writes a spec, has it critiqued,
-splits the work, assigns a model per piece, dispatches workers, integrates the
+project lead. The project lead investigates, writes a spec, splits the work,
+has the plans reviewed before any code (§15.185), assigns a model per piece,
+dispatches workers, integrates the
 result, and opens PRs that are ready for review (§15.176). It records every judgment call it made on your
 behalf so you can audit them at review time.
 
@@ -31,23 +32,18 @@ behalf so you can audit them at review time.
 - Autonomous progress from hand-off to a PR ready for review.
 - Model chosen per unit of work, after investigation.
 - A durable record you can read, audit, and resume from.
-- **The lead tier**, in this repo and this plugin, as the stage after the
-  project lead (§15.70). It holds a portfolio, spawns one project-lead session
-  per item whatever the item's size, and answers their escalations.
-  `/crew:lead` builds it (§15.74), and two concurrent goals have run
-  through it end to end (§15.80).
-  A goal the principal cuts into stages carries a **gate** between them: one
-  item per stage, and the lead holds the next stage until the principal's go
-  (§15.87).
+- **Many goals at once**, through `/crew:orchestrator`: it starts one
+  project-lead session per item and merges on the principal's word (§15.142).
+  The lead tier that held a portfolio before it is removed (§15.95).
 
 ### Out of scope
 
-- **Autonomous merging.** The PR is the end of the work. A human
-  merges. The project-lead session stays until the human says the work
-  shipped, so the change can be asked about and followed up in the session
-  that made it (§15.92).
+- **Autonomous merging.** The PR is the end of the work. Crew merges only
+  when the principal says to (§15.105). After the hand-over, a watcher with
+  no model watches the PR, and a small window session starts for each burst
+  of events until the work ships (§15.163).
 - **Concurrent goals in one project-lead session.** One goal per project
-  lead session. The lead tier runs more sessions for more goals.
+  lead session. An orchestrator runs more sessions for more goals (§15.142).
 - **An org-wide view.** No dashboard, no cross-session sweep, no supervision.
 - **Replacing CI review.** The existing reviewer fleet stays the quality gate.
   `crew` feeds it.
@@ -95,14 +91,11 @@ duties.
   writes no implementation code, except the shared files at integration
   (section 9.3) and the fix-round breaker at the cap (sections 9.2, 10).
 - An **IC** does not touch files outside its declared set, does not renegotiate
-  its own scope, does not push to a remote, and does not spawn a reviewer or
-  another implementer. It may spawn read-only lookup subagents only.
-- A **critic** or **reviewer** does not edit code. It reports.
-- A **lead** reads no code and edits nothing in a target repo. It writes a
-  charter, launches one project-lead session per item, reads the record and
-  answers questions. It sizes nothing: sizing needs the code, and the project
-  lead is the tier that reads it (§15.88). Read-only git and one gate check
-  are all it runs (`skills/lead/SKILL.md`).
+  its own scope, does not push to a remote, and dispatches no agent, a
+  lookup included (§15.195).
+- A **reviewer** or an **advocate** does not edit code. It reports.
+
+The lead tier above the project lead is removed (§15.95).
 
 ---
 
@@ -116,7 +109,7 @@ deliverable in its own right, such as a README (§15.17).
 It exists because the **acceptance mechanism differs**, not because the subject
 matter does. A code IC runs test-first and "green" means a passing test. No test
 can be run against a `SKILL.md`. An instruction package's acceptance criterion is
-a checklist, verified by a reviewer, so the TDD contract does not apply to it and
+a checklist, verified by the project lead (§15.94d), so the TDD contract does not apply to it and
 forcing prose through that contract produces theatre.
 
 Its contract replaces red-green-refactor with:
@@ -164,7 +157,7 @@ One directory per goal, outside the target repo so the repo stays clean:
 ├── charter.md        goal + falsifiable acceptance criterion
 ├── spec.md           the spec the project lead wrote after scouting
 ├── split.md          deliverables → packages, with interfaces and bands
-├── state.json        deliverables, per-package state, band history, spend, escalations
+├── state.json        deliverables, per-package state, spend, escalations
 ├── decisions.md      every judgment call, with its citation or reasoning
 ├── worktrees.json    IC name → worktree path → branch → session ids → orphaned
 ├── reports/          one report per package, written by its IC
@@ -220,8 +213,9 @@ An entry with high confidence and no citation is a defect.
   diagnosis and no change holds no package and no branch.
 
 The project lead decides both counts after scouting. A goal that is too large
-for one PR gets several deliverables; that judgment is the project lead's to
-make.
+for one PR splits into slices: one record, one package and one PR per slice,
+parallel or stacked (§15.190). Several packages on one deliverable, and the
+territories below, remain only in an older full-path record.
 
 ### Territories
 
@@ -249,7 +243,7 @@ A package is dispatchable only when it has all four:
 
 1. Its own acceptance criterion, which is satisfied by only its own changes.
    That is **an executable test** for code, or **a written checklist verified by
-   a named reviewer** for a package that produces prose (section 3.1).
+   the project lead** for a package that produces prose (section 3.1).
 2. A file set disjoint from every concurrent sibling.
 3. A written interface contract with its siblings.
 4. A band (section 8).
@@ -511,11 +505,14 @@ Triggers are batched into one interruption where possible.
 2. Any action outside the deliverable branch: the main branch, production, or
    credentials.
 3. A launch check fails.
-4. The goal needs more than one deliverable.
-5. A round of the delivered window takes the go-ahead gate. The gate is off
+4. A round of the delivered window takes the go-ahead gate. The gate is off
    on a goal run unless the charter or the standing instructions turn it on.
-6. The plan review cannot run (§15.182). The project lead tells the principal
-   and waits.
+5. A review that a setting names a reviewer for cannot run: the plan review
+   (§15.182) or a review run's skeptical review (§15.197). The project lead
+   tells the principal and waits.
+
+A goal that needs more than one PR is no longer a trigger: the plan phase
+splits it into slices and asks nothing (§15.190).
 
 Everything else the project lead settles itself and records.
 
@@ -636,15 +633,11 @@ per-request usage to `~/.claude/projects/<checkout>/`, and
 `spend.transcript`. `autonomy-contract.md` says when the project lead runs
 it.
 
-A lead's own session runs from no checkout and writes no `state.json`, so
-`skills/lead/scripts/lead-spend.py` prices it from the sessions
-`portfolio.json` names, into `lead.spend`. The lead tier was 30% and 47% of
-the two portfolios measured, and nothing else counts it (§15.76).
+The price of a lead tier session went with the tier (§15.76, §15.95).
 
 `skills/project-lead/scripts/crew-stats.py` reads the whole record root and
 prints cost per package by band, fix rounds by band, councils and
-their spend, escalations, compactions, review counts and each portfolio's
-lead cost beside its runs'. It imports `spend.py` for the prices, so there is
+their spend, escalations, compactions and review counts. It imports `spend.py` for the prices, so there is
 one price table. A person runs it; no agent does. It turns this section's
 rubric into a measurement.
 
@@ -664,8 +657,8 @@ that Opus 5.5 led cost $7.60 per package, against $11.20 for 32 runs that
 Fable led. That is 68%, but the Fable runs are older and larger, so this
 figure is weak alone. The earlier choice of Fable 5.1 rested on §15.50, which
 compared Fable 5.1 with Opus 5 and not with Opus 5.5. A project lead that an
-orchestrator starts already runs on `opus` by default. ICs,
-reviewers and critics keep their bands and their own models.
+orchestrator starts already runs on `opus` by default. ICs keep their
+bands, and reviewers keep their own models.
 
 ---
 
@@ -678,8 +671,11 @@ for a conversation, not the size of the work.**
 
 | Situation | Shape |
 |---|---|
-| One simple package | **Simple path:** one named agent, no worktree, working directly on the deliverable branch. No critic, no merge, no cleanup. §3's "The naming rule" says where its result is read. |
-| Several packages, or work long enough to need steering | **Full path:** IC teammates in worktrees |
+| One PR | **Simple path:** one named agent, no worktree, working directly on the deliverable branch. No merge, no cleanup. §3's "The naming rule" says where its result is read. |
+| More than one PR | **Slices:** one simple-path record and one PR per slice, parallel or stacked (§15.190) |
+
+The full path, IC teammates in worktrees, only finishes an older record
+(§15.190). No new run enters it.
 
 The simple path is much cheaper and is expected to be the common case for
 small goals. The project lead is idle while the subagent works, so sharing the
@@ -688,7 +684,8 @@ tree costs nothing.
 The project lead dispatches every package, however small. Its own context is
 the most expensive place to do anything: it runs at your model and effort, and
 everything it reads inflates every later turn. A one-line change is one package
-with the same dispatch and the same package review as any other (§15.73).
+with the same dispatch and the same verification as any other (§15.73,
+§15.94d).
 
 **Every change goal gets a spec**, whatever its size (§15.174). The project
 lead picks the row after the scout, because the row follows from what the
@@ -701,6 +698,8 @@ the investigation path first (§9.5), and comes back to this table only when it
 has a diagnosis to build from.
 
 ### 9.2 Full path, per deliverable
+
+The full path finishes an older record only (§15.190).
 
 1. Create a worktree and branch per IC. Record them in `worktrees.json`.
 2. Spawn IC teammates at their band. The spawn prompt carries: the package
@@ -859,8 +858,8 @@ reads it as precedent (§6.2) and does not re-run the tests this one paid
 for.
 
 **A diagnosis is verified like any other claim.** §7 forbids a completion
-claim with no fresh evidence, and a report ending produces no diff, so neither
-the package reviewer nor the deliverable reviewer can run over it. The project
+claim with no fresh evidence, and a report ending produces no diff, so no
+review of a diff can run over it. The project
 lead's own artifact would otherwise be its own evidence. So before it writes
 `Outcome: no change`, it dispatches one `crew:council-advocate` over the same
 evidence set to argue that the root cause is wrong. A conclusion the project
@@ -974,8 +973,8 @@ the risk of wasted effort, and recommends monitoring and steering. `crew`
 overrides that deliberately.
 
 The premise of this design is that the **project lead** is the monitor, not
-you. The check-ins are the plan-approval gate, the per-package review, the
-per-merge test run, and the record. If those are not enough, the answer is to
+you. The check-ins are the plan review, the project lead's own verification
+of each package, the per-merge test run, and the record. If those are not enough, the answer is to
 strengthen them — not to put the human back in the loop, which restores the
 original problem.
 
@@ -1004,7 +1003,7 @@ Everything above the `Skill`-tool rows was probed on 2026-08-24. The three
 | A teammate does not know its own model | Band assignment cannot be verified by asking |
 | Task tools are off by default on Opus 5 and Sonnet 5 | The project lead session must be launched with `--allowedTools TaskCreate TaskGet TaskList TaskUpdate` to get the shared task list and dependency blocking |
 | `hooks` in agent frontmatter is **ignored for teammates**, and plugin agents cannot use `hooks` at all | IC behavior cannot be hook-enforced without a global hook. See section 13. |
-| Teammates cannot spawn teammates; a teammate's subagents run in the foreground | An IC may use read-only lookup subagents, but they block it |
+| Teammates cannot spawn teammates; a teammate's subagents run in the foreground | An IC dispatches no lookup (§15.195) |
 | `claude -p` cannot spawn teammates | A future detached project lead must be interactive |
 | Teammate spawning needs a working display mode | `it2` installed plus the iTerm2 Python API enabled, or run inside tmux, or `teammateMode: "in-process"` |
 | Plain headless `-p` mode auto-rejects the `Skill` tool with no surface to approve it (`tool_result_meta` shows `user-rejected`) | A headless session cannot exercise a skill-invocation path. The model falls back to `Read`/`Bash` and can still produce a plausible answer. A probe that relies on this path passes vacuously. |
@@ -1020,8 +1019,8 @@ have the teammate revise. Run this probe from an interactive session. `claude
 interactive project lead can spawn one.
 
 Until the probe runs, `crew:ic` is written against the fallback. The IC writes
-its plan into the record and waits for the project lead's go-ahead by message,
-instead of using native plan approval. If the probe later shows native plan
+its plan into the record and waits for the project lead's start word by message,
+after the plan review (§15.185), instead of using native plan approval. If the probe later shows native plan
 approval works, swapping to it is a small, localized change.
 
 **RESOLVED — the fork-vs-inform question no longer applies.** Section 3.1
@@ -1040,12 +1039,12 @@ Staged so each stage is independently useful and independently abandonable.
 |---|---|---|
 | 0 | Write crew's own `writing-standard.md` (open question 6) | Crew's own prompts have one standard to be written against |
 | 1 | Plugin skeleton, record format, band rubric, IC contract reference | Later stages agree on a format |
-| 2 | `crew:ic` + `crew:ic-instructions` + `crew:package-reviewer`, driven by hand | One package of each kind reaches a reviewed, accepted result with zero prompts |
-| 3 | `crew:split-critic` + `split.md` format | A bad split is caught before dispatch |
-| 4 | `crew:deliverable-reviewer` + `/crew:project-lead`, simple path first | One simple goal reaches a draft PR with zero prompts |
-| 5 | Full path: worktrees, territories, merges, promotion | One multi-package goal reaches a draft PR with zero prompts — **done 2026-09-01**, over three runs (§15.30, §15.35, §15.36). `SessionEnd` closed the stage on 2026-09-02 (§15.38). |
+| 2 | `crew:ic` + `crew:ic-instructions` + `crew:package-reviewer`, driven by hand | One package of each kind reaches a reviewed, accepted result with zero prompts. `crew:package-reviewer` was later removed (§15.94d) |
+| 3 | `crew:split-critic` + `split.md` format | A bad split is caught before dispatch. The split critic was later removed (§15.185) |
+| 4 | `crew:deliverable-reviewer` + `/crew:project-lead`, simple path first | One simple goal reaches a draft PR with zero prompts. `crew:deliverable-reviewer` was later removed (§15.94d) |
+| 5 | Full path: worktrees, territories, merges, promotion | One multi-package goal reaches a draft PR with zero prompts — **done 2026-09-01**, over three runs (§15.30, §15.35, §15.36). `SessionEnd` closed the stage on 2026-09-02 (§15.38). Promotion was later removed (§15.175), and the full path now only finishes an older record (§15.190) |
 | 6 | Council + routing + `decisions.md` | An architecture-moving question is resolved and audited without a prompt — routing and `decisions.md` **done 2026-08-31** (T4); `crew:council-advocate` and the council procedure **done 2026-09-02** (§15.41), and a run convened one the same day (§15.47) |
-| 7 | The lead tier: `/crew:lead`, a portfolio record, one project-lead session per item (§15.70; T36, T37, T9, T51) | Two concurrent goals run from one lead session, and every escalation reaches the human through the lead — the channel **proved 2026-09-05** (§15.72), the skill **built 2026-09-05** (T37, §15.74), and the two goals **proved 2026-09-06** (T9, §15.80). The lead's size triage **ran 2026-09-05 to 2026-09-07** (T39, §15.79) and moved to the project lead **2026-09-11** (T51, §15.88) |
+| 7 | The lead tier: `/crew:lead`, a portfolio record, one project-lead session per item (§15.70; T36, T37, T9, T51) | Two concurrent goals run from one lead session, and every escalation reaches the human through the lead — the channel **proved 2026-09-05** (§15.72), the skill **built 2026-09-05** (T37, §15.74), and the two goals **proved 2026-09-06** (T9, §15.80). The lead's size triage **ran 2026-09-05 to 2026-09-07** (T39, §15.79) and moved to the project lead **2026-09-11** (T51, §15.88). The tier was removed **2026-09-16** (T57, §15.95) |
 | 8 | The review skill: `/crew:review` (§15.107; T76) | One colleague's PR reaches its merge through it — **built 2026-10-19**, and **run once 2026-10-19** (T76, §15.108) |
 
 ### 13.1 Hooks
@@ -1061,8 +1060,8 @@ is how often it fires when no crew run is happening.
 | Hook | Fires | Job | Stage |
 |---|---|---|---|
 | `TeammateIdle` | only when a teammate goes idle — never in a session with no teammates | Was to exit 2 and reject an IC that idles with no report | **cut** — the project lead does this by message (below, §15.29) |
-| `SessionEnd` | once per session; it exits at once on a machine with no `crew/` directory, and on one that has it, reads a few small JSON files and returns | Marks the run interrupted in `state.json` — a `delivered` run included (§15.92) — and appends the stage and the reason to `run.interruptions` in the same write (§15.204) — and lists its worktrees as orphaned, and marks a dead lead's portfolio interrupted (§15.74e). Deletes nothing. Then, and only when a run under a portfolio went interrupted, it sends the lead one line on the cross-session inbox socket, so an idle lead gets a turn (§15.84). | **built** — `hooks/session-end.py` (§15.38, §15.84) |
-| `PreCompact` | once per compaction, in any session; same guard and cost as `SessionEnd` | **Writes only.** Appends the session id and trigger to `run.compactions` when the session belongs to a live run, so the project lead learns that an IC lost the context it planned in (§15.50), and to `lead.compactions` when it belongs to a live portfolio (§15.74e). | **built** — `hooks/pre-compact.py`; not yet observed firing for an in-process teammate (T19) |
+| `SessionEnd` | once per session; it exits at once on a machine with no `crew/` directory, and on one that has it, reads a few small JSON files and returns | Marks the run interrupted in `state.json`, and appends the stage and the reason to `run.interruptions` in the same write (§15.204), and lists its worktrees as orphaned. It skips a `delivered` run, which the watcher keeps (§15.163), and the session that parked (§15.168). Deletes nothing. The portfolio mark and the wake of a lead went with the lead tier (§15.95). | **built** — `hooks/session-end.py` (§15.38) |
+| `PreCompact` | once per compaction, in any session; same guard and cost as `SessionEnd` | **Writes only.** Appends the session id and trigger to `run.compactions` when the session belongs to a live run, so the project lead learns that an IC lost the context it planned in (§15.50). The portfolio branch went with the lead tier (§15.95). | **built** — `hooks/pre-compact.py`; not yet observed firing for an in-process teammate (T19) |
 | `PreToolUse` on `Bash` | **every Bash call in every session** | Auto-prefix `cd <worktree> &&` to kill the cwd hazard — non-git commands only; a `cd` before git is denied (§15 item 23b) | **deferred** |
 | `PreToolUse` on `Agent` | every agent spawn | Provision a worktree at spawn time | **not needed** — the project lead does this itself |
 
@@ -1151,8 +1150,8 @@ Deliberately different:
 | No cost policy beyond "promote after repeated fix rounds" | Per-package bands, a rubric, spend measured from the transcripts | Section 8 is a primary motive |
 | SDD keeps a progress ledger | A record with an assumption trail, per-package state, and resume | Autonomy is only acceptable if auditable |
 | Subagents throughout | Teammates for ICs, subagents for everything one-shot | Steering and attach |
-| One plan, one branch | Goal → deliverables → packages | A goal too large for one PR |
-| One worker per task | One IC per territory, several packages each | Agent-team guidance; fewer spawns |
+| One plan, one branch | Goal → slices, one PR and one package each (§15.190) | A goal too large for one PR |
+| One worker per task | One IC per package; an older full-path record has one IC per territory, several packages each | Agent-team guidance; fewer spawns |
 | `systematic-debugging` Phase 3: one debugger forms one hypothesis at a time | More than one surviving hypothesis gets one minimal test each, in order of likelihood (section 9.5) | One test is cheaper than a council, and a refuted hypothesis costs one test |
 | `systematic-debugging` Phase 4.5: after 3 failed fixes, "discuss with your human partner" | The fix-round breaker at two rounds (sections 9.2, 6, §15.175) | A later stop, reached by a rule instead of a conversation |
 | `systematic-debugging` Phase 4 invokes the TDD and verification skills | Section 7 and `ic-contract.md` carry the equivalents | crew never invokes a superpowers skill (section 2) |

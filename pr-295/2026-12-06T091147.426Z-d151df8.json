@@ -1,0 +1,1206 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 295,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Delete Build state, and remove run counts, design citations and second copies of rules from loaded files",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/295"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "7d0980c512fe9a266b4e82047f29ea5c7d2ddf29",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-295/2026-12-06T090437.526Z-7d0980c.json",
+      "open": [],
+      "dismissed": [
+        "df689beb63a299d4"
+      ],
+      "fetch_failed": false
+    },
+    "base": "2e1b95259be80968117e33b8d11ca4001b153e78",
+    "head": "d151df8c75761f99499b4823ca0d4c64f4dde3cc",
+    "started_at": "2026-12-06T09:11:47.426Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Delete Build state, and remove run counts, design citations and second copies of rules from loaded files\n\n## Summary\n\n`CLAUDE.md` held a hand-written \"Build state\" log that every session loaded. It was long, it went stale, and it said that no run had used features that many runs used. The files that the plugin loads also held counts of runs, notes that no run had tested a rule, and 258 citations of `docs/design.md` that an agent cannot follow. This PR removes all of that. `CLAUDE.md` is now 188 lines, with a new section \"What this file holds\" that says what goes in it and where each other kind of fact goes. `crew-stats.py` now prints a \"Feature use\" table, so the count of what has run comes from the records and is always true. The PR also gives each rule that two files stated one owner, and it states the subagent-item test of the orchestrator in terms of the ticket.\n\n**Ticket:** [jerridan/crew#217](https://github.com/jerridan/crew/issues/217) and [jerridan/crew#250](https://github.com/jerridan/crew/issues/250)\n**Type:** Refactor\n\nCloses jerridan/crew#217\nCloses jerridan/crew#250\n\n## Choices to check\n\n- How does the PR handle ticket T73, which asks to rewrite Build state?\n  Options: close T73 in place (its body keeps only why), delete the ticket, or rewrite its body.\n  Chosen: close it in place. Its `Status:` line names jerridan/crew#217. #223 freezes `docs/tickets.md` next, so a small in-place close keeps the ticket history and its anchor links. T18 (done) stays as history.\n  Rule to record: none\n- How does the \"Feature use\" table of `crew-stats.py` count each feature?\n  Options: one count per feature, or a count plus the number of records that used it.\n  Chosen: one count per feature, eight rows: goal runs (`run.kind` goal or absent, so each slice record counts as a run), review runs, plan reviews whose outcome is `ran`, councils (`Route: council` entries), window sessions (each entry of `run.window.sessions`, plus a set `run.window.session` not in that list), parks (each entry of `run.parks`, plus a set `run.park`), subagent items (orchestrator items whose `subagent` is an object) and orchestrator records (`orchestrators/<name>/` with an `orchestrator.json`). One count is the least the issue asks for.\n  Rule to record: none\n- Does this PR bring `skills/orchestrator/SKILL.md` under its 500-line target?\n  Options: fix it here, or leave it with a reason in the PR body.\n  Chosen: fix it here. \"A rename\" moved whole to the new `skills/orchestrator/references/rename.md`, and three second copies became pointers. No rule was cut. The body is 488 lines.\n  Rule to record: none\n- Is a sentence such as \"no run writes it now\" in `record-format.md` a run-status note to remove?\n  Options: keep such sentences, or reword each one.\n  Chosen: keep them. They state what the plugin writes today for a field that only older records hold, not what a run has tested.\n  Rule to record: none\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.N (new, the last entry of §15) records this change. `CLAUDE.md`'s new \"What this file holds\" owns what that file may hold. `skills/project-lead/references/writing-standard.md` owns how an instruction file is written; it no longer asks for a design citation, and its \"Keep the status true\" section is gone. `skills/orchestrator/references/subagent-items.md` owns the subagent-item test. `skills/project-lead/scripts/crew-stats.py`'s docstring owns the \"Feature use\" table.\n\n### What changed, by file\n\n- `CLAUDE.md`: \"Build state\" deleted with its last rule. The opening is the description plus two sentences. New section \"What this file holds\" (what the file holds, what it never holds, where each other fact goes, the 200-line rule). Layout is one row per directory; `.pr-review/` and `types/` hold one file each, and `.claude/rules/` holds one file. Authority is one table row per reference that owns a rule; new rows for `crew-step.md`, `reviewer-blocks/`, the seven references of `skills/delivered-window/`, `skills/review/SKILL.md`, `later-round.md`, `auto-review.md`, `launcher.md`, `rename.md` and `.claude/rules/readme.md`. The four rule sections are unchanged, and each of their citations resolves to a heading or a §15 entry of `docs/design.md`. The script names kept: `crew-stats.py` in the table of where each fact goes, and `crew-step.py`, `crew-record.py`, `review-run.py` and `launcher.py` in the Authority rows of the references that own their command lines.\n- `skills/project-lead/scripts/crew-stats.py`, `test-crew-stats.py`: the \"Feature use\" table after \"Totals\", and `feature_use` in `--json`. The script reads `orchestrators/<name>/orchestrator.json` for the last two rows only; the walk still reads no directory there as a goal record. 13 new checks.\n- `skills/project-lead/references/record-format.md`, `skills/orchestrator/references/orchestrator-record.md`, `README.md`: state the new table.\n- 25 files under `skills/` and `agents/`, scripts and their comments included: every `design §N` and `§15.x` citation removed. A sentence that existed only to carry one lost the clause. No script logic changed.\n- `band-rubric.md`, `skills/project-lead/SKILL.md`, `full-path.md`, `launcher.md`, `autonomy-contract.md`, `record-format.md`, `review-runner.md`: run counts and run-status notes removed. A rule that existed only because no run tested something now says what to do when the thing fails.\n- `simple-path.md`, `full-path.md`, `writing-standard.md`, `autonomy-contract.md`: the stale-status sweep of \"Integrate\", the section \"Keep the status true\" and every pointer to it removed.\n- Rules with two owners, each now in one file with a pointer from the other: the teammate shutdown rule (`resume.md` points at `skills/project-lead/SKILL.md`); \"no band changes which review steps run\" (`band-rubric.md`'s own \"What a band skips\"); the fix-round cap and the `fix_rounds_used` write (`full-path.md` points at `simple-path.md`); the inline-answer rule (`council.md` owns it, `autonomy-contract.md` points); a round's completion rule (`skeptical-review.md` points at `ledger.md`); the reason for a stack that lands together (`plan-phase.md` owns it; `slices.md` and the orchestrator `SKILL.md` point); the meaning of `goal-wait` and a failed `launch` (`orchestrator-record.md` owns it); \"the first poll of an item is a baseline\" (the orchestrator `SKILL.md`'s \"The wait\" owns it; `resume-and-close.md` points).\n- `autonomy-contract.md`: the launch-check sentence \"every path cuts a review worktree under the base, and every path pushes\" contradicted the paths; it now says every run that reaches the sweep needs `base` and `remote`.\n- `skills/orchestrator/SKILL.md`, new `skills/orchestrator/references/rename.md`, `resume-and-close.md`: \"A rename\" moved to `rename.md`. The body is 488 lines (was 509).\n- `skills/orchestrator/references/subagent-items.md`, `README.md` (#250): condition 4 reads \"The ticket leaves no choice of preference open that the PR would have to list.\" The default, the rule for a judgment during the work and \"Larger than it looked\" use the same words. The README sentence matches.\n- `docs/tickets.md`: T73 closed; its status names jerridan/crew#217.\n- `docs/design.md`: new entry §15.N.\n\n### Constraints that applied\n\n- The plugin `version` stays unchanged in both manifests: the orchestrator owns it and gives the value at merge time. The new finding is numbered `§15.N` for the same reason.\n- `docs/implementation-plan.md` and `docs/stage-2-run/` are not edited.\n- Each edited instruction file passed `writing-standard.md`'s \"Before you open the PR\" checklist. No new bare \"lead\".\n- PR 293 also changes `launcher.md`, `launcher.py`, `simple-path.md` and `crew-step.md`. This PR changes only the citation, run-status and sweep lines there; the largest is the nine-line restatement of \"Limit: the keys\" in `launcher.md`.\n- Contradictions that #217 names and other PRs already removed: trigger 6 against `full-path.md` on the dispatch mode (trigger 6 is now the PR conflict), and the one-round critic rule (no copy is left).\n\n### How this was verified\n\n- `wc -l < CLAUDE.md`: 188. `grep -n '^## What this file holds' CLAUDE.md`: one line. `grep -n 'Build state' CLAUDE.md`: nothing.\n- `grep -rnIE 'design §|§[0-9]' skills agents`, `grep -rniIE 'design section [0-9]' skills agents`, `grep -rniIE 'stale.status|Keep the status true' skills agents CLAUDE.md`: nothing.\n- The status vocabulary of the old \"Keep the status true\" over the lines this PR adds: nothing. Over `skills/` and `agents/`, each hit left is a runtime state (\"not yet answered\") or a stub command in a test.\n- The red commit of the new checks: `test-crew-stats.py` exits 1 there, 131 of 144 checks, with the 13 new checks failing. At the head it passes 144 of 144.\n- Every seeded test passes at the head: `test-crew-stats.py`, `test-crew-record.py`, `test-crew-step.py`, `test-plan-review.py`, `test-review-run.py`, `test-spend.py`, `test-crew-usage.py`, `test-crew-orch.sh`, `test-launcher.sh`, `test-pr-watch.sh`, `test-pr-watch-deploy.sh`, `test-watch-step.sh`, `test-pr-reply.sh`, `test-window-watch.sh`, `test-session-start.sh`, `test-session-end.sh`.\n- The plan review (Codex) found one blocking finding: the default rule of `subagent-items.md` still named a preference question. It is fixed.\n\n### Known gaps\n\n- The two-owner read found second copies by a search for shared runs of eight or more words, then a read of each pair. A rule stated twice in different words can still be in the files.\n- The issue asks to check, with one PR after this one, that the repo's review bot flags a PR that adds history to `CLAUDE.md`. That check is not in this PR.\n\n<details><summary>spec.md</summary>\n\n# Spec: Delete Build state, remove run counts and design citations from loaded files, remove the contradictions (#217, #250)\n\nSources: GitHub issues jerridan/crew#217 and #250, and `charter.md` in this record. Where the first text of #217 and its later parts differ, the later part wins. Run every command from the repo root.\n\n## Requirements\n\n### R1 CLAUDE.md holds no build record\n\nDelete the section \"Build state\" whole. Put no line per feature in its place. Delete its last rule, \"Never write about an unbuilt stage as if it runs, or about a built one as if a run has exercised it.\"\n\nShorten the opening to the description plus two sentences: most files are markdown, and each script has a seeded test beside it, named `test-<script>`. Keep the way the TypeScript mod test runs only if a reader cannot infer it. The implementer decides. If it stays, it moves to the Layout row of `tests/`.\n\nAcceptance:\n- `grep -n \"Build state\" CLAUDE.md` finds nothing.\n- A read of `CLAUDE.md` finds no sentence on what is built, what ran, what a run exercised, or how many runs did something.\n- `grep -nE '\\.py\\b|\\.sh\\b|\\.tsx\\b' CLAUDE.md`: a read of each hit finds that the hit is a path in the Authority list, or a rule that needs that one file. The implementer names each kept hit in the PR body.\n\n### R2 Layout is a table of directories\n\nMake Layout one short row per directory: what the directory holds and what loads it. The implementer decides the set from the tree. Likely rows: `.claude-plugin/`, `agents/`, `skills/project-lead/`, `skills/project-lead/references/`, `skills/project-lead/scripts/`, `skills/delivered-window/`, `skills/review/`, `skills/orchestrator/`, `hooks/`, `tests/`, `types/`, `docs/`, `.github/` and `.claude/rules/`. Put no row per script. Put no list of what a script prints or does.\n\nAcceptance:\n- Every Layout row names a directory, not one file. The only exception is a directory that holds one file, and the implementer states each such case in the PR body.\n- A read of Layout finds no sentence on what a script prints or does.\n\n### R3 Authority and the four rule sections stay, and their citations resolve\n\nAuthority keeps one line per reference that owns a rule. Writing rules, Constraints that are easy to get wrong, Communication and Workflow stay. Every design citation that stays in `CLAUDE.md` resolves to an entry or stub in `docs/design.md`, or to an entry in `docs/design-archive.md`.\n\nAcceptance:\n- For each `§N` and `§15.x` in `CLAUDE.md`, a grep finds that number as a section or entry heading in `docs/design.md` or `docs/design-archive.md`.\n- Authority holds one line for each reference that owns a rule, and no line for a reference that owns none.\n\n### R4 CLAUDE.md has a section \"What this file holds\"\n\nAdd the section `## What this file holds`. Use the words of the issue's \"Keep it from happening again\". It says:\n- The file holds what an agent needs to work in this repo: the layout by directory, the owner of each rule, the writing rules, the constraints and the workflow.\n- The file never holds history, the status of a feature, a count of runs, or a line per script or per feature.\n- A change adds a line only when it adds a directory, or a reference that owns a rule.\n- Each other kind of fact goes elsewhere. What changed and why: a finding in `docs/design.md` §15. What has run: `crew-stats.py`. What a file does: the first lines of that file.\n- The size rule: under 200 lines. A PR that takes the file over 200 lines removes lines in the same PR.\n\nAcceptance:\n- `wc -l < CLAUDE.md` prints a number below 200.\n- `grep -n \"^## What this file holds\" CLAUDE.md` finds one line.\n- A read of the section finds each of the five points above.\n\n### R5 No file tells a PR to add a build state or a run status to CLAUDE.md\n\nCheck `.claude/rules/`, `skills/project-lead/references/writing-standard.md`, `.github/pull_request_template.md` and `docs/tickets.md`. Remove or fix any line that tells a change to record its build state or run status in `CLAUDE.md`. Known hits: ticket T73 in `docs/tickets.md` asks for exactly that, and is open. Close T73: its `Status:` line names #217 as the change that replaced it, and its body no longer asks a change to write a build state (`decisions.md` holds the choice). Ticket T18 is done, and its line 667 records history; it asks no change to write anything, so it stays.\n\nAcceptance:\n- A read of those four sources finds no instruction to add a build state or a run status to `CLAUDE.md`.\n- `grep -rniE 'Build state|not built' .claude/rules .github skills/project-lead/references/writing-standard.md` finds no such instruction. A read of each hit decides.\n\n### R6 crew-stats.py prints a feature-use table\n\n`skills/project-lead/scripts/crew-stats.py` prints a table under the heading \"Feature use\". `--json` carries the same data under the key `feature_use`. Each row is a feature and its count, taken from the records on disk. The rows, in this order:\n- goal runs: records with `run.kind` goal (the default when absent).\n- review runs: records with `run.kind` review.\n- plan reviews: records where a plan review ran. A plan review that was skipped or blocked before it ran is not counted.\n- councils: `decisions.md` entries with `Route: council`.\n- window sessions: the entries of `run.window.sessions`, plus a `run.window.session` that is set and not yet in that list.\n- parks: the entries of `run.parks`, plus a `run.park` that is set.\n- subagent items: items in an orchestrator record whose `subagent` field is an object, not `null`.\n- orchestrator records: directories under `<record-root>/orchestrators/<name>/` that hold an `orchestrator.json`.\n\nThe script reads `orchestrator.json` for the last two rows only. It still reads no `orchestrators/` directory as a goal record.\n\n`skills/project-lead/scripts/test-crew-stats.py` covers each row with seeded records. It includes an orchestrator record with one subagent item and one implementer item, and a seeded root where a feature has no use (count 0). The docstring of `crew-stats.py` states the table. So do `skills/project-lead/references/record-format.md` and `skills/orchestrator/references/orchestrator-record.md`; the line of the second that says `crew-stats.py` does not read `orchestrators/` changes to match. The README paragraph that lists what `crew-stats.py` prints names the table too, in plain words.\n\nA plan review ran when the existing \"Plan reviews\" table counts it as run. `decisions.md` holds the counting rules as a preference entry. The implementer may change one only with a new entry that says why.\n\nAcceptance:\n- `python3 skills/project-lead/scripts/test-crew-stats.py` exits 0.\n- Each new check of that test fails when run against the old `crew-stats.py` (from `git show main:skills/project-lead/scripts/crew-stats.py`).\n- `python3 skills/project-lead/scripts/crew-stats.py --record-root <seeded root>` prints a heading \"Feature use\", and with `--json` prints the key `feature_use` with the eight counts.\n- A read of the docstring, `record-format.md`, `orchestrator-record.md` and the README paragraph finds the same account of what the script reads and prints.\n\n### R7 No run count and no run-status note in skills/ or agents/\n\nState each rule alone. A rule that exists only because no run tested something states what to do when the thing fails, and says nothing about the test. Known hits from the issue:\n- `skills/project-lead/references/band-rubric.md`: the \"9 of 27\" line, and the line in the territory rule that says \"zero fix rounds where a fresh-IC run took fifteen\".\n- `skills/project-lead/SKILL.md`: \"not yet observed\", \"Subagent mode is on trial\" and \"No run has shown\".\n- `skills/project-lead/references/full-path.md`: \"No run has tested that write\".\n- `skills/orchestrator/references/launcher.md`: \"No run has checked this\" and \"Unexercised\".\n\nAcceptance:\n- `grep -rniE 'not built|unbuilt|no run has|no session has|nothing dispatches|unexercised|not yet|stub|does not exist yet|deferred|on trial|not yet observed|[0-9]+ of [0-9]+ (reviews|runs)|one run so' skills agents`: a read of each hit finds no claim about crew's own runs. A hit on a stub command in a test, or a sentence on current behaviour such as \"no run writes it now\", is not such a claim.\n- Each known hit above is gone, or the read states why it is no claim about crew's own runs.\n\n### R8 No design citation in skills/ or agents/\n\nRemove every citation of `docs/design.md` by section from every file under `skills/` and `agents/`, of any type: markdown, scripts, script comments and tests. The reasoning stays in `docs/design.md`. `CLAUDE.md` keeps its citations. `writing-standard.md` asks no instruction file for a citation. Removing a comment citation changes no logic.\n\nAcceptance:\n- `grep -rnE 'design §|§[0-9]' skills agents` finds nothing.\n- `grep -rniE 'design section [0-9]' skills agents` finds nothing.\n- `grep -niE 'cite|citation' skills/project-lead/references/writing-standard.md`: a read of each hit finds no instruction that asks a file for a design citation.\n- Each seeded test that read such a line still passes (see Global constraints).\n\n### R9 The stale-status sweep is gone\n\nRemove \"Sweep for stale status claims\" from the step \"Integrate\" of `skills/project-lead/references/simple-path.md`. Remove the same step from `skills/project-lead/references/full-path.md`. Remove the section \"Keep the status true\" from `writing-standard.md`, and every pointer to it: its bullet under \"Writing for a person\", and the mention of \"the stale-status sweep\" in `skills/project-lead/references/autonomy-contract.md`.\n\nAcceptance:\n- `grep -rniE 'stale.status|Keep the status true' skills agents CLAUDE.md` finds nothing.\n- A read of \"Integrate\" in `simple-path.md` and `full-path.md` finds no step that runs a grep for status claims.\n\n### R10 No rule has two owners in skills/ and agents/\n\nRead every file under `skills/` and `agents/`. For each rule that two files state, keep one owner and point at it from the other. Fix any contradiction the read finds, including the two that #217 names: trigger 6 in `autonomy-contract.md` against `full-path.md` on the dispatch mode, and the launch check \"every time\" against a path that does not run it. Check first whether an earlier PR already removed each. Known items:\n- `skills/project-lead/references/resume.md` gets a pointer to the teammate shutdown rule in `skills/project-lead/SKILL.md`.\n- `band-rubric.md` cites a design ",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 2
+      },
+      {
+        "path": "agents/council-advocate.md",
+        "hunks": 3
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/tickets.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/change-request.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/pr-watch.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/pr-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/rename.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/resume-and-close.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/references/subagent-items.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 10
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/council.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 18
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/investigation-path.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/park.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-phase.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 34
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/review-output.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/review-runner.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 11
+      },
+      {
+        "path": "skills/project-lead/references/skeptical-review.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/slices.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/writing-standard.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-stats.py",
+        "hunks": 25
+      },
+      {
+        "path": "skills/project-lead/scripts/plan-review.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-stats.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/scripts/test-plan-review.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Mostly doc and comment cleanup, but it adds new logic in crew-stats.py (a Feature use table with orchestrator.json parsing), changes instruction-file rules the agents follow, and removes the stale-status sweep.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-stats.py: feature_use, read_orchestrators, window_sessions, parks_of, and the ORCHESTRATORS_DIR constant, which the diff never defines",
+        "skills/project-lead/scripts/crew-stats.py: main() sets totals[\"feature_use\"] and report() reads it",
+        "skills/project-lead/scripts/test-crew-stats.py: seed_features and feature_use_checks",
+        "skills/project-lead/references/simple-path.md and full-path.md: the stale-status sweep is removed, and full-path's fix-round rule is now a pointer to simple-path.md",
+        "skills/project-lead/references/skeptical-review.md: the completion rule is replaced by a pointer to ledger.md's 'A round is complete'",
+        "skills/project-lead/references/writing-standard.md: the 'Keep the status true' section is removed, but other files may still point to it",
+        "skills/orchestrator/references/subagent-items.md and README.md: the subagent test is reworded, a possible semantic change to the rule",
+        "CLAUDE.md: rewritten and shortened; check it is under 200 lines and its references resolve"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-stats.py",
+          "note": "New Feature use table and --json feature_use field. Check that ORCHESTRATORS_DIR is defined, that kind handling is right, and that the council count reads decisions.md. The rest is comment edits."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-stats.py",
+          "note": "New seeded tests for the feature-use rows."
+        },
+        {
+          "file": "skills/project-lead/scripts/spend.py",
+          "note": "Docstring and comment edits only."
+        },
+        {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "note": "Comment edit only."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-plan-review.py",
+          "note": "Comment edit only."
+        },
+        {
+          "file": "skills/delivered-window/scripts/pr-watch.sh",
+          "note": "Comment edit only."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Wholesale rewrite into a layout table and an authority table. Check the referenced files exist."
+        },
+        {
+          "file": "skills/orchestrator/references/rename.md",
+          "note": "New file moved from SKILL.md. Check that no content was lost."
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "Rename section moved out, goal-wait text replaced by a pointer, and the reference count changed to six."
+        },
+        {
+          "file": "skills/orchestrator/references/subagent-items.md",
+          "note": "The 'no preference question open' test is reworded to 'leaves no choice of preference open that the PR would have to list'."
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "The inline-answer rule is moved to council.md by a pointer. Check that council.md has the 'An inline answer is a precedent entry' heading."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Fix-round rule replaced by a pointer. Stale-status sweep removed."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Stale-status sweep removed. Design citations stripped."
+        },
+        {
+          "file": "skills/project-lead/references/writing-standard.md",
+          "note": "Whole section removed."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Design citations stripped and 'older record' wording. Adds a run.kind etc. consumer line for Feature use."
+        },
+        {
+          "file": "skills/project-lead/references/resume.md",
+          "note": "Adds a line that a resumed run sends nothing to a teammate of an earlier session."
+        },
+        {
+          "file": "skills/project-lead/references/skeptical-review.md",
+          "note": "Completion rule replaced by a pointer."
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "Run-status notes removed."
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "Changes the claim that crew-stats reads no orchestrators directory."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "Adds §15.209."
+        },
+        {
+          "file": "docs/tickets.md",
+          "note": "Closes T73."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.180."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.180."
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Design citations stripped."
+        },
+        {
+          "file": "agents/council-advocate.md",
+          "note": "Design citations stripped."
+        },
+        {
+          "file": "README.md",
+          "note": "Documents the Feature use table. Rewords the subagent item test."
+        }
+      ],
+      "summary": "The change deletes the hand-written \"Build state\" log from CLAUDE.md and rewrites that file as a layout table plus an authority table. It strips design-section citations and run-status notes from skills, agents and scripts, and it removes the stale-status sweep and its writing-standard section. It adds a \"Feature use\" table to crew-stats.py with seeded tests. It also moves the orchestrator's rename steps to rename.md, rewords the subagent-item preference test, and bumps the version to 0.1.180."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Mostly doc and comment cleanup, but it adds new logic in crew-stats.py (a Feature use table with orchestrator.json parsing), changes instruction-file rules the agents follow, and removes the stale-status sweep.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6816,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13594,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013709000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 547,
+              "cacheReadInputTokens": 10273,
+              "cacheCreationInputTokens": 13104,
+              "webSearchRequests": 0,
+              "costUSD": 0.1178346,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 209,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11920549999999999
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 10353,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13594,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013694000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 974,
+              "cacheReadInputTokens": 34104,
+              "cacheCreationInputTokens": 15134,
+              "webSearchRequests": 0,
+              "costUSD": 0.1473888,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 268,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1487582
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8658,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13608,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013723000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 618,
+              "cacheReadInputTokens": 57067,
+              "cacheCreationInputTokens": 13618,
+              "webSearchRequests": 0,
+              "costUSD": 0.1327414,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 90,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1341137
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "other",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The diff bumps the plugin version to 0.1.180, but the PR description says the version stays unchanged in both manifests because the orchestrator sets it at merge time.",
+            "evidence": "\"version\": \"0.1.180\",",
+            "suggested_fix": "Revert the version bump in both manifests, or correct the description.",
+            "explanation": "The description's constraint and the diff disagree. The design entry is numbered 15.209 even though the description says the number is left as §15.N for the same reason. The bump may conflict with the orchestrator's merge-time version.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7467,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 43133,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0043253,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 804,
+              "cacheReadInputTokens": 63797,
+              "cacheCreationInputTokens": 43167,
+              "webSearchRequests": 0,
+              "costUSD": 0.1870957,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 366,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.191421
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1693,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13612,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013717000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 75,
+              "cacheReadInputTokens": 10467,
+              "cacheCreationInputTokens": 13122,
+              "webSearchRequests": 0,
+              "costUSD": 0.1085774,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.10994910000000001
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 2577,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13604,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013729,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 251,
+              "cacheReadInputTokens": 11242,
+              "cacheCreationInputTokens": 13118,
+              "webSearchRequests": 0,
+              "costUSD": 0.0561102,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 91,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0574831
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "other",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The diff bumps the plugin version to 0.1.180, but the PR description says the version stays unchanged in both manifests because the orchestrator sets it at merge time.",
+          "evidence": "\"version\": \"0.1.180\",",
+          "suggested_fix": "Revert the version bump in both manifests, or correct the description.",
+          "explanation": "The description's constraint and the diff disagree. The design entry is numbered 15.209 even though the description says the number is left as §15.N for the same reason. The bump may conflict with the orchestrator's merge-time version.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.180\","
+          ],
+          "rationale": "The diff bumps 0.1.179 to 0.1.180, while the description says the version stays unchanged because the orchestrator sets it at merge time. The two disagree. Past commits show the author bumps the version per PR, so the effect is probably small and the description is probably the stale part.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.180\","
+          ],
+          "rationale": "The diff does bump plugin.json, and marketplace.json, to 0.1.180, while the description says the version stays unchanged. The repo history shows the orchestrator bumps the version in commits on the branch, so this bump is most likely the orchestrator's own merge-time value. The description is stale, but the code is not wrong.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.180\","
+          ],
+          "rationale": "The diff does bump plugin.json, and marketplace.json, to 0.1.180, while the description says the version stays unchanged. The repo history shows the orchestrator bumps the version in commits on the branch, so this bump is most likely the orchestrator's own merge-time value. The description is stale, but the code is not wrong.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6209708072,
+      "review_url": "https://github.com/jerridan/crew/pull/295#pullrequestreview-6209708072",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146026016224
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 13160,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 102175,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.051155,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1987,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 101689,
+            "webSearchRequests": 0,
+            "costUSD": 0.42675620000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.47791120000000004
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1693,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13612,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013717000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 75,
+            "cacheReadInputTokens": 10467,
+            "cacheCreationInputTokens": 13122,
+            "webSearchRequests": 0,
+            "costUSD": 0.1085774,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.10994910000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2577,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13604,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013729,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 251,
+            "cacheReadInputTokens": 11242,
+            "cacheCreationInputTokens": 13118,
+            "webSearchRequests": 0,
+            "costUSD": 0.0561102,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 91,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0574831
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6816,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13594,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013709000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 547,
+            "cacheReadInputTokens": 10273,
+            "cacheCreationInputTokens": 13104,
+            "webSearchRequests": 0,
+            "costUSD": 0.1178346,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 209,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11920549999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7467,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 43133,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0043253,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 804,
+            "cacheReadInputTokens": 63797,
+            "cacheCreationInputTokens": 43167,
+            "webSearchRequests": 0,
+            "costUSD": 0.1870957,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 366,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.191421
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8658,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13608,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013723000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 618,
+            "cacheReadInputTokens": 57067,
+            "cacheCreationInputTokens": 13618,
+            "webSearchRequests": 0,
+            "costUSD": 0.1327414,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 90,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1341137
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 10353,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13594,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013694000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 974,
+            "cacheReadInputTokens": 34104,
+            "cacheCreationInputTokens": 15134,
+            "webSearchRequests": 0,
+            "costUSD": 0.1473888,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 268,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1487582
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2471,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10470,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001058,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 302,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 9980,
+            "webSearchRequests": 0,
+            "costUSD": 0.043380699999999994,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0444387
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7255,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10470,
+            "outputTokens": 289,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011914999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 271,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 763,
+            "cacheReadInputTokens": 18710,
+            "cacheCreationInputTokens": 10383,
+            "webSearchRequests": 0,
+            "costUSD": 0.102082,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 267,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1032735
+      }
+    ],
+    "total_cost_usd": 1.3865539999999998,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 51,
+      "gather": 1404,
+      "scope": 26,
+      "triage": 14069,
+      "find_verify": 20379,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

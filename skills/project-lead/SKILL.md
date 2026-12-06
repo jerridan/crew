@@ -339,14 +339,24 @@ that waits for a nudge, for the start word, for a `Revise` or `Write` word, or,
 on the full path, for a fix round or its next package. Read the result and the
 evidence file first. A shutdown removes no file, worktree, branch or commit.
 
-The shutdown is one `SendMessage` to the name of the teammate. Its `message` is
-the structured object form, `{"type": "shutdown_request", "reason": "<why>"}`.
-The same JSON inside a text message is refused. Do not wait for approval. When
-the call returns an error, or no `teammate_terminated` notice arrives, go on
-with your next step. After a shutdown, send nothing to that name: a message
-resumes the teammate from its transcript. A later round is a new dispatch with
-a new name. A resume of the run sends nothing to a teammate of an earlier
-session.
+The shutdown is one `SendMessage` to the name of the teammate. Send this input:
+
+```json
+{"to": "<teammate name>", "message": {"type": "shutdown_request", "reason": "<why>"}}
+```
+
+The value of `message` is a JSON object. The tool refuses a string that holds
+the same JSON. Do not wait for approval.
+
+When the tool refuses the object form, send no second request to that
+teammate. Go on with your next step. Write one line that names the teammate and
+the error text in your closing report. A window session writes it in its next
+message to the principal. A request that the tool accepts, but that brings no
+`teammate_terminated` notice, takes no line and no retry.
+
+After a shutdown, send nothing to that name: a message resumes the teammate
+from its transcript. A later round is a new dispatch with a new name. A resume
+of the run sends nothing to a teammate of an earlier session.
 
 **A repo-local skill or agent is an instrument.** Dispatch one only when the
 charter's `Instruments:` line names it, even when the repo holds it. A charter

@@ -1,0 +1,1431 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 290,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "An IC runs the tests of its package, not the full suite",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/290"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "7610da8f8bef876bc36fcd229ca8ca5aff070622",
+    "head": "edc86850c2fd36599981d08f4f107005c15e0f8d",
+    "started_at": "2026-12-06T02:59:17.454Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "An IC runs the tests of its package, not the full suite\n\n## Summary\n\nAn IC (a worker agent of a crew run) used to run the full test suite before it reported. The project lead runs that same suite again when it checks the work, so the IC's run added nothing. In this repo the suite also takes more than 600 seconds, which is longer than one shell call can wait. The IC then went idle, nothing woke it, and three sessions of one orchestrator run stopped on 2026-12-05. Now the IC runs only the tests of its own package, and the project lead's check stays the one place where the full suite runs. A plan reviewer also no longer flags a plan that leaves out the suite.\n\nCloses #287\n\n**Ticket:** [jerridan/crew#287](https://github.com/jerridan/crew/issues/287)\n**Type:** Bug fix\n\n## Choices to check\n\nWhich test file is \"beside\" a changed file, and what does a changed file with no test file add?\nOptions: (a) the test file that covers it by the repo's own naming convention, next to it or in a paired `tests/` file; (b) only a test file in the same directory; (c) for a file with no test file, the tests of the nearest directory.\nChosen: (a). Option (b) misses repos with a separate `tests/` tree, and option (c) grows back toward the full suite that this issue removes. A changed file with no such test file adds nothing.\nRule to record: none\n\n---\n\n## Agent context\n\n### Authority\n\n- `skills/project-lead/references/ic-contract.md` owns the new rule, in its section \"Run your package's tests, never the suite\".\n- `skills/project-lead/references/simple-path.md` (\"Verify before you believe\", \"Integrate\") and `crew-step.py verify` keep the full suite. Neither changed.\n- `docs/design.md` §15.N records the finding. The orchestrator gives the number at merge.\n\n### What changed, by file\n\n- `skills/project-lead/references/ic-contract.md`: a new section \"Run your package's tests, never the suite\". The IC runs (1) the test its package adds or changes, (2) the test file beside each file it changed, and (3) its acceptance criterion, but not a part of the criterion that names the full suite. It never runs the full suite. The project lead runs the suite in `crew-step.py verify`, and a miss comes back as a fix round. The rule holds for fix rounds, patch rounds and change-request packages, and a review run keeps its rule of no test. \"When you are done\" points at the section.\n- `agents/ic.md`: the test-first loop and the fix rounds point at that section. The self-review leaves out a criterion part that names the full suite.\n- `skills/project-lead/references/plan-reviewer.md`: \"Do not flag\" now lists a plan that runs only its package's tests, and names the owner.\n- `skills/delivered-window/references/patch-mode.md`: the IC brief of a patch round names the rule.\n- `skills/delivered-window/references/change-request.md`: the IC of a change request runs only the tests that the rule names.\n- `docs/design.md`: new finding §15.N records the stall, the rule, the gap that the fixture run found, and what has run.\n\n### Constraints that applied\n\n- One rule, one owner: only `ic-contract.md` holds the three-part list. Every other file names the section.\n- The plugin `version` is unchanged: the orchestrator owns it for this run and sets it at merge, although CLAUDE.md asks for a bump on a change to `skills/` or `agents/`.\n- The new design finding is numbered `§15.N`, for the orchestrator to fill in.\n- Nothing from \"Not in this issue\" was done: no timer for a project lead that waits on an IC, no orchestrator idle event, no change to the 600-second limit and no faster suite.\n- ASD-STE100 prose, and \"project lead\" in full.\n\n### How this was verified\n\n- `grep -rniE \"full suite|whole suite|entire suite|all (the )?tests|every test|run the suite|test suite\" skills agents` (scripts excluded): no hit tells an IC to run the full suite. The hits are the project lead's runs (`simple-path.md`, `full-path.md`), the new \"Never run the full suite\" line, and unrelated text.\n- `writing-standard.md`'s \"Before you open the PR\" checklist, read item by item against the diff: container, no duplication, reference depth, size and ASD-STE100 all pass.\n- `crew-step.py verify --suite <the 16 seeded test scripts>` at the final head: exit 0, \"all checks passed\".\n- A live run on the fixture repo `crew-fixture-string-kit`, with this branch loaded through `--plugin-dir`, reached the hand-over (jerridan/crew-fixture-string-kit#62, which will be closed unmerged). Its IC transcript holds only `node --test src/text/capitalize.test.js`, its own test file, and no `npm test`. The run found one gap. Its criterion held \"`npm test` exits 0\", so \"run your criterion\" conflicted with \"never run the full suite\", and the Codex plan reviewer gave a blocking finding for a plan with no `npm test`. Fix round 2 closed the gap in `ic-contract.md` and `plan-reviewer.md`.\n\n### Known gaps\n\n- No run has read the criterion clause or the plan-reviewer line of fix round 2: the fixture run came before them.\n- The orchestrator fills in the §15.N number and the plugin version at merge.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "agents/ic.md",
+        "hunks": 2
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/change-request.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/plan-reviewer.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The files are markdown, but agent instructions and contracts are read and followed by LLM agents, so the change alters agent behavior: which tests an IC runs and what the plan reviewer flags.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/references/ic-contract.md: new 'Run your package's tests, never the suite' section and the 'When you are done' edit",
+        "agents/ic.md: step 3 test run, fix rounds, self-review clause 'except a part that names the full suite'",
+        "skills/project-lead/references/plan-reviewer.md: new not-a-finding bullet",
+        "docs/design.md: §15.N numbering placeholder"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "note": "New rule that defines which tests an IC runs. Check it for conflicts with other contract text, such as a criterion that names the full suite, and for the review-run exception."
+        },
+        {
+          "file": "agents/ic.md",
+          "note": "Points at the new rule and adds an exception for a criterion that names the full suite. Check the wording is consistent with the contract."
+        },
+        {
+          "file": "skills/project-lead/references/plan-reviewer.md",
+          "note": "Tells the plan reviewer not to flag a plan that runs no full suite. This changes reviewer behavior."
+        },
+        {
+          "file": "skills/delivered-window/references/patch-mode.md",
+          "note": "The brief now names the new rule."
+        },
+        {
+          "file": "skills/delivered-window/references/change-request.md",
+          "note": "Adds a pointer to the new rule."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design entry '§15.N' has a placeholder number. Check it is the right number and that the entry matches the rule."
+        }
+      ],
+      "summary": "This change adds a rule that an IC runs only its package's tests and never the full suite, which can outlast one Bash call and leave the IC idle. The rule is in ic-contract.md, and the IC agent file, patch-mode, change-request and the plan reviewer point to it. It also makes an exception for a criterion that names the full suite, which the project lead runs in verify. The design doc records the rule."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The files are markdown, but agent instructions and contracts are read and followed by LLM agents, so the change alters agent behavior: which tests an IC runs and what the plan reviewer flags.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 12113,
+            "end_line": 12113,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new design finding uses a placeholder number §15.N instead of the next number §15.204.",
+            "evidence": "§15.N. **An IC runs the tests of its package, never the full suite — 2026-12-05, jerridan/crew#287.**",
+            "suggested_fix": "Number it §15.204, or make sure the orchestrator replaces it at merge.",
+            "explanation": "Every other finding in design.md §15 has a sequential number, and other files refer to findings by that number.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3586,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8500,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008585000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 339,
+              "cacheReadInputTokens": 10290,
+              "cacheCreationInputTokens": 8010,
+              "webSearchRequests": 0,
+              "costUSD": 0.07292599999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 72,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.07378449999999999
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/ic-contract.md",
+            "start_line": 172,
+            "end_line": 188,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The closed list \"Run these tests, and no others\" stops an IC in a fix round from re-running the failing test that the suite found when that test is not beside a file the IC changed.",
+            "evidence": "Run these tests, and no others:",
+            "suggested_fix": "Add a fourth item: in a fix round, the test or tests that the fix round names as failing.",
+            "explanation": "The rule says a suite failure \"comes back to you as a fix round\" and \"holds for a fix round\". But none of the three allowed items covers the failing test of another module that the project lead names, so the IC cannot confirm its fix before it reports.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/references/ic-contract.md",
+            "start_line": 183,
+            "end_line": 184,
+            "category": "other",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The text says the project lead runs the suite \"once, in `crew-step.py verify`\", but the project lead also runs it at \"Integrate\" and after each merge on the full path.",
+            "evidence": "suite once, in `crew-step.py verify`. A failure that your tests miss comes",
+            "suggested_fix": "Remove \"once\", or name both places where the project lead runs the suite.",
+            "explanation": "simple-path.md and full-path.md run the suite again at Integrate, so \"once\" is not correct.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 14313,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8518,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008603,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1447,
+              "cacheReadInputTokens": 51214,
+              "cacheCreationInputTokens": 12902,
+              "webSearchRequests": 0,
+              "costUSD": 0.14242280000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 655,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1432831
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2842,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8514,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008599000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 244,
+              "cacheReadInputTokens": 28424,
+              "cacheCreationInputTokens": 8323,
+              "webSearchRequests": 0,
+              "costUSD": 0.07716479999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 64,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.07802469999999999
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 3155,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14215,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00143,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 331,
+              "cacheReadInputTokens": 10592,
+              "cacheCreationInputTokens": 13729,
+              "webSearchRequests": 0,
+              "costUSD": 0.0592892,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 277,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0607192
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4733,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8504,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008589,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 380,
+              "cacheReadInputTokens": 10484,
+              "cacheCreationInputTokens": 8014,
+              "webSearchRequests": 0,
+              "costUSD": 0.0738168,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 51,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0746757
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/ic-contract.md",
+            "start_line": 170,
+            "end_line": 188,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The new rule that an IC never runs the full suite has no seeded test or check, although the repo tests its other behaviours with seeded scripts.",
+            "evidence": "Never run the full suite. It can take longer than one Bash call allows, and",
+            "suggested_fix": "Add a grep-based check, for example in the verify suite, that no IC-facing reference tells an IC to run the full suite.",
+            "explanation": "Nothing in a test or script fails if an IC brief or reference tells the IC to run the full suite again. The only check is a one-off grep and a live run that the author reports.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 3448,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8508,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0008608000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 307,
+              "cacheReadInputTokens": 11259,
+              "cacheCreationInputTokens": 8022,
+              "webSearchRequests": 0,
+              "costUSD": 0.0362879,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0371487
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 12113,
+          "end_line": 12113,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new design finding uses a placeholder number §15.N instead of the next number §15.204.",
+          "evidence": "§15.N. **An IC runs the tests of its package, never the full suite — 2026-12-05, jerridan/crew#287.**",
+          "suggested_fix": "Number it §15.204, or make sure the orchestrator replaces it at merge.",
+          "explanation": "Every other finding in design.md §15 has a sequential number, and other files refer to findings by that number.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **An IC runs the tests of its package, never the full suite — 2026-12-05, jerridan/crew#287.**"
+          ],
+          "rationale": "The placeholder §15.N is in the file. The description says it is deliberate, because the orchestrator numbers findings at merge, so it is a process matter and not worth posting.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **An IC runs the tests of its package, never the full suite — 2026-12-05, jerridan/crew#287.**",
+            "§15.203. **A ready PR stays free of conflicts with its base, and an approval that a push dismissed is asked for again — 2026-12-05, the delivered window, jerridan/crew#261.**"
+          ],
+          "rationale": "The new finding does use the placeholder §15.N after §15.203. The PR description says this is on purpose: the orchestrator gives the number at merge. The git log shows the same thing happened before (\"number the finding 15.203\"), so the finding only repeats a process the description already states.",
+          "score": 95,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **An IC runs the tests of its package, never the full suite — 2026-12-05, jerridan/crew#287.**",
+            "§15.203. **A ready PR stays free of conflicts with its base, and an approval that a push dismissed is asked for again — 2026-12-05, the delivered window, jerridan/crew#261.**"
+          ],
+          "rationale": "The new finding does use the placeholder §15.N after §15.203. The PR description says this is on purpose: the orchestrator gives the number at merge. The git log shows the same thing happened before (\"number the finding 15.203\"), so the finding only repeats a process the description already states.",
+          "score": 95,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "start_line": 170,
+          "end_line": 188,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The new rule that an IC never runs the full suite has no seeded test or check, although the repo tests its other behaviours with seeded scripts.",
+          "evidence": "Never run the full suite. It can take longer than one Bash call allows, and",
+          "suggested_fix": "Add a grep-based check, for example in the verify suite, that no IC-facing reference tells an IC to run the full suite.",
+          "explanation": "Nothing in a test or script fails if an IC brief or reference tells the IC to run the full suite again. The only check is a one-off grep and a live run that the author reports.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Never run the full suite. It can take longer than one Bash call allows, and"
+          ],
+          "rationale": "The rule is added as prose with no automated check; the finding is literally true, but it is a test-coverage wish for a prose instruction file and is low value.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Never run the full suite. It can take longer than one Bash call allows, and",
+            "## Run your package's tests, never the suite"
+          ],
+          "rationale": "The finding is right that no script or test checks this new prose rule. No seeded script checks any of ic-contract.md's prose rules either, so asking for a grep guard over the wording goes beyond what the repo does elsewhere. It is not a defect in the change.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Never run the full suite. It can take longer than one Bash call allows, and",
+            "## Run your package's tests, never the suite"
+          ],
+          "rationale": "The finding is right that no script or test checks this new prose rule. No seeded script checks any of ic-contract.md's prose rules either, so asking for a grep guard over the wording goes beyond what the repo does elsewhere. It is not a defect in the change.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "start_line": 172,
+          "end_line": 188,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The closed list \"Run these tests, and no others\" stops an IC in a fix round from re-running the failing test that the suite found when that test is not beside a file the IC changed.",
+          "evidence": "Run these tests, and no others:",
+          "suggested_fix": "Add a fourth item: in a fix round, the test or tests that the fix round names as failing.",
+          "explanation": "The rule says a suite failure \"comes back to you as a fix round\" and \"holds for a fix round\". But none of the three allowed items covers the failing test of another module that the project lead names, so the IC cannot confirm its fix before it reports.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Run these tests, and no others:",
+            "Your acceptance criterion. When it names the full suite, run every other",
+            "back to you as a fix round."
+          ],
+          "rationale": "The list is closed, but a fix round still has an acceptance criterion (item 3), and the project lead can set it to the failing test. The gap is speculative and, at worst, minor.",
+          "score": 30,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Run these tests, and no others:",
+            "Your acceptance criterion. When it names the full suite, run every other",
+            "back to you as a fix round."
+          ],
+          "rationale": "The list is closed, but a fix round still has an acceptance criterion (item 3), and the project lead can set it to the failing test. The gap is speculative and, at worst, minor.",
+          "score": 30,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "start_line": 183,
+          "end_line": 184,
+          "category": "other",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The text says the project lead runs the suite \"once, in `crew-step.py verify`\", but the project lead also runs it at \"Integrate\" and after each merge on the full path.",
+          "evidence": "suite once, in `crew-step.py verify`. A failure that your tests miss comes",
+          "suggested_fix": "Remove \"once\", or name both places where the project lead runs the suite.",
+          "explanation": "simple-path.md and full-path.md run the suite again at Integrate, so \"once\" is not correct.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "suite once, in `crew-step.py verify`."
+          ],
+          "rationale": "simple-path.md line 260 has the project lead run the suite again at Integrate, so \"once\" is loosely inaccurate. The sentence is about per-package verification and the IC's duty, so the error is minor.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "an IC that waits on it goes idle with no report. The project lead runs the",
+            "suite once, in `crew-step.py verify`. A failure that your tests miss comes",
+            "Nothing merges — the work is already on the deliverable branch. Run the suite",
+            "**Run the suite after each merge, not after all of them**, or take the"
+          ],
+          "rationale": "The new line in ic-contract.md says the project lead runs the suite \"once\", in `crew-step.py verify`. But simple-path.md also runs it at Integrate, and full-path.md runs it after each merge, so \"once\" is wrong. The IC's behaviour does not change either way, so this is a cheap wording fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "an IC that waits on it goes idle with no report. The project lead runs the",
+            "suite once, in `crew-step.py verify`. A failure that your tests miss comes",
+            "Nothing merges — the work is already on the deliverable branch. Run the suite",
+            "**Run the suite after each merge, not after all of them**, or take the"
+          ],
+          "rationale": "The new line in ic-contract.md says the project lead runs the suite \"once\", in `crew-step.py verify`. But simple-path.md also runs it at Integrate, and full-path.md runs it after each merge, so \"once\" is wrong. The IC's behaviour does not change either way, so this is a cheap wording fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/references/ic-contract.md",
+        "start_line": 183,
+        "end_line": 184,
+        "category": "other",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The text says the project lead runs the suite \"once, in `crew-step.py verify`\", but the project lead also runs it at \"Integrate\" and after each merge on the full path.",
+        "evidence": "suite once, in `crew-step.py verify`. A failure that your tests miss comes",
+        "suggested_fix": "Remove \"once\", or name both places where the project lead runs the suite.",
+        "explanation": "simple-path.md and full-path.md run the suite again at Integrate, so \"once\" is not correct.",
+        "needs_context": false,
+        "fingerprint": "1591c5c23524cd8b",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "an IC that waits on it goes idle with no report. The project lead runs the",
+            "suite once, in `crew-step.py verify`. A failure that your tests miss comes",
+            "Nothing merges — the work is already on the deliverable branch. Run the suite",
+            "**Run the suite after each merge, not after all of them**, or take the"
+          ],
+          "rationale": "The new line in ic-contract.md says the project lead runs the suite \"once\", in `crew-step.py verify`. But simple-path.md also runs it at Integrate, and full-path.md runs it after each merge, so \"once\" is wrong. The IC's behaviour does not change either way, so this is a cheap wording fix.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "an IC that waits on it goes idle with no report. The project lead runs the suite once, in `crew-step.py verify`. A failure that your tests miss comes",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6207935714,
+      "review_url": "https://github.com/jerridan/crew/pull/290#pullrequestreview-6207935714",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "1591c5c23524cd8b",
+          "comment_id": 4814781111
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 145928910187
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5776,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6202,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006312000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 849,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 5716,
+            "webSearchRequests": 0,
+            "costUSD": 0.031484200000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0321154
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2842,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8514,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008599000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 244,
+            "cacheReadInputTokens": 28424,
+            "cacheCreationInputTokens": 8323,
+            "webSearchRequests": 0,
+            "costUSD": 0.07716479999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 64,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07802469999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3155,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14215,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00143,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 331,
+            "cacheReadInputTokens": 10592,
+            "cacheCreationInputTokens": 13729,
+            "webSearchRequests": 0,
+            "costUSD": 0.0592892,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 277,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0607192
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3586,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8500,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008585000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 339,
+            "cacheReadInputTokens": 10290,
+            "cacheCreationInputTokens": 8010,
+            "webSearchRequests": 0,
+            "costUSD": 0.07292599999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 72,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07378449999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4733,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8504,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008589,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 380,
+            "cacheReadInputTokens": 10484,
+            "cacheCreationInputTokens": 8014,
+            "webSearchRequests": 0,
+            "costUSD": 0.0738168,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 51,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0746757
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3448,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8508,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008608000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 307,
+            "cacheReadInputTokens": 11259,
+            "cacheCreationInputTokens": 8022,
+            "webSearchRequests": 0,
+            "costUSD": 0.0362879,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0371487
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4413,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20107,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020217000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 516,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 19617,
+            "webSearchRequests": 0,
+            "costUSD": 0.0840687,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0860904
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2254,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11327,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011417,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 269,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10837,
+            "webSearchRequests": 0,
+            "costUSD": 0.0464787,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0476204
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 4283,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20097,
+            "outputTokens": 298,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021587,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 276,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 528,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 19603,
+            "webSearchRequests": 0,
+            "costUSD": 0.16826539999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 131,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1704241
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 14313,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8518,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008603,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1447,
+            "cacheReadInputTokens": 51214,
+            "cacheCreationInputTokens": 12902,
+            "webSearchRequests": 0,
+            "costUSD": 0.14242280000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 655,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1432831
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6808,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 703,
+            "cacheReadInputTokens": 35020,
+            "cacheCreationInputTokens": 11287,
+            "webSearchRequests": 0,
+            "costUSD": 0.11138399999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 125,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 11321,
+            "outputTokens": 301,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012826,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 278,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11266659999999998
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4014,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11345,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011465,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 483,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10855,
+            "webSearchRequests": 0,
+            "costUSD": 0.0486907,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 185,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.049837200000000005
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5263,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 600,
+            "cacheReadInputTokens": 19549,
+            "cacheCreationInputTokens": 11465,
+            "webSearchRequests": 0,
+            "costUSD": 0.05382289999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 11305,
+            "outputTokens": 345,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013030000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 322,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.05512589999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6309,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 679,
+            "cacheReadInputTokens": 19549,
+            "cacheCreationInputTokens": 12533,
+            "webSearchRequests": 0,
+            "costUSD": 0.11776980000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 139,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 11309,
+            "outputTokens": 252,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012569,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 231,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11902670000000001
+      }
+    ],
+    "total_cost_usd": 1.1405426,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 56,
+      "gather": 230,
+      "triage": 6614,
+      "find_verify": 29054,
+      "merge": 2
+    },
+    "errors": []
+  }
+}

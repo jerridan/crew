@@ -1,22 +1,11 @@
 # Tickets
 
-The build backlog, from the current state (stages 0-6 built: both paths
-run) to the target state: a project lead that takes one goal to a draft PR
-and dispatches its own ICs (design §15.95).
+This file is a frozen build record. Add no ticket to it, and edit no ticket in
+it.
 
-How to take a ticket:
-
-1. Read `CLAUDE.md` first, then the ticket's **Read first** list.
-2. Work only that ticket. Branch, commit, open a draft PR (`CLAUDE.md`
-   workflow). One ticket per PR.
-3. `Status` is `open` or `done`. Set it to `done` in the PR that
-   finishes the ticket, so the merge and the status land together. An
-   open PR is what says the work is under way.
-4. Record what you learn in `docs/design.md` §15, not here. This file
-   holds work, not findings.
-
-Dependencies name tickets, not stages. A ticket with an unmet dependency
-is not takeable.
+The backlog is the GitHub project "crew":
+https://github.com/users/jerridan/projects/2. A new ticket is an issue in that
+project.
 
 ---
 
@@ -1283,9 +1272,13 @@ deliverable" and "End the run"; `record-format.md` `split.md` and `packages[]`.
 
 ## T34 — Decide whether the adversary earns its dispatch
 
-Status: open
+Status: closed, answered by jerridan/crew#208
 Depends on: T22
 Stage: any (design §6.1, §15.64)
+
+Closed 2026-12-06. jerridan/crew#208, "Keep the one-adversary council and cut
+the three-advocate form", answered the question of this ticket. The backlog is
+the GitHub project now.
 
 T22 made one adversary the default council and design §6.1 put it on
 probation: after ten adversary entries exist, compare each `Prior:` with its
@@ -2979,9 +2972,12 @@ Read first: design §15.101; `crew:delivered-window`;
 
 ## T71 — Shut down a teammate that no rule can call again
 
-Status: open
+Status: closed, moved to jerridan/crew#221
 Depends on: nothing
 Stage: 7
+
+Closed 2026-12-06. This ticket moved to jerridan/crew#221, "Shut down a
+teammate that no rule can call again". The backlog is the GitHub project now.
 
 With `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, every named dispatch is a
 teammate. A teammate goes idle after it reports. It does not exit. So a run
@@ -3189,9 +3185,12 @@ Read first: design §15.107; `skills/review/SKILL.md`;
 
 ## T77 — Probe the reviewer resume, the merge-queue line, the pane and the no-wait post
 
-Status: open
+Status: closed, moved to jerridan/crew#222
 Depends on: T76
 Stage: 7 (design §15.108)
+
+Closed 2026-12-06. This ticket moved to jerridan/crew#222. The backlog is the
+GitHub project now.
 
 The changes from the first `/crew:review` run are built and have run in no
 probe. This ticket runs each of them once.

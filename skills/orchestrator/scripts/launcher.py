@@ -2287,7 +2287,7 @@ def patch_equivalent(top, base, name):
 
 
 def delete_branches(a, worktree, top, branch, made, result, git_step):
-    """Step 7: find the candidates, prove each one, and delete each proven one
+    """Step 6 of remove: find the candidates, prove each one, and delete each proven one
     that no worktree has checked out. launcher.md's "remove" owns the rules."""
     names = []
     for n in [branch, "worktree-" + os.path.basename(worktree)] + record_branches(worktree, made):

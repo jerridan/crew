@@ -1,0 +1,1085 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 288,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Read the cause of a plan-review fault only from runner fault lines",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/288"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "25937addf78321776076d2ce736c5186dcc9d607",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-288/2026-12-06T023007.689Z-25937ad.json",
+      "open": [
+        "95993f9133751b5e",
+        "cc8034702155a999"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "40a352abd58bff341b9d171394631685a93e6bbd",
+    "head": "3261440bb8a2a4e83cd29c91cae47c24476273d2",
+    "started_at": "2026-12-06T02:32:03.646Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Read the cause of a plan-review fault only from runner fault lines\n\n## Summary\n\nWhen a plan review fails, the script now reads the cause of the fault only from lines that state a fault of the runner. Before, a review text that named a usage limit or a rate limit made the script block with the cause `quota`, although the runner had no quota fault. A run then waited for the principal for no reason. Closes #279\n\n**Ticket:** [#279](https://github.com/jerridan/crew/issues/279)\n**Type:** Bug fix\n\n---\n\n## Agent context\n\n### Authority\n\n`skills/project-lead/references/plan-review.md` owns the plan review and its block causes. PR 277 made the same fix in `review-run.py`.\n\n### What changed, by file\n\n`skills/project-lead/scripts/plan-review.py`: `cause_of` takes the runner and the review text. For Codex it reads only stderr lines that start with `ERROR:` or `Error:` and that the report does not hold. For Claude it skips stdout when stdout holds a `Plans reviewed:` line. It has no shared helper with `review-run.py`.\n\n`skills/project-lead/scripts/test-plan-review.py`: new cases where the review text names a usage limit and the runner fails with no quota error, for Codex and for Claude. The Codex stub now prefixes its quota and login faults with `ERROR:`, as Codex does.\n\n### Constraints that applied\n\nNo version bump, as the principal owns it. No shared helper, as the issue says.\n\n### How this was verified\n\nThe new test failed before the change (commit 1) and passes after it. `python3 skills/project-lead/scripts/test-plan-review.py` gives 114 of 114 checks passed.\n\n### Known gaps\n\nNone.\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": true
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/plan-review.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/test-plan-review.py",
+        "hunks": 4
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the failure-cause classification logic in plan-review.py (signature change, filtering of runner output lines) plus tests and version bump.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/plan-review.py: cause_of (ERROR_PREFIX filter, codex vs claude branches, `said`/report exclusion)",
+        "skills/project-lead/scripts/plan-review.py: cmd_run non-zero exit path (report read, lines_all += report, new cause_of call)",
+        "skills/project-lead/scripts/test-plan-review.py: stub modes and new reviewtext test"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/plan-review.py",
+          "note": "cause_of now takes runner and report; codex lines are limited to ERROR:/Error: prefixed lines not in the report; claude lines that match the report are dropped when a 'Plans reviewed:' line exists. Check for cases where real faults are missed (e.g. codex faults without the prefix, claude faults in a non-empty report)."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-plan-review.py",
+          "note": "Stub fault messages gain the ERROR: prefix, and a new reviewtext mode and test were added for codex and claude."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump 0.1.174 to 0.1.175"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump 0.1.174 to 0.1.175"
+        }
+      ],
+      "summary": "The change narrows how plan-review.py finds the cause of a failed reviewer run. For codex, it only reads lines that start with ERROR: or Error:. For claude, it drops the review text when stdout has a 'Plans reviewed:' line. This stops review text that mentions a 'usage limit' from being classified as a quota block. Tests and stubs are updated, and the plugin version goes to 0.1.175."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the failure-cause classification logic in plan-review.py (signature change, filtering of runner output lines) plus tests and version bump.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4437,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2891,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0003011,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 399,
+              "cacheReadInputTokens": 10290,
+              "cacheCreationInputTokens": 2400,
+              "webSearchRequests": 0,
+              "costUSD": 0.029245999999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 104,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.029547099999999996
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3416,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2897,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0003012,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 269,
+              "cacheReadInputTokens": 10517,
+              "cacheCreationInputTokens": 2406,
+              "webSearchRequests": 0,
+              "costUSD": 0.0267394,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 70,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0270406
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3404,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2903,
+              "outputTokens": 291,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004358,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 271,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 296,
+              "cacheReadInputTokens": 10200,
+              "cacheCreationInputTokens": 2412,
+              "webSearchRequests": 0,
+              "costUSD": 0.027264,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 53,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0276998
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The diff bumps the plugin version to 0.1.175, although the description says this change makes no version bump because the principal owns it.",
+            "evidence": "\"version\": \"0.1.175\",",
+            "suggested_fix": "Drop the version bump from this change, or correct the description to say the version was bumped.",
+            "explanation": "The description's constraint 'No version bump, as the principal owns it' contradicts the version change in plugin.json and marketplace.json. Earlier commits set the version separately, for example 'Set version 0.1.173'.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 3894,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7855,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007959999999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 453,
+              "cacheReadInputTokens": 10592,
+              "cacheCreationInputTokens": 7368,
+              "webSearchRequests": 0,
+              "costUSD": 0.035065200000000005,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 163,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0358612
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1769,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2899,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0003019,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 77,
+              "cacheReadInputTokens": 10484,
+              "cacheCreationInputTokens": 2408,
+              "webSearchRequests": 0,
+              "costUSD": 0.0229088,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0232107
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 1889,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2903,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0003018,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 150,
+              "cacheReadInputTokens": 11259,
+              "cacheCreationInputTokens": 2416,
+              "webSearchRequests": 0,
+              "costUSD": 0.0122939,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 96,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0125957
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The diff bumps the plugin version to 0.1.175, although the description says this change makes no version bump because the principal owns it.",
+          "evidence": "\"version\": \"0.1.175\",",
+          "suggested_fix": "Drop the version bump from this change, or correct the description to say the version was bumped.",
+          "explanation": "The description's constraint 'No version bump, as the principal owns it' contradicts the version change in plugin.json and marketplace.json. Earlier commits set the version separately, for example 'Set version 0.1.173'.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.175\","
+          ],
+          "rationale": "The diff bumps the version from 0.1.174 to 0.1.175, and the description says there is no version bump because the principal owns it. This is a real contradiction, but it concerns process and has no functional effect.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.175\",",
+            "\"version\": \"0.1.175\""
+          ],
+          "rationale": "The diff moves plugin.json from 0.1.174 to 0.1.175, and marketplace.json is also at 0.1.175. The PR description says \"No version bump, as the principal owns it\", so the code and the description disagree. The version history shows the principal usually sets the version in separate commits.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.175\",",
+            "\"version\": \"0.1.175\""
+          ],
+          "rationale": "The diff moves plugin.json from 0.1.174 to 0.1.175, and marketplace.json is also at 0.1.175. The PR description says \"No version bump, as the principal owns it\", so the code and the description disagree. The version history shows the principal usually sets the version in separate commits.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6207797756,
+      "review_url": "https://github.com/jerridan/crew/pull/288#pullrequestreview-6207797756",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 145921858454
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": ".claude-plugin/plugin.json",
+        "start_line": 4,
+        "end_line": 4,
+        "category": "convention",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The diff bumps the plugin version to 0.1.175, although the description says this change makes no version bump because the principal owns it.",
+        "evidence": "\"version\": \"0.1.175\",",
+        "suggested_fix": "Drop the version bump from this change, or correct the description to say the version was bumped.",
+        "explanation": "The description's constraint 'No version bump, as the principal owns it' contradicts the version change in plugin.json and marketplace.json. Earlier commits set the version separately, for example 'Set version 0.1.173'.",
+        "needs_context": true,
+        "fingerprint": "62be36161613a45b",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.175\",",
+            "\"version\": \"0.1.175\""
+          ],
+          "rationale": "The diff moves plugin.json from 0.1.174 to 0.1.175, and marketplace.json is also at 0.1.175. The PR description says \"No version bump, as the principal owns it\", so the code and the description disagree. The version history shows the principal usually sets the version in separate commits.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "\"version\": \"0.1.175\",",
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/project-lead/references/plan-review.md",
+        "start_line": 192,
+        "end_line": 193,
+        "category": "docs",
+        "severity_estimate": "suggestion",
+        "confidence": "high",
+        "claim": "The block cause table still says quota and login causes come from the last 20 lines of the runner's output. After this change they come only from Codex `ERROR:`/`Error:` lines that are not in the report, and Claude stdout that holds a `Plans reviewed:` line is skipped.",
+        "evidence": "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+        "suggested_fix": "Say that the match reads only Codex stderr lines that start with `ERROR:` or `Error:` and are not in the report, and that it skips Claude stdout when it holds a `Plans reviewed:` line.",
+        "explanation": "cause_of now reads only lines that state a runner fault, so the reference that owns the block causes describes the old matching rule.",
+        "needs_context": false,
+        "fingerprint": "cc8034702155a999",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit |",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "elif any(x.startswith(\"Plans reviewed: \") for x in report):",
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")"
+          ],
+          "rationale": "The changed `cause_of` now keeps only Codex `ERROR:`/`Error:` lines that are not in the report, and it drops Claude report lines when the output holds a `Plans reviewed:` line. The reference file, which the description names as the owner of the block causes, was not updated and still describes the old rule of the last 20 lines of output. The change therefore left this documentation stale.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "| `quota` | `-result.exit` is non-zero, and the last 20 lines of the runner's output name a usage limit or a rate limit | | `not logged in` | `-result.exit` is non-zero, and those lines say the account is not logged in, or ask for `/login` |",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/plan-review.py",
+        "start_line": 276,
+        "end_line": 293,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "New filter branches (the `Error:` spelling, the ANSI colour prefix, and the exclusion of ERROR lines that the report also holds) have no test.",
+        "evidence": "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+        "suggested_fix": "Add a codex case where the report holds an `ERROR: ... usage limit` line with no real quota fault, and a case with `Error:` and an ANSI-coloured prefix.",
+        "explanation": "The stubs only use `ERROR:` lines that are not in the report, so dropping the `said` exclusion, the `Error:` alternative or the ANSI handling would not fail any test.",
+        "needs_context": false,
+        "fingerprint": "95993f9133751b5e",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\")",
+            "lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said]",
+            "sys.stderr.write(\"ERROR: You have hit your usage limit.\\n\")",
+            "sys.stderr.write(\"codex\\nThe plans handle a usage limit and a rate limit.\\npanic: something else broke\\n\")"
+          ],
+          "rationale": "The Codex stub writes only `ERROR:` lines with no ANSI prefix and no stdout in failing modes, so no test reaches the `Error:` spelling, the ANSI handling or the `said` exclusion. Removing any of the three would leave every test passing.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "ERROR_PREFIX = re.compile(r\"^(?:\\x1b\\[[0-9;]*m)*(?:ERROR|Error):\") def cause_of(lines, rv, runner, report): # Read the cause only from lines that state a fault of the runner. The # stderr of Codex holds its messages and the output of its commands, and # the stdout of Claude holds the review when it wrote one. A line of # that text can say \"usage limit\" and state no fault. Codex starts a # fault line with `ERROR:` or `Error:`. Claude prints a fault alone: a # stdout with a `Plans reviewed:` line is a review, so it states none. # The runner echoes the prompt to stderr, so the match skips every line # that the instructions file holds. prompt = {x.strip() for x in (read_text(rv.f(\"-instructions.md\")) or \"\").split(\"\\n\")} if runner == \"codex\": said = {x.strip() for x in report if x.strip()} lines = [x for x in lines if ERROR_PREFIX.match(x.strip()) and x.strip() not in said] elif any(x.startswith(\"Plans reviewed: \") for x in report): lines = [x for x in lines if x not in report]",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5913,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4364,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004454,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 803,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 3877,
+            "webSearchRequests": 0,
+            "costUSD": 0.0236682,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0241136
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1769,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2899,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0003019,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 77,
+            "cacheReadInputTokens": 10484,
+            "cacheCreationInputTokens": 2408,
+            "webSearchRequests": 0,
+            "costUSD": 0.0229088,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0232107
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3404,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2903,
+            "outputTokens": 291,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004358,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 271,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 296,
+            "cacheReadInputTokens": 10200,
+            "cacheCreationInputTokens": 2412,
+            "webSearchRequests": 0,
+            "costUSD": 0.027264,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 53,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0276998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 3416,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2897,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0003012,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 269,
+            "cacheReadInputTokens": 10517,
+            "cacheCreationInputTokens": 2406,
+            "webSearchRequests": 0,
+            "costUSD": 0.0267394,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 70,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0270406
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3894,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7855,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007959999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 453,
+            "cacheReadInputTokens": 10592,
+            "cacheCreationInputTokens": 7368,
+            "webSearchRequests": 0,
+            "costUSD": 0.035065200000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 163,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0358612
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4437,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2891,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0003011,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 399,
+            "cacheReadInputTokens": 10290,
+            "cacheCreationInputTokens": 2400,
+            "webSearchRequests": 0,
+            "costUSD": 0.029245999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 104,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.029547099999999996
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1889,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2903,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0003018,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 150,
+            "cacheReadInputTokens": 11259,
+            "cacheCreationInputTokens": 2416,
+            "webSearchRequests": 0,
+            "costUSD": 0.0122939,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 96,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0125957
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2335,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3547,
+            "outputTokens": 319,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005142,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 297,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 278,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 3056,
+            "webSearchRequests": 0,
+            "costUSD": 0.0154447,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0159589
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6850,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 698,
+            "cacheReadInputTokens": 11800,
+            "cacheCreationInputTokens": 3384,
+            "webSearchRequests": 0,
+            "costUSD": 0.043408,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 272,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 3561,
+            "outputTokens": 443,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005776,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 423,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0439856
+      }
+    ],
+    "total_cost_usd": 0.24001319999999998,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 40,
+      "gather": 116,
+      "scope": 4,
+      "triage": 6801,
+      "find_verify": 15902,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

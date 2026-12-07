@@ -90,13 +90,14 @@ START_USAGE = (
     "usage: launcher.py start --name <session-name> [--model <model>] "
     "[--settings <file-or-json>] --principal <name> "
     "[--repo <owner/repo>] [--checkout <path>] "
-    "[--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr] [--prompt-file <file>]"
+    "[--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr] [--prompt-file <file>] "
+    "[--extra <name>]..."
 )
 RESUME_USAGE = (
     "usage: launcher.py resume --name <session-name> --worktree <path> "
     "[--session-id <id>] [--model <model>] [--settings <file-or-json>] "
     "[--repo <owner/repo>] [--group <name>] [--group-color <#rrggbb>] "
-    "[--terminal iterm2|tmux|herdr]"
+    "[--terminal iterm2|tmux|herdr] [--extra <name>]..."
 )
 REMOVE_USAGE = "usage: launcher.py remove <worktree> [--delete-branch [--pr <number>]] [--stop-processes]"
 WINDOW_USAGE = (
@@ -362,6 +363,7 @@ def parse(argv):
     s.add_argument("--group-color")
     s.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
     s.add_argument("--prompt-file")
+    s.add_argument("--extra", action="append", default=[])
     r = sub.add_parser("resume", add_help=False)
     r.usage_line = RESUME_USAGE
     r.add_argument("--name", required=True)
@@ -373,6 +375,7 @@ def parse(argv):
     r.add_argument("--group")
     r.add_argument("--group-color")
     r.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
+    r.add_argument("--extra", action="append", default=[])
     w = sub.add_parser("window", add_help=False)
     w.usage_line = WINDOW_USAGE
     w.add_argument("--name", required=True)
@@ -460,6 +463,9 @@ def check_window(a):
     a.settings_json = settings_json(a.settings, bad)
     if a.lean:
         a.settings_json = lean_settings(a.settings_json, a.cwd)
+    repo_file = os.path.join(a.cwd, ".claude", "crew.md")
+    a.base = launch_base(read_text(repo_file), repo_file, [])
+    a.settings_json = base_settings(a.settings_json, a.base)
 
 
 def check_remove(a):
@@ -487,6 +493,7 @@ def check_common(a, bad):
         bad("--repo %r is not <owner>/<repo>" % a.repo)
     if a.group is not None and not a.group.strip():
         bad("--group is empty")
+    a.base = []
 
 
 def settings_json(value, bad):
@@ -553,6 +560,139 @@ def lean_settings(text, cwd):
     else:
         obj["enabledPlugins"] = off
     return json.dumps(obj)
+
+
+# -- the launch base ---------------------------------------------------------
+
+# The heading of the section, and the heading of one extra inside it.
+BASE_HEADING = "## Launch base"
+EXTRA_RE = re.compile(r"### Extra ([a-z0-9][a-z0-9-]*)")
+# The kinds of an entry with a value. The fourth kind, `connectors`, has none.
+BASE_KINDS = ("tool", "mcp", "skill")
+CONNECTORS = ("connectors", "")
+
+
+def read_text(path):
+    """The text of a file, or None when it cannot be read."""
+    try:
+        with open(path) as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def base_section(text):
+    """The (line number, line) pairs of the `## Launch base` section of text,
+    or None when the text has no such heading. Only a heading with exactly
+    two # ends the section."""
+    lines = None
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if re.match(r"##(?!#)", line):
+            if lines is not None:
+                break
+            if line == BASE_HEADING:
+                lines = []
+            continue
+        if lines is not None:
+            lines.append((n, line))
+    return lines
+
+
+def base_entry(text):
+    """The entries of one `- ` line: a list of (kind, value), or None for a bad line."""
+    if text == "connectors":
+        return [CONNECTORS]
+    kind, sep, value = text.partition(":")
+    if not sep or kind.strip() not in BASE_KINDS:
+        return None
+    values = [v.strip().strip("`").strip() for v in value.split(",")]
+    if not all(values):
+        return None
+    return [(kind.strip(), v) for v in values]
+
+
+def parse_base(lines, where):
+    """(the base entries, {extra name: its entries}). A bad line exits 2."""
+    base, extras, cur = [], {}, None
+    for n, line in lines:
+        if line.startswith("###"):
+            m = EXTRA_RE.fullmatch(line)
+            if not m:
+                raise Fail(USAGE, "launcher: %s line %d is not '### Extra <name>' with a name of [a-z0-9][a-z0-9-]*: %s"
+                           % (where, n, line))
+            cur = extras.setdefault(m.group(1), [])
+            continue
+        if not line.startswith("- "):
+            continue  # prose, such as the when-line of an extra
+        entries = base_entry(line[2:].strip())
+        if entries is None:
+            raise Fail(USAGE, "launcher: %s line %d is no Launch base entry (tool:, mcp:, skill: or connectors): %s"
+                       % (where, n, line))
+        (base if cur is None else cur).extend(entries)
+    return base, extras
+
+
+def launch_base(repo_text, repo_where, extras):
+    """The entries of the Launch base that the extras do not lift.
+
+    The section of the repo file wins whole. With none there, the section of
+    the machine file counts. With neither, the base is empty. A bad line or
+    an extra that the section does not hold exits 2."""
+    lines = base_section(repo_text) if repo_text is not None else None
+    where = repo_where
+    if lines is None:
+        where = config_path()
+        text = read_text(where)
+        lines = base_section(text) if text is not None else None
+    if lines is None:
+        lines, where = [], "%s or %s" % (repo_where, config_path())
+    base, known = parse_base(lines, where)
+    for name in extras:
+        if name not in known:
+            raise Fail(USAGE, "launcher: no extra %s in the Launch base of %s; the known extras are %s"
+                       % (name, where, ", ".join(known) or "none"))
+    lifted = set(e for name in extras for e in known[name])
+    left = []
+    for e in base:
+        if e not in lifted and e not in left:
+            left.append(e)
+    return left
+
+
+def base_settings(text, entries):
+    """The --settings JSON with the deny of each server and the off of each
+    skill of the base added. A key or a value of the caller stays."""
+    servers = [v for k, v in entries if k == "mcp"]
+    skills = [v for k, v in entries if k == "skill"]
+    if not servers and not skills:
+        return text
+    obj = json.loads(text)
+    if servers:
+        perms = obj.setdefault("permissions", {})
+        deny = perms.setdefault("deny", []) if isinstance(perms, dict) else None
+        if not isinstance(deny, list):
+            raise Fail(USAGE, "launcher: --settings permissions.deny is not a list, so the Launch base cannot add to it")
+        for server in servers:
+            if "mcp__" + server not in deny:
+                deny.append("mcp__" + server)
+    if skills:
+        off = obj.setdefault("skillOverrides", {})
+        if not isinstance(off, dict):
+            raise Fail(USAGE, "launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it")
+        for skill in skills:
+            off.setdefault(skill, "off")
+    return json.dumps(obj)
+
+
+def base_parts(entries):
+    """(the env prefix, the tool flag) of the tab command. Each is '' with no
+    such entry, and each ends with a space. The tool flag takes more than one
+    value, so it comes before another flag, never before the prompt."""
+    tools = [v for k, v in entries if k == "tool"]
+    flag = "--disallowedTools %s " % shlex.quote(",".join(tools)) if tools else ""
+    env = "ENABLE_CLAUDEAI_MCP_SERVERS=false " if CONNECTORS in entries else ""
+    return env, flag
 
 
 # -- terminal ---------------------------------------------------------------
@@ -822,11 +962,13 @@ def git(checkout, *args):
     return out
 
 
-def make_worktree(checkout, name):
+def make_worktree(checkout, name, before_add=None):
     """Fetch, find the remote default branch, and add the worktree.
 
     Return (worktree path, branch, base). Raise Fail(GIT) and change nothing
-    when the worktree path or the branch already exists.
+    when the worktree path or the branch already exists. before_add(checkout,
+    sha, base) runs before the add: a Fail it raises leaves no worktree and no
+    branch.
     """
     if not os.path.isdir(checkout):
         raise Fail(GIT, "launcher: the checkout %s does not exist" % checkout)
@@ -846,6 +988,8 @@ def make_worktree(checkout, name):
         raise Fail(GIT, "launcher: origin of %s names no default branch" % checkout)
     base = "origin/" + m.group(1)
     sha = git(checkout, "rev-parse", "--verify", "-q", base + "^{commit}").strip()
+    if before_add:
+        before_add(checkout, sha, base)
     git(checkout, "worktree", "add", "-q", "--no-track", "-b", branch, path, sha)
     return path, branch, base
 
@@ -877,13 +1021,16 @@ def plugin_args():
     return " --plugin-dir %s" % shlex.quote(root) if root else ""
 
 
-def launch_command(worktree, name, session_id, model, settings, principal, prompt_file=None):
+def launch_command(worktree, name, session_id, model, settings, principal, prompt_file=None, base=()):
     """The first prompt is the wait prompt, or the text of --prompt-file (a slice session's resume)."""
     if prompt_file:
-        return window_command(worktree, name, session_id, model, settings, prompt_file)
-    return "cd %s && exec %s --name %s --session-id %s --model %s --settings %s%s %s" % (
+        return window_command(worktree, name, session_id, model, settings, prompt_file, base)
+    env, flag = base_parts(base)
+    return "cd %s && %sexec %s %s--name %s --session-id %s --model %s --settings %s%s %s" % (
         shlex.quote(worktree),
+        env,
         shlex.quote(claude_program()),
+        flag,
         shlex.quote(name),
         shlex.quote(session_id),
         shlex.quote(model),
@@ -893,11 +1040,14 @@ def launch_command(worktree, name, session_id, model, settings, principal, promp
     )
 
 
-def window_command(cwd, name, session_id, model, settings, prompt_file):
+def window_command(cwd, name, session_id, model, settings, prompt_file, base=()):
     """The prompt is the text of the file, as the last argument."""
-    return "cd %s && exec %s --name %s --session-id %s --model %s --settings %s%s \"$(cat %s)\"" % (
+    env, flag = base_parts(base)
+    return "cd %s && %sexec %s %s--name %s --session-id %s --model %s --settings %s%s \"$(cat %s)\"" % (
         shlex.quote(cwd),
+        env,
         shlex.quote(claude_program()),
+        flag,
         shlex.quote(name),
         shlex.quote(session_id),
         shlex.quote(model),
@@ -907,10 +1057,13 @@ def window_command(cwd, name, session_id, model, settings, prompt_file):
     )
 
 
-def resume_command(worktree, session_id, name, model, settings):
-    return "cd %s && exec %s --resume %s --name %s --model %s --settings %s%s" % (
+def resume_command(worktree, session_id, name, model, settings, base=()):
+    env, flag = base_parts(base)
+    return "cd %s && %sexec %s %s--resume %s --name %s --model %s --settings %s%s" % (
         shlex.quote(worktree),
+        env,
         shlex.quote(claude_program()),
+        flag,
         shlex.quote(session_id),
         shlex.quote(name),
         shlex.quote(model),
@@ -1163,13 +1316,23 @@ def start(a):
     target = herdr_target(a) if terminal == "herdr" else None
     checkout = a.checkout if a.checkout else checkout_for(a.repo)
     checkout = os.path.abspath(os.path.expanduser(checkout))
-    worktree, branch, base = make_worktree(checkout, a.name)
+
+    def read_base(checkout, sha, base):
+        # The repo file at the commit that the new worktree gets, so an unknown
+        # extra stops the start before the worktree and the branch exist.
+        rc, text, _ = run(["git", "-C", checkout, "show", sha + ":.claude/crew.md"])
+        a.base = launch_base(text if rc == 0 else None, "%s:.claude/crew.md" % base, a.extra)
+        a.settings_json = base_settings(a.settings_json, a.base)
+
+    worktree, branch, base = make_worktree(checkout, a.name, read_base)
     repo = a.repo
     if not repo:
         rc, out, _ = run(["git", "-C", worktree, "config", "--get", "remote.origin.url"])
         repo = repo_from_url(out) if rc == 0 else None
     session_id = str(uuid.uuid4())
-    command = launch_command(worktree, a.name, session_id, a.model, a.settings_json, a.principal, a.prompt_file)
+    command = launch_command(
+        worktree, a.name, session_id, a.model, a.settings_json, a.principal, a.prompt_file, a.base
+    )
     open_tab(a, terminal, command, worktree, repo, branch, base, session_id, target, wait)
     return OK
 
@@ -1180,7 +1343,7 @@ def window(a):
     wait = start_wait() if terminal == "iterm2" else None
     target = herdr_target(a) if terminal == "herdr" else None
     session_id = str(uuid.uuid4())
-    command = window_command(a.cwd, a.name, session_id, a.model, a.settings_json, a.prompt_file)
+    command = window_command(a.cwd, a.name, session_id, a.model, a.settings_json, a.prompt_file, a.base)
     if terminal == "tmux":
         tab, group = tmux_start(a.name, a.group, command, a.cwd)
     elif terminal == "herdr":
@@ -1281,6 +1444,9 @@ def resume(a):
     rc, out, _ = run(["git", "-C", worktree, "symbolic-ref", "-q", "--short", "HEAD"])
     branch = one_line(out) if rc == 0 and one_line(out) else None
     base = default_base(worktree)
+    repo_file = os.path.join(worktree, ".claude", "crew.md")
+    a.base = launch_base(read_text(repo_file), repo_file, a.extra)
+    a.settings_json = base_settings(a.settings_json, a.base)
     tabs = find_tabs(a.name, worktree, terminal, session_id)
     if tabs:
         raise Fail(
@@ -1292,7 +1458,7 @@ def resume(a):
     if not repo:
         rc, out, _ = run(["git", "-C", worktree, "config", "--get", "remote.origin.url"])
         repo = repo_from_url(out) if rc == 0 else None
-    command = resume_command(worktree, session_id, a.name, a.model, a.settings_json)
+    command = resume_command(worktree, session_id, a.name, a.model, a.settings_json, a.base)
     open_tab(a, terminal, command, worktree, repo, branch, base, session_id, target, wait)
     return OK
 

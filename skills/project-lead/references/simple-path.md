@@ -312,6 +312,11 @@ case was close (`council.md`). Each item states the choice and its reason in
 plain words. With no such choice, the section holds the one line `None.` The
 principal reads this section to find each choice before the merge.
 
+**State the size.** Put the size that the plan estimated and the size built
+in the PR body and in the closing report. Read the built size from `git diff
+--shortstat <base branch>...HEAD`: changed lines (added plus deleted) and the
+file count.
+
 **Close the issue with the PR.** For each `Issue:` line in `charter.md`, put
 `Closes <owner>/<repo>#<n>` on a line of its own in the body. GitHub then
 closes the issue when the PR merges into the default branch. A slice record

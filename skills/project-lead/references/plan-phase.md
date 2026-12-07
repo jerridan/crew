@@ -116,6 +116,18 @@ requirement that a command or a checklist can fail, the global constraints in
 full (version floors, dependency limits, naming rules, platform requirements),
 and the non-goals.
 
+On the change path, `spec.md` states three things first, before the
+requirements:
+
+- the intent in one sentence, in the principal's own words where they exist;
+- the smallest design that meets the intent, with an estimate of its size in
+  changed lines and files;
+- a price for each further thing that the ticket or goal asks: its size, each
+  new table, route, service or piece of shared state, and what it buys.
+
+Ask the "smallest design" trigger of `autonomy-contract.md`'s "Escalation
+triggers" before the split, when its condition holds.
+
 State requirements, never implementations. A constraint points at a file; it
 never enumerates the file's contents, because a closed list is one missed item
 from a wrong plan.

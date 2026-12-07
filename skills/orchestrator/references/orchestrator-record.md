@@ -482,7 +482,8 @@ first that fails:
 The `Merge` section comes from `.claude/crew.md` on the default branch of the
 repo, then from `$CREW_CONFIG` (the machine file, `~/.claude/crew/config.md`
 by default). The repo file wins whole: when it has a `Merge` section, the
-command does not read the machine file. The `Merge` section of the machine file applies to the item by its repo:
+command does not read the machine file. The machine file's `Merge` section
+applies to an item by its repo:
 
 - Text before the first `###` heading applies to every repo.
 - A `### owner/name` subsection applies only to the item whose repo has that
@@ -495,8 +496,10 @@ command does not read the machine file. The `Merge` section of the machine file 
 When the machine file has a `Merge` section but no text applies to the item,
 and the repo file has none, the command acts as with no section: it runs the
 method below, and the merge value `needs review` exits 7. The queued merge
-(`--when-green`, then `wait`) reads the section in the same way. The method is the first of rebase, squash and merge that
-`gh repo view` allows. The command runs `gh pr merge --match-head-commit
+(`--when-green`, then `wait`) reads the section in the same way.
+
+The method is the first of rebase, squash and merge that `gh repo view`
+allows. The command runs `gh pr merge --match-head-commit
 <sha>`. Then it runs `finalize`.
 
 Output lines: `merge: <item> <method> <sha12>`, then the lines of `finalize`.

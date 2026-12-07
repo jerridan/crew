@@ -202,6 +202,15 @@ When both give a model, the order of sources decides ("Standing
 instructions" below). Pass the model that wins as `--model`. Never change the
 Remote Control setting of your own session.
 
+**The launch base.** A `Launch base` section names what an implementer
+starts without (`launcher.md`, "The launch base"). Pass `--extra <name>` to
+`launch` for each extra whose line fits the ticket. When you are not sure,
+add it: an extra only gives more tools. A project lead that lacks a tool says
+so in one line. Run `crew-orch.py item <item> extra add <name>` for the extra
+that lifts the tool. Tell the project lead that its session restarts. Stop
+its tab with `launcher.py stop`, then run `crew-orch.py resume`. With no such
+extra, add a notice to the inbox.
+
 ## The goal message
 
 The tab starts with a wait prompt. The goal arrives later, as a cross-session

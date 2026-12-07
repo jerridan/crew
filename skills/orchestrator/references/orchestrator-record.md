@@ -104,6 +104,7 @@ display number `n` is `counters.item` after the add.
 | `merge` | the merge value. Derived |
 | `waits_on` | the item ids this item waits on. Derived |
 | `launch` | the object below. `{}` until set |
+| `extras` | the names of the extras of the launch base that each start and resume of the item passes to the launcher (`launcher.md`, "The launch base"). `launch --extra` writes it, and `item <id> extra` changes it. An item with no `extras` key has none |
 | `subagent` | `null` for an implementer item, or the object below for a subagent item. `item add` writes `null`. An item with no `subagent` key reads as `null` |
 | `slice` | a slice item only: `{record, goal, stacks_on}`, and `land_together` when the slice entry holds it. `record` is the slug of its slice record, `goal` the goal item, and `stacks_on` the item of the slice below, or `null` for the default branch. `land_together` is the boolean of the slice entry in `run.slices`: a stack is marked to land together when one of its items holds `true`. An item with no `land_together` key is not marked. Only `slices` writes it. Every other item has no such key, and every reader treats it as absent |
 | `told` | a list of `{at, path}`. `path` is `told/<item>-<k>.md` |
@@ -417,6 +418,8 @@ Each line is one command and what it does.
 | `init` | creates the record. A second `init` of the same name exits 1 and changes nothing |
 | `item add <id> --title <t> --repo <owner/name> [--group <g>] [--ticket <id> --ticket-url <url>]` | adds an item at stage `queued` |
 | `item <id> pr <number\|url\|none>` | sets the PR. A number builds the URL from `repo`. A URL whose repo is not the item's repo exits 2, and the match ignores case. A PR with a new number clears `github` until the next `refresh`. `none` sets `pr` and `github` to `null` |
+| `item <id> extra add <name>` | adds the extra to `extras`, once. The next `resume` that restarts the item passes it. A name that does not match `[a-z0-9][a-z0-9-]*` exits 2. The command does not read the launch base: the launcher checks the name at the next start or resume |
+| `item <id> extra remove <name>` | removes the extra from `extras` |
 | `item <id> set <field> <json>` | sets `title`, `repo`, `ticket`, `group`, `launch` or `subagent`. A dotted key `launch.<key>` or `subagent.<key>` merges. A `subagent` object takes the six keys, and a key it does not give is `null`. Any other field exits 2. A `repo` that differs from the repo of the item's PR URL exits 2, and the match ignores case |
 | `group add <id> --title <t> [--repo <r>] [--ticket <id> --ticket-url <url>]` | adds a group |
 | `group <id> order <item,item,...>` | sets the merge order. Each item must exist and belong to the group |
@@ -594,7 +597,7 @@ neither or both of `--text` and `--file`, or no session name and no `--from`.
 Exit 1 gives a subagent item, or an item with
 no session name.
 
-### `launch <item> [--model <m>] [--group <g>] [--terminal <t>] [--principal <name>] [--goal-file <p>] [--wait-seconds <n>]`
+### `launch <item> [--model <m>] [--group <g>] [--terminal <t>] [--principal <name>] [--goal-file <p>] [--wait-seconds <n>] [--extra <name>]...`
 
 Runs `launcher.py start` for the item, with the worktree path, the settings
 value of `crew-usage.py settings`, and the session name. The session name is
@@ -614,6 +617,14 @@ and prints no `goal-wait`. It does the same for exit 6, which includes the case
 where no `claude` process started and the tab did not close: the tab stays open. The orchestrator sends
 the goal on `goal-ready`.
 
+**An extra.** Each `--extra <name>` goes to `launcher.py start` as `--extra
+<name>`, once, in order. The session starts without the base entries that
+the extras do not lift. A good start stores the names in `extras`. A name
+that does not match `[a-z0-9][a-z0-9-]*` exits 2 before any call. When the
+launcher exits 2, as for an extra that the launch base does not hold,
+`launch` exits 2 with the launcher line. That line names the known extras.
+No tab, worktree or branch stays, and the command writes nothing.
+
 **A slice item** starts a session whose first prompt resumes its slice
 record. The command writes `/crew:project-lead --resume <slice record slug>`
 to `<orchestrator record dir>/launch/<item>.prompt`, and passes it to
@@ -623,7 +634,7 @@ call: `launch stack: <lower item> has no PR yet; an upper slice starts after
 the slice below opened its PR`.
 
 Exit 3 prints `launch refused: <why>` when `pace.mode` is not `normal` or no
-slot is free. Exit 1 gives a failed `start` or settings call, no `Checkouts`
+slot is free. Exit 2 gives a bad extra name or a launcher exit 2. Exit 1 gives a failed `start` or settings call, no `Checkouts`
 line for the repo, no principal name, or an item that has a launch or a
 `subagent`. A `start` that exits 10 or 6 is a failed `start`.
 
@@ -687,6 +698,9 @@ nothing and starts nothing. The `SessionStart` hook (`hooks/session-start.py`)
 runs `resume --read-only` for the open record whose `orchestrator_session_id`
 is the session's, at the start of a compaction or a resume, and prints the
 lines as context.
+
+The resume of a gone item passes `--extra <name>` for each name of the item's
+`extras` to `launcher.py resume`.
 
 ### `wait [--interval <seconds>] [--polls <n>] [--from <name>]`
 

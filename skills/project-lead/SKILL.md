@@ -224,8 +224,8 @@ overrides a `Go-ahead` section, and a repo section overrides a machine
 section of the same name.
 
 **Every IC dispatch and every reviewer's instructions carry both files'
-text**, whole, the repo file first. In an IC dispatch it goes after the path line and before
-the brief. Each dispatch site points here.
+text**, whole, the repo file first. In an IC dispatch it goes after the path
+line and before the brief. Each dispatch site points here.
 
 **A goal run reads `Skeptical reviewer` not at all.** It has one review
 before code, the plan review, and its reviewer comes from `Plan reviewer`

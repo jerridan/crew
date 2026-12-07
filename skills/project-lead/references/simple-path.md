@@ -73,12 +73,18 @@ crew-record.py <record-dir> package <id> set ic_name '"<name>"' --then package <
 An unrecorded name lets a crash respawn reuse it; "Fix rounds" below reads
 this field back. Dispatch one IC at the package's band model: `crew:ic` for
 code, `crew:ic-instructions` for an instruction file. It inherits no
-history, so the spawn prompt carries all of: `ic-contract.md`'s full text,
-the brief, the file set, `run.checkout`, the interface contract, the
-acceptance criterion, the global constraints section, the record root and the
-package id.
-The standing instructions go in after the contract and
-before the brief, as `SKILL.md`'s "Standing instructions" says.
+history, so the spawn prompt carries all of: the path line, the brief, the
+file set, `run.checkout`, the interface contract, the acceptance criterion,
+the global constraints section, the record root and the package id.
+
+**The path line is one line.** It reads `IC contract: <absolute path>`. The
+path is `references/ic-contract.md` under the absolute path of this skill's
+directory. Do not read the file, and do not copy it into the prompt. The IC
+reads it whole before any other step, and says in its plan that it did. Every
+other IC dispatch site points here for this line.
+
+The standing instructions go in after the path line and before the brief, as
+`SKILL.md`'s "Standing instructions" says.
 
 **Read `plan-review.md`'s "When the plan review runs" before you write the
 brief.** It decides whether this dispatch carries `Plan stop: on`. The run's

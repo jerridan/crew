@@ -84,7 +84,8 @@ In order:
    answered.
 7. **Get the branch back**, as "A change request" says.
 8. **Take one group all the way through before you start the next.** Dispatch
-   its IC. On a review run, its brief names `ic-contract.md`'s
+   its IC with the path line that `simple-path.md`'s "Dispatch the IC" owns.
+   On a review run, its brief names `ic-contract.md`'s
    review-run exception to its test-first steps. Its brief
    names the rule "Run your package's tests, never the suite" of the same
    file, and asks for the whole defect class, as `simple-path.md`'s "Fix

@@ -1,9 +1,10 @@
 # IC contract
 
-The project lead injects this file into every IC spawn prompt, along with
-your record root — an absolute path outside your worktree — and your package
-id. You inherit no conversation history. This file, your brief, and those
-two values are everything you know about how to behave.
+You read this file from the path that your spawn prompt names. The spawn
+prompt also gives your record root — an absolute path outside your
+worktree — and your package id. You inherit no conversation history. This
+file, your brief, and those two values are everything you know about how to
+behave.
 
 Use the record root exactly as given. Never `cd` into it, and never resolve
 it against your worktree.

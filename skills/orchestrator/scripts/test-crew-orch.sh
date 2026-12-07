@@ -2209,6 +2209,78 @@ grep -q 'pr merge 983 ' "$TMP/gh/calls.log" || fail "the queued merge did not ru
 pjcheck 's["merge_queue"] == []'
 pass
 
+# ---------------------------------------------------------------- issue 200: a machine-file Merge section scoped by repo
+mcfg() { CREW_CONFIG="$TMP/mcfg.md" norch "$@"; }
+rm -f "$TMP/gh/contents.json"
+for i in m1 m2 m3 m4 m5 m6 m7 m8; do expect_exit 0 norch item add $i --title "Scope $i" --repo owner/pc; done
+n=1001; for i in m1 m2 m3 m4 m5 m6 m7 m8; do expect_exit 0 norch item $i pr $n; n=$((n + 1)); done
+seed_pr 1001 1001100110011001100110011001100110011001
+seed_pr 1002 1002100210021002100210021002100210021002 SUCCESS REVIEW_REQUIRED
+seed_pr 1003 1003100310031003100310031003100310031003 PENDING
+seed_pr 1004 1004100410041004100410041004100410041004
+seed_pr 1005 1005100510051005100510051005100510051005
+seed_pr 1006 1006100610061006100610061006100610061006
+seed_pr 1007 1007100710071007100710071007100710071007
+seed_pr 1008 1008100810081008100810081008100810081008
+printf '# Crew\n\n## Merge\n\n### other/repo\n\nPost the other link.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+
+STEP="i200 R2 a Merge section for another repo only merges by the default method"
+expect_exit 0 mcfg merge m1 --ready "ready 1001100: ok"
+! grep -q 'merge-section:' "$TMP/out" || fail "a merge-section line printed: $(cat "$TMP/out")"
+grep -q 'pr merge 1001 --repo owner/pc --rebase --match-head-commit 1001' "$TMP/gh/calls.log" || fail "no default merge: $(cat "$TMP/gh/calls.log")"
+pass
+
+STEP="i200 R2 a Merge section for another repo only leaves needs review at exit 7"
+expect_exit 7 mcfg merge m2 --ready "ready 1002100: ok"
+! grep -q 'pr merge 1002' "$TMP/gh/calls.log" || fail "gh pr merge ran for a PR that needs review"
+pass
+
+STEP="i200 R3 a queued merge with a Merge section for another repo only merges, with no merge-failed wake"
+expect_exit 0 mcfg refresh
+expect_exit 0 mcfg merge m3 --ready "ready 1003100: ok" --when-green
+pjcheck '"m3" in s["merge_queue"]'
+flip_pr 1003 'd["statusCheckRollup"][0]["status"] = "COMPLETED"; d["statusCheckRollup"][0]["conclusion"] = "SUCCESS"'
+expect_exit 0 mcfg wait --interval 0.05 --polls 3
+! grep -q 'merge-failed' "$TMP/out" || fail "the queued merge failed: $(cat "$TMP/out")"
+grep -q 'pr merge 1003 ' "$TMP/gh/calls.log" || fail "the queued merge did not run"
+pjcheck '"m3" not in s["merge_queue"]'
+pass
+
+STEP="i200 R4 (a) a subsection of this repo and the every-repo text stop the merge and print only this repo's text"
+printf '# Crew\n\n## Merge\n\nFor all repos: run the checklist.\n\n### other/repo\n\nPost the other link.\n\n### OWNER/pc\n\nPost the pc link.\n\n### third/repo\n\nPost the third link.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+expect_exit 9 mcfg merge m4 --ready "ready 1004100: ok"
+grep -q '^merge-section:' "$TMP/out" || fail "no merge-section line: $(cat "$TMP/out")"
+grep -q 'run the checklist' "$TMP/out" || fail "the every-repo text is not printed: $(cat "$TMP/out")"
+grep -q 'Post the pc link' "$TMP/out" || fail "this repo's text is not printed: $(cat "$TMP/out")"
+! grep -q 'Post the other link\|Post the third link' "$TMP/out" || fail "another repo's text printed: $(cat "$TMP/out")"
+! grep -q 'pr merge 1004' "$TMP/gh/calls.log" || fail "gh pr merge ran with a Merge section"
+pass
+
+STEP="i200 R4 (b) text before any subheading stops the merge and prints"
+printf '# Crew\n\n## Merge\n\nPost the all-repo link.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+expect_exit 9 mcfg merge m5 --ready "ready 1005100: ok"
+grep -q 'Post the all-repo link' "$TMP/out" || fail "the text is not printed: $(cat "$TMP/out")"
+! grep -q 'pr merge 1005' "$TMP/gh/calls.log" || fail "gh pr merge ran with a Merge section"
+pass
+
+STEP="i200 a bare ### line ends the scope before it and its body applies to no repo"
+printf '# Crew\n\n## Merge\n\nPost the all-repo link.\n\n###\n\nPost the hidden text.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+expect_exit 9 mcfg merge m6 --ready "ready 1006100: ok"
+grep -q 'Post the all-repo link' "$TMP/out" || fail "the every-repo text is not printed: $(cat "$TMP/out")"
+! grep -q 'hidden text' "$TMP/out" || fail "the text under a bare ### printed: $(cat "$TMP/out")"
+printf '# Crew\n\n## Merge\n\n###\n\nPost the hidden text.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+expect_exit 0 mcfg merge m7 --ready "ready 1007100: ok"
+! grep -q 'merge-section:' "$TMP/out" || fail "a merge-section line printed: $(cat "$TMP/out")"
+grep -q 'pr merge 1007 ' "$TMP/gh/calls.log" || fail "no default merge for 1007"
+pass
+
+STEP="i200 a ###word line is body text, not a heading"
+printf '# Crew\n\n## Merge\n\n###notes\n\nPost the kept text.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+expect_exit 9 mcfg merge m8 --ready "ready 1008100: ok"
+grep -q '###notes' "$TMP/out" && grep -q 'Post the kept text' "$TMP/out" || fail "the ###notes text did not stay: $(cat "$TMP/out")"
+! grep -q 'pr merge 1008' "$TMP/gh/calls.log" || fail "gh pr merge ran with a Merge section"
+pass
+
 STEP="pc1 (3) a rebase word that no one can send is not logged as sent, and the line says so"
 expect_exit 0 norch group add g2 --title Group2
 expect_exit 0 norch item f1 set group '"g2"'

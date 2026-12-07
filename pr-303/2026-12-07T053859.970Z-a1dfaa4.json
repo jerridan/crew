@@ -1,0 +1,1226 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 303,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "The IC reads its own contract, and the project lead does not copy it",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/303"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "cb75669a64b9f76f293580b962bbf6d8b4d34421",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-303/2026-12-07T053032.315Z-cb75669.json",
+      "open": [],
+      "dismissed": [
+        "0d4ddd5477b2a5bc",
+        "3840e9fd73d32723",
+        "3e60a71de8ae1bac",
+        "f2391ea079ff4cae"
+      ],
+      "fetch_failed": false
+    },
+    "base": "68b00b5bac2ef84c9892caad1b97403fa01ca6c5",
+    "head": "a1dfaa4133c89425ad91fc01c76c85dd01c9ead7",
+    "started_at": "2026-12-07T05:38:59.970Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "The IC reads its own contract, and the project lead does not copy it\n\n## Summary\n\nBefore this change, the project lead copied the whole IC contract into the prompt of every IC it started. It read the file and wrote it out again, which cost about 11k tokens per dispatch, and those tokens then stayed in its context for the rest of the run. Now the prompt carries one line with the path of the contract, and the IC reads the file itself before it does anything else. The IC says in its plan that it read it.\n\n**Ticket:** https://github.com/jerridan/crew/issues/302\n**Type:** Refactor\n\nCloses jerridan/crew#302\n\n## Choices to check\n\n- `simple-path.md`'s \"Dispatch the IC\" owns the form of the path line (`IC contract: <absolute path>`). `full-path.md` and `patch-mode.md` point at it, and `SKILL.md`'s \"Standing instructions\" gives the order. Reason: every slice and every patch round already runs that dispatch, and `ic-contract.md` cannot own the line because the project lead no longer reads it.\n- Both agent bodies carry a fallback: if the prompt names no path, the IC reads `skills/project-lead/references/ic-contract.md` in the crew plugin. Reason: it is the same form as the `writing-standard.md` fallback in `agents/ic-instructions.md`, and it covers a dispatch that leaves out the line.\n\n---\n\n## Agent context\n\n### Authority\n\n- The issue #302 is the spec. The figures come from `docs/design.md` §15.211.\n- `skills/project-lead/references/simple-path.md` \"Dispatch the IC\" owns the spawn prompt and now the path line. `skills/project-lead/SKILL.md` \"Standing instructions\" owns the place of the standing instructions. `skills/project-lead/references/ic-contract.md` owns the IC's rules. `agents/ic.md` and `agents/ic-instructions.md` own the IC's first step.\n\n### What changed, by file\n\n- `skills/project-lead/references/simple-path.md`: the spawn prompt carries the path line in place of the contract's full text. The line is `IC contract: <absolute path of skills/project-lead/references/ic-contract.md>`. The project lead does not read or copy the file. The standing instructions go after the path line.\n- `skills/project-lead/references/full-path.md`: the list carries the path line and points at `simple-path.md`. The paragraph \"Inject the contract as text\" now gives the reason the contract stays out of the agent bodies (two definitions share it).\n- `skills/delivered-window/references/patch-mode.md`: a patch round dispatches its IC with the path line that `simple-path.md` owns. Its pointers to sections of `ic-contract.md` by title stay.\n- `skills/project-lead/SKILL.md`: the `ic-contract.md` row says the project lead does not read it. \"Standing instructions\" says they go after the path line in an IC dispatch.\n- `skills/project-lead/references/ic-contract.md`: the opening says the IC reads the file from the path its spawn prompt names.\n- `agents/ic.md`, `agents/ic-instructions.md`: the body names `ic-contract.md`, tells the IC to read it whole before any other step, gives a fallback path, and tells the IC to say in its plan that it read it. Loop step 1 reads the contract first.\n- `docs/design.md`: new finding §15.N records the change, the figures, the rejected form, the risk and the check.\n\n`slices.md` and `skills/delivered-window/SKILL.md` needed no change: a slice runs `simple-path.md`, and the window's table only names sections.\n\n### Constraints that applied\n\n- One rule in one file: the form of the path line is only in `simple-path.md`.\n- An agent body must work appended to a teammate's prompt and as a subagent prompt: the new text uses no position words and gives a fallback.\n- \"project lead\" in full; ASD-STE100; no mermaid.\n- The plugin version is not bumped, and the finding number is `15.N`: the orchestrator assigns both when this PR is next to merge.\n\n### How this was verified\n\n- The plan review (Codex) ran on the plan: 0 findings, verdict \"plans sound\".\n- `crew-step.py verify` on the head: clean tree, 8 files all in the file set, and the acceptance script passed (exit 0). The script checks that `grep -rn -i \"inject the contract\\|after the contract\" skills agents` and the \"full text\" grep print nothing, that `carries your contract` is gone from both agent bodies, that both agent bodies name `ic-contract.md`, that exactly one `§15.N` line names #302, and that `.claude-plugin/`, the scripts and the frozen docs are unchanged.\n- The project lead read the whole diff against the spec and the `writing-standard.md` checklist. Two fix rounds closed: R4 failed in round 1 (the agent bodies did not name the file), a stale display-mode reason in `full-path.md`, a long line in `SKILL.md`, and a path sentence that a window session would resolve under the wrong skill.\n\n### Known gaps\n\n- The fixture run of \"Done when\" is not run here. The orchestrator runs it after the merge. It must show that the project lead read no part of `ic-contract.md`, that the IC read it before its first edit, and that the IC's report still follows the report contract.\n- Risk: an IC that skips the read works with no contract. The check is the IC's plan line and its first tool call.\n\n## Spec\n\n### Spec: the IC reads its own contract (jerridan/crew#302)\n\n#### Requirements\n\nR1. No instruction in `skills/project-lead/`, `skills/delivered-window/` or `agents/` tells the project lead to put the text of `ic-contract.md` into a dispatch prompt. No instruction tells the project lead to read `ic-contract.md` to dispatch an IC. This covers every IC dispatch site:\n- `simple-path.md`, \"Dispatch the IC\".\n- `full-path.md`: the list that starts \"the spawn prompt carries all of\", and the paragraph \"Inject the contract as text\". Replace the reason in that paragraph. Do not leave it to contradict the new rule.\n- `slices.md`, through `simple-path.md`.\n- The delivered-window patch rounds, in `patch-mode.md`.\n\nR2. Each IC dispatch site tells the project lead to name the absolute path of `ic-contract.md` in one line of the spawn prompt. One file owns the form of that line. The other sites point at that file. (Root `CLAUDE.md`: a rule lives in exactly one file.)\n\nR3. The standing instructions still go into the spawn prompt. They now go after the path line and before the brief. `SKILL.md`, \"Standing instructions\", says this in place of \"after the contract\".\n\nR4. `agents/ic.md` and `agents/ic-instructions.md` each tell the IC two things. First, read the file at the path the spawn prompt names, whole, before any other step. Second, say in its plan that it read the file. Their opening lines no longer say that the spawn prompt carries the contract. The text must work when the body is appended to a teammate's default prompt, and when the body is used as a subagent prompt (root `CLAUDE.md`, the agent body rule).\n\nR5. The opening line of `ic-contract.md` no longer says the project lead injects the file into the spawn prompt. It says the IC reads the file from the path its spawn prompt names.\n\nR6. The row of `ic-contract.md` in the reference table of `SKILL.md` says that the project lead does not read the file.\n\nR7. A brief may still name a section of `ic-contract.md` by its title. Two examples are the review-run exception and \"Run your package's tests, never the suite\" in `patch-mode.md`. That is a pointer, not a copy. It stays allowed.\n\nR8. `docs/design.md` §15 gets a new finding that records this change and why. It gives the figures of finding 15.211 (5.0k tokens read, 6,096 output tokens in one fixture run), the rejected form (the contract in the body of the agent definitions, which makes a second copy because two definitions share it), the risk (an IC that skips the read works with no contract) and its check (the IC's plan line and its first tool call). Number it `15.N`, as the charter says.\n\n#### Acceptance criteria\n\nRun each command from the repo root.\n\n- R1: `grep -rn -i \"inject the contract\\|after the contract\" skills agents` prints nothing.\n- R1: `grep -rn \"ic-contract.md\\`'s full text\" skills agents` prints nothing.\n- R1: read `simple-path.md` \"Dispatch the IC\", `full-path.md` and `patch-mode.md`. No sentence has the project lead copy or read the contract. The reason in the old \"Inject the contract as text\" paragraph is gone or now agrees with the new rule.\n- R2: `grep -n \"ic-contract.md\" skills/project-lead/references/simple-path.md skills/project-lead/references/full-path.md skills/delivered-window/references/patch-mode.md` shows, in each file, the path line or a pointer to the one file that owns it. Exactly one file states the form of the line.\n- R3: `grep -n -i \"after the path\\|path line\" skills/project-lead/SKILL.md` shows the new order. The old text \"after the contract\" is absent (R1 command).\n- R4: `grep -n \"ic-contract.md\" agents/ic.md agents/ic-instructions.md` shows a match in each file. Read each match. It must say: read the file whole, before any other step, and say in the plan that it did. Neither opening line says the spawn prompt carries the contract: `grep -n -i \"carries your contract\" agents/ic.md agents/ic-instructions.md` prints nothing.\n- R5: `sed -n 1,8p skills/project-lead/references/ic-contract.md` shows that the IC reads the file from the path in its spawn prompt. It does not say the project lead injects it.\n- R6: read the `ic-contract.md` row in the table of `skills/project-lead/SKILL.md`. It says the project lead does not read it.\n- R7: the section titles in `patch-mode.md` still match real headings in `ic-contract.md`.\n- R8: `grep -n \"^§15\\.N\\. .*#302\" docs/design.md` prints one line, after §15.213 in §15. Read that finding: it gives the figures, the rejected form, the risk and the check.\n- Writing: each changed file passes the checklist \"## Before you open the PR\" in `skills/project-lead/references/writing-standard.md`.\n- Scope: `git diff --stat` shows no change in `.claude-plugin/`, no script, and no change in `docs/implementation-plan.md`, `docs/stage-2-run/` or `docs/tickets.md`.\n\nNote: the fixture-run part of the issue's \"Done when\" is out of scope for this run. It says the project lead read no part of the contract, the IC read it before its first edit, and the IC's report still follows the report contract. The orchestrator runs it after the merge.\n\n#### Global constraints\n\n- Prose: ASD-STE100, and `skills/project-lead/references/writing-standard.md`. Its checklist defines done.\n- Root `CLAUDE.md`: write \"project lead\" in full; one rule lives in one file; the agent body rule; no mermaid.\n- Plugin version: leave `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` as it is. This charter rule from the orchestrator overrides the bump rule of `CLAUDE.md` for this run.\n- Write a new design finding number as `15.N`.\n- Edit nothing in `docs/implementation-plan.md`, `docs/stage-2-run/` or `docs/tickets.md`.\n- The PR body follows `.github/pull_request_template.md`, has no hard wrap, and says \"Closes #302\".\n\n#### Non-goals\n\n- Running the fixture run of \"Done when\".\n- Moving the contract into the agent definitions, a hook or a skill.\n- Changing what the contract says (its rules, statuses, report format), beyond its opening line.\n- Changing how reviewer dispatches carry `review-output.md` or `severity-rubric.md`.\n- Any script change.\n\n\n## Decisions\n\n#### Which file owns the form of the contract path line in an IC spawn prompt?\nRoute: preference Answer: simple-path.md, 'Dispatch the IC'. full-path.md and patch-mode.md point at it; SKILL.md 'Standing instructions' names the order. Options: simple-path.md; SKILL.md 'Standing instructions'; ic-contract.md itself. Citation: spec.md R2 needs one owner (CLAUDE.md: a rule lives in exactly one file). simple-path.md is the dispatch every slice and every patch round runs (slices.md, patch-mode.md:86-90), and it owns the spawn prompt list today (simple-path.md:74-81). ic-contract.md cannot own it: the project lead no longer reads that file. Confidence: medium Reversible: yes, decided on recommendation Timestamp: 2026-12-07T05:22:45Z\n\n#### Plan review: which findings does the run act on?\nRoute: precedent Answer: 0 of 0 findings sent to the ICs Citation: reviews/plan-review-r1.md Confidence: high Timestamp: 2026-12-07T05:25:17Z\n\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "agents/ic-instructions.md",
+        "hunks": 2
+      },
+      {
+        "path": "agents/ic.md",
+        "hunks": 2
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/patch-mode.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Agent definitions and skill instructions are executable behavior for the agents, and this change alters how the IC gets its contract (a path read instead of injected text), including an error path (NEEDS_CONTEXT).",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "docs",
+        "convention",
+        "other"
+      ],
+      "hotspots": [
+        "agents/ic.md",
+        "agents/ic-instructions.md",
+        "skills/project-lead/references/simple-path.md",
+        "skills/project-lead/references/full-path.md",
+        "skills/project-lead/references/ic-contract.md",
+        "skills/project-lead/SKILL.md"
+      ],
+      "file_notes": [
+        {
+          "file": "agents/ic.md",
+          "note": "IC must read the contract from the path in its prompt first. With no path it sends a message to main and ends with NEEDS_CONTEXT. Check that the instructions don't conflict."
+        },
+        {
+          "file": "agents/ic-instructions.md",
+          "note": "Same change as ic.md, in the instruction-writing IC. Check that the wording matches."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Defines the path line (`IC contract: <abs path>`) and the rule against copying the contract. Fix rounds now carry the path line. Check that the path resolution is correct for both project-lead and window sessions."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Replaces the injected contract text with the path line. Removes the paragraph that said to inject the contract as text."
+        },
+        {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "note": "The opening says the IC reads it from the spawn-prompt path. The contract now allows a read outside the worktree."
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "The table row and the standing-instructions placement change to follow the path line."
+        },
+        {
+          "file": "skills/delivered-window/references/patch-mode.md",
+          "note": "Points the IC dispatch at the path line."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New §15.214 design record. Prose only."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.184."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.184. Check it matches plugin.json."
+        }
+      ],
+      "summary": "The project lead used to copy the full `ic-contract.md` into every IC spawn prompt. It now passes a one-line absolute path, and the IC reads the file whole before it does anything else. An IC with no path line stops and reports NEEDS_CONTEXT. The change also updates the dispatch docs, the contract's opening and its file-access rule, the design record, and the plugin version."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Agent definitions and skill instructions are executable behavior for the agents, and this change alters how the IC gets its contract (a path read instead of injected text), including an error path (NEEDS_CONTEXT).",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 19317,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13024,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013114000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 1713,
+              "cacheReadInputTokens": 145462,
+              "cacheCreationInputTokens": 15970,
+              "webSearchRequests": 0,
+              "costUSD": 0.19116840000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 361,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1924798
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "agents/ic.md",
+            "start_line": 13,
+            "end_line": 17,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "When the spawn prompt has no path line, the new fallback has the IC end with only a final message and write no report, so the project lead finds nothing in `reports/<id>.md`.",
+            "evidence": "the prompt names no path, take no other step. Send the project lead (address\n`main`) one message that asks for the path line. Write no plan and no code.\nEnd with a final message that says `NEEDS_CONTEXT` and that the spawn prompt\nnamed no contract path.",
+            "suggested_fix": "Tell the IC to write `reports/<package id>.md` with status `NEEDS_CONTEXT` under the record root, if the prompt gives one, and also to send the final message. Make the same change in `agents/ic-instructions.md`.",
+            "explanation": "The contract's \"Questions\" rule says \"Never go idle with no report on disk\", and `simple-path.md` expects a final message in place of the report only when the dispatch denies the IC every record write. This path leaves no report file even when the IC can write one, so the project lead's report read can miss the NEEDS_CONTEXT status.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 30400,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13036,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013146000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 18,
+              "outputTokens": 3094,
+              "cacheReadInputTokens": 232335,
+              "cacheCreationInputTokens": 23126,
+              "webSearchRequests": 0,
+              "costUSD": 0.293427,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 994,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2947416
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 15484,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13034,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013144,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 1453,
+              "cacheReadInputTokens": 130239,
+              "cacheCreationInputTokens": 18360,
+              "webSearchRequests": 0,
+              "costUSD": 0.2020358,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 160,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.20335019999999998
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "other",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The diff bumps the plugin version although the PR description says the version is not bumped and the orchestrator assigns it at merge.",
+            "evidence": "\"version\": \"0.1.184\",",
+            "suggested_fix": "Leave the version at 0.1.183 until the orchestrator assigns it, or fix the description.",
+            "explanation": "The description and charter say to leave the version alone. A bump here can collide with the orchestrator's merge-time bump. Earlier commits such as 93fc974 set the version at numbering time.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7841,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 25876,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0026001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 895,
+              "cacheReadInputTokens": 43650,
+              "cacheCreationInputTokens": 26328,
+              "webSearchRequests": 0,
+              "costUSD": 0.11863499999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 437,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.12123509999999998
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3549,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13038,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013132999999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 263,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 12548,
+              "webSearchRequests": 0,
+              "costUSD": 0.10745640000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 44,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.10876970000000001
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4180,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 13036,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0013121000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 281,
+              "cacheReadInputTokens": 32144,
+              "cacheCreationInputTokens": 12818,
+              "webSearchRequests": 0,
+              "costUSD": 0.0573084,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 141,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.058620500000000006
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "other",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The diff bumps the plugin version although the PR description says the version is not bumped and the orchestrator assigns it at merge.",
+          "evidence": "\"version\": \"0.1.184\",",
+          "suggested_fix": "Leave the version at 0.1.183 until the orchestrator assigns it, or fix the description.",
+          "explanation": "The description and charter say to leave the version alone. A bump here can collide with the orchestrator's merge-time bump. Earlier commits such as 93fc974 set the version at numbering time.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.184\","
+          ],
+          "rationale": "The diff changes the version from 0.1.183 to 0.1.184. The description and spec say the version stays unchanged and the orchestrator assigns it at merge, and the scope criterion requires no change in .claude-plugin/.",
+          "score": 93,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.184\",",
+            "§15.214. **The IC reads its own contract, and the project lead does not copy it — 2026-12"
+          ],
+          "rationale": "The diff does bump the version even though the description says it is not bumped. But the head also gives the design finding a real number (§15.214) in place of `15.N`. That matches the orchestrator's merge-time numbering step seen in earlier commits such as 93fc974 (\"Number the finding 15.211 and bump to 0.1.181\"). So the bump is the assignment the description expects, and only the description is out of date. It will not collide with anything.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.184\",",
+            "§15.214. **The IC reads its own contract, and the project lead does not copy it — 2026-12"
+          ],
+          "rationale": "The diff does bump the version even though the description says it is not bumped. But the head also gives the design finding a real number (§15.214) in place of `15.N`. That matches the orchestrator's merge-time numbering step seen in earlier commits such as 93fc974 (\"Number the finding 15.211 and bump to 0.1.181\"). So the bump is the assignment the description expects, and only the description is out of date. It will not collide with anything.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "agents/ic.md",
+          "start_line": 13,
+          "end_line": 17,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "When the spawn prompt has no path line, the new fallback has the IC end with only a final message and write no report, so the project lead finds nothing in `reports/<id>.md`.",
+          "evidence": "the prompt names no path, take no other step. Send the project lead (address\n`main`) one message that asks for the path line. Write no plan and no code.\nEnd with a final message that says `NEEDS_CONTEXT` and that the spawn prompt\nnamed no contract path.",
+          "suggested_fix": "Tell the IC to write `reports/<package id>.md` with status `NEEDS_CONTEXT` under the record root, if the prompt gives one, and also to send the final message. Make the same change in `agents/ic-instructions.md`.",
+          "explanation": "The contract's \"Questions\" rule says \"Never go idle with no report on disk\", and `simple-path.md` expects a final message in place of the report only when the dispatch denies the IC every record write. This path leaves no report file even when the IC can write one, so the project lead's report read can miss the NEEDS_CONTEXT status.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Write no plan and no code.\nEnd with a final message that says `NEEDS_CONTEXT` and that the spawn prompt\nnamed no contract path.",
+            "Never go idle with no report on"
+          ],
+          "rationale": "The new fallback writes no report file, which departs from the contract's \"never go idle with no report on disk\" rule. The case is rare, because the dispatch omitted the path line. Without the contract the IC may not know the record root, and the project lead still gets the message and the final status.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "the prompt names no path, take no other step. Send the project lead (address\n`main`) one message that asks for the path line. Write no plan and no code.",
+            "End with a final message that says `NEEDS_CONTEXT` and that the spawn prompt",
+            "cannot write any code without an answer. Never go idle with no report on\n   disk — before you stop, write your report with status `NEEDS_CONTEXT` or",
+            "| No such report, `nudges_used` is 0 | the IC stopped with nothing on disk | Nudge it, once. |",
+            "| No such report, `nudges_used` is 1 | the nudge did not land | Fail the package (below). |"
+          ],
+          "rationale": "The new fallback in agents/ic.md says \"take no other step\" and ends with only a final message, so no `reports/<id>.md` gets written. The project lead treats a final message as the report only when the record write was denied. Otherwise it counts this as an empty idle: it nudges once, then fails the package. The fallback only runs when a dispatch leaves out the path line, which should be rare, so this is a suggestion.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "the prompt names no path, take no other step. Send the project lead (address\n`main`) one message that asks for the path line. Write no plan and no code.",
+            "End with a final message that says `NEEDS_CONTEXT` and that the spawn prompt",
+            "cannot write any code without an answer. Never go idle with no report on\n   disk — before you stop, write your report with status `NEEDS_CONTEXT` or",
+            "| No such report, `nudges_used` is 0 | the IC stopped with nothing on disk | Nudge it, once. |",
+            "| No such report, `nudges_used` is 1 | the nudge did not land | Fail the package (below). |"
+          ],
+          "rationale": "The new fallback in agents/ic.md says \"take no other step\" and ends with only a final message, so no `reports/<id>.md` gets written. The project lead treats a final message as the report only when the record write was denied. Otherwise it counts this as an empty idle: it nudges once, then fails the package. The fallback only runs when a dispatch leaves out the path line, which should be rare, so this is a suggestion.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6216155659,
+      "review_url": "https://github.com/jerridan/crew/pull/303#pullrequestreview-6216155659",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146425625511
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "agents/ic.md",
+        "start_line": 13,
+        "end_line": 17,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "When the spawn prompt has no path line, the new fallback has the IC end with only a final message and write no report, so the project lead finds nothing in `reports/<id>.md`.",
+        "evidence": "the prompt names no path, take no other step. Send the project lead (address\n`main`) one message that asks for the path line. Write no plan and no code.\nEnd with a final message that says `NEEDS_CONTEXT` and that the spawn prompt\nnamed no contract path.",
+        "suggested_fix": "Tell the IC to write `reports/<package id>.md` with status `NEEDS_CONTEXT` under the record root, if the prompt gives one, and also to send the final message. Make the same change in `agents/ic-instructions.md`.",
+        "explanation": "The contract's \"Questions\" rule says \"Never go idle with no report on disk\", and `simple-path.md` expects a final message in place of the report only when the dispatch denies the IC every record write. This path leaves no report file even when the IC can write one, so the project lead's report read can miss the NEEDS_CONTEXT status.",
+        "needs_context": true,
+        "fingerprint": "0bc28b421749dc4c",
+        "severity": "suggestion",
+        "score": 80,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "the prompt names no path, take no other step. Send the project lead (address\n`main`) one message that asks for the path line. Write no plan and no code.",
+            "End with a final message that says `NEEDS_CONTEXT` and that the spawn prompt",
+            "cannot write any code without an answer. Never go idle with no report on\n   disk — before you stop, write your report with status `NEEDS_CONTEXT` or",
+            "| No such report, `nudges_used` is 0 | the IC stopped with nothing on disk | Nudge it, once. |",
+            "| No such report, `nudges_used` is 1 | the nudge did not land | Fail the package (below). |"
+          ],
+          "rationale": "The new fallback in agents/ic.md says \"take no other step\" and ends with only a final message, so no `reports/<id>.md` gets written. The project lead treats a final message as the report only when the record write was denied. Otherwise it counts this as an empty idle: it nudges once, then fails the package. The fallback only runs when a dispatch leaves out the path line, which should be rare, so this is a suggestion.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "span_text": "other step, read that file whole, and say in your plan that you read it. If the prompt names no path, take no other step. Send the project lead (address `main`) one message that asks for the path line. Write no plan and no code. End with a final message that says `NEEDS_CONTEXT` and that the spawn prompt named no contract path. The contract governs everything you do. Follow it. Do",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6986,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9627,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009722,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1012,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 9141,
+            "webSearchRequests": 0,
+            "costUSD": 0.0468142,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0477864
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3549,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13038,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013132999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 263,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 12548,
+            "webSearchRequests": 0,
+            "costUSD": 0.10745640000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 44,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.10876970000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7841,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 25876,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0026001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 895,
+            "cacheReadInputTokens": 43650,
+            "cacheCreationInputTokens": 26328,
+            "webSearchRequests": 0,
+            "costUSD": 0.11863499999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 437,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12123509999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4180,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13036,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013121000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 281,
+            "cacheReadInputTokens": 32144,
+            "cacheCreationInputTokens": 12818,
+            "webSearchRequests": 0,
+            "costUSD": 0.0573084,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 141,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.058620500000000006
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3884,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7536,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007646000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 478,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 7046,
+            "webSearchRequests": 0,
+            "costUSD": 0.0334047,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0341693
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 15484,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13034,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013144,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 1453,
+            "cacheReadInputTokens": 130239,
+            "cacheCreationInputTokens": 18360,
+            "webSearchRequests": 0,
+            "costUSD": 0.2020358,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 160,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.20335019999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 19317,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13024,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013114000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 1713,
+            "cacheReadInputTokens": 145462,
+            "cacheCreationInputTokens": 15970,
+            "webSearchRequests": 0,
+            "costUSD": 0.19116840000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 361,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1924798
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9261,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7534,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007644,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 947,
+            "cacheReadInputTokens": 27560,
+            "cacheCreationInputTokens": 7727,
+            "webSearchRequests": 0,
+            "costUSD": 0.086292,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 303,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08705639999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 30400,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13036,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013146000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 18,
+            "outputTokens": 3094,
+            "cacheReadInputTokens": 232335,
+            "cacheCreationInputTokens": 23126,
+            "webSearchRequests": 0,
+            "costUSD": 0.293427,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 994,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2947416
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7414,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9159,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009259000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 639,
+            "cacheReadInputTokens": 17403,
+            "cacheCreationInputTokens": 9667,
+            "webSearchRequests": 0,
+            "costUSD": 0.046806299999999995,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 161,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0477322
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16267,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9183,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009278,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1690,
+            "cacheReadInputTokens": 69513,
+            "cacheCreationInputTokens": 16681,
+            "webSearchRequests": 0,
+            "costUSD": 0.18119059999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 410,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18211839999999999
+      }
+    ],
+    "total_cost_usd": 1.3780596,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 37,
+      "gather": 270,
+      "scope": 9,
+      "triage": 7785,
+      "find_verify": 55726,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

@@ -34,7 +34,8 @@ it against your worktree.
   file, or shared config — even when your work seems to need it. Report it to
   the project lead instead.
 - Read and write nothing outside your own worktree, except your plans and
-  your report in the record.
+  your report in the record. You may also read this contract file, from the
+  path that your spawn prompt names.
 
 ### Scope
 

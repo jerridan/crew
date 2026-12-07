@@ -120,9 +120,6 @@ review" to "The start word". When the review cannot run, the run waits for
 the principal (`plan-review.md`'s "When the review cannot run"). With no
 `Plan stop: on` line, wait for no stop.
 
-The contract stays out of the agent bodies. Two agent definitions share it,
-so a copy in each body is a second copy of the rule.
-
 Write the spawn with one call before you spawn. `crew-step.py branch`
 already wrote `ic_name`:
 

@@ -623,7 +623,9 @@ the extras do not lift. A good start stores the names in `extras`. A name
 that does not match `[a-z0-9][a-z0-9-]*` exits 2 before any call. When the
 launcher exits 2, as for an extra that the launch base does not hold,
 `launch` exits 2 with the launcher line. That line names the known extras.
-No tab, worktree or branch stays, and the command writes nothing.
+No tab, worktree or branch stays, and the command writes no record
+state. A slice item leaves its `launch/<item>.prompt` file, because the
+command writes that file before it calls the launcher. Nothing else stays.
 
 **A slice item** starts a session whose first prompt resumes its slice
 record. The command writes `/crew:project-lead --resume <slice record slug>`

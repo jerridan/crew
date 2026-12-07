@@ -1799,9 +1799,9 @@ def cmd_launch(rec: Record, args: list) -> None:
                                     "goal-file": True, "wait-seconds": True, "extra": "many"})
     want(pos, 1, 1, form)
     extras = []
-    for name in opts.get("extra", []):
-        if check_extra(name) not in extras:
-            extras.append(name)
+    for raw in opts.get("extra", []):
+        if check_extra(raw) not in extras:
+            extras.append(raw)
     try:
         wait_seconds = float(opts.get("wait-seconds", 60))
     except ValueError:

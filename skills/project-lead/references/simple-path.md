@@ -307,15 +307,17 @@ paragraph and list item. Never hard wrap what you send to GitHub
 check`.** Put the section near the top of the body, before `spec.md`. It
 holds one item for each preference you decided on your recommendation, in
 the shape `autonomy-contract.md`'s "The preference sweep" gives, one for each
-`unsure` finding you decided, and one for each council you decided when the
-case was close (`council.md`). Each item states the choice and its reason in
-plain words. With no such choice, the section holds the one line `None.` The
-principal reads this section to find each choice before the merge.
+`unsure` finding you decided, one for each council you decided when the case
+was close (`council.md`), and one for each cut under the thresholds of
+trigger 7 (`autonomy-contract.md`'s "A cut is never silent"). Each item
+states the choice and its reason in plain words. With no such choice, the
+section holds the one line `None.` The principal reads this section to find
+each choice before the merge.
 
 **State the size.** Put the size that the plan estimated and the size built
-in the PR body and in the closing report. Read the built size from `git diff
---shortstat <base branch>...HEAD`: changed lines (added plus deleted) and the
-file count.
+in the PR body and in the closing report. Read the built size from `git -C
+<repo> diff --shortstat <base>..HEAD`, `base` being the deliverable's:
+changed lines (added plus deleted) and the file count.
 
 **Close the issue with the PR.** For each `Issue:` line in `charter.md`, put
 `Closes <owner>/<repo>#<n>` on a line of its own in the body. GitHub then

@@ -1,0 +1,437 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 319,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Recommend a Launch base section in the docs",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/319"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "41e1e957ba8d9eceabc4e3a98bbfb69be0d62da4",
+    "head": "1814a0b08489873b1af5504a266242131bc38871",
+    "started_at": "2026-12-07T22:30:07.360Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Recommend a Launch base section in the docs\n\n## Summary\n\nThe docs of the launch base now give a Launch base section that a person can copy, and say what to adjust in it. Before, the docs showed only the form of a line, so a person had to read the design finding to find a good section. Closes #318.\n\n**Ticket:** https://github.com/jerridan/crew/issues/318\n**Type:** New feature\n\n---\n\n## Agent context\n\n### Authority\n\n`skills/orchestrator/references/launcher.md` owns the launch base, and \"The launch base\" is its section. Design finding 15.218 holds the measures behind the recommendation.\n\n### What changed, by file\n\n- `skills/orchestrator/references/launcher.md`: the example section in \"The launch base\" is now the recommended section of the issue, with the two adjustments (the account's `skill:` names, and a connector or `claude-artifacts` line that a repo leaves out or makes an extra).\n- `README.md`: the `Launch base` row now says that launcher.md holds a section to copy.\n\n### Constraints that applied\n\nThe recommendation lives in launcher.md only. The README and `skills/project-lead/SKILL.md` point at that file and hold no copy. The plugin version is 0.1.189 in both manifests. I added no finding.\n\n### How this was verified\n\nI read the change against the writing standard checklist. I grepped \"launch base\", \"Launch base\" and \"15.218\" over the repo: the other files name the section and point at launcher.md.\n\n### Known gaps\n\nNone\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change bumps the version to 0.1.189 and edits docs. The docs now describe a recommended Launch base section, and no executable logic changes.",
+      "confidence": "medium",
+      "categories": [
+        "docs"
+      ],
+      "hotspots": [
+        "skills/orchestrator/references/launcher.md: recommended Launch base block and the new adjustment bullets",
+        "skills/orchestrator/references/launcher.md: the 'Design finding 15.218' reference"
+      ],
+      "file_notes": [
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump 0.1.188 to 0.1.189"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump 0.1.188 to 0.1.189, which matches marketplace.json"
+        },
+        {
+          "file": "README.md",
+          "note": "one table cell reworded to say launcher.md holds a recommended section"
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "the example Launch base section has a longer skill list, an intro line and a reworded extra description. It adds a lead-in sentence and an 'Adjust it' list. Check that the section still parses under the documented line forms: tool, mcp, connectors, skill and ### Extra."
+        }
+      ],
+      "summary": "The change bumps the plugin version from 0.1.188 to 0.1.189 in plugin.json and marketplace.json. It rewrites the example Launch base section in launcher.md as a recommended section to copy. The new section has a longer skill list and guidance on adjusting it. README.md now describes that section."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change bumps the version to 0.1.189 and edits docs. The docs now describe a recommended Launch base section, and no executable logic changes.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2939,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4299,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0004384,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 256,
+              "cacheReadInputTokens": 21462,
+              "cacheCreationInputTokens": 4220,
+              "webSearchRequests": 0,
+              "costUSD": 0.043188399999999995,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 76,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.04362679999999999
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 11845,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4303,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.00044180000000000006,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1083,
+              "cacheReadInputTokens": 58637,
+              "cacheCreationInputTokens": 10557,
+              "webSearchRequests": 0,
+              "costUSD": 0.1178754,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 167,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11831720000000001
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6230768619,
+      "review_url": "https://github.com/jerridan/crew/pull/319#pullrequestreview-6230768619",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 147032423705
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5870,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3435,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00035450000000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 772,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 2946,
+            "webSearchRequests": 0,
+            "costUSD": 0.019634199999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 124,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.019988699999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2939,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4299,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0004384,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 256,
+            "cacheReadInputTokens": 21462,
+            "cacheCreationInputTokens": 4220,
+            "webSearchRequests": 0,
+            "costUSD": 0.043188399999999995,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 76,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.04362679999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 11845,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4303,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00044180000000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1083,
+            "cacheReadInputTokens": 58637,
+            "cacheCreationInputTokens": 10557,
+            "webSearchRequests": 0,
+            "costUSD": 0.1178754,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 167,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11831720000000001
+      }
+    ],
+    "total_cost_usd": 0.1819327,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 44,
+      "gather": 114,
+      "triage": 6631,
+      "find_verify": 12570,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

@@ -36,7 +36,7 @@ mkdir -p "$CREW_RECORD_ROOT"
 export GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
 export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
-unset CREW_LAUNCHER_CLAUDE TMUX TMUX_PANE TERM_PROGRAM ITERM_SESSION_ID __CFBundleIdentifier HC_TERMINAL_ID
+unset ENABLE_CLAUDEAI_MCP_SERVERS CREW_LAUNCHER_CLAUDE TMUX TMUX_PANE TERM_PROGRAM ITERM_SESSION_ID __CFBundleIdentifier HC_TERMINAL_ID
 
 # tmux stub. It logs each call as one line, args joined by `|`, and each
 # CLAUDECODE or CLAUDE_CODE_* variable it gets to tmux-env. Files under
@@ -288,6 +288,8 @@ STUB
 cat > "$T/bin/claude" <<'STUB'
 #!/bin/bash
 { pwd -P; for a in "$@"; do printf '%s\n' "$a"; done; } > "$STUB_DIR/claude-args"
+# It writes ENABLE_CLAUDEAI_MCP_SERVERS to claude-env when the variable is set.
+if [ -n "${ENABLE_CLAUDEAI_MCP_SERVERS+x}" ]; then printf '%s\n' "$ENABLE_CLAUDEAI_MCP_SERVERS" > "$STUB_DIR/claude-env"; fi
 STUB
 # git wrapper: when GIT_LOG is set, it logs each call as one line, args
 # joined by `|`, to that file. When $STUB_DIR/git-net-fail exists, each fetch
@@ -3256,6 +3258,204 @@ TMUX=/tmp/t,1,0 runc "$T/bare/skills/orchestrator/scripts/launcher.py" window --
 sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
 check 'window from a copy with no .claude-plugin/plugin.json passes no --plugin-dir' \
   $([ "$rc" = 0 ] && [ -s "$STUB_DIR/claude-args" ] && ! grep -sqx -- --plugin-dir "$STUB_DIR/claude-args"; echo $?)
+
+# -- the launch base and its extras (issue 300) ------------------------------
+# A `## Launch base` section in the repo file .claude/crew.md of the session
+# directory, else in the machine file, turns into the deny flags of the new
+# claude. The base tests use their own origin, so no other case sees a repo file.
+git init -q --bare --initial-branch=main "$T/lb-origin.git"
+git clone -q "$T/lb-origin.git" "$T/lb-seed" 2>/dev/null
+(cd "$T/lb-seed" && git commit -q --allow-empty -m A && git push -q origin main)
+git clone -q "$T/lb-origin.git" "$T/lb-co" 2>/dev/null
+LBCO=$(cd "$T/lb-co" && pwd -P)
+LB_SECTION='## Launch base
+
+The launched session starts without these.
+
+- tool: Artifact, Workflow
+- mcp: `claude-artifacts`
+- connectors
+- skill: docs, anthropic-skills:computer-use
+
+### Extra artifacts
+
+A task that makes an artifact page.
+
+- tool: Artifact
+- mcp: claude-artifacts
+
+### Extra mail
+
+A task that reads mail.
+
+- connectors
+
+## Deploy
+
+- tool: NotInTheBase'
+printf '# Crew config\n\n## Checkouts\n\n%s\n' "$LB_SECTION" > "$T/lb-machine.md"
+printf '# Crew config\n\n## Checkouts\n\no/r: %s\n' "$LBCO" > "$T/lb-nobase.md"
+# base_is <label> <tools or -> <env: on or off> <permissions.deny JSON or -> <skillOverrides JSON or ->:
+# run the last tab command; the claude stub must get --disallowedTools <tools> as its first two args
+# (or no --disallowedTools), ENABLE_CLAUDEAI_MCP_SERVERS=false (or no such variable), and a
+# --settings object whose permissions.deny and skillOverrides are as given (or absent).
+base_is() {
+  total=$((total + 1))
+  rm -f "$STUB_DIR/claude-args" "$STUB_DIR/claude-env"
+  sh -c "$(cat "$STUB_DIR/tmux-cmd" 2>/dev/null)" 2>/dev/null
+  if python3 - "$STUB_DIR" "$2" "$3" "$4" "$5" <<'PY'
+import json, os, sys
+d, tools, env, deny, skills = sys.argv[1:]
+a = open(os.path.join(d, "claude-args")).read().split("\n")[1:-1]
+if tools == "-":
+    ok = "--disallowedTools" not in a
+else:
+    ok = a[:2] == ["--disallowedTools", tools] and a.count("--disallowedTools") == 1
+try:
+    got_env = open(os.path.join(d, "claude-env")).read().strip()
+except OSError:
+    got_env = None
+ok = ok and got_env == ("false" if env == "on" else None)
+s = json.loads(a[a.index("--settings") + 1])
+p = s.get("permissions")
+ok = ok and ((deny == "-" and p is None) or (deny != "-" and isinstance(p, dict) and p.get("deny") == json.loads(deny)))
+ok = ok and ((skills == "-" and "skillOverrides" not in s) or (skills != "-" and s.get("skillOverrides") == json.loads(skills)))
+sys.exit(0 if ok else 1)
+PY
+  then ok "$1"; else bad "$1"; fi
+}
+LB_SKILLS='{"docs": "off", "anthropic-skills:computer-use": "off"}'
+
+# One entry of each kind, from the machine file.
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-1 --principal p --checkout "$LBCO"
+check 'start with a machine-file Launch base exits 0' $([ "$rc" = 0 ]; echo $?)
+base_is 'a base with one entry of each kind gives --disallowedTools first, the connectors variable, permissions.deny mcp__<server> and skillOverrides off' \
+  Artifact,Workflow on '["mcp__claude-artifacts"]' "$LB_SKILLS"
+check 'the connectors variable comes before exec in the tab command' \
+  $(grep -sqF '&& ENABLE_CLAUDEAI_MCP_SERVERS=false exec claude --disallowedTools ' "$STUB_DIR/tmux-cmd"; echo $?)
+check 'a later ## section ends the Launch base: its entry is not in the base' \
+  $(! grep -sq NotInTheBase "$STUB_DIR/claude-args"; echo $?)
+
+# No section in either file: the argv and the settings of today.
+reset_stub
+CREW_CONFIG="$T/lb-nobase.md" TMUX=/tmp/t,1,0 run start --name lb-2 --principal p --checkout "$LBCO"
+base_is 'with no Launch base section: no --disallowedTools, no variable, no permissions key, no skillOverrides key' - off - -
+check 'with no Launch base section the tab command is the command of today' \
+  $(grep -sqF "&& exec claude --name lb-2 --session-id " "$STUB_DIR/tmux-cmd"; echo $?)
+
+# The base adds to the caller's settings and removes none of them.
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-3 --principal p --checkout "$LBCO" \
+  --settings '{"statusLine": {"type": "command", "command": "s"}, "permissions": {"allow": ["Bash(ls)"], "deny": ["Bash(rm:*)"]}, "skillOverrides": {"pdf": "off", "docs": "on"}}'
+base_is 'the base joins the caller permissions.deny and skillOverrides, and a caller value for the same skill stays' \
+  Artifact,Workflow on '["Bash(rm:*)", "mcp__claude-artifacts"]' '{"pdf": "off", "docs": "on", "anthropic-skills:computer-use": "off"}'
+r=1; python3 - "$STUB_DIR/claude-args" <<'PY' && r=0
+import json, sys
+a = open(sys.argv[1]).read().split("\n")[1:-1]
+s = json.loads(a[a.index("--settings") + 1])
+ok = s.get("statusLine") == {"type": "command", "command": "s"} and s["permissions"].get("allow") == ["Bash(ls)"]
+sys.exit(0 if ok and s.get("remoteControlAtStartup") is False else 1)
+PY
+check 'the caller statusLine and permissions.allow stay beside the base' $r
+
+# An extra lifts its entries for one launch.
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-4 --principal p --checkout "$LBCO" --extra artifacts
+check 'start --extra artifacts exits 0' $([ "$rc" = 0 ]; echo $?)
+base_is 'the extra artifacts lifts its tool and its server, and the other entries stay' Workflow on - "$LB_SKILLS"
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-4b --principal p --checkout "$LBCO" --extra artifacts --extra mail
+base_is 'two extras lift the entries of both' Workflow off - "$LB_SKILLS"
+
+# An unknown extra: exit 2, the known extras, and no tab, worktree or branch.
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-5 --principal p --checkout "$LBCO" --extra nope
+check 'an unknown extra exits 2 with one line that names it and the known extras' \
+  $([ "$rc" = 2 ] && [ "$(lines "$T/err")" = 1 ] && grep -sq nope "$T/err" && grep -sq 'artifacts, mail' "$T/err"; echo $?)
+check 'an unknown extra leaves no worktree, no branch and no tab' \
+  $([ ! -e "$LBCO/.claude/worktrees/lb-5" ] && ! git -C "$LBCO" rev-parse -q --verify refs/heads/worktree-lb-5 > /dev/null \
+    && [ ! -e "$STUB_DIR/tmux.log" ]; echo $?)
+CREW_CONFIG="$T/lb-nobase.md" TMUX=/tmp/t,1,0 run start --name lb-5b --principal p --checkout "$LBCO" --extra artifacts
+check 'an extra with no Launch base section exits 2, names no known extra, and leaves no worktree' \
+  $([ "$rc" = 2 ] && grep -sq 'none' "$T/err" && [ ! -e "$LBCO/.claude/worktrees/lb-5b" ]; echo $?)
+for bad_line in '- toool: X' '- tool:' '### Not an extra' '### Extra Bad_Name'; do
+  printf '## Launch base\n\n- tool: Artifact\n%s\n' "$bad_line" > "$T/lb-bad.md"
+  CREW_CONFIG="$T/lb-bad.md" TMUX=/tmp/t,1,0 run start --name lb-6 --principal p --checkout "$LBCO"
+  check "a bad line '$bad_line' in the Launch base exits 2, names the line, and leaves no worktree" \
+    $([ "$rc" = 2 ] && grep -sqF -- "$bad_line" "$T/err" && [ ! -e "$LBCO/.claude/worktrees/lb-6" ]; echo $?)
+done
+
+# The read order: the repo file .claude/crew.md at the commit of the new worktree, then the machine file.
+(cd "$T/lb-seed" && mkdir -p .claude && printf '# Repo\n\n## Gates\n\nmake test\n' > .claude/crew.md \
+  && git add .claude/crew.md && git commit -q -m 'repo file, no base' && git push -q origin main)
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-7 --principal p --checkout "$LBCO"
+base_is 'a repo file with no Launch base section leaves the machine-file base' Artifact,Workflow on '["mcp__claude-artifacts"]' "$LB_SKILLS"
+(cd "$T/lb-seed" && printf '# Repo\n\n## Launch base\n\n- tool: Workflow\n\n### Extra flow\n\nA task that runs a workflow.\n\n- tool: Workflow\n' > .claude/crew.md \
+  && git commit -q -am 'repo base' && git push -q origin main)
+reset_stub
+CREW_CONFIG="$T/lb-nobase.md" TMUX=/tmp/t,1,0 run start --name lb-8 --principal p --checkout "$LBCO"
+base_is 'a Launch base in the repo file only gives its entries' Workflow off - -
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-9 --principal p --checkout "$LBCO"
+base_is 'a Launch base in both files: the repo file wins whole' Workflow off - -
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-9b --principal p --checkout "$LBCO" --extra artifacts
+check 'with both files, the extras are those of the repo file' \
+  $([ "$rc" = 2 ] && grep -sq 'flow' "$T/err" && ! grep -sq 'mail' "$T/err" && [ ! -e "$LBCO/.claude/worktrees/lb-9b" ]; echo $?)
+
+# resume reads the repo file of the worktree, and takes --extra.
+LB1="$LBCO/.claude/worktrees/lb-1"
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run resume --name lb-1 --worktree "$LB1" --session-id s-lb1
+check 'resume with a machine-file base exits 0' $([ "$rc" = 0 ]; echo $?)
+base_is 'resume applies the base' Artifact,Workflow on '["mcp__claude-artifacts"]' "$LB_SKILLS"
+check 'resume puts --disallowedTools before --resume' \
+  $(grep -sqF "ENABLE_CLAUDEAI_MCP_SERVERS=false exec claude --disallowedTools Artifact,Workflow --resume s-lb1 " "$STUB_DIR/tmux-cmd"; echo $?)
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run resume --name lb-1 --worktree "$LB1" --session-id s-lb1 --extra artifacts --extra mail
+base_is 'resume --extra lifts the entries of each extra' Workflow off - "$LB_SKILLS"
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run resume --name lb-1 --worktree "$LB1" --session-id s-lb1 --extra nope
+check 'resume with an unknown extra exits 2 with the known extras and opens no tab' \
+  $([ "$rc" = 2 ] && grep -sq 'artifacts, mail' "$T/err" && ! grep -sq '^new-' "$STUB_DIR/tmux.log" 2>/dev/null; echo $?)
+mkdir -p "$LB1/.claude"
+printf '## Launch base\n\n- skill: pdf\n' > "$LB1/.claude/crew.md"
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run resume --name lb-1 --worktree "$LB1" --session-id s-lb1
+base_is 'resume reads the repo file of the worktree first' - off - '{"pdf": "off"}'
+rm -rf "$LB1/.claude/crew.md"
+reset_stub
+CREW_CONFIG="$T/lb-nobase.md" TMUX=/tmp/t,1,0 run resume --name lb-1 --worktree "$LB1" --session-id s-lb1
+base_is 'resume with no Launch base section adds nothing' - off - -
+
+# window applies the same base, with and without --lean.
+LBWIN="$T/lb-windir"
+mkdir -p "$LBWIN" "$T/lb-cc"
+printf '%s' '{"enabledPlugins": {"jq@m": true, "crew@crew": true}}' > "$T/lb-cc/settings.json"
+reset_stub
+CLAUDE_CONFIG_DIR="$T/lb-cc" CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run window --name lb-w1 --cwd "$LBWIN" --prompt-file "$T/win-prompt.md"
+check 'window with a base exits 0' $([ "$rc" = 0 ]; echo $?)
+base_is 'window applies the base' Artifact,Workflow on '["mcp__claude-artifacts"]' "$LB_SKILLS"
+check 'window with a base and no --lean turns off no plugin' $(! grep -sq enabledPlugins "$STUB_DIR/claude-args"; echo $?)
+reset_stub
+CLAUDE_CONFIG_DIR="$T/lb-cc" CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run window --name lb-w2 --cwd "$LBWIN" --prompt-file "$T/win-prompt.md" --lean
+base_is 'window --lean applies the base' Artifact,Workflow on '["mcp__claude-artifacts"]' "$LB_SKILLS"
+r=1; python3 - "$STUB_DIR/claude-args" <<'PY' && r=0
+import json, sys
+a = open(sys.argv[1]).read().split("\n")[1:-1]
+s = json.loads(a[a.index("--settings") + 1])
+sys.exit(0 if s.get("enabledPlugins") == {"jq@m": False} else 1)
+PY
+check 'window --lean with a base keeps its plugin rule: each plugin but crew is off' $r
+mkdir -p "$LBWIN/.claude"
+printf '## Launch base\n\n- connectors\n' > "$LBWIN/.claude/crew.md"
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run window --name lb-w3 --cwd "$LBWIN" --prompt-file "$T/win-prompt.md"
+base_is 'window reads the repo file of --cwd first' - on - -
+for w in lb-1 lb-2 lb-3 lb-4 lb-4b lb-7 lb-8 lb-9; do
+  git -C "$LBCO" worktree remove --force "$LBCO/.claude/worktrees/$w" > /dev/null 2>&1
+done
 
 # -- what launcher.py never does -------------------------------------------
 check 'launcher.py imports no iterm2 module' $(! grep -sqE '^\s*(import|from) iterm2' "$L"; echo $?)

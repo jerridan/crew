@@ -126,7 +126,10 @@ requirements:
   new table, route, service or piece of shared state, and what it buys.
 
 Ask the "smallest design" trigger of `autonomy-contract.md`'s "Escalation
-triggers" before the split, when its condition holds.
+triggers" before the split, when its condition holds. When the answer picks
+the larger design, rewrite the design and the requirements of `spec.md` to
+that design before the sweep. A plan phase that re-enters after the ask reads
+the sweep row of "Where you enter" and finds the small design in `spec.md`.
 
 State requirements, never implementations. A constraint points at a file; it
 never enumerates the file's contents, because a closed list is one missed item

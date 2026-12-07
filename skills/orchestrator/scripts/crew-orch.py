@@ -1155,12 +1155,19 @@ def merge_scope(text, repo: str):
     Text before the first `###` heading applies to every repo. A `### owner/name`
     subsection applies only to that repo, and the match ignores case. Any other
     `###` heading, a bare `###` too, starts a subsection that applies to no repo.
+    A `###` line inside a fenced code block is body text.
     """
     if text is None:
         return None
-    parts, applies = [], True
+    parts, applies, fence = [], True, None
     for raw in text.splitlines():
-        head = re.match(r"###(?:\s+(.*))?$", raw.strip())
+        line = raw.strip()
+        if fence:
+            if line.startswith(fence):
+                fence = None
+        elif line.startswith(("```", "~~~")):
+            fence = re.match(r"`+|~+", line).group(0)
+        head = None if fence or line.startswith(("```", "~~~")) else re.match(r"###(?:\s+(.*))?$", line)
         if head:
             applies = (head.group(1) or "").strip().lower() == repo.lower()
             continue

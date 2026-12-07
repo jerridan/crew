@@ -78,10 +78,11 @@ file set, `run.checkout`, the interface contract, the acceptance criterion,
 the global constraints section, the record root and the package id.
 
 **The path line is one line.** It reads `IC contract: <absolute path>`. The
-path is `references/ic-contract.md` under the absolute path of this skill's
-directory. Do not read the file, and do not copy it into the prompt. The IC
-reads it whole before any other step, and says in its plan that it did. Every
-other IC dispatch site points here for this line.
+path is the absolute path of `skills/project-lead/references/ic-contract.md`
+in the crew plugin, the same for every reader. Do not read the file, and do
+not copy it into the prompt. The IC reads it whole before any other step, and
+says in its plan that it did. Every other IC dispatch site points here for
+this line.
 
 The standing instructions go in after the path line and before the brief, as
 `SKILL.md`'s "Standing instructions" says.

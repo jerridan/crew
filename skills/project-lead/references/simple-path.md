@@ -78,11 +78,16 @@ file set, `run.checkout`, the interface contract, the acceptance criterion,
 the global constraints section, the record root and the package id.
 
 **The path line is one line.** It reads `IC contract: <absolute path>`. The
-path is the absolute path of `skills/project-lead/references/ic-contract.md`
-in the crew plugin, the same for every reader. Do not read the file, and do
-not copy it into the prompt. The IC reads it whole before any other step, and
-says in its plan that it did. Every other IC dispatch site points here for
-this line.
+path is `references/ic-contract.md` under the base directory of the
+project-lead skill. In a project lead session, the invocation of the skill
+names that base directory. In a window session, the path is
+`<project-lead-dir>/references/ic-contract.md`
+(`skills/delivered-window/SKILL.md`'s "Paths" defines `<project-lead-dir>`).
+Do not read the file to build the prompt, and never copy it into the prompt.
+A step that names one section of it, such as "When you are done", is the one
+case where you read: read that section only. The IC reads the file whole
+before any other step, and says in its plan that it did. Every other IC
+dispatch site points here for this line.
 
 The standing instructions go in after the path line and before the brief, as
 `SKILL.md`'s "Standing instructions" says.
@@ -248,7 +253,8 @@ Run a round only on a failure you saw yourself at "Verify before you believe".
 Each round is a fresh dispatch, named for this package's next round as
 `SKILL.md`'s "Every dispatch is named" says — read the package's `ic_name`
 for the round already used, so a crash respawn never reuses it — so its
-prompt describes what is already committed — `git log --oneline` plus
+prompt carries the path line of "Dispatch the IC", and never the text of the
+contract. It describes what is already committed — `git log --oneline` plus
 `git diff --stat` — and carries the failing output word for word. Write the
 new name with `package <id> set ic_name` alone, before you dispatch: the
 package's `base` and states stay as they are. A round never changes the

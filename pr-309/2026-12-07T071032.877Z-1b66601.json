@@ -1,0 +1,422 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 309,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Add the turn-1 probe finding for part 1 of #300",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/309"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "fd224f49c75faef88a98f5be4fee0585404ead0a",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-309/2026-12-07T070443.487Z-fd224f4.json",
+      "open": [],
+      "dismissed": [
+        "d0c13f0fd0a32792"
+      ],
+      "fetch_failed": false
+    },
+    "base": "dea6d6bdca56e1cfb5650e203d13ed92760841f4",
+    "head": "1b666012a40e3db5b65b14643c9308ee03def1d5",
+    "started_at": "2026-12-07T07:10:32.877Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Add the turn-1 probe finding for part 1 of #300\n\n## Summary\n\nThis PR adds one design finding with the measure that part 1 of issue #300 asks for. A session that crew launches starts at about 47k tokens before it reads a crew file. The finding measures four ways to start such a session with less: keep only some MCP servers, give a short list of built-in tools, turn off the claude.ai connectors and synced skills, and turn off one skill. Together they took turn 1 from 46,759 to 22,990 tokens. The finding also explains why the earlier attempt with `--strict-mcp-config` grew: a built-in `Artifact` tool of about 21.6k tokens loads whole when the `claude-artifacts` server is not there. The finding states what was measured and decides nothing on part 2. Part 1 of #300. The issue stays open.\n\n**Ticket:** https://github.com/jerridan/crew/issues/300 (part 1 only)\n**Type:** Design finding only, no plugin change\n\n## Choices to check\n\n- The `--mcp-config` file of probe 1 keeps no server of the user: no claude.ai connector, no `claude-artifacts`, no `claude-in-chrome` server from the user's own config. The plugin servers stay through their plugins. The issue names no keep list, and a project lead needs no MCP server for its skill, Bash, agents or `gh`.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.211: the method of the turn-1 measure, and the earlier `--strict-mcp-config` attempt that this finding explains.\n- Issue #300, part 1: the four probes and the questions.\n\n### What changed, by file\n\n- `docs/design.md`: a new finding `§15.N.` at the end of §15, with the table of the four probes and the combined row, the `/context` parts of each probe, the four capabilities of each row, the answers (a) to (d), a `Measured` bullet and an `Unexercised` bullet.\n\n### Constraints that applied\n\n- No change under `agents/`, `skills/` or `hooks/`, and no version bump: the diff touches only `docs/design.md`.\n- The finding number is the placeholder `15.N`. The orchestrator assigns it when this PR is next to merge.\n- Turn 1 is measured as §15.211 measured it: the `launch_command` form, the fixture checkout, tmux, prompt suggestion off, and the first assistant message's input plus cache read plus cache write. A fresh baseline was measured the same day.\n- No probe changed a persistent setting. Each flag, environment variable and `--settings` key lasted one session.\n- No decision on part 2.\n\n### How this was verified\n\n- Seven probe sessions ran on 2026-12-07 with Claude Code 2.1.337: the baseline, each probe alone, probe 1 with `--disallowedTools Artifact`, and all four together. Each row checked that the `Skill` tool loads `crew:project-lead`, that `git status` and `gh --version` run with no prompt, and that an `Explore` agent starts.\n- The project lead checked the diff with `crew-step.py verify`: one file changed, one `§15.N.` line added, no line removed. It read the finding against the spec's requirements R1 to R6.\n- The plan was reviewed by Codex before the probes. Its one blocking finding, that the combined row could label a subset as all four, was accepted: the row names the probes it combines.\n\n### Known gaps\n\n- No full crew run ran under these flags. No window session and no waiter ran with them. The tool needs by role come from reading the files.\n- Bash ran under the user's `auto` mode only, not under an explicit allow rule.\n- In two rows, the `Explore` agent started with no error but did not return before the session answered.\n- Each figure is one session, with no repeat.\n\n## spec.md\n\n# Spec: Part 1 of jerridan/crew#300 — probe a lean start for launched sessions\n\nSource: https://github.com/jerridan/crew/issues/300, Part 1 only. The method comes from finding §15.211 in `docs/design.md`.\n\n## Requirements\n\nR1. One new finding is in `docs/design.md` §15, after the last finding. Its number is the placeholder `15.N`. The orchestrator assigns the number. The finding follows the heading form of the recent findings in §15 and names jerridan/crew#300.\nAcceptance: `git diff origin/main...HEAD -- docs/design.md` adds exactly one line that starts with `§15.N.`. That line holds the date, the file or command, and `jerridan/crew#300`.\n\nR2. The finding states the measure method. The method is the method of §15.211: the launcher's `launch_command` form, the fixture checkout, tmux, prompt suggestion off, the total of input plus cache read plus cache write of the first assistant message in the transcript, and `/context` for the parts. The finding states the Claude Code version, the plugin version and the model of the probe sessions. It states a fresh baseline turn-1 figure that was measured the same day, with no probe flag.\nAcceptance: the finding holds each of these items. The baseline figure is a number, and the finding names the date of the baseline.\n\nR3. The finding holds a table with one row for each of the four probes of part 1, and one row for the four probes together. The columns are: the probe, the flag or setting, turn-1 tokens before, turn-1 tokens after, what stopped working.\n- Probe 1: `--strict-mcp-config` with an `--mcp-config` file that lists the servers to keep.\n- Probe 2: `--tools` with a short list of built-in tools.\n- Probe 3: the claude.ai connectors and the claude.ai synced skills off for one session.\n- Probe 4: one skill or agent that no plugin owns, off by a setting.\nWhen a probe has no flag or setting that works, its row says so and gives the evidence.\nAcceptance: the table has five data rows. Each row has a non-empty cell in the probe, flag or setting, before, after and stopped-working columns.\n\nR4. The finding answers each question of part 1.\n- (a) Why the earlier `--strict-mcp-config` attempt grew to 57,442 tokens, with the built-in tools at 36.4k. Whether the deferred tool list still works under probe 1.\n- (b) Which built-in tools a project lead, a window session and a waiter need. Whether the tool search still works with the short list.\n- (c) Whether one session can start without the claude.ai connectors and the synced skills, and how.\n- (d) Whether a setting turns off one skill or agent that no plugin owns.\nWhen a question has no answer from the probe, the finding says what was tried and that the cause is not found.\nAcceptance: the finding has one answer, or one \"not found\" statement with the list of what was tried, for each of (a), (b), (c) and (d).\n\nR5. For each probe, and for the combined row, the finding states whether a project lead can still do each of these: invoke its own skill (`crew:project-lead`), run Bash under the user's permission rules with no prompt, dispatch an agent, and run `gh`. A capability that was not checked is named as not checked.\nAcceptance: each of the five rows has a statement for each of the four capabilities.\n\nR6. The finding states what part 1 measured. It states no decision on part 2. It ends with an \"Unexercised\" bullet. That bullet names what the probes did not run, for example no full crew run under the flags.\nAcceptance: the last bullet of the finding starts with `**Unexercised.**`. The finding has no sentence that decides, recommends or starts part 2.\n\n## Global constraints\n- Part 1 changes no behavior of the plugin. The diff touches no file under `agents/`, `skills/` or `hooks/`, and no version in `.claude-plugin/` (charter.md; the version rule of CLAUDE.md).\n- Measure turn 1 as §15.211 measures it, so the figures compare (charter.md).\n- Keep each probe session to the turns that the measure needs. The sessions use plan usage (charter.md).\n- The PR body says \"Part 1 of #300\". It has no closing keyword for the issue (charter.md).\n- The prose follows ASD-STE100 and the writing rules of the repo (CLAUDE.md; \"Writing for a person\" in `skills/project-lead/references/writing-standard.md`). The PR follows `.github/pull_request_template.md`. No GitHub text has a hard wrap.\n- A probe changes no persistent setting of the user: no edit to `~/.claude/settings.json`, `~/.claude.json`, a `.claude/settings*.json` of a checkout, or the claude.ai account. A probe gives its setting through a flag, an environment variable or a file in a scratch directory, for that one session. A probe that needs a persistent change is not run: its row says so.\n- Do not edit `docs/tickets.md`, `docs/implementation-plan.md` or `docs/stage-2-run/` (CLAUDE.md).\n\n## Acceptance checklist (commands)\n- `git diff --name-only origin/main...HEAD` lists only `docs/design.md`.\n- `git diff origin/main...HEAD -- docs/design.md` adds exactly one line that starts with `§15.N.`.\n- The table in that finding has five data rows: probes 1 to 4, and all four together. Each row has non-empty before, after and stopped-working cells.\n- `git diff origin/main...HEAD -- docs/design.md` removes no line.\n\n## Non-goals\n- Part 2 of #300: no base list, no extras, and no change to `launcher.py`, `crew-orch.py` or the standing instructions.\n- No new script or test to measure turn 1.\n- No closing of issue #300.\n- No change to the lean window option or to §15.211.\n\n## decisions.md\n\n## Which servers does the --mcp-config file of probe 1 keep?\nRoute: preference\nAnswer: The servers that a project lead needs: no claude.ai connector, no claude-artifacts, no claude-in-chrome; the plugin servers stay through their plugins. Options: keep none of the user's servers; keep the servers a project lead needs; keep every server but claude-artifacts.\nCitation: Issue #300 part 1 says the file lists the servers to keep and names no list. §15.211 says the window session needs no MCP server, and a project lead needs Skill, Bash, agents and gh, none from an MCP server. The keep list is the input of the probe, so the finding states it.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-07T05:22:22Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 1 of 1 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 blocking (reviewer: blocking, tag: design) — sent to ic-p1-r1\nTimestamp: 2026-12-07T05:25:06Z\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "The change only appends a design-log entry (§15.216) to docs/design.md, and no code reads that file.",
+      "confidence": "medium",
+      "categories": [
+        "docs"
+      ],
+      "hotspots": [
+        "docs/design.md §15.216 token figures and the capability table"
+      ],
+      "file_notes": [
+        {
+          "file": "docs/design.md",
+          "note": "Adds one long finding, §15.216, with measurement tables. It is docs only. A reviewer can check that the numbers agree with each other and with §15.211."
+        }
+      ],
+      "summary": "The change adds §15.216 to docs/design.md. It records measurements of four Claude Code flags and settings that cut the turn-1 token cost of a launched session. It includes probe tables, a capability check for each row, and a list of what was not tested. It touches no code or configuration."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: The change only appends a design-log entry (§15.216) to docs/design.md, and no code reads that file.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6131,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14165,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014280000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 500,
+              "cacheReadInputTokens": 31330,
+              "cacheCreationInputTokens": 13946,
+              "webSearchRequests": 0,
+              "costUSD": 0.12785,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 136,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.129278
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 17786,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 14159,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0014279000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 2087,
+              "cacheReadInputTokens": 9055,
+              "cacheCreationInputTokens": 13668,
+              "webSearchRequests": 0,
+              "costUSD": 0.152903,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1537,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.15433090000000002
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6217039182,
+      "review_url": "https://github.com/jerridan/crew/pull/309#pullrequestreview-6217039182",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146463121196
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3095,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10167,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010257,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 402,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 9680,
+            "webSearchRequests": 0,
+            "costUSD": 0.0428702,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.043895899999999995
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6131,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14165,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014280000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 500,
+            "cacheReadInputTokens": 31330,
+            "cacheCreationInputTokens": 13946,
+            "webSearchRequests": 0,
+            "costUSD": 0.12785,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 136,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.129278
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 17786,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14159,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014279000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 2087,
+            "cacheReadInputTokens": 9055,
+            "cacheCreationInputTokens": 13668,
+            "webSearchRequests": 0,
+            "costUSD": 0.152903,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1537,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15433090000000002
+      }
+    ],
+    "total_cost_usd": 0.32750480000000004,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 34,
+      "gather": 64,
+      "scope": 7,
+      "triage": 3823,
+      "find_verify": 18358,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

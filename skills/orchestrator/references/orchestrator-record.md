@@ -475,13 +475,27 @@ first that fails:
 | 6 | `threads` | 5 | a review thread is unresolved |
 | 7 | `findings` | 6 | a review or comment outside a thread exists and no `--findings-answered` is given. It prints each as `finding: <author> <kind> <first 120 characters>`, and then `ready: <line>` |
 | 8 | `conflict` | 12 | a live read of `mergeable` gives `CONFLICTING`. The read is the check's own `gh pr view`, not a stored field. `UNKNOWN` reads again after 10 seconds, up to three reads in all (`CREW_ORCH_MERGEABLE_WAIT` sets the wait), then exits 11 `pending`. On `CONFLICTING` the command sends the rebase word to the item, as `finalize` sends the rebase word after a merge, and prints neither the `Merge` section nor `approval`. The line is `merge conflict: the PR conflicts with its base; <delivery>`, and `<delivery>` is `the rebase word went to <item> by say`, `the rebase word waits for <name> (send-to)` or `rebase-word-needed: <item> (<how>)`. The command writes `conflict_word`. One head gets one word: when `conflict_word.head` is the PR head, the command sends and records nothing, and the line is `merge conflict: the PR conflicts with its base; the rebase word for head <sha12> already went out at <at>: <delivery>`. A new head gets a new word |
-| 9 | `approval` | 7 | the approval is missing, or the merge value is `needs review` and no `Merge` section exists |
-| 10 | `merge-section` | 9 | a `Merge` section exists. The command prints `merge-section:` and its text, and does not merge |
+| 9 | `approval` | 7 | the approval is missing, or the merge value is `needs review` and no `Merge` section applies to the item |
+| 10 | `merge-section` | 9 | a `Merge` section applies to the item. The command prints `merge-section:` and its text, and does not merge |
 | 11 | `gh` | 10 | a `gh` read fails, no method is allowed, `gh pr merge` or `gh stack merge` fails, a fresh read cannot confirm the state, a stack's PRs differ from its slice items, or the PR number of a lower item can name a stack (below) |
 
 The `Merge` section comes from `.claude/crew.md` on the default branch of the
 repo, then from `$CREW_CONFIG` (the machine file, `~/.claude/crew/config.md`
-by default). The method is the first of rebase, squash and merge that
+by default). The repo file wins whole: when it has a `Merge` section, the
+command does not read the machine file. The `Merge` section of the machine file applies to the item by its repo:
+
+- Text before the first `###` heading applies to every repo.
+- A `### owner/name` subsection applies only to the item whose repo has that
+  name. The match ignores case.
+- A subsection with any other heading, a bare `###` too, applies to no repo.
+  A line that starts with `###` and no space, such as `###notes`, is body text.
+- The applicable text of an item is the every-repo text and the body of the
+  subsection for its repo.
+
+When the machine file has a `Merge` section but no text applies to the item,
+and the repo file has none, the command acts as with no section: it runs the
+method below, and the merge value `needs review` exits 7. The queued merge
+(`--when-green`, then `wait`) reads the section in the same way. The method is the first of rebase, squash and merge that
 `gh repo view` allows. The command runs `gh pr merge --match-head-commit
 <sha>`. Then it runs `finalize`.
 

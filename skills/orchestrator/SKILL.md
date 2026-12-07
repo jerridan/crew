@@ -400,11 +400,12 @@ notice in the inbox, and do not merge that PR on the line alone.
 prose steps, for example: "post the PR link in a review channel and wait for
 a human approval, then use the merge queue". The command reads it from the
 repo file and the machine file, and the order of sources decides which wins
-("Standing instructions" below). It replaces the method and the approval
-check. When every other check passes, or when the only failed condition is
-the approval, the command prints the section and stops. Run its steps. With
-no `Merge` section, a merge value of `needs review` means that the PR waits
-for a human approval.
+("Standing instructions" below). Only text that applies to the item's repo
+counts; `orchestrator-record.md` owns which text applies. The section
+replaces the method and the approval check. When every other check passes,
+or when the only failed condition is the approval, the command prints the
+section and stops. Run its steps. With no applicable `Merge` section, a
+merge value of `needs review` means that the PR waits for a human approval.
 
 ## The wait
 

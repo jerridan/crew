@@ -183,7 +183,7 @@ act on the other thirteen:
 | `Window model` | a model name for the window sessions. The most specific source wins, and the default is `opus`. `window-watch.py start` reads it, and its `--model` flag overrides it (`record-format.md`'s `window.model` row) |
 | `Window start` | `lean` or `full`: how a window session starts. The default is `full`, and a value that is neither is ignored. `window-watch.py start` reads it, and its `--start` flag overrides it (`record-format.md`'s `window.start` row; `launcher.md` owns the plugin rule) |
 | `Usage limit` | the plan usage limit of an orchestrator, a percent of the five-hour window. Only an orchestrator reads it; `skills/orchestrator/references/usage.md`'s "The limit" owns it |
-| `Merge` | prose steps that replace part of the orchestrator's merge procedure. `skills/orchestrator/SKILL.md` acts on it |
+| `Merge` | prose steps that replace part of the orchestrator's merge procedure. The machine file can scope its steps to one repo. `skills/orchestrator/SKILL.md` acts on it, and `skills/orchestrator/references/orchestrator-record.md` owns the form |
 | `Concurrency` | machine file only: how many implementers an orchestrator runs at once. `skills/orchestrator/SKILL.md` acts on it |
 | `Implementer model` | machine file only: the model of an implementer. `skills/orchestrator/SKILL.md` acts on it |
 | `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens. `scripts/spend.py` prices the run's Codex tokens with it |

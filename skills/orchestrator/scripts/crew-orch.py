@@ -1149,6 +1149,26 @@ def machine_file() -> Path:
     return Path(os.environ.get("CREW_CONFIG") or os.path.expanduser("~/.claude/crew/config.md"))
 
 
+def merge_scope(text, repo: str):
+    """The part of a machine-file `Merge` section that applies to `repo`, or None.
+
+    Text before the first `###` heading applies to every repo. A `### owner/name`
+    subsection applies only to that repo, and the match ignores case. Any other
+    `###` heading, a bare `###` too, starts a subsection that applies to no repo.
+    """
+    if text is None:
+        return None
+    parts, applies = [], True
+    for raw in text.splitlines():
+        head = re.match(r"###(?:\s+(.*))?$", raw.strip())
+        if head:
+            applies = (head.group(1) or "").strip().lower() == repo.lower()
+            continue
+        if applies:
+            parts.append(raw)
+    return "\n".join(parts).strip() or None
+
+
 def merge_section(repo: str, default_branch):
     """The `Merge` section text: the repo file on the default branch, then the machine file."""
     if default_branch:
@@ -1163,7 +1183,7 @@ def merge_section(repo: str, default_branch):
             except (ValueError, KeyError, TypeError):
                 pass
     try:
-        return section_text(machine_file().read_text(encoding="utf-8"), "Merge")
+        return merge_scope(section_text(machine_file().read_text(encoding="utf-8"), "Merge"), repo)
     except OSError:
         return None
 

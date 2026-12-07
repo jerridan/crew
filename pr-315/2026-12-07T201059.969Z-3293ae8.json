@@ -1,0 +1,2195 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 315,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Start launched sessions from a Launch base section, with extras per item",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/315"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "2eef77ef72c6f6522e756c9b8b66e5c2729ba69a",
+    "head": "3293ae8200a7cdbbbe37ca87eef8cad537f273bf",
+    "started_at": "2026-12-07T20:10:59.969Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Start launched sessions from a Launch base section, with extras per item\n\n## Summary\n\nA session that the orchestrator starts can now start without tools, servers and skills it does not need. A new `Launch base` section of the standing instructions lists them, and the launcher turns the list into deny flags. A project lead launched on the fixture repo with the base started at 26,124 tokens at turn 1, against 43,427 with no section, and completed a run to a PR. The orchestrator can lift part of the base for one item with an extra, such as the artifacts server. With no section, a session starts as it does today.\n\n**Ticket:** https://github.com/jerridan/crew/issues/300\n**Type:** New feature\n\nCloses jerridan/crew#300\n\n## Choices to check\n\n- The base section is read from the repo file `.claude/crew.md` of the session directory first, then from the machine file, and the repo file's section wins whole. The issue asks for a base per repo, and `resolve_model` in `window-watch.py` uses the same order.\n- The window session and the waiter take the same base, with no extra. So a project lead that had the artifacts extra wakes from a park without it. Park could pass the item's extras in a later change.\n- An extra lifts named entries of the base. It cannot add a new server, because the deny form leaves every server on unless the base denies it.\n- The claude.ai connectors are one switch, `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Only that variable was measured.\n- The `claude-artifacts` server is off by a `permissions.deny` rule, not by `--strict-mcp-config`. The second form gave 24,646 at turn 1 against 25,350, but it is an allow list of servers, and it also drops the `claude-platform` plugin server and any user server.\n- A bad line in the section makes each launch, resume and window from that file exit 2 until someone fixes the line. The launcher never skips a line by judgment.\n- `crew-orch.py item <id> extra add <name>` does not check the name against the section. The launcher checks it at the next resume, and `extra remove` undoes a wrong name.\n- I ran the measure at launch myself after the build, and the IC wrote the rest of the finding. The measure needs live sessions in tabs, which an IC does not start.\n- The section text for your machine file is not applied. It is below, ready to paste into `~/.claude/crew/config.md`.\n\n```\n## Launch base\n\nWhat each session that the orchestrator starts runs without.\n\n- tool: Artifact, Workflow, ReportFindings, SendFeedback, ScheduleWakeup, AskUserQuestion\n- mcp: claude-artifacts\n- connectors\n- skill: docs, google-workspace, pptx, xlsx, anthropic-skills:computer-use, docx, built-in-browser\n- skill: chrome-browser, anthropic-skills:deep-research, pdf, morning, anthropic-skills:skill-creator, import-memory\n\n### Extra artifacts\n\nA task that makes or edits an artifact page.\n\n- tool: Artifact\n- mcp: claude-artifacts\n```\n\n---\n\n## Agent context\n\n### Authority\n\n- Issue #300 part 2, its \"Done when\", and the comment \"Decision on part 2, 2026-12-07\", which wins where it differs from the part 2 text.\n- `docs/design.md` §15.216 (part 1 measures) and the new finding §15.N (this change; the orchestrator assigns the number).\n- `skills/orchestrator/references/launcher.md` \"The launch base\" owns the section syntax, the read order and the flags. `skills/orchestrator/references/orchestrator-record.md` owns `launch --extra`, the `extras` field and `item <id> extra add|remove`.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/launcher.py`: parses a `## Launch base` section and its `### Extra <name>` blocks; `start`, `resume` and `window` add `--disallowedTools`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`, `permissions.deny` and `skillOverrides` to the tab command and `--settings`; `start` and `resume` take a repeatable `--extra`; `start` reads the repo file at the new worktree's commit before `git worktree add`, so a bad line or unknown extra exits 2 and leaves no worktree or branch.\n- `skills/orchestrator/scripts/test-launcher.sh`: checks of each entry kind, the read order, no section, the merge with caller settings, an extra, an unknown extra, a bad line, and `window` with and without `--lean`.\n- `skills/orchestrator/scripts/crew-orch.py`: `launch --extra` (repeatable, stored in `item.extras`); a launcher exit 2 gives exit 2; `resume` passes the stored extras; `item <id> extra add|remove <name>`.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: checks of `--extra` to the launcher, the stored extras, an unknown extra, resume with stored and added extras.\n- `skills/orchestrator/references/launcher.md`, `orchestrator-record.md`: the docs above.\n- `skills/orchestrator/SKILL.md`: when the orchestrator adds an extra, and how it answers a project lead that lacks a tool.\n- `skills/project-lead/SKILL.md`: a `Launch base` row in the standing instructions table, now twenty-two sections.\n- `README.md`: a `Launch base` row and an example section.\n- `docs/design.md`: finding §15.N.\n\n### Constraints that applied\n\n- The deny form is the principal's choice: no `--tools` and no `--strict-mcp-config` in the built form.\n- Plugin version unchanged; the orchestrator assigns it and the finding number.\n- Python 3.9 and the standard library only; every value in the tab command is shell-quoted.\n- With no section, the argv and `--settings` are the same as before: the old exact-argv checks pass unchanged.\n\n### How this was verified\n\n- `test-launcher.sh` 448 of 448, `test-crew-orch.sh` all checks, `test-crew-usage.py` 123 of 123, `test-window-watch.sh` 171 of 171, `test-crew-step.py` 559 of 559, at the head. The new checks failed at the red commits d89ab7c and c5ca3ba.\n- Turn 1 measured as in §15.216. Probe by hand: 25,350 under the deny form. At launch with `crew-orch.py launch` on the fixture repo: 43,427 with no section, 26,124 with the base, 33,363 with the base and `--extra artifacts` (the `claude-artifacts` tools loaded).\n- Two fixture runs under the base reached a PR (crew-fixture-string-kit#68 by hand, #69 through `crew-orch.py launch`), both closed with no merge. In each, `crew:scout` used `Read`, `Glob` and `Grep` and handed back with `SubagentHandback`, and the plan phase and the IC kept their tools.\n- Plan review on Codex: 1 finding, declined (the measure placeholder, which this PR now fills).\n\n### Known gaps\n\n- No window session and no waiter ran under the base, and no resume ran under it. The tests cover them.\n- The waiter gets no item extras.\n- The size of each of the six tools alone is not measured.\n- The 13 synced skills are the list of one claude.ai account.\n- Outside this item: the user's `cc-status` hook takes 32 s per call in tmux, so a run in tmux is slow.\n\n<details><summary>spec.md</summary>\n\n# Spec: a launch base and extras for launched sessions (issue #300 part 2)\n\n## Context\n\n- Part 1 is design finding 15.216.\n- The probe of this run (probe.md) measured the deny form by hand. Turn 1 was 25,350 tokens. The baseline was 46,759.\n- A fixture run in the probe showed that the plan phase, crew:scout and an IC keep their tools.\n- The deny form is `--disallowedTools` for six built-in tool names (Artifact, Workflow, ReportFindings, SendFeedback, ScheduleWakeup, AskUserQuestion).\n- The deny form also sets `permissions.deny` to `[\"mcp__claude-artifacts\"]` in `--settings`, the env variable `ENABLE_CLAUDEAI_MCP_SERVERS=false`, and `skillOverrides` set to \"off\" for each synced claude.ai skill.\n- The deny form uses no `--strict-mcp-config` and no `--tools`.\n\n## Requirements\n\nR1 The base section.\nThe standing instructions can hold a `## Launch base` section.\nThe section lists what a launched session starts without.\nAn entry has one of four kinds:\n- a built-in tool, passed in `--disallowedTools`\n- an MCP server, added to `permissions.deny` as `mcp__<server>`\n- the claude.ai connectors, set with the env variable `ENABLE_CLAUDEAI_MCP_SERVERS=false`\n- a skill, set to `\"off\"` in `skillOverrides`\n\nThe build chooses the exact line syntax.\nskills/orchestrator/references/launcher.md documents it.\nThe section is a deny list. A tool, server or skill that the section does not name stays.\nNo session picks the base by judgment. The launcher builds the flags from the section alone.\nAcceptance: test-launcher.sh checks the claude argv and the `--settings` JSON that a base with one entry of each kind gives.\n\nR2 Where the base is read.\nThe launcher reads the section from the repo file `.claude/crew.md` of the session's directory.\nThe session's directory is the new worktree for `start`, the worktree for `resume`, and `--cwd` for `window`.\nIf the repo file has no section, the launcher reads the machine file (`$CREW_CONFIG`, else `~/.claude/crew/config.md`).\nThe section of the repo file wins whole over the section of the machine file.\nThe precedent is `resolve_model` in window-watch.py: repo file first, then machine file.\nAcceptance: test-launcher.sh covers a section in the machine file only, in the repo file only, and in both (the repo file wins).\n\nR3 No section.\nWith no `## Launch base` section in either file, a session starts as it does today.\nThe argv and the `--settings` JSON stay the same as before the change.\nAcceptance: the existing exact-argv checks of test-launcher.sh and test-crew-orch.sh pass unchanged. One new check asserts that, with no section, no `--disallowedTools`, no env variable, no `permissions` key and no `skillOverrides` key appear.\n\nR4 Merge with given settings.\nThe base adds to the `--settings` value that the caller gives. An example is the statusLine object of `crew-usage.py settings`.\nThe base never removes a key that the caller gave.\nThe caller's own `permissions.deny` entries and `skillOverrides` entries stay.\nAcceptance: a test-launcher.sh check uses a caller `--settings` that holds a statusLine, a `permissions.deny` entry and a `skillOverrides` entry. All three stay in the result.\n\nR5 Extras.\nThe section can name extras.\nEach extra has a name, one line that says when a task needs it, and the base entries that it lifts for one launch.\nAn example of the line is \"a task that makes an artifact page\".\n`crew-orch.py launch <item> --extra <name>` starts the item without those entries. The flag can repeat.\nAn extra name that the section does not hold stops the launch with no tab and no worktree left behind. The exit code is 2, and one line names the known extras.\nThe orchestrator adds an extra when the ticket calls for it. Adding is the safe direction.\nAcceptance: test-crew-orch.sh checks that `--extra` reaches the launcher. test-launcher.sh checks that an extra lifts its entries from the argv and the settings, and that an unknown extra exits 2 and leaves no worktree and no branch.\n\nR6 The extras stay with the item.\nThe record of the item keeps the extras that it was launched with.\nWhen `crew-orch.py resume` restarts the item, it applies the base and the same extras.\nThe orchestrator can add an extra to an item that is already launched. The next restart of the item applies it.\nThis is the way to ask: a project lead that lacks a tool tells the orchestrator in one line. The orchestrator adds the extra and restarts the item.\nAcceptance: test-crew-orch.sh checks that resume passes the stored extras to `launcher.py resume`, and that an added extra is passed at the next resume.\n\nR7 Window sessions and the waiter.\n`launcher.py window` applies the same base. The window session and the waiter (`crew-step.py park`) take it.\n`window --lean` keeps its plugin rule and works with a base.\nAcceptance: test-launcher.sh checks `window` with a base, with and without `--lean`.\n\nR8 Subagents keep their tools.\nA subagent or a teammate of a session that starts under the base keeps its own tools.\ncrew:scout keeps Read, Glob and Grep.\nSubagents hand back with SubagentHandback.\nAn IC keeps Read, Write, Edit, Bash and SendMessage.\nAcceptance: the transcripts of the fixture run of R9 show each of these tool calls.\n\nR9 Measured.\nA project lead that `crew-orch.py launch` starts in a repo whose standing instructions hold a base section starts with fewer tokens at turn 1 than one started with no section.\nThe project lead also completes a run on jerridan/crew-fixture-string-kit to a PR.\nUse the method of finding 15.216: turn 1 is input plus cache read plus cache write of the first assistant message.\nUse a separate `CREW_RECORD_ROOT` and `CREW_CONFIG` for the fixture.\nClose the fixture PR with no merge once it is read.\nKeep the sessions to what the measure needs.\nAcceptance: a new design finding in docs/design.md §15, numbered with the placeholder 15.N, holds the two turn-1 figures, the flags, and the session id and PR of the fixture run. The finding also says what was not measured.\n\nR10 Documentation.\n- skills/orchestrator/references/launcher.md owns the syntax of the section, the read order and the flags that the section gives.\n- skills/orchestrator/references/orchestrator-record.md owns `crew-orch.py launch --extra` and the stored extras.\n- The \"Standing instructions\" table in skills/project-lead/SKILL.md gets one row for `Launch base`. The row names its reader and its owner. The count of sections in that file changes.\n- skills/orchestrator/SKILL.md says when the orchestrator adds an extra and how it answers a project lead that lacks a tool.\n- \"What a run needs\" in README.md names the section, as .claude/rules/readme.md says.\n\nAcceptance: a checklist. Each file above holds its part. Each rule lives in one file. The \"Before you open the PR\" checklist of writing-standard.md passes.\n\n## Global constraints\n\n- launcher.py and crew-orch.py need Python 3.9 or newer and the standard library only. skills/orchestrator/references/launcher.md says the launcher needs Python 3.9 and no package.\n- Every value in the tab command is shell-quoted, as \"The tab\" in launcher.md says. The typed-line limit of iTerm2 (launcher.md) still holds.\n- The deny form is the principal's choice. Never cut a tool by an allow list (`--tools`, `--strict-mcp-config`). If a measure shows that the deny form is wrong, report it to the principal. Do not change the form.\n- Leave `version` in .claude-plugin/plugin.json and .claude-plugin/marketplace.json as it is. The orchestrator owns it. Write a new finding number as 15.N.\n- Prose follows ASD-STE100 and skills/project-lead/references/writing-standard.md. README follows .claude/rules/readme.md.\n- Each script change has its seeded test beside it (CLAUDE.md).\n- A fixture run uses its own CREW_RECORD_ROOT. Its PR closes with no merge.\n\n## Non-goals\n\n- No change to the user's own ~/.claude/crew/config.md. The PR offers the section text for the principal to add.\n- No allow-list form. No `--tools` and no `--strict-mcp-config` for a launched session.\n- No measure of each of the five tools alone, and no waiter measure. The decision comment lists them as not measured. This PR does not add them.\n- No single connector on its own. The connectors entry is one switch for all claude.ai connectors.\n- No change to the `--lean` plugin rule, and no base for a session that the user starts by hand.\n- No automatic detection of a missing tool. The project lead says so in one line.\n\n\n</details>\n\n<details><summary>decisions.md</summary>\n\n## Where is the base section read, and which file wins?\nRoute: preference\nAnswer: A ## Launch base section in the repo file .claude/crew.md of the session directory, else in the machine file; the repo file's section wins whole. Options: machine file only with ### owner/repo subsections (the Merge precedent); repo file only; repo file first, then machine file.\nCitation: The issue asks for a base per repo, and the charter says 'a repo whose standing instructions hold a base section' (both files are standing instructions). window-watch.py resolve_model (skills/delivered-window/scripts/window-watch.py:252-260) reads the repo file, then the machine file. The Merge subsection form would clash with the extras.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-07T17:37:23Z\n\n## Do the window session and the waiter take the base?\nRoute: preference\nAnswer: Yes: launcher.py window applies the same base; --lean keeps its plugin rule. Options: start and resume only; start, resume and window.\nCitation: Issue #300 part 2 says the window session and the waiter take the same base. The decision comment does not change it. The waiter becomes a project lead on a wake, so it needs the same set.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-07T17:37:23Z\n\n## What is an extra, and how does an item get one after launch?\nRoute: preference\nAnswer: An extra is a named entry of the section with a when-line; it lifts named base entries for one launch. crew-orch.py launch --extra <name> (repeatable); the item keeps its extras; the orchestrator can add one to a launched item, and the next restart applies it. Options: extras that lift base entries; extras that add new servers by --mcp-config; launch-time only with no later add.\nCitation: The decision comment chose the deny form: every server and tool stays unless the base denies it, so an extra can only lift a deny. Issue part 2 lists 'A way to ask', which the decision comment does not drop.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-07T17:37:23Z\n\n## Is the claude.ai connectors entry one switch or one per connector?\nRoute: preference\nAnswer: One switch, ENABLE_CLAUDEAI_MCP_SERVERS=false; an extra lifts it for all connectors. Options: one switch; a deny per connector server.\nCitation: Finding 15.216 (c) measured the env variable; no per-connector deny was measured. The decision comment names the connectors as one row.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-07T17:37:23Z\n\n## Who runs the R9 measure\nRoute: preference\nAnswer: The IC builds the code, the tests and the docs, and writes finding 15.N with the probe figures of probe.md. The project lead runs the R9 measure after Verify before you believe (a project lead launched by crew-orch.py launch on the fixture repo, with and without a base), then writes its figures, session id and PR into finding 15.N at Integrate.\nCitation: The measure needs the built launcher, live claude sessions in tabs and a fixture record root; an IC works in one checkout and launches no session (ic-contract.md). The probe of this run was made by the project lead the same way.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-07T17:38:23Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 0 of 1 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 not real (reviewer: blocking, tag: coverage) — declined: the project lead runs the R9 measure and the fixture run after verification and writes the figures into 15.N at Integrate (decisions.md, Who runs the R9 measure); split.md now says so\nTimestamp: 2026-12-07T17:41:38Z\n\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "README.md",
+        "hunks": 2
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 11
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 9
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 15
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "New feature in launcher.py and crew-orch.py that changes the argv, env and settings of launched sessions, with new config parsing, a new CLI option, and a change to the order of checks in start.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "security",
+        "test",
+        "docs",
+        "convention"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/launcher.py: launch_base, parse_base, base_section, base_settings, base_parts",
+        "skills/orchestrator/scripts/launcher.py: start() read_base callback and make_worktree before_add (no worktree left on exit 2)",
+        "skills/orchestrator/scripts/launcher.py: check_window and resume() base reads; check_common sets a.base=[] (ordering vs check_window)",
+        "skills/orchestrator/scripts/launcher.py: launch_command, window_command and resume_command shell string building (--disallowedTools placement, env prefix)",
+        "skills/orchestrator/scripts/crew-orch.py: cmd_launch (rc==2 mapping, extras stored), take_options 'many', item_extra, resume_item",
+        "skills/orchestrator/scripts/launcher.py: base_section heading detection and EXTRA_RE handling of '###' lines",
+        "skills/orchestrator/scripts/launcher.py: base_settings uses setdefault for skills and json.loads on the settings text"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "note": "new launch base parsing and merge into --settings, tab command env and flags, and an extra option on start and resume; window reads the base too"
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "new --extra option on launch, new 'item extra add|remove' command, extras stored on the item and passed on resume, launcher exit 2 mapped to exit 2"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "note": "many new cases for the base, extras, read order, resume and window"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "new tests for launch --extra, unknown extra and resume with extras; launcher stub learns an unknown-extra exit"
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "documents the launch base, the extra option, the exit codes and the check order"
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "documents the extras field and the new commands"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "instructions for the orchestrator on passing extras and restarting on a missing tool"
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "section count changed from 21 to 22, and a table row added for Launch base"
+        },
+        {
+          "file": "README.md",
+          "note": "documents the Launch base section with an example"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new design entry §15.N with measurements; the section number is a placeholder"
+        }
+      ],
+      "summary": "This change adds a `## Launch base` section to the standing instructions. The launcher reads it from the repo file or the machine file. It turns the section into `--disallowedTools` flags, `permissions.deny` and `skillOverrides` entries in `--settings`, and `ENABLE_CLAUDEAI_MCP_SERVERS=false`. It applies to `start`, `resume` and `window`. Named extras lift entries for one item. `crew-orch.py` gains `launch --extra` and `item <id> extra add|remove`, stores the extras on the item, and passes them on resume. Tests, docs and a design note come with it."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: New feature in launcher.py and crew-orch.py that changes the argv, env and settings of launched sessions, with new config parsing, a new CLI option, and a change to the order of checks in start.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 565,
+            "end_line": 566,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The change edits files under skills/ but does not bump version in .claude-plugin/plugin.json and marketplace.json.",
+            "evidence": "# -- the launch base ---------------------------------------------------------",
+            "suggested_fix": "Bump version equally in .claude-plugin/plugin.json and .claude-plugin/marketplace.json.",
+            "explanation": "CLAUDE.md: a change to what the plugin loads (skills/) bumps version in both manifests.",
+            "needs_context": false
+          },
+          {
+            "file": "docs/design.md",
+            "start_line": 10260,
+            "end_line": 10260,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new design finding uses the placeholder number §15.N, not a real §15 number.",
+            "evidence": "§15.N. **A `Launch base` section of the standing instructions",
+            "suggested_fix": "Assign the next §15 number before merge.",
+            "explanation": "Each other finding in §15 has a number, and references such as §15.216 depend on that number.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8684,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 40889,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0040984,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 879,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 40398,
+              "webSearchRequests": 0,
+              "costUSD": 0.3425376,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 146,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.346636
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1850,
+            "end_line": 1851,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new loop `for name in extras` reuses the variable `name`, which holds the session name, so the later fallback `started.get(\"session_name\") or name` uses the last extra's name instead.",
+            "evidence": "    for name in extras:\n        argv += [\"--extra\", name]",
+            "suggested_fix": "Rename the loop variable, e.g. `for extra in extras: argv += [\"--extra\", extra]`.",
+            "explanation": "`name` is set to the session name at line 1825 and read again at line 1876, so this loop overwrites it whenever an extra is given.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1853,
+            "end_line": 1855,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "Every launcher exit 2 now becomes a `launch` exit 2, and for a slice item the prompt file written before the call stays on disk, although the docs say the command writes nothing.",
+            "evidence": "    if rc == 2:\n        # A usage error of the launcher, such as an extra that the Launch base does not hold.\n        raise Code(2, f\"launcher.py start exited 2: {last_line(err, 'no message')}\")",
+            "suggested_fix": "Delete the prompt file on failure. If callers still expect exit 1 for other launcher usage errors, document the new exit 2.",
+            "explanation": "Other launcher usage errors, such as Herdr with no group, used to exit 1 and now exit 2, and `launch/<item>.prompt` is left behind when the launch fails.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 41550,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 40887,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.004098699999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 4332,
+              "cacheReadInputTokens": 358078,
+              "cacheCreationInputTokens": 56246,
+              "webSearchRequests": 0,
+              "costUSD": 0.6082796,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 2567,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.6123783
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/references/orchestrator-record.md",
+            "start_line": 620,
+            "end_line": 626,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The doc says a launcher exit 2 leaves the command having written nothing, but for a slice item the prompt file is written before the launcher call.",
+            "evidence": "No tab, worktree or branch stays, and the command writes nothing.",
+            "suggested_fix": "Say the command writes nothing to the record.",
+            "explanation": "cmd_launch writes launch/<item>.prompt before calling launcher.py start, so a launcher exit 2 for an unknown extra leaves that file.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9200,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 40909,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0041009,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 998,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 46097,
+              "webSearchRequests": 0,
+              "costUSD": 0.3893558,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 466,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3934567
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 18011,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 66694,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.006680900000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1889,
+              "cacheReadInputTokens": 151592,
+              "cacheCreationInputTokens": 77832,
+              "webSearchRequests": 0,
+              "costUSD": 0.3453892,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1536,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.3520701
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6011,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 40891,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0040991,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 522,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 46363,
+              "webSearchRequests": 0,
+              "costUSD": 0.3819638,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 91,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.38606290000000004
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 670,
+            "end_line": 683,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The new exit-2 paths for a caller `--settings` whose `permissions`/`permissions.deny` is not a usable shape, or whose `skillOverrides` is not an object, have no test.",
+            "evidence": "raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\")",
+            "suggested_fix": "Add test-launcher.sh checks with `--settings '{\"permissions\":{\"deny\":\"x\"}}'` and `'{\"skillOverrides\":[]}'` that expect exit 2 and no tab.",
+            "explanation": "launcher.md documents this exit 2, but test-launcher.sh only covers a valid caller settings merge.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 448,
+            "end_line": 468,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "A bad Launch base line exits 2 in `window` and `resume` by the docs, but only `start` is tested for a bad line.",
+            "evidence": "a.base = launch_base(read_text(repo_file), repo_file, [])",
+            "suggested_fix": "Add a bad-line case for `window` and `resume` that checks exit 2 and no tab.",
+            "explanation": "The docs promise exit 2 and no tab for a bad line in window and resume. Only `start` has the bad-line loop.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 1024,
+            "end_line": 1030,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "`start --prompt-file` with a base goes through `window_command` with the base, and no test covers it. `crew-orch launch` uses this path for a slice item.",
+            "evidence": "return window_command(worktree, name, session_id, model, settings, prompt_file, base)",
+            "suggested_fix": "Add a `start --prompt-file` check with a base that asserts `--disallowedTools` and the connectors variable.",
+            "explanation": "All start base tests omit `--prompt-file`. A dropped `base` argument on this branch would leave a slice session with no deny flags and no check would fail.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 16511,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 40897,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0040997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 2349,
+              "cacheReadInputTokens": 104232,
+              "cacheCreationInputTokens": 48941,
+              "webSearchRequests": 0,
+              "costUSD": 0.22968920000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 390,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.23378890000000005
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 565,
+          "end_line": 566,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The change edits files under skills/ but does not bump version in .claude-plugin/plugin.json and marketplace.json.",
+          "evidence": "# -- the launch base ---------------------------------------------------------",
+          "suggested_fix": "Bump version equally in .claude-plugin/plugin.json and .claude-plugin/marketplace.json.",
+          "explanation": "CLAUDE.md: a change to what the plugin loads (skills/) bumps version in both manifests.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# -- the launch base ---------------------------------------------------------"
+          ],
+          "rationale": "The change edits skills/ and the description shows no version bump. The description and spec say this is deliberate: \"Plugin version unchanged; the orchestrator assigns it\". The finding is not worth a comment.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the",
+            "manifests — bumps `version` in both `.claude-plugin/plugin.json` and",
+            "# -- the launch base ---------------------------------------------------------"
+          ],
+          "rationale": "The claim holds: CLAUDE.md requires a version bump for any change under skills/, and this change edits skills/ but leaves the version alone. The PR description already says this is on purpose, because the orchestrator sets the version, so the finding only repeats a known process choice and does not cause a wrong result.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the",
+            "manifests — bumps `version` in both `.claude-plugin/plugin.json` and",
+            "# -- the launch base ---------------------------------------------------------"
+          ],
+          "rationale": "The claim holds: CLAUDE.md requires a version bump for any change under skills/, and this change edits skills/ but leaves the version alone. The PR description already says this is on purpose, because the orchestrator sets the version, so the finding only repeats a known process choice and does not cause a wrong result.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10260,
+          "end_line": 10260,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new design finding uses the placeholder number §15.N, not a real §15 number.",
+          "evidence": "§15.N. **A `Launch base` section of the standing instructions",
+          "suggested_fix": "Assign the next §15 number before merge.",
+          "explanation": "Each other finding in §15 has a number, and references such as §15.216 depend on that number.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **A `Launch base` section of the standing instructions turns into the deny flags of a launched session"
+          ],
+          "rationale": "The heading does use the placeholder 15.N, but the spec and the PR description say this is deliberate and that the orchestrator assigns the number, so the author already knows about it.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **A `Launch base` section of the standing instructions turns into the deny flags of a launched session"
+          ],
+          "rationale": "The heading does use the placeholder 15.N, but the spec and the PR description say this is deliberate and that the orchestrator assigns the number, so the author already knows about it.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "start_line": 620,
+          "end_line": 626,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The doc says a launcher exit 2 leaves the command having written nothing, but for a slice item the prompt file is written before the launcher call.",
+          "evidence": "No tab, worktree or branch stays, and the command writes nothing.",
+          "suggested_fix": "Say the command writes nothing to the record.",
+          "explanation": "cmd_launch writes launch/<item>.prompt before calling launcher.py start, so a launcher exit 2 for an unknown extra leaves that file.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "prompt.write_text(f\"/crew:project-lead --resume {slice_['record']}\", encoding=\"utf-8\")",
+            "No tab, worktree or branch stays, and the command writes nothing."
+          ],
+          "rationale": "For a slice item, cmd_launch writes launch/<item>.prompt before it runs the launcher. A launcher exit 2 then leaves that file, so \"writes nothing\" is slightly wrong. No record state changes, and the stray file is harmless.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "No tab, worktree or branch stays, and the command writes nothing.",
+            "prompt.write_text(f\"/crew:project-lead --resume {slice_['record']}\", encoding=\"utf-8\")",
+            "rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)\n    if rc == 2:"
+          ],
+          "rationale": "The claim holds. For a slice item, cmd_launch writes launch/<item>.prompt before it calls the launcher, so after a launcher exit 2 that file is still there, even though the new doc sentence says the command \"writes nothing\". The leftover file does no harm: the next launch writes over it. So this is a small wording fix.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "No tab, worktree or branch stays, and the command writes nothing.",
+            "prompt.write_text(f\"/crew:project-lead --resume {slice_['record']}\", encoding=\"utf-8\")",
+            "rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)\n    if rc == 2:"
+          ],
+          "rationale": "The claim holds. For a slice item, cmd_launch writes launch/<item>.prompt before it calls the launcher, so after a launcher exit 2 that file is still there, even though the new doc sentence says the command \"writes nothing\". The leftover file does no harm: the next launch writes over it. So this is a small wording fix.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 670,
+          "end_line": 683,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The new exit-2 paths for a caller `--settings` whose `permissions`/`permissions.deny` is not a usable shape, or whose `skillOverrides` is not an object, have no test.",
+          "evidence": "raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\")",
+          "suggested_fix": "Add test-launcher.sh checks with `--settings '{\"permissions\":{\"deny\":\"x\"}}'` and `'{\"skillOverrides\":[]}'` that expect exit 2 and no tab.",
+          "explanation": "launcher.md documents this exit 2, but test-launcher.sh only covers a valid caller settings merge.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\")"
+          ],
+          "rationale": "The two new exit-2 branches in `base_settings` appear in no test. The messages exist only in `launcher.py`, and `test-launcher.sh` covers only valid caller settings.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Fail(USAGE, \"launcher: --settings permissions.deny is not a list, so the Launch base cannot add to it\")",
+            "raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\")",
+            "`deny` that is no list, or a `skillOverrides` that is no object exits 2.",
+            "  --settings '{\"statusLine\": {\"type\": \"command\", \"command\": \"s\"}, \"permissions\": {\"allow\": [\"Bash(ls)\"], \"deny\": [\"Bash(rm:*)\"]}, \"skillOverrides\": {\"pdf\": \"off\", \"docs\": \"on\"}}'"
+          ],
+          "rationale": "The finding is correct. The new exit-2 paths in base_settings do not appear in test-launcher.sh, which only tests a caller --settings with valid shapes. launcher.md documents the exit 2, and the repo expects a seeded test for each script change. The paths are unusual, so this is a coverage gap rather than a bug.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Fail(USAGE, \"launcher: --settings permissions.deny is not a list, so the Launch base cannot add to it\")",
+            "raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\")",
+            "`deny` that is no list, or a `skillOverrides` that is no object exits 2.",
+            "  --settings '{\"statusLine\": {\"type\": \"command\", \"command\": \"s\"}, \"permissions\": {\"allow\": [\"Bash(ls)\"], \"deny\": [\"Bash(rm:*)\"]}, \"skillOverrides\": {\"pdf\": \"off\", \"docs\": \"on\"}}'"
+          ],
+          "rationale": "The finding is correct. The new exit-2 paths in base_settings do not appear in test-launcher.sh, which only tests a caller --settings with valid shapes. launcher.md documents the exit 2, and the repo expects a seeded test for each script change. The paths are unusual, so this is a coverage gap rather than a bug.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 448,
+          "end_line": 468,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "A bad Launch base line exits 2 in `window` and `resume` by the docs, but only `start` is tested for a bad line.",
+          "evidence": "a.base = launch_base(read_text(repo_file), repo_file, [])",
+          "suggested_fix": "Add a bad-line case for `window` and `resume` that checks exit 2 and no tab.",
+          "explanation": "The docs promise exit 2 and no tab for a bad line in window and resume. Only `start` has the bad-line loop.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a.base = launch_base(read_text(repo_file), repo_file, [])",
+            "check \"a bad line '$bad_line' in the Launch base exits 2, names the line, and leaves no worktree\""
+          ],
+          "rationale": "The tests have a bad-line loop only for `start`. The resume and window sections cover the base, extras and read order, but they have no bad-line case. The code path exists in both commands, so the gap is real.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a.base = launch_base(read_text(repo_file), repo_file, [])",
+            "for bad_line in '- toool: X' '- tool:' '### Not an extra' '### Extra Bad_Name'; do",
+            "  CREW_CONFIG=\"$T/lb-bad.md\" TMUX=/tmp/t,1,0 run start --name lb-6 --principal p --checkout \"$LBCO\"",
+            "4. The launch base has a bad line, or an `--extra` that it does not hold:"
+          ],
+          "rationale": "Only `start` runs the bad-line loop in test-launcher.sh. The resume and window Launch base tests cover the base, extras, unknown extras and the read order, but not a bad line. The code path is shared (`parse_base` raises Fail before a tab opens), so the behavior is very likely correct, and the gap is only in test coverage.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a.base = launch_base(read_text(repo_file), repo_file, [])",
+            "for bad_line in '- toool: X' '- tool:' '### Not an extra' '### Extra Bad_Name'; do",
+            "  CREW_CONFIG=\"$T/lb-bad.md\" TMUX=/tmp/t,1,0 run start --name lb-6 --principal p --checkout \"$LBCO\"",
+            "4. The launch base has a bad line, or an `--extra` that it does not hold:"
+          ],
+          "rationale": "Only `start` runs the bad-line loop in test-launcher.sh. The resume and window Launch base tests cover the base, extras, unknown extras and the read order, but not a bad line. The code path is shared (`parse_base` raises Fail before a tab opens), so the behavior is very likely correct, and the gap is only in test coverage.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 1024,
+          "end_line": 1030,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "`start --prompt-file` with a base goes through `window_command` with the base, and no test covers it. `crew-orch launch` uses this path for a slice item.",
+          "evidence": "return window_command(worktree, name, session_id, model, settings, prompt_file, base)",
+          "suggested_fix": "Add a `start --prompt-file` check with a base that asserts `--disallowedTools` and the connectors variable.",
+          "explanation": "All start base tests omit `--prompt-file`. A dropped `base` argument on this branch would leave a slice session with no deny flags and no check would fail.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return window_command(worktree, name, session_id, model, settings, prompt_file, base)"
+          ],
+          "rationale": "No `start` base test (`lb-1` to `lb-9b`) passes `--prompt-file`. The `pf-*` checks have no base. The `lb-w*` checks use `window`. So the `start --prompt-file` branch that passes `base` has no test.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return window_command(worktree, name, session_id, model, settings, prompt_file, base)",
+            "CREW_CONFIG=\"$T/lb-machine.md\" TMUX=/tmp/t,1,0 run start --name lb-4 --principal p --checkout \"$LBCO\" --extra artifacts",
+            "argv += [\"--prompt-file\", str(prompt)]",
+            "for name in extras:\n        argv += [\"--extra\", name]"
+          ],
+          "rationale": "The code forwards the base correctly today. But every `start` check with a Launch base (lb-1 to lb-9b) leaves out `--prompt-file`, and the window base checks call `window_command` directly, so a regression in how `launch_command` passes the base on the slice path would not fail any test. crew-orch's slice launch takes this path. This is a test gap, not a bug, so it is a cheap nit.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return window_command(worktree, name, session_id, model, settings, prompt_file, base)",
+            "CREW_CONFIG=\"$T/lb-machine.md\" TMUX=/tmp/t,1,0 run start --name lb-4 --principal p --checkout \"$LBCO\" --extra artifacts",
+            "argv += [\"--prompt-file\", str(prompt)]",
+            "for name in extras:\n        argv += [\"--extra\", name]"
+          ],
+          "rationale": "The code forwards the base correctly today. But every `start` check with a Launch base (lb-1 to lb-9b) leaves out `--prompt-file`, and the window base checks call `window_command` directly, so a regression in how `launch_command` passes the base on the slice path would not fail any test. crew-orch's slice launch takes this path. This is a test gap, not a bug, so it is a cheap nit.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1850,
+          "end_line": 1851,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new loop `for name in extras` reuses the variable `name`, which holds the session name, so the later fallback `started.get(\"session_name\") or name` uses the last extra's name instead.",
+          "evidence": "    for name in extras:\n        argv += [\"--extra\", name]",
+          "suggested_fix": "Rename the loop variable, e.g. `for extra in extras: argv += [\"--extra\", extra]`.",
+          "explanation": "`name` is set to the session name at line 1825 and read again at line 1876, so this loop overwrites it whenever an extra is given.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    for name in extras:\n        argv += [\"--extra\", name]",
+            "session = started.get(\"session_name\") or name",
+            "name = item[\"id\"].replace(\"_\", \"-\")"
+          ],
+          "rationale": "The new loop rebinds `name`, which line 1825 set to the session name. The fallback at line 1876 then uses the last extra's name. It only matters when the launcher JSON omits session_name, so it is a rare path.",
+          "score": 93,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    for name in extras:\n        argv += [\"--extra\", name]",
+            "session = started.get(\"session_name\") or name",
+            "name = item[\"id\"].replace(\"_\", \"-\")"
+          ],
+          "rationale": "The new loop rebinds `name`, which line 1825 set to the session name. The fallback at line 1876 then uses the last extra's name. It only matters when the launcher JSON omits session_name, so it is a rare path.",
+          "score": 93,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1853,
+          "end_line": 1855,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "Every launcher exit 2 now becomes a `launch` exit 2, and for a slice item the prompt file written before the call stays on disk, although the docs say the command writes nothing.",
+          "evidence": "    if rc == 2:\n        # A usage error of the launcher, such as an extra that the Launch base does not hold.\n        raise Code(2, f\"launcher.py start exited 2: {last_line(err, 'no message')}\")",
+          "suggested_fix": "Delete the prompt file on failure. If callers still expect exit 1 for other launcher usage errors, document the new exit 2.",
+          "explanation": "Other launcher usage errors, such as Herdr with no group, used to exit 1 and now exit 2, and `launch/<item>.prompt` is left behind when the launch fails.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "    if rc == 2:\n        # A usage error of the launcher, such as an extra that the Launch base does not hold.\n        raise Code(2, f\"launcher.py start exited 2: {last_line(err, 'no message')}\")",
+            "prompt.write_text(f\"/crew:project-lead --resume {slice_['record']}\", encoding=\"utf-8\")"
+          ],
+          "rationale": "Exit 2 mapping is deliberate (the spec requires a launcher exit 2 to give exit 2). The leftover prompt file on any launcher failure existed before this change. It is a harmless overwritten file, and the finding is minor.",
+          "score": 55,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "    if rc == 2:\n        # A usage error of the launcher, such as an extra that the Launch base does not hold.\n        raise Code(2, f\"launcher.py start exited 2: {last_line(err, 'no message')}\")",
+            "        prompt.write_text(f\"/crew:project-lead --resume {slice_['record']}\", encoding=\"utf-8\")",
+            "slot is free. Exit 2 gives a bad extra name or a launcher exit 2. Exit 1 gives a failed `start` or settings call, no `Checkouts`",
+            "No tab, worktree or branch stays, and the command writes nothing."
+          ],
+          "rationale": "Both points are technically true, but the docs added by this change already say that any launcher exit 2 becomes a `launch` exit 2, so that change is intended. The slice prompt file was already left on disk after every failed launcher call before this change. The next launch overwrites it, and \"writes nothing\" refers to the record.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "    if rc == 2:\n        # A usage error of the launcher, such as an extra that the Launch base does not hold.\n        raise Code(2, f\"launcher.py start exited 2: {last_line(err, 'no message')}\")",
+            "        prompt.write_text(f\"/crew:project-lead --resume {slice_['record']}\", encoding=\"utf-8\")",
+            "slot is free. Exit 2 gives a bad extra name or a launcher exit 2. Exit 1 gives a failed `start` or settings call, no `Checkouts`",
+            "No tab, worktree or branch stays, and the command writes nothing."
+          ],
+          "rationale": "Both points are technically true, but the docs added by this change already say that any launcher exit 2 becomes a `launch` exit 2, so that change is intended. The slice prompt file was already left on disk after every failed launcher call before this change. The next launch overwrites it, and \"writes nothing\" refers to the record.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1850,
+        "end_line": 1851,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The new loop `for name in extras` reuses the variable `name`, which holds the session name, so the later fallback `started.get(\"session_name\") or name` uses the last extra's name instead.",
+        "evidence": "    for name in extras:\n        argv += [\"--extra\", name]",
+        "suggested_fix": "Rename the loop variable, e.g. `for extra in extras: argv += [\"--extra\", extra]`.",
+        "explanation": "`name` is set to the session name at line 1825 and read again at line 1876, so this loop overwrites it whenever an extra is given.",
+        "needs_context": false,
+        "fingerprint": "091dc7f1bd068b7f",
+        "severity": "suggestion",
+        "score": 93,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    for name in extras:\n        argv += [\"--extra\", name]",
+            "session = started.get(\"session_name\") or name",
+            "name = item[\"id\"].replace(\"_\", \"-\")"
+          ],
+          "rationale": "The new loop rebinds `name`, which line 1825 set to the session name. The fallback at line 1876 then uses the last extra's name. It only matters when the launcher JSON omits session_name, so it is a rare path.",
+          "score": 93,
+          "severity": "suggestion"
+        },
+        "span_text": "for name in extras: argv += [\"--extra\", name]",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/launcher.py",
+        "start_line": 670,
+        "end_line": 683,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The new exit-2 paths for a caller `--settings` whose `permissions`/`permissions.deny` is not a usable shape, or whose `skillOverrides` is not an object, have no test.",
+        "evidence": "raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\")",
+        "suggested_fix": "Add test-launcher.sh checks with `--settings '{\"permissions\":{\"deny\":\"x\"}}'` and `'{\"skillOverrides\":[]}'` that expect exit 2 and no tab.",
+        "explanation": "launcher.md documents this exit 2, but test-launcher.sh only covers a valid caller settings merge.",
+        "needs_context": false,
+        "fingerprint": "2223c3bb069c05cc",
+        "severity": "suggestion",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "raise Fail(USAGE, \"launcher: --settings permissions.deny is not a list, so the Launch base cannot add to it\")",
+            "raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\")",
+            "`deny` that is no list, or a `skillOverrides` that is no object exits 2.",
+            "  --settings '{\"statusLine\": {\"type\": \"command\", \"command\": \"s\"}, \"permissions\": {\"allow\": [\"Bash(ls)\"], \"deny\": [\"Bash(rm:*)\"]}, \"skillOverrides\": {\"pdf\": \"off\", \"docs\": \"on\"}}'"
+          ],
+          "rationale": "The finding is correct. The new exit-2 paths in base_settings do not appear in test-launcher.sh, which only tests a caller --settings with valid shapes. launcher.md documents the exit 2, and the repo expects a seeded test for each script change. The paths are unusual, so this is a coverage gap rather than a bug.",
+          "score": 92,
+          "severity": "suggestion"
+        },
+        "span_text": "obj = json.loads(text) if servers: perms = obj.setdefault(\"permissions\", {}) deny = perms.setdefault(\"deny\", []) if isinstance(perms, dict) else None if not isinstance(deny, list): raise Fail(USAGE, \"launcher: --settings permissions.deny is not a list, so the Launch base cannot add to it\") for server in servers: if \"mcp__\" + server not in deny: deny.append(\"mcp__\" + server) if skills: off = obj.setdefault(\"skillOverrides\", {}) if not isinstance(off, dict): raise Fail(USAGE, \"launcher: --settings skillOverrides is not an object, so the Launch base cannot add to it\") for skill in skills:",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/references/orchestrator-record.md",
+        "start_line": 620,
+        "end_line": 626,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The doc says a launcher exit 2 leaves the command having written nothing, but for a slice item the prompt file is written before the launcher call.",
+        "evidence": "No tab, worktree or branch stays, and the command writes nothing.",
+        "suggested_fix": "Say the command writes nothing to the record.",
+        "explanation": "cmd_launch writes launch/<item>.prompt before calling launcher.py start, so a launcher exit 2 for an unknown extra leaves that file.",
+        "needs_context": false,
+        "fingerprint": "f05e8129c9cfc436",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "No tab, worktree or branch stays, and the command writes nothing.",
+            "prompt.write_text(f\"/crew:project-lead --resume {slice_['record']}\", encoding=\"utf-8\")",
+            "rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)\n    if rc == 2:"
+          ],
+          "rationale": "The claim holds. For a slice item, cmd_launch writes launch/<item>.prompt before it calls the launcher, so after a launcher exit 2 that file is still there, even though the new doc sentence says the command \"writes nothing\". The leftover file does no harm: the next launch writes over it. So this is a small wording fix.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "**An extra.** Each `--extra <name>` goes to `launcher.py start` as `--extra <name>`, once, in order. The session starts without the base entries that the extras do not lift. A good start stores the names in `extras`. A name that does not match `[a-z0-9][a-z0-9-]*` exits 2 before any call. When the launcher exits 2, as for an extra that the launch base does not hold, `launch` exits 2 with the launcher line. That line names the known extras. No tab, worktree or branch stays, and the command writes nothing.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/launcher.py",
+        "start_line": 448,
+        "end_line": 468,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "A bad Launch base line exits 2 in `window` and `resume` by the docs, but only `start` is tested for a bad line.",
+        "evidence": "a.base = launch_base(read_text(repo_file), repo_file, [])",
+        "suggested_fix": "Add a bad-line case for `window` and `resume` that checks exit 2 and no tab.",
+        "explanation": "The docs promise exit 2 and no tab for a bad line in window and resume. Only `start` has the bad-line loop.",
+        "needs_context": false,
+        "fingerprint": "4ddc15572cc1505e",
+        "severity": "nit",
+        "score": 90,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "a.base = launch_base(read_text(repo_file), repo_file, [])",
+            "for bad_line in '- toool: X' '- tool:' '### Not an extra' '### Extra Bad_Name'; do",
+            "  CREW_CONFIG=\"$T/lb-bad.md\" TMUX=/tmp/t,1,0 run start --name lb-6 --principal p --checkout \"$LBCO\"",
+            "4. The launch base has a bad line, or an `--extra` that it does not hold:"
+          ],
+          "rationale": "Only `start` runs the bad-line loop in test-launcher.sh. The resume and window Launch base tests cover the base, extras, unknown extras and the read order, but not a bad line. The code path is shared (`parse_base` raises Fail before a tab opens), so the behavior is very likely correct, and the gap is only in test coverage.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "span_text": "def check_window(a): def bad(why): raise Fail(USAGE, \"launcher: %s; %s\" % (why, WINDOW_USAGE)) if not NAME_RE.fullmatch(a.name): bad(\"--name %r does not match [a-z0-9][a-z0-9-]*\" % a.name) a.cwd = os.path.abspath(os.path.expanduser(a.cwd)) if not os.path.isdir(a.cwd): bad(\"--cwd %s is not a directory\" % a.cwd) a.prompt_file = os.path.abspath(os.path.expanduser(a.prompt_file)) if not os.path.isfile(a.prompt_file): bad(\"--prompt-file %s is not a file\" % a.prompt_file) if a.group is not None and not a.group.strip(): bad(\"--group is empty\") a.group_color = None a.settings_json = settings_json(a.settings, bad) if a.lean: a.settings_json = lean_settings(a.settings_json, a.cwd) repo_file = os.path.join(a.cwd, \".claude\", \"crew.md\") a.base = launch_base(read_text(repo_file), repo_file, []) a.settings_json = base_settings(a.settings_json, a.base)",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/launcher.py",
+        "start_line": 1024,
+        "end_line": 1030,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "`start --prompt-file` with a base goes through `window_command` with the base, and no test covers it. `crew-orch launch` uses this path for a slice item.",
+        "evidence": "return window_command(worktree, name, session_id, model, settings, prompt_file, base)",
+        "suggested_fix": "Add a `start --prompt-file` check with a base that asserts `--disallowedTools` and the connectors variable.",
+        "explanation": "All start base tests omit `--prompt-file`. A dropped `base` argument on this branch would leave a slice session with no deny flags and no check would fail.",
+        "needs_context": false,
+        "fingerprint": "e66ff0b663db2581",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return window_command(worktree, name, session_id, model, settings, prompt_file, base)",
+            "CREW_CONFIG=\"$T/lb-machine.md\" TMUX=/tmp/t,1,0 run start --name lb-4 --principal p --checkout \"$LBCO\" --extra artifacts",
+            "argv += [\"--prompt-file\", str(prompt)]",
+            "for name in extras:\n        argv += [\"--extra\", name]"
+          ],
+          "rationale": "The code forwards the base correctly today. But every `start` check with a Launch base (lb-1 to lb-9b) leaves out `--prompt-file`, and the window base checks call `window_command` directly, so a regression in how `launch_command` passes the base on the slice path would not fail any test. crew-orch's slice launch takes this path. This is a test gap, not a bug, so it is a cheap nit.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "def launch_command(worktree, name, session_id, model, settings, principal, prompt_file=None, base=()): \"\"\"The first prompt is the wait prompt, or the text of --prompt-file (a slice session's resume).\"\"\" if prompt_file: return window_command(worktree, name, session_id, model, settings, prompt_file, base) env, flag = base_parts(base) return \"cd %s && %sexec %s %s--name %s --session-id %s --model %s --settings %s%s %s\" % ( shlex.quote(worktree),",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6228811700,
+      "review_url": "https://github.com/jerridan/crew/pull/315#pullrequestreview-6228811700",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "091dc7f1bd068b7f",
+          "comment_id": 4831365591
+        },
+        {
+          "fingerprint": "2223c3bb069c05cc",
+          "comment_id": 4831365598
+        },
+        {
+          "fingerprint": "f05e8129c9cfc436",
+          "comment_id": 4831365607
+        },
+        {
+          "fingerprint": "e66ff0b663db2581",
+          "comment_id": 4831365613
+        }
+      ],
+      "in_body": [
+        "4ddc15572cc1505e"
+      ],
+      "check_run": {
+        "id": 146939693299
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9591,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 33143,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0033273,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1337,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 32656,
+            "webSearchRequests": 0,
+            "costUSD": 0.14412419999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14745149999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6011,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 40891,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0040991,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 522,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 46363,
+            "webSearchRequests": 0,
+            "costUSD": 0.3819638,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 91,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.38606290000000004
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 8684,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 40889,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0040984,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 879,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 40398,
+            "webSearchRequests": 0,
+            "costUSD": 0.3425376,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 146,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.346636
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9200,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 40909,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0041009,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 998,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 46097,
+            "webSearchRequests": 0,
+            "costUSD": 0.3893558,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 466,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3934567
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3555,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 26930,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002703,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 426,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 26439,
+            "webSearchRequests": 0,
+            "costUSD": 0.1104567,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 143,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1131597
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3879,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 46058,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0046158,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 389,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 45567,
+            "webSearchRequests": 0,
+            "costUSD": 0.1865987,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1912145
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 18011,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 66694,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.006680900000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1889,
+            "cacheReadInputTokens": 151592,
+            "cacheCreationInputTokens": 77832,
+            "webSearchRequests": 0,
+            "costUSD": 0.3453892,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1536,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3520701
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6926,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22458,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022603000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 724,
+            "cacheReadInputTokens": 57326,
+            "cacheCreationInputTokens": 23954,
+            "webSearchRequests": 0,
+            "costUSD": 0.1088006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 33,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1110609
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 16511,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 40897,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0040997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 2349,
+            "cacheReadInputTokens": 104232,
+            "cacheCreationInputTokens": 48941,
+            "webSearchRequests": 0,
+            "costUSD": 0.22968920000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 390,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.23378890000000005
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9220,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 26914,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0026999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 820,
+            "cacheReadInputTokens": 66154,
+            "cacheCreationInputTokens": 27308,
+            "webSearchRequests": 0,
+            "costUSD": 0.2481188,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 216,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2508187
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8838,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22468,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022592999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 849,
+            "cacheReadInputTokens": 57333,
+            "cacheCreationInputTokens": 24390,
+            "webSearchRequests": 0,
+            "costUSD": 0.2235906,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 143,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2258499
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6850,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27395,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0027515,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 657,
+            "cacheReadInputTokens": 67846,
+            "cacheCreationInputTokens": 30383,
+            "webSearchRequests": 0,
+            "costUSD": 0.1348986,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1376501
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7581,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27267,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0027387,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 653,
+            "cacheReadInputTokens": 67257,
+            "cacheCreationInputTokens": 27723,
+            "webSearchRequests": 0,
+            "costUSD": 0.12415970000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1268984
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8523,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27216,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0027306,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 927,
+            "cacheReadInputTokens": 104239,
+            "cacheCreationInputTokens": 31362,
+            "webSearchRequests": 0,
+            "costUSD": 0.1451579,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 22,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1478885
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 41550,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 40887,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.004098699999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 4332,
+            "cacheReadInputTokens": 358078,
+            "cacheCreationInputTokens": 56246,
+            "webSearchRequests": 0,
+            "costUSD": 0.6082796,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2567,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.6123783
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11687,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27399,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0027513999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1138,
+            "cacheReadInputTokens": 108746,
+            "cacheCreationInputTokens": 36069,
+            "webSearchRequests": 0,
+            "costUSD": 0.3330932,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 246,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3358446
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11047,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27275,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0027380000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1092,
+            "cacheReadInputTokens": 99516,
+            "cacheCreationInputTokens": 28148,
+            "webSearchRequests": 0,
+            "costUSD": 0.2669592,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 189,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.26969719999999997
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4079,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21614,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021734000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 536,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21123,
+            "webSearchRequests": 0,
+            "costUSD": 0.0902927,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09246610000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 13338,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 27236,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0027336,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1346,
+            "cacheReadInputTokens": 139956,
+            "cacheCreationInputTokens": 32835,
+            "webSearchRequests": 0,
+            "costUSD": 0.3176312,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 240,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.3203648
+      },
+      {
+        "role": "verifier",
+        "verification": 7,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4601,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21717,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021822,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 600,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21226,
+            "webSearchRequests": 0,
+            "costUSD": 0.09134469999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 199,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09352689999999998
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 7,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 13629,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21711,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021826,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1461,
+            "cacheReadInputTokens": 60080,
+            "cacheCreationInputTokens": 27553,
+            "webSearchRequests": 0,
+            "costUSD": 0.26168399999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 563,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2638666
+      }
+    ],
+    "total_cost_usd": 5.1521513,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 45,
+      "gather": 420,
+      "triage": 10373,
+      "find_verify": 62126,
+      "merge": 10
+    },
+    "errors": []
+  }
+}

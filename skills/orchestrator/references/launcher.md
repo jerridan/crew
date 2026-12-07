@@ -355,7 +355,8 @@ without `--settings`, the launcher adds the plugin values of the paragraph
 `--settings`. `crew-step.py park` (`park.md`) gives the value of
 `crew-usage.py settings`. `window` takes no `--group-color` and no `--extra`.
 The launch base applies, with no extra. A window session and a waiter start
-without each entry of the base.
+without each entry of the base. An extra of the item does not survive a park
+and a wake. A restart with `crew-orch.py resume` gives the stored extras back.
 
 | Argument | Meaning |
 |---|---|

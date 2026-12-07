@@ -435,21 +435,37 @@ it. Its entry lines name the base entries that it lifts. An entry that the
 base does not hold lifts nothing. `start --extra <name>` and `resume --extra
 <name>` start the session without the lift entries. The flag can repeat.
 
+**The recommended section.** Copy this section into `.claude/crew.md` or into
+the machine file. It starts a session with about 26k tokens at turn 1. A
+session with no base starts with about 43k.
+
 ```
 ## Launch base
+
+What each session that the orchestrator starts runs without.
 
 - tool: Artifact, Workflow, ReportFindings, SendFeedback, ScheduleWakeup, AskUserQuestion
 - mcp: claude-artifacts
 - connectors
-- skill: docs, pdf
+- skill: docs, google-workspace, pptx, xlsx, anthropic-skills:computer-use, docx, built-in-browser
+- skill: chrome-browser, anthropic-skills:deep-research, pdf, morning, anthropic-skills:skill-creator, import-memory
 
 ### Extra artifacts
 
-A task that makes an artifact page.
+A task that makes or edits an artifact page.
 
 - tool: Artifact
 - mcp: claude-artifacts
 ```
+
+Adjust it for your account and your repo:
+
+- The `skill:` lines name the claude.ai skills that one account syncs.
+  Another account has other names. Replace them with the skills of your
+  account that your tickets never use.
+- When most tickets of a repo need a connector or the `claude-artifacts`
+  server, remove that line from the section of the repo. You can also move
+  it into an extra.
 
 **Exit 2.** A `- ` line with no known kind or with an empty value, a `###`
 heading that is not `### Extra <name>`, and an `--extra` that the section

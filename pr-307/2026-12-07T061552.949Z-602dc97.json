@@ -1,0 +1,1858 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 307,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Scope a machine-file Merge section to one repo with a ### owner/name heading",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/307"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "14a9e1a60d2e786108da35256683fa45646f569d",
+    "head": "602dc97ec0e18b1487f0c6a0d1e1b8ae951193f0",
+    "started_at": "2026-12-07T06:15:52.949Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Scope a machine-file Merge section to one repo with a ### owner/name heading\n\n## Summary\n\nThe orchestrator's merge command stopped when the machine-wide config file had merge steps for a different repo. It printed those steps and did not merge, so every merge in other repos needed a manual merge. Now a `## Merge` section in the machine file can put the steps of one repo under a `### owner/name` heading. Steps under another repo's heading do not apply, so the command merges with its default method, also for a queued merge. Steps for the item's own repo, and steps with no heading, still stop the merge as before.\n\n**Ticket:** https://github.com/jerridan/crew/issues/200\n**Type:** Bug fix\n\nCloses jerridan/crew#200\n\n## Choices to check\n\n- A machine-file `Merge` section names its repo with a `### owner/name` heading (match ignores case). Text before the first `###` applies to every repo, a bare `###` or any other heading applies to no repo, and `###notes` with no space stays body text. The repo file `.claude/crew.md` keeps its form and wins whole. Reason: it keeps every current section valid and uses the same `owner/name` key as the `Checkouts` section. The rejected options were to allow a `Merge` section only in the repo file (this removes the only place for the steps of a repo with no `.claude/crew.md`) and to parse free text such as \"For owner/name:\" (this breaks on other wording).\n- Your own `~/.claude/crew/config.md` is not changed. Its current `## Merge` section starts with \"For AdaSupport/monorepo:\" with no `###` heading, so it still applies to every repo until you put it under `### AdaSupport/monorepo`.\n\n---\n\n## Agent context\n\n### Authority\n\n- `skills/orchestrator/references/orchestrator-record.md` owns the sources of the `Merge` section and now states the `### owner/name` scoping in full.\n- `docs/design.md` §15.N (the number comes from the orchestrator) records the finding.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-orch.py`: new `merge_scope(text, repo)` gives the part of the machine-file `Merge` section that applies to the item's repo, or None. `merge_section` uses it for the machine file only.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: new seeded cases for issue 200: another repo only (exit 0, default method), `needs review` (exit 7), a queued merge through `wait` (merges, no `merge-failed`), this repo's subsection plus every-repo text (exit 9, prints only this repo's text), text with no heading (exit 9), a bare `###`, and a `###notes` line.\n- `skills/orchestrator/references/orchestrator-record.md`: checks 9 and 10 say \"applies to the item\"; the sources paragraph states the scoping.\n- `skills/orchestrator/SKILL.md`: the merge paragraph says only text for the item's repo counts and points to the owner.\n- `skills/project-lead/SKILL.md`: the `Merge` row says the machine file can scope steps to one repo and names the owner.\n- `README.md`: the `Merge` row tells the user to put one repo's steps under a `### owner/name` heading in the machine file.\n- `docs/design.md`: new finding §15.N.\n\n### Constraints that applied\n\n- The plugin version is not bumped: the orchestrator owns it and assigns it before the merge.\n- The exit codes and output lines of `merge` do not change.\n- Python standard library only. Tests seed the machine file through `CREW_CONFIG` and do not touch `~/.claude/crew`.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh` passes whole (\"all checks passed\") at the branch head.\n- At the red commit 699d7f2 the suite fails with `exit 9, expected 0` in the \"i200 R2\" case, as the bug predicts.\n- A Codex plan review ran two rounds. Each round had one blocking finding about the `###` heading match; both are fixed and tested.\n\n### Known gaps\n\n- Other sections of the machine file, such as `Deploy`, still have no repo key. This PR does not change them.\n\n## Spec\n\nSee the spec of the run, summarized above: R1 `### owner/name` scoping; R2 no applicable text means no section; R3 the queued merge does the same; R4 applicable text still stops the merge (exit 9); R5 the docs; R6 the design finding; R7 this body.\n\n## Decisions\n\nHow does a machine-file Merge section name its repo? Route: preference. Answer: a `### owner/name` subheading inside the machine file's `## Merge` section scopes its text to that repo; text before the first `###` applies to every repo; the repo file keeps its form. Confidence: medium. Reversible: yes, decided on recommendation.\n\nPlan review: 2 rounds, 1 blocking finding in each, both sent to the IC and fixed.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes merge-section logic in crew-orch.py, which gates PR merges, with new parsing and exit-code behavior.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-orch.py: merge_scope (regex, case-insensitive match, bare ### handling)",
+        "skills/orchestrator/scripts/crew-orch.py: merge_section (machine-file return path, and callers that treat None vs empty)",
+        "skills/orchestrator/scripts/test-crew-orch.sh: new issue 200 tests (shared fixtures, PR seeds, log greps)",
+        "skills/orchestrator/references/orchestrator-record.md: exit-code table and scoping rules"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "new merge_scope function; merge_section now scopes the machine-file Merge text by repo"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "new tests for repo-scoped Merge sections, queued merge, bare ### and ###word"
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "documents scoping rules and updates the approval and merge-section rows"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "wording change to say only applicable text counts"
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "table row wording"
+        },
+        {
+          "file": "README.md",
+          "note": "doc note on the ### owner/name heading"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new design finding entry (numbered §15.N)"
+        }
+      ],
+      "summary": "The machine-file `Merge` section can now be scoped to a repo with `### owner/name` subsections. A new `merge_scope` function in `crew-orch.py` filters the section text, and `merge_section` calls it. Text before the first `###` applies to every repo, and other `###` headings apply to no repo. If nothing applies, the default merge method runs. The change adds tests and updates the docs."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes merge-section logic in crew-orch.py, which gates PR merges, with new parsing and exit-code behavior.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1152,
+            "end_line": 1152,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The change edits files under skills/ but does not bump version in .claude-plugin/plugin.json and marketplace.json.",
+            "evidence": "def merge_scope(text, repo: str):",
+            "suggested_fix": "Bump version equally in .claude-plugin/plugin.json and .claude-plugin/marketplace.json.",
+            "explanation": "CLAUDE.md says a change to what the plugin loads (skills/) bumps version in both manifests.",
+            "needs_context": true
+          },
+          {
+            "file": "docs/design.md",
+            "start_line": 10218,
+            "end_line": 10218,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new finding uses the placeholder number §15.N instead of a real section number.",
+            "evidence": "§15.N. **A machine-file `Merge` section names its repo with a `### owner/name` heading",
+            "suggested_fix": "Number it §15.215 or the next free number.",
+            "explanation": "Every other finding in §15 has a sequential number (e.g. §15.214), so other files cannot point to this one.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7099,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12760,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012880000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 676,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 12268,
+              "webSearchRequests": 0,
+              "costUSD": 0.1134376,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 206,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1147256
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1162,
+            "end_line": 1168,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "merge_scope treats a `###` line inside a fenced code block as a scope heading, so it can hide the rest of the steps or show them for the wrong repo.",
+            "evidence": "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+            "suggested_fix": "Track a fence flag (a line that starts with ``` or ~~~) and skip heading detection while inside a fence.",
+            "explanation": "The function does not track fenced blocks, so a `### ...` line inside a ``` block in the prose steps changes `applies` and can drop the text that follows it.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 13002,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12754,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012874000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1241,
+              "cacheReadInputTokens": 53944,
+              "cacheCreationInputTokens": 16482,
+              "webSearchRequests": 0,
+              "costUSD": 0.1674888,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 514,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1687762
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5517,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12766,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012886000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 507,
+              "cacheReadInputTokens": 8738,
+              "cacheCreationInputTokens": 12274,
+              "webSearchRequests": 0,
+              "costUSD": 0.11008760000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 125,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11137620000000001
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4455,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 20959,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021073999999999997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 400,
+              "cacheReadInputTokens": 9130,
+              "cacheCreationInputTokens": 20471,
+              "webSearchRequests": 0,
+              "costUSD": 0.086801,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 346,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0889084
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1152,
+            "end_line": 1169,
+            "category": "security",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "A mistyped or unmatched `###` heading in the machine-file Merge section silently drops that repo's custom merge steps, so the command falls back to the default merge method without the human-approval steps the user wrote.",
+            "evidence": "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+            "suggested_fix": "Print a warning line when the Merge section has subsections and none of them matches the repo, or when a heading is not a valid owner/name.",
+            "explanation": "The scoping fails open: if the heading text does not match exactly, a section meant to gate the merge applies to no repo, and the command gives no warning.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6028,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12758,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012878000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 501,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 12266,
+              "webSearchRequests": 0,
+              "costUSD": 0.10996040000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 166,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11124820000000002
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+            "start_line": 2269,
+            "end_line": 2278,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "One test case covers two behaviours: text before a bare ### stays applicable, and a bare ### with no earlier text leaves no section and merges by default.",
+            "evidence": "STEP=\"i200 a bare ### line ends the scope before it and its body applies to no repo\"",
+            "suggested_fix": "Split into two STEP cases.",
+            "explanation": "A failure does not say which behaviour broke; the two scenarios use separate items and files and could be separate tests.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1152,
+            "end_line": 1169,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "No test covers the documented rule that the repo file's Merge section wins whole over a scoped machine-file section, nor a `####` deeper heading.",
+            "evidence": "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+            "suggested_fix": "Add a case with a repo .claude/crew.md Merge section plus a machine file scoped to another repo.",
+            "explanation": "The new scoping sits in the same function as the repo-file-first path, and the docs state that precedence, but the new tests never combine a repo-file section with a scoped machine file.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8369,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12774,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012894000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 964,
+              "cacheReadInputTokens": 9797,
+              "cacheCreationInputTokens": 12286,
+              "webSearchRequests": 0,
+              "costUSD": 0.0597677,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 419,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0610571
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1152,
+          "end_line": 1169,
+          "category": "security",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "A mistyped or unmatched `###` heading in the machine-file Merge section silently drops that repo's custom merge steps, so the command falls back to the default merge method without the human-approval steps the user wrote.",
+          "evidence": "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+          "suggested_fix": "Print a warning line when the Merge section has subsections and none of them matches the repo, or when a heading is not a valid owner/name.",
+          "explanation": "The scoping fails open: if the heading text does not match exactly, a section meant to gate the merge applies to no repo, and the command gives no warning.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "applies = (head.group(1) or \"\").strip().lower() == repo.lower()"
+          ],
+          "rationale": "A mistyped heading applies to no repo, so its steps are dropped silently and the merge uses the default method. This is a deliberate, documented design choice (any other heading applies to no repo), and the failure mode is a typo with no warning.",
+          "score": 70,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+            "Any other\n    `###` heading, a bare `###` too, starts a subsection that applies to no repo.",
+            "return merge_scope(section_text(machine_file().read_text(encoding=\"utf-8\"), \"Merge\"), repo)"
+          ],
+          "rationale": "The claim holds. `merge_scope` makes any `###` heading that is not exactly the repo's owner/name apply to no repo, and it prints no warning. So a typo in a heading such as `### AdaSupport/monorep` drops the gating steps, and the merge goes ahead with the default method. Before this change, the whole section applied to every repo, so this fail-open behaviour is new. The PR chose it on purpose, but a warning is cheap to add, so the author should decide.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+            "Any other\n    `###` heading, a bare `###` too, starts a subsection that applies to no repo.",
+            "return merge_scope(section_text(machine_file().read_text(encoding=\"utf-8\"), \"Merge\"), repo)"
+          ],
+          "rationale": "The claim holds. `merge_scope` makes any `###` heading that is not exactly the repo's owner/name apply to no repo, and it prints no warning. So a typo in a heading such as `### AdaSupport/monorep` drops the gating steps, and the merge goes ahead with the default method. Before this change, the whole section applied to every repo, so this fail-open behaviour is new. The PR chose it on purpose, but a warning is cheap to add, so the author should decide.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "security",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1152,
+          "end_line": 1152,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The change edits files under skills/ but does not bump version in .claude-plugin/plugin.json and marketplace.json.",
+          "evidence": "def merge_scope(text, repo: str):",
+          "suggested_fix": "Bump version equally in .claude-plugin/plugin.json and .claude-plugin/marketplace.json.",
+          "explanation": "CLAUDE.md says a change to what the plugin loads (skills/) bumps version in both manifests.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "def merge_scope(text, repo: str):",
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the"
+          ],
+          "rationale": "CLAUDE.md requires a version bump for changes under skills/, and this PR has none. The PR description says the orchestrator assigns the bump before the merge, so this is a known process step and not a defect in the code.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "def merge_scope(text, repo: str):",
+            "- A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`."
+          ],
+          "rationale": "The PR changes skills/ and does not bump the manifest version, which goes against CLAUDE.md. But the description says on purpose that the orchestrator assigns the version before merge, so this is a process matter and the code gives no wrong result.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "def merge_scope(text, repo: str):",
+            "- A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`."
+          ],
+          "rationale": "The PR changes skills/ and does not bump the manifest version, which goes against CLAUDE.md. But the description says on purpose that the orchestrator assigns the version before merge, so this is a process matter and the code gives no wrong result.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10218,
+          "end_line": 10218,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new finding uses the placeholder number §15.N instead of a real section number.",
+          "evidence": "§15.N. **A machine-file `Merge` section names its repo with a `### owner/name` heading",
+          "suggested_fix": "Number it §15.215 or the next free number.",
+          "explanation": "Every other finding in §15 has a sequential number (e.g. §15.214), so other files cannot point to this one.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **A machine-file `Merge` section names its repo with a `### owner/name` heading"
+          ],
+          "rationale": "The heading does use the placeholder §15.N. The PR description says \"the number comes from the orchestrator\", so the placeholder is deliberate and the orchestrator assigns the number before the merge. The author doesn't need to act on it.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "§15.N. **A machine-file `Merge` section names its repo with a `### owner/name` heading"
+          ],
+          "rationale": "The heading does use the placeholder §15.N. The PR description says \"the number comes from the orchestrator\", so the placeholder is deliberate and the orchestrator assigns the number before the merge. The author doesn't need to act on it.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1162,
+          "end_line": 1168,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "merge_scope treats a `###` line inside a fenced code block as a scope heading, so it can hide the rest of the steps or show them for the wrong repo.",
+          "evidence": "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+          "suggested_fix": "Track a fence flag (a line that starts with ``` or ~~~) and skip heading detection while inside a fence.",
+          "explanation": "The function does not track fenced blocks, so a `### ...` line inside a ``` block in the prose steps changes `applies` and can drop the text that follows it.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())"
+          ],
+          "rationale": "merge_scope has no fence tracking, so a `### x` line inside a code block changes `applies`. The case is rare, and section_text has the same limitation for `##` lines.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+            "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+            "for raw in text.splitlines():"
+          ],
+          "rationale": "The claim holds. The new `merge_scope` checks every stripped line against the `###` pattern and does not track code fences. So a `### ...` line inside a ``` block changes `applies` and drops or misassigns the steps after it. A `###` line inside a code fence in merge steps is unusual, and the existing `section_text` has the same blind spot for `##`, so this is an edge case worth a comment rather than a blocker.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+            "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+            "for raw in text.splitlines():"
+          ],
+          "rationale": "The claim holds. The new `merge_scope` checks every stripped line against the `###` pattern and does not track code fences. So a `### ...` line inside a ``` block changes `applies` and drops or misassigns the steps after it. A `###` line inside a code fence in merge steps is unusual, and the existing `section_text` has the same blind spot for `##`, so this is an edge case worth a comment rather than a blocker.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "start_line": 2269,
+          "end_line": 2278,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "One test case covers two behaviours: text before a bare ### stays applicable, and a bare ### with no earlier text leaves no section and merges by default.",
+          "evidence": "STEP=\"i200 a bare ### line ends the scope before it and its body applies to no repo\"",
+          "suggested_fix": "Split into two STEP cases.",
+          "explanation": "A failure does not say which behaviour broke; the two scenarios use separate items and files and could be separate tests.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "STEP=\"i200 a bare ### line ends the scope before it and its body applies to no repo\"",
+            "expect_exit 0 mcfg merge m7 --ready \"ready 1007100: ok\""
+          ],
+          "rationale": "The case does combine two scenarios (m6 and m7) in one STEP. The failure messages in each assertion are distinct, so diagnosis is easy and the issue is minor.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "STEP=\"i200 a bare ### line ends the scope before it and its body applies to no repo\"",
+            "expect_exit 9 mcfg merge m6 --ready \"ready 1006100: ok\"",
+            "expect_exit 0 mcfg merge m7 --ready \"ready 1007100: ok\"",
+            "grep -q 'pr merge 1007 ' \"$TMP/gh/calls.log\" || fail \"no default merge for 1007\""
+          ],
+          "rationale": "It is true that the one STEP checks two scenarios (m6 and m7). But each check has its own fail message, for example \"no default merge for 1007\", so a failure already shows which behaviour broke. The STEP title also covers both scenarios, so the finding is not worth the author's time.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "STEP=\"i200 a bare ### line ends the scope before it and its body applies to no repo\"",
+            "expect_exit 9 mcfg merge m6 --ready \"ready 1006100: ok\"",
+            "expect_exit 0 mcfg merge m7 --ready \"ready 1007100: ok\"",
+            "grep -q 'pr merge 1007 ' \"$TMP/gh/calls.log\" || fail \"no default merge for 1007\""
+          ],
+          "rationale": "It is true that the one STEP checks two scenarios (m6 and m7). But each check has its own fail message, for example \"no default merge for 1007\", so a failure already shows which behaviour broke. The STEP title also covers both scenarios, so the finding is not worth the author's time.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1152,
+          "end_line": 1169,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "No test covers the documented rule that the repo file's Merge section wins whole over a scoped machine-file section, nor a `####` deeper heading.",
+          "evidence": "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+          "suggested_fix": "Add a case with a repo .claude/crew.md Merge section plus a machine file scoped to another repo.",
+          "explanation": "The new scoping sits in the same function as the repo-file-first path, and the docs state that precedence, but the new tests never combine a repo-file section with a scoped machine file.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return merge_scope(section_text(machine_file().read_text(encoding=\"utf-8\"), \"Merge\"), repo)",
+            "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())"
+          ],
+          "rationale": "The new i200 tests only seed the machine file and never combine it with a repo `.claude/crew.md` section, and none uses a `####` line. The repo-file path is unchanged and returns before `merge_scope` runs, so the gap is minor.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "rm -f \"$TMP/gh/contents.json\"",
+            "mcfg() { CREW_CONFIG=\"$TMP/mcfg.md\" norch \"$@\"; }",
+            "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+            "return merge_scope(section_text(machine_file().read_text(encoding=\"utf-8\"), \"Merge\"), repo)"
+          ],
+          "rationale": "The claim is true. The issue-200 tests delete the repo-file fixture (contents.json) and never test a `####` line. But this change does not touch the code that makes the repo file win: merge_scope only runs after the repo-file lookup has returned nothing. With this regex a `####` line simply stays as body text, so the missing test hides no bug.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": false,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "rm -f \"$TMP/gh/contents.json\"",
+            "mcfg() { CREW_CONFIG=\"$TMP/mcfg.md\" norch \"$@\"; }",
+            "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+            "return merge_scope(section_text(machine_file().read_text(encoding=\"utf-8\"), \"Merge\"), repo)"
+          ],
+          "rationale": "The claim is true. The issue-200 tests delete the repo-file fixture (contents.json) and never test a `####` line. But this change does not touch the code that makes the repo file win: merge_scope only runs after the repo-file lookup has returned nothing. With this regex a `####` line simply stays as body text, so the missing test hides no bug.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [
+      {
+        "group": [
+          0,
+          1
+        ],
+        "result": {
+          "merged": [
+            {
+              "member_index": 0,
+              "claim": "A mistyped or unmatched `###` heading in the Merge section silently drops that repo's custom merge steps, so the command falls back to the default merge without the user's human-approval steps.",
+              "explanation": "The scoping fails open: if the heading text does not match the repo exactly, the section applies to no repo and no warning is given.",
+              "suggested_fix": "Print a warning when the Merge section has subsections and none of them matches the repo, or when a heading is not a valid owner/name.",
+              "severity": "suggestion"
+            },
+            {
+              "member_index": 1,
+              "claim": "merge_scope treats a `###` line inside a fenced code block as a scope heading, so it can hide the rest of the steps or show them for the wrong repo.",
+              "explanation": "The function does not track fenced blocks, so a `### ...` line inside a ``` block changes `applies` and can drop the text that follows it.",
+              "suggested_fix": "Track a fence flag (a line that starts with ``` or ~~~) and skip heading detection while inside a fence.",
+              "severity": "suggestion"
+            }
+          ]
+        }
+      }
+    ],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1152,
+        "end_line": 1169,
+        "category": "security",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "A mistyped or unmatched `###` heading in the Merge section silently drops that repo's custom merge steps, so the command falls back to the default merge without the user's human-approval steps.",
+        "evidence": "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+        "explanation": "The scoping fails open: if the heading text does not match the repo exactly, the section applies to no repo and no warning is given.",
+        "needs_context": false,
+        "fingerprint": "c674f61b14e143a1",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+            "Any other\n    `###` heading, a bare `###` too, starts a subsection that applies to no repo.",
+            "return merge_scope(section_text(machine_file().read_text(encoding=\"utf-8\"), \"Merge\"), repo)"
+          ],
+          "rationale": "The claim holds. `merge_scope` makes any `###` heading that is not exactly the repo's owner/name apply to no repo, and it prints no warning. So a typo in a heading such as `### AdaSupport/monorep` drops the gating steps, and the merge goes ahead with the default method. Before this change, the whole section applied to every repo, so this fail-open behaviour is new. The PR chose it on purpose, but a warning is cheap to add, so the author should decide.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "def merge_scope(text, repo: str): \"\"\"The part of a machine-file `Merge` section that applies to `repo`, or None. Text before the first `###` heading applies to every repo. A `### owner/name` subsection applies only to that repo, and the match ignores case. Any other `###` heading, a bare `###` too, starts a subsection that applies to no repo. \"\"\" if text is None: return None parts, applies = [], True for raw in text.splitlines(): head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip()) if head: applies = (head.group(1) or \"\").strip().lower() == repo.lower() continue if applies: parts.append(raw) return \"\\n\".join(parts).strip() or None",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          },
+          {
+            "reviewer": "security",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Print a warning when the Merge section has subsections and none of them matches the repo, or when a heading is not a valid owner/name."
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1162,
+        "end_line": 1168,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "merge_scope treats a `###` line inside a fenced code block as a scope heading, so it can hide the rest of the steps or show them for the wrong repo.",
+        "evidence": "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+        "explanation": "The function does not track fenced blocks, so a `### ...` line inside a ``` block changes `applies` and can drop the text that follows it.",
+        "needs_context": false,
+        "fingerprint": "02a59f1846e936f9",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip())",
+            "applies = (head.group(1) or \"\").strip().lower() == repo.lower()",
+            "for raw in text.splitlines():"
+          ],
+          "rationale": "The claim holds. The new `merge_scope` checks every stripped line against the `###` pattern and does not track code fences. So a `### ...` line inside a ``` block changes `applies` and drops or misassigns the steps after it. A `###` line inside a code fence in merge steps is unusual, and the existing `section_text` has the same blind spot for `##`, so this is an edge case worth a comment rather than a blocker.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "for raw in text.splitlines(): head = re.match(r\"###(?:\\s+(.*))?$\", raw.strip()) if head: applies = (head.group(1) or \"\").strip().lower() == repo.lower() continue if applies: parts.append(raw)",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          },
+          {
+            "reviewer": "security",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Track a fence flag (a line that starts with ``` or ~~~) and skip heading detection while inside a fence."
+      }
+    ],
+    "github": {
+      "review_id": 6216480944,
+      "review_url": "https://github.com/jerridan/crew/pull/307#pullrequestreview-6216480944",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "c674f61b14e143a1",
+          "comment_id": 4821578438
+        },
+        {
+          "fingerprint": "02a59f1846e936f9",
+          "comment_id": 4821578444
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 146440012739
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5751,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10558,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010678,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 840,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 10070,
+            "webSearchRequests": 0,
+            "costUSD": 0.048810200000000005,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.049878000000000006
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4455,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20959,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021073999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 400,
+            "cacheReadInputTokens": 9130,
+            "cacheCreationInputTokens": 20471,
+            "webSearchRequests": 0,
+            "costUSD": 0.086801,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 346,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0889084
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5517,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12766,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012886000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 507,
+            "cacheReadInputTokens": 8738,
+            "cacheCreationInputTokens": 12274,
+            "webSearchRequests": 0,
+            "costUSD": 0.11008760000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 125,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11137620000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6028,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12758,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012878000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 501,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 12266,
+            "webSearchRequests": 0,
+            "costUSD": 0.10996040000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 166,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11124820000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7099,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12760,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012880000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 676,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 12268,
+            "webSearchRequests": 0,
+            "costUSD": 0.1134376,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 206,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1147256
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2732,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11439,
+            "outputTokens": 322,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013049,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 303,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 302,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10947,
+            "webSearchRequests": 0,
+            "costUSD": 0.0472487,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.048553599999999995
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3936,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 30945,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0031055,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 446,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 30453,
+            "webSearchRequests": 0,
+            "costUSD": 0.1267127,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 137,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12981820000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 13002,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12754,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012874000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1241,
+            "cacheReadInputTokens": 53944,
+            "cacheCreationInputTokens": 16482,
+            "webSearchRequests": 0,
+            "costUSD": 0.1674888,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 514,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1687762
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8369,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12774,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012894000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 964,
+            "cacheReadInputTokens": 9797,
+            "cacheCreationInputTokens": 12286,
+            "webSearchRequests": 0,
+            "costUSD": 0.0597677,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 419,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0610571
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6544,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10939,
+            "outputTokens": 444,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013159,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 418,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 713,
+            "cacheReadInputTokens": 34297,
+            "cacheCreationInputTokens": 11264,
+            "webSearchRequests": 0,
+            "costUSD": 0.0556277,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 94,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.056943600000000004
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5988,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11437,
+            "outputTokens": 486,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013866999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 463,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 671,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10941,
+            "webSearchRequests": 0,
+            "costUSD": 0.1018294,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 207,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1032161
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3509,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11184,
+            "outputTokens": 357,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012969000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 336,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 400,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10692,
+            "webSearchRequests": 0,
+            "costUSD": 0.0472087,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.048505599999999996
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2967,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16932,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017047,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 322,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16440,
+            "webSearchRequests": 0,
+            "costUSD": 0.0694207,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0711254
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7351,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11415,
+            "outputTokens": 287,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001285,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 263,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 863,
+            "cacheReadInputTokens": 35446,
+            "cacheCreationInputTokens": 14401,
+            "webSearchRequests": 0,
+            "costUSD": 0.0697906,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 205,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0710756
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5146,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16944,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017039000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 549,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16448,
+            "webSearchRequests": 0,
+            "costUSD": 0.1434454,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 109,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1451493
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8950,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 881,
+            "cacheReadInputTokens": 34479,
+            "cacheCreationInputTokens": 11893,
+            "webSearchRequests": 0,
+            "costUSD": 0.11968379999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 179,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 10941,
+            "outputTokens": 453,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013206,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 430,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1210044
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 6646,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11196,
+            "outputTokens": 393,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013161,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 372,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 649,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 10700,
+            "webSearchRequests": 0,
+            "costUSD": 0.09946139999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 239,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.10077749999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9900,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11413,
+            "outputTokens": 275,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012788,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 256,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 984,
+            "cacheReadInputTokens": 35378,
+            "cacheCreationInputTokens": 14888,
+            "webSearchRequests": 0,
+            "costUSD": 0.1458836,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 271,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1471624
+      },
+      {
+        "role": "merge",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2943,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 1863,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00019780000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 396,
+            "cacheReadInputTokens": 1062,
+            "cacheCreationInputTokens": 1375,
+            "webSearchRequests": 0,
+            "costUSD": 0.0095702,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.009767999999999999
+      }
+    ],
+    "total_cost_usd": 1.7590693999999993,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 34,
+      "gather": 242,
+      "triage": 6611,
+      "find_verify": 32878,
+      "merge": 3604
+    },
+    "errors": []
+  }
+}

@@ -3386,6 +3386,27 @@ for bad_line in '- toool: X' '- tool:' '### Not an extra' '### Extra Bad_Name'; 
     $([ "$rc" = 2 ] && grep -sqF -- "$bad_line" "$T/err" && [ ! -e "$LBCO/.claude/worktrees/lb-6" ]; echo $?)
 done
 
+# start --prompt-file takes the window path of the command, and the base goes with it.
+reset_stub
+CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name lb-10 --principal p --checkout "$LBCO" --prompt-file "$T/first-prompt.txt"
+check 'start --prompt-file with a base exits 0' $([ "$rc" = 0 ]; echo $?)
+base_is 'start --prompt-file with a base puts --disallowedTools and the connectors variable in the tab command' \
+  Artifact,Workflow on '["mcp__claude-artifacts"]' "$LB_SKILLS"
+check 'start --prompt-file with a base keeps the variable before exec and the file text as the last argument' \
+  $(grep -sqF '&& ENABLE_CLAUDEAI_MCP_SERVERS=false exec claude --disallowedTools Artifact,Workflow --name lb-10 ' "$STUB_DIR/tmux-cmd" \
+    && grep -sqF '"$(cat ' "$STUB_DIR/tmux-cmd"; echo $?)
+
+# A caller --settings that the base cannot add to: exit 2, one line, and no worktree, no branch and no tab.
+bad_settings() { # <label> <name> <settings JSON> <text in the line>
+  reset_stub
+  CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run start --name "$2" --principal p --checkout "$LBCO" --settings "$3"
+  check "$1" $([ "$rc" = 2 ] && [ "$(lines "$T/err")" = 1 ] && grep -sqF -- "$4" "$T/err" \
+    && [ ! -e "$LBCO/.claude/worktrees/$2" ] && [ ! -e "$STUB_DIR/tmux.log" ]; echo $?)
+}
+bad_settings 'a caller permissions.deny that is no list exits 2 when the base holds an mcp entry' lb-11 '{"permissions": {"deny": "Bash"}}' 'permissions.deny is not a list'
+bad_settings 'a caller permissions that is no object exits 2 when the base holds an mcp entry' lb-12 '{"permissions": ["x"]}' 'permissions.deny is not a list'
+bad_settings 'a caller skillOverrides that is no object exits 2 when the base holds a skill entry' lb-13 '{"skillOverrides": ["docs"]}' 'skillOverrides is not an object'
+
 # The read order: the repo file .claude/crew.md at the commit of the new worktree, then the machine file.
 (cd "$T/lb-seed" && mkdir -p .claude && printf '# Repo\n\n## Gates\n\nmake test\n' > .claude/crew.md \
   && git add .claude/crew.md && git commit -q -m 'repo file, no base' && git push -q origin main)
@@ -3453,7 +3474,19 @@ printf '## Launch base\n\n- connectors\n' > "$LBWIN/.claude/crew.md"
 reset_stub
 CREW_CONFIG="$T/lb-machine.md" TMUX=/tmp/t,1,0 run window --name lb-w3 --cwd "$LBWIN" --prompt-file "$T/win-prompt.md"
 base_is 'window reads the repo file of --cwd first' - on - -
-for w in lb-1 lb-2 lb-3 lb-4 lb-4b lb-7 lb-8 lb-9; do
+# A bad line of the Launch base exits 2 in window and in resume, as in start.
+printf '## Launch base\n\n- tool: Artifact\n- toool: X\n' > "$T/lb-bad2.md"
+mkdir -p "$T/lb-windir2"
+reset_stub
+CREW_CONFIG="$T/lb-bad2.md" TMUX=/tmp/t,1,0 run window --name lb-w4 --cwd "$T/lb-windir2" --prompt-file "$T/win-prompt.md"
+check 'a bad Launch base line exits 2 in window, names the line, and opens no tab' \
+  $([ "$rc" = 2 ] && grep -sqF -- '- toool: X' "$T/err" && [ ! -e "$STUB_DIR/tmux.log" ]; echo $?)
+reset_stub
+CREW_CONFIG="$T/lb-bad2.md" TMUX=/tmp/t,1,0 run resume --name lb-1 --worktree "$LB1" --session-id s-lb1
+check 'a bad Launch base line exits 2 in resume, names the line, and opens no tab' \
+  $([ "$rc" = 2 ] && grep -sqF -- '- toool: X' "$T/err" && [ ! -e "$STUB_DIR/tmux.log" ]; echo $?)
+
+for w in lb-1 lb-2 lb-3 lb-4 lb-4b lb-7 lb-8 lb-9 lb-10; do
   git -C "$LBCO" worktree remove --force "$LBCO/.claude/worktrees/$w" > /dev/null 2>&1
 done
 

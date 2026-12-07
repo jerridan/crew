@@ -77,6 +77,8 @@ DONE_STAGES = {"shipped", "closed"}
 LANDED_STAGES = {"merged", "shipped"}
 KINDS = {"decision": "d", "question": "q", "idea": "i", "notice": "n"}
 SETTABLE = {"title", "repo", "ticket", "group", "launch", "subagent"}
+# The name of an extra of the Launch base (launcher.md).
+EXTRA_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 LAUNCH_KEYS = ["session_name", "repo", "worktree", "branch", "base", "model", "terminal", "tab", "tab_group",
                "session_id"]
 SUBAGENT_KEYS = ["name", "model", "worktree", "branch", "outcome", "ready"]
@@ -340,7 +342,8 @@ def take_options(args: list, options: dict) -> tuple:
     """Split `args` into positionals and options.
 
     `options` maps a long option to True when it takes a value, False when it
-    is a flag. `--` ends the options.
+    is a flag, and "many" when it takes a value and can repeat: its value is
+    then the list of the values, in order. `--` ends the options.
     """
     pos, opts = [], {}
     i = 0
@@ -359,7 +362,10 @@ def take_options(args: list, options: dict) -> tuple:
                     if i >= len(args):
                         raise Usage(f"--{key} needs a value")
                     val = args[i]
-                opts[key] = val
+                if options[key] == "many":
+                    opts.setdefault(key, []).append(val)
+                else:
+                    opts[key] = val
             else:
                 if eq:
                     raise Usage(f"--{key} takes no value")
@@ -461,7 +467,8 @@ def cmd_init(rec: Record, args: list) -> None:
 
 def cmd_item(rec: Record, args: list) -> None:
     if not args:
-        raise Usage("usage: item add <id> ... | item <id> pr <ref> | item <id> set <field> <json>")
+        raise Usage("usage: item add <id> ... | item <id> pr <ref> | item <id> set <field> <json> "
+                    "| item <id> extra add|remove <name>")
     if args[0] == "add":
         item_add(rec, args[1:])
         return
@@ -473,8 +480,37 @@ def cmd_item(rec: Record, args: list) -> None:
     elif pos[:1] == ["set"]:
         want(pos, 3, 3, "item <id> set <field> <json>")
         item_set(rec, item_id, pos[1], parse_json(pos[2]))
+    elif pos[:1] == ["extra"]:
+        want(pos, 3, 3, "item <id> extra add|remove <name>")
+        item_extra(rec, item_id, pos[1], pos[2])
     else:
-        raise Usage("usage: item <id> pr <number|url|none> | item <id> set <field> <json>")
+        raise Usage("usage: item <id> pr <number|url|none> | item <id> set <field> <json> "
+                    "| item <id> extra add|remove <name>")
+
+
+def check_extra(name: str) -> str:
+    if not EXTRA_RE.fullmatch(name):
+        raise Usage(f"bad extra '{name}': use [a-z0-9][a-z0-9-]*")
+    return name
+
+
+def item_extra(rec: Record, item_id: str, verb: str, name: str) -> None:
+    """Add an extra to the item's `extras` once, or remove it. The next start
+    or resume of the item passes it to the launcher, which checks the name."""
+    if verb not in ("add", "remove"):
+        raise Usage("usage: item <id> extra add|remove <name>")
+    check_extra(name)
+
+    def change(state):
+        item = get_item(state, item_id)
+        extras = list(item.get("extras") or [])
+        if verb == "add" and name not in extras:
+            extras.append(name)
+        if verb == "remove":
+            extras = [x for x in extras if x != name]
+        item["extras"] = extras
+
+    rec.mutate(change)
 
 
 def item_add(rec: Record, args: list) -> None:
@@ -1758,10 +1794,14 @@ def checkout_path(repo: str) -> str:
 
 def cmd_launch(rec: Record, args: list) -> None:
     form = ("launch <item> [--model <m>] [--group <g>] [--terminal <t>] [--principal <name>] "
-            "[--goal-file <p>] [--wait-seconds <n>]")
+            "[--goal-file <p>] [--wait-seconds <n>] [--extra <name>]...")
     pos, opts = take_options(args, {"model": True, "group": True, "terminal": True, "principal": True,
-                                    "goal-file": True, "wait-seconds": True})
+                                    "goal-file": True, "wait-seconds": True, "extra": "many"})
     want(pos, 1, 1, form)
+    extras = []
+    for name in opts.get("extra", []):
+        if check_extra(name) not in extras:
+            extras.append(name)
     try:
         wait_seconds = float(opts.get("wait-seconds", 60))
     except ValueError:
@@ -1807,7 +1847,12 @@ def cmd_launch(rec: Record, args: list) -> None:
         prompt.parent.mkdir(parents=True, exist_ok=True)
         prompt.write_text(f"/crew:project-lead --resume {slice_['record']}", encoding="utf-8")
         argv += ["--prompt-file", str(prompt)]
+    for name in extras:
+        argv += ["--extra", name]
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
+    if rc == 2:
+        # A usage error of the launcher, such as an extra that the Launch base does not hold.
+        raise Code(2, f"launcher.py start exited 2: {last_line(err, 'no message')}")
     if rc != 0:
         raise Fail(f"launcher.py start exited {rc}: {last_line(err, 'no message')}")
     try:
@@ -1821,6 +1866,8 @@ def cmd_launch(rec: Record, args: list) -> None:
     def change(st):
         it = get_item(st, item["id"])
         it["launch"] = {k: started.get(k) for k in LAUNCH_KEYS}
+        if extras:
+            it["extras"] = extras
         st["pace"]["slots"]["busy"] += 1
         if goal is not None:
             append_told(rec, st, item["id"], goal)
@@ -2262,6 +2309,8 @@ def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
         argv += ["--group", launch["tab_group"]]
     if launch.get("terminal"):
         argv += ["--terminal", launch["terminal"]]
+    for name in item.get("extras") or []:
+        argv += ["--extra", name]
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
     if rc != 0:
         return (f"{item_id} notice: launcher.py resume exited {rc}: {last_line(err, 'no message')}; "

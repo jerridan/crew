@@ -1470,6 +1470,7 @@ if [ "\$1" = start ]; then
   name=""
   while [ \$# -gt 0 ]; do [ "\$1" = --name ] && name="\$2"; shift; done
   [ -f "$TMP/no-session" ] || echo "{\"sessionId\": \"i-\$name\", \"name\": \"\$name\"}" >"$TMP/sessions/\$name.json"
+  [ -f "$TMP/no-sname" ] && { echo "{\"repo\": \"owner/lr\", \"tab\": \"tmux:%7\"}"; exit 0; }
   echo "{\"session_name\": \"\$name\", \"repo\": \"owner/lr\", \"worktree\": \"$REALCO/.claude/worktrees/\$name\", \"branch\": \"worktree-\$name\", \"base\": \"origin/main\", \"model\": \"sonnet\", \"terminal\": \"tmux\", \"tab\": \"tmux:%7\", \"tab_group\": \"lg\", \"session_id\": \"uuid-\$name\"}"
 fi
 EOF
@@ -1564,6 +1565,14 @@ grep -q 'the known extras are artifacts, mail' "$TMP/err" || fail "the line name
 one_line_err
 ljcheck 's["items"]["l5"]["launch"] == {} and "extras" not in s["items"]["l5"] and s["pace"]["slots"]["busy"] == '"$busy"
 expect_exit 2 lorch launch l5 --extra Bad_Name --wait-seconds 1
+pass
+
+STEP="issue 300 launch keeps the session name of the item when the launcher prints none, after a loop over extras"
+expect_exit 0 lorch item add l6 --title "Launch l6" --repo owner/lr
+: >"$TMP/no-sname"
+expect_exit 0 lorch launch l6 --extra artifacts --extra mail --wait-seconds 1
+rm -f "$TMP/no-sname"
+grep -q '^goal-ready: l6$' "$TMP/out" || fail "the goal line does not name the item session l6: $(cat "$TMP/out")"
 pass
 
 # ---------------------------------------------------------------- close-item (R4)

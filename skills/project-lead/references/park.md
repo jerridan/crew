@@ -57,7 +57,7 @@ park moves to `run.parks` with a `failed` entry, and this session stays.
 
 Follow this section when your first prompt names it. You hold the record
 directory and the goal slug and nothing else. The waiter starts with the
-launch base and no extra (`launcher.md` owns the form). A tool that an extra
+launch base and no extra (`skills/orchestrator/references/launcher.md` owns the form). A tool that an extra
 gave is gone after the wake. When the work needs it again, tell the
 orchestrator in one line.
 

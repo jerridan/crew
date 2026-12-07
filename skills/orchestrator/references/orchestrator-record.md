@@ -493,6 +493,22 @@ applies to an item by its repo:
 - The applicable text of an item is the every-repo text and the body of the
   subsection for its repo.
 
+Example of a machine-file section:
+
+```
+## Merge
+
+Wait for the deploy check before you merge.
+
+### example-org/web
+
+Run `make smoke` and read its output.
+```
+
+The heading text must be the exact `owner/name` of the repo. A heading that
+matches no repo applies to no repo. A section with no `###` heading applies to
+every repo, so a section written for one repo must move under its heading.
+
 When the machine file has a `Merge` section but no text applies to the item,
 and the repo file has none, the command acts as with no section: it runs the
 method below, and the merge value `needs review` exits 7. The queued merge

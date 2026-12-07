@@ -158,11 +158,12 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Twenty-one exist. The orchestrator
+**Each file holds optional `##` sections.** Twenty-two exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
 model`. `scripts/spend.py` reads `Codex price`, `scripts/plan-review.py` reads
-`Plan reviewer`, and `scripts/review-run.py` reads `Skeptical reviewer`. You
-act on the other thirteen:
+`Plan reviewer`, `scripts/review-run.py` reads `Skeptical reviewer`, and the
+orchestrator's `launcher.py` reads `Launch base`. You act on the other
+thirteen:
 
 | Section | What you do with it |
 |---|---|
@@ -186,6 +187,7 @@ act on the other thirteen:
 | `Merge` | prose steps that replace part of the orchestrator's merge procedure. The machine file can scope its steps to one repo. `skills/orchestrator/SKILL.md` acts on it, and `skills/orchestrator/references/orchestrator-record.md` owns the form |
 | `Concurrency` | machine file only: how many implementers an orchestrator runs at once. `skills/orchestrator/SKILL.md` acts on it |
 | `Implementer model` | machine file only: the model of an implementer. `skills/orchestrator/SKILL.md` acts on it |
+| `Launch base` | what a session that the orchestrator's `launcher.py` opens starts without: built-in tools, MCP servers, the claude.ai connectors and skills, and the extras that lift some of them. `launcher.py` reads it, and `skills/orchestrator/references/launcher.md` owns the form. When your session lacks a tool that your work needs, and your goal carries an `Orchestrator:` line, tell the orchestrator in one line which tool |
 | `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens. `scripts/spend.py` prices the run's Codex tokens with it |
 
 **`Deploy` names the signal that the work is live.** Its lines are:

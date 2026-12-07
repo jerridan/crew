@@ -455,6 +455,7 @@ under a `##` heading with one of these names:
 | `Merge` | your own merge steps for an orchestrator, in plain words, such as "post the PR link in the review channel and wait for an approval, then use the merge queue". In the machine file, put the steps of one repo under a `### owner/name` heading |
 | `Concurrency` | how many project leads an orchestrator runs at one time. Only the machine file sets it |
 | `Implementer model` | the model of each project lead that an orchestrator starts, such as `sonnet`. Only the machine file sets it |
+| `Launch base` | the tools, servers and skills that a session of an orchestrator starts without: one line per entry, `- tool: <names>`, `- mcp: <servers>`, `- connectors` or `- skill: <names>`. A `### Extra <name>` heading, a line that says when a task needs it, and its entries give an extra. The orchestrator adds an extra to a launch when the ticket needs it, or when a project lead asks for a missing tool. The repo file's section wins over the machine file's. See the example below |
 | `Codex price` | the list price of Codex in US dollars per million tokens, such as `2.50`. Crew reports the Codex cost of a run apart from the Claude cost. With no price, it reports the tokens only. Only the machine file sets it |
 | `Deploy` | how crew sees that a merge is live: `environment: <name>`, `workflow: <name>`, `none` (the repo has no deploy, so the run closes at the merge) or `manual` (the repo deploys where GitHub cannot see, so crew waits for your word), and an optional `timeout: <minutes>` (default 180). With no section, crew looks for a successful production deployment, or a deploy or release workflow run, on GitHub. A repo with neither and no deploy or release workflow closes 2 minutes after the merge, unless the merged PR added or renamed a workflow file. A repo with such a workflow or such a file and no run closes 10 minutes after the merge |
 
@@ -462,6 +463,21 @@ under a `##` heading with one of these names:
 ## Gates
 yarn test
 yarn check-types-strict
+```
+
+```
+## Launch base
+
+- tool: Artifact, Workflow, ReportFindings, SendFeedback, ScheduleWakeup, AskUserQuestion
+- mcp: claude-artifacts
+- connectors
+
+### Extra artifacts
+
+A task that makes an artifact page.
+
+- tool: Artifact
+- mcp: claude-artifacts
 ```
 
 ## How it works

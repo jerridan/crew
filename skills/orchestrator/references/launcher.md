@@ -91,7 +91,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
                   --principal <orchestrator current session name>
                   [--repo <owner/repo>] [--checkout <path>]
                   [--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr]
-                  [--prompt-file <file>]
+                  [--prompt-file <file>] [--extra <name>]...
 ```
 
 | Argument | Meaning |
@@ -106,6 +106,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
 | `--group-color` | `#rrggbb`, the color of a new iTerm2 group. Without it, iTerm2 picks one. iTerm2 rounds colors, so never compare one for exact equality. Herdr ignores it |
 | `--terminal` | `iterm2`, `tmux` or `herdr`. It wins over the environment |
 | `--prompt-file` | a file that holds the first prompt of the session, in place of the wait prompt. The tab command passes the text of the file, as `window` does. `crew-orch.py launch` passes it for a slice item. A value that is no file exits 2, and no worktree is made |
+| `--extra` | the name of an extra of the launch base. The session starts without the entries of the base that the extra does not lift. Give one flag for each extra. See "The launch base" |
 
 Give `--repo` or `--checkout`, or both.
 
@@ -134,10 +135,12 @@ reference of the usage part owns how.
 **The tab.** The command that runs in the tab is:
 
 ```
-cd <worktree> && exec <claude> --name <name> --session-id <uuid> --model <model> --settings <json> --plugin-dir <plugin root> <wait prompt>
+cd <worktree> && [<env>] exec <claude> [<tools>] --name <name> --session-id <uuid> --model <model> --settings <json> --plugin-dir <plugin root> <wait prompt>
 ```
 
 With `--prompt-file`, the text of the file takes the place of `<wait prompt>`.
+`<env>` and `<tools>` come from the launch base. With no base, neither is
+there.
 
 **The plugin.** `<plugin root>` is the real path of the plugin that holds
 the `launcher.py` that runs: the directory three levels above the script,
@@ -168,6 +171,7 @@ off for an implementer by default, whatever the user's own settings say, as
 issue 150 rule 16 decides. The user reaches the work through the orchestrator
 only. An implementer session with Remote Control on adds one more session to
 the session list of the mobile app. A value that is not a JSON object exits 2.
+The launch base adds its keys to `<json>` too.
 
 The wait prompt tells the session that the orchestrator is its
 principal, that a later message from the orchestrator can come from a new
@@ -273,12 +277,13 @@ after a restart with `session_name`, `worktree`, `branch` and `session_id`.
 launcher.py resume --name <session-name> --worktree <path> [--session-id <id>]
                    [--model <model>] [--settings <file-or-json>] [--repo <owner/repo>]
                    [--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr]
+                   [--extra <name>]...
 ```
 
 `resume` opens one tab or window that resumes an implementer's conversation
 in its existing worktree. It makes no worktree and no branch. `--name`,
-`--model`, `--settings`, `--repo`, `--group`, `--group-color` and
-`--terminal` have the meanings and the checks of `start`. The `--model`
+`--model`, `--settings`, `--repo`, `--group`, `--group-color`, `--terminal`
+and `--extra` have the meanings and the checks of `start`. The `--model`
 default is `opus`, and `<json>` gets `"remoteControlAtStartup": false` as in
 `start`.
 
@@ -300,14 +305,16 @@ worktree>` is the real worktree path with each character outside
 1. The worktree does not exist, or is not in a git work tree: exit 5.
 2. No `--session-id` and no transcript: exit 5.
 3. The base cannot be read: exit 5.
-4. `find` sees an open tab or pane for `--name`, for the session id or for the
+4. The launch base has a bad line, or an `--extra` that it does not hold:
+   exit 2. No tab opens.
+5. `find` sees an open tab or pane for `--name`, for the session id or for the
    worktree, in the terminal that `resume` chose: exit 8. The line names each
    handle. No tab opens. Focus that tab, or stop it first.
 
 **The tab.** The command that runs in the tab is:
 
 ```
-cd <worktree> && exec <claude> --resume <id> --name <name> --model <model> --settings <json> --plugin-dir <plugin root>
+cd <worktree> && [<env>] exec <claude> [<tools>] --resume <id> --name <name> --model <model> --settings <json> --plugin-dir <plugin root>
 ```
 
 It has no wait prompt. `<plugin root>` is as in `start`: the plugin of the
@@ -346,7 +353,9 @@ meanings and the checks of `start`. The `--model` default is `opus`. With no
 without `--settings`, the launcher adds the plugin values of the paragraph
 "The plugins" below, only when `--lean` is given. The watcher gives no
 `--settings`. `crew-step.py park` (`park.md`) gives the value of
-`crew-usage.py settings`. `window` takes no `--group-color`.
+`crew-usage.py settings`. `window` takes no `--group-color` and no `--extra`.
+The launch base applies, with no extra. A window session and a waiter start
+without each entry of the base.
 
 | Argument | Meaning |
 |---|---|
@@ -361,9 +370,9 @@ the user settings (`$CLAUDE_CONFIG_DIR/settings.json`, else
 `<cwd>/.claude/settings.local.json`. It skips a file that is absent or holds
 no JSON object. Each plugin that a file sets `true`, except a plugin whose
 name before `@` is `crew`, gets `false` in the `enabledPlugins` of the
-`<json>`. A value that `--settings` gives for a plugin stays. The user's MCP
-servers, tools and permission rules do not change. `start` and `resume` turn
-off no plugin.
+`<json>`. A value that `--settings` gives for a plugin stays. Only the launch
+base changes the user's MCP servers, tools and permission rules. `start` and
+`resume` turn off no plugin.
 
 **The tab.** The command that runs in the tab is the command of `start`, with
 `--cwd` for the worktree, a new `--session-id`, and the text of
@@ -378,6 +387,74 @@ process check (exit 10).
 id) and `cwd` (the `--cwd` value). It has no `repo`, `worktree`, `branch` or
 `base`. The watcher writes `tab` and `session_id` to `run.window.session`, and
 closes the tab later with `stop`.
+
+## The launch base
+
+The launch base is a deny list. It names what a session that `start`,
+`resume` or `window` opens starts without. A tool, server or skill that the
+base does not name stays. The launcher builds the flags from the section
+alone.
+
+**Where it is read.** The launcher reads a `## Launch base` section from the
+repo file `.claude/crew.md` of the session directory. When that file has no
+such section, it reads the section of the machine file (`$CREW_CONFIG`, else
+`~/.claude/crew/config.md`). The section of the repo file wins whole. With
+neither, the session starts with no base, and the tab command is as before.
+
+| Subcommand | The repo file |
+|---|---|
+| `start` | `.claude/crew.md` at the commit of the new worktree: `git show <sha>:.claude/crew.md`, read after the fetch and before `git worktree add` |
+| `resume` | `<worktree>/.claude/crew.md` |
+| `window` | `<cwd>/.claude/crew.md` |
+
+**The section.** It ends at the next heading with exactly two `#`. Each entry
+is one line that starts with `- `:
+
+| Line | The session starts without | What the launcher adds |
+|---|---|---|
+| `- tool: <name>, <name>` | each built-in tool | `--disallowedTools <name>,<name>`, one value. It comes right after `<claude>`, before every other flag |
+| `- mcp: <server>, <server>` | each MCP server | `"mcp__<server>"` in `permissions.deny` of `<json>` |
+| `- connectors` | all claude.ai connectors | `ENABLE_CLAUDEAI_MCP_SERVERS=false` before `exec` |
+| `- skill: <name>, <name>` | each skill | `"<name>": "off"` in `skillOverrides` of `<json>` |
+
+A comma splits the values, and a backtick around a value is removed. Only the
+first `:` splits the kind from the value, so `- skill:
+anthropic-skills:computer-use` names one skill. Each other line without `- `
+is prose, and the launcher ignores it.
+
+**The merge.** The base adds to the `--settings` value of the caller. It
+removes no key. A `permissions.deny` rule of the caller stays, and the base
+adds each of its rules once. A `skillOverrides` value of the caller stays,
+also for a skill that the base names. A `permissions` that is no object, a
+`deny` that is no list, or a `skillOverrides` that is no object exits 2.
+
+**Extras.** A `### Extra <name>` heading inside the section starts an extra.
+The name matches `[a-z0-9][a-z0-9-]*`. Its prose line says when a task needs
+it. Its entry lines name the base entries that it lifts. An entry that the
+base does not hold lifts nothing. `start --extra <name>` and `resume --extra
+<name>` start the session without the lift entries. The flag can repeat.
+
+```
+## Launch base
+
+- tool: Artifact, Workflow, ReportFindings, SendFeedback, ScheduleWakeup, AskUserQuestion
+- mcp: claude-artifacts
+- connectors
+- skill: docs, pdf
+
+### Extra artifacts
+
+A task that makes an artifact page.
+
+- tool: Artifact
+- mcp: claude-artifacts
+```
+
+**Exit 2.** A `- ` line with no known kind or with an empty value, a `###`
+heading that is not `### Extra <name>`, and an `--extra` that the section
+does not hold each exit 2. The line names the file. For a bad line it names
+the line too. For an extra it names the known extras, or `none`. `start`
+then leaves no worktree and no branch, and no subcommand opens a tab.
 
 ## groups
 
@@ -769,13 +846,14 @@ that step 7 of "The branches" keeps is not a failure: `remove` exits 0.
 Each failure prints one line on stderr. Each subcommand runs its checks in
 a fixed order, and the first check that fails decides the exit:
 
-- `start`: 2, 4, 3, 5, 6, then 10 on iTerm2. On Herdr, 4 means a missing
+- `start`: 2, 4, 3, 5, then 2 for the launch base, then 5, 6, then 10 on
+  iTerm2. On Herdr, 4 means a missing
   program, and 2 and 6 come from the space check before any worktree. On
   iTerm2, 2 includes a bad `CREW_LAUNCHER_START_WAIT`, before any worktree.
   Then 6 when the tab does not open, and 10 when no `claude` process starts.
-- `window`: 2, 4, 6. Then 6 when the tab does not open, then 10 on iTerm2
+- `window`: 2 (the launch base too), 4, 6. Then 6 when the tab does not open, then 10 on iTerm2
   when no `claude` process starts.
-- `resume`: 2, 4, 5. Then 6 when `ps`, `lsof`, `osascript` or `hc` cannot list
+- `resume`: 2, 4, 5, then 2 for the launch base. Then 6 when `ps`, `lsof`, `osascript` or `hc` cannot list
   the tabs, then 8. Then 6 when the tab does not open, then 10 on iTerm2 when
   no `claude` process starts.
 - `find`: 2, 4, 6. Exit 2 includes a `--terminal` value that is not `iterm2`,
@@ -792,7 +870,7 @@ a fixed order, and the first check that fails decides the exit:
 | Code | Meaning |
 |---|---|
 | 0 | done |
-| 2 | usage: a missing or bad argument, or on Herdr no `--group` from a terminal with no Herdr space. No worktree. `remove`: a path that is not a linked worktree, or a bad `--pr` |
+| 2 | usage: a missing or bad argument, a bad line of the launch base or an unknown extra, or on Herdr no `--group` from a terminal with no Herdr space. No worktree. `remove`: a path that is not a linked worktree, or a bad `--pr` |
 | 3 | no `Checkouts` line for `--repo`. The line names the repo and the section. No worktree |
 | 4 | unsupported terminal, or on Herdr no `herdr-app` or no `hc`. The line names `$TERM_PROGRAM` and the supported terminals, or the missing program. No worktree |
 | 5 | git failure, or the worktree path or branch exists. No tab. `resume`: a missing worktree, or no transcript and no `--session-id` |

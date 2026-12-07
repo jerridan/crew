@@ -1847,8 +1847,8 @@ def cmd_launch(rec: Record, args: list) -> None:
         prompt.parent.mkdir(parents=True, exist_ok=True)
         prompt.write_text(f"/crew:project-lead --resume {slice_['record']}", encoding="utf-8")
         argv += ["--prompt-file", str(prompt)]
-    for name in extras:
-        argv += ["--extra", name]
+    for extra in extras:
+        argv += ["--extra", extra]
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
     if rc == 2:
         # A usage error of the launcher, such as an extra that the Launch base does not hold.

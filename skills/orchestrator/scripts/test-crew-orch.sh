@@ -2289,7 +2289,7 @@ expect_exit 9 mcfg merge m9 --ready "ready 1009100: ok"
 grep -q '### other/repo' "$TMP/out" && grep -q 'Post the after-fence text' "$TMP/out" || fail "the fenced ### line or the text after it was hidden: $(cat "$TMP/out")"
 ! grep -q 'pr merge 1009' "$TMP/gh/calls.log" || fail "gh pr merge ran with a Merge section"
 printf '# Crew\n\n## Merge\n\n### owner/pc\n\nRun:\n\n~~~\n### other/repo\n~~~\n\nPost the tilde text.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
-expect_exit 9 mcfg merge m10 --ready "ready 1010100: ok"
+expect_exit 9 mcfg merge m10 --ready "ready 1010101: ok"
 grep -q '### other/repo' "$TMP/out" && grep -q 'Post the tilde text' "$TMP/out" || fail "the ~~~ fenced ### line or the text after it was hidden: $(cat "$TMP/out")"
 pass
 

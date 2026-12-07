@@ -505,9 +505,10 @@ Wait for the deploy check before you merge.
 Run `make smoke` and read its output.
 ```
 
-The heading text must be the exact `owner/name` of the repo. A heading that
-matches no repo applies to no repo. A section with no `###` heading applies to
-every repo, so a section written for one repo must move under its heading.
+The heading text must be the `owner/name` of the repo. Only the case can
+differ. A heading that matches no repo applies to no repo. A section with no
+`###` heading applies to every repo, so a section written for one repo must
+move under its heading.
 
 When the machine file has a `Merge` section but no text applies to the item,
 and the repo file has none, the command acts as with no section: it runs the

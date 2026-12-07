@@ -35,7 +35,7 @@ agent is absolute: its cwd is not yours.
 | `skills/review/references/severity-rubric.md` | the labels a reviewer proposes, and you give each finding again | inject it whole beside `review-output.md`; read it before you label |
 | `plan-review.md` | the one review before code, of every IC's plan: the reviewer and its setting, the planning stop, the run with `scripts/plan-review.py`, the block when the review cannot run, the adjudication, the owed plans, the start word and its resume | before the first IC dispatch |
 | `writing-standard.md` | any instruction file you draft | before you draft one |
-| `ic-contract.md` | the IC's rules | you do not follow it |
+| `ic-contract.md` | the IC's rules | you do not read it or follow it; the IC reads it from the path line of its spawn prompt |
 | `investigation-path.md` | the loop from a symptom to a diagnosis | when the goal names a symptom |
 | `simple-path.md` | the run phase for one package, and for each slice | when the `plan` step says `simple` |
 | `slices.md` | the run phase of a goal with more than one PR: the slice records and the run of each slice | when the `plan` step says `slices` |
@@ -224,7 +224,7 @@ overrides a `Go-ahead` section, and a repo section overrides a machine
 section of the same name.
 
 **Every IC dispatch and every reviewer's instructions carry both files'
-text**, whole, the repo file first. It goes after the contract and before
+text**, whole, the repo file first. In an IC dispatch it goes after the path line and before
 the brief. Each dispatch site points here.
 
 **A goal run reads `Skeptical reviewer` not at all.** It has one review

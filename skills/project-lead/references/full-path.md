@@ -94,11 +94,12 @@ Pass the band's model at spawn time, as `band-rubric.md` says. Pass it for an
 IC and never for a reviewer.
 
 An IC inherits no conversation history in either mode, so the spawn prompt
-carries all of: `ic-contract.md`'s full text, **the absolute worktree path**,
-the global constraints section, and **every package of the territory**, in
-`split.md` order, each with its id, brief, file set, interface contract and
-acceptance criterion.
-The standing instructions go in after the contract and before the brief, as
+carries all of: the path line, **the absolute worktree path**, the global
+constraints section, and **every package of the territory**, in `split.md`
+order, each with its id, brief, file set, interface contract and acceptance
+criterion. `simple-path.md`'s "Dispatch the IC" owns the form of the path
+line.
+The standing instructions go in after the path line and before the brief, as
 `SKILL.md`'s "Standing instructions" says.
 
 It also carries the record root, as an absolute path. An interactive teammate
@@ -119,9 +120,9 @@ review" to "The start word". When the review cannot run, the run waits for
 the principal (`plan-review.md`'s "When the review cannot run"). With no
 `Plan stop: on` line, wait for no stop.
 
-Inject the contract as text. A teammate applies no `skills:` key and reads an
-agent body differently in each display mode, so a link is not
-dependable and the prompt is.
+The IC reads the contract itself. A teammate applies no `skills:` key and
+reads an agent body differently in each display mode, so the contract does not
+travel in the agent body. A path line in the prompt works in both modes.
 
 Write the spawn with one call before you spawn. `crew-step.py branch`
 already wrote `ic_name`:

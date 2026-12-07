@@ -1,0 +1,604 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 314,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Add the four review fixes of #313 that did not merge",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/314"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "a0356f6da490ca0a48529d1a2beb36a449f99d12",
+    "head": "9c4627465ed6a69ceb23c5efe80174134e439c93",
+    "started_at": "2026-12-07T19:58:03.358Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Add the four review fixes of #313 that did not merge\n\n## Summary\n\nPR #313 merged before its review fixes were pushed, so four answers to its review comments never reached the default branch. This PR adds those four fixes, word for word from commit 4a4a574, and the version bump. Trigger 7 now names a route among the things that need the principal's choice. A cut under the trigger 7 thresholds is now an item of the \"Choices to check\" list, and the autonomy contract points at that list. The size command now reads the deliverable's base. The plan phase now rewrites the spec when the principal picks the larger design.\n\nPart of #312\n\n**Ticket:** https://github.com/jerridan/crew/issues/312\n**Type:** Bug fix\n\n## Choices to check\n\nNone.\n\n---\n\n## Agent context\n\n### Authority\n\n`skills/project-lead/references/autonomy-contract.md` owns trigger 7 and \"A cut is never silent\". `skills/project-lead/references/simple-path.md`'s \"End the run\" owns `## Choices to check` and \"State the size\". `skills/project-lead/references/plan-phase.md` owns the plan phase and its re-entry. Design §15.217 records the smallest-design change of #312.\n\n### What changed, by file\n\n- `skills/project-lead/references/autonomy-contract.md`: trigger 7 lists \"a route\"; \"A cut is never silent\" points at `simple-path.md`'s \"End the run\" as the owner of `## Choices to check`.\n- `skills/project-lead/references/simple-path.md`: `## Choices to check` holds one item for each cut under the trigger 7 thresholds; \"State the size\" reads `git -C <repo> diff --shortstat <base>..HEAD`, with the deliverable's `base`.\n- `skills/project-lead/references/plan-phase.md`: when the answer picks the larger design, the plan phase rewrites the design and requirements of `spec.md` before the sweep, so a re-entry does not find the small design.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.186 to 0.1.187.\n\n### Constraints that applied\n\n- A change to `skills/` bumps `version` in both manifests to equal values: done, 0.1.187 in both.\n- No new design and no new rule: the text is the text of 4a4a574, which the four review threads of PR #313 already reviewed. `git range-diff` shows the ported commit equal to 4a4a574.\n- Issue #312 is closed, so this PR says \"Part of #312\" and closes nothing.\n\n### How this was verified\n\nThe plan phase checked each of the four fixes against `main` at a0356f6: none was there, and the context of each hunk was unchanged. The commit cherry-picked with no conflict. `git range-diff 4a4a574^..4a4a574 origin/main..HEAD` prints `=`, and the added and removed lines of this PR's `skills/` diff are identical to those of 4a4a574. A Codex plan review of the port plan found nothing. The stale-status grep of `writing-standard.md` finds no hit in the added lines. Size: 5 files, 23 insertions, 17 deletions (the fixes alone: 3 files, 21 insertions, 15 deletions).\n\n### Known gaps\n\nNone.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-phase.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "fast",
+      "reason": "Version bump plus edits to markdown instruction docs for an agent plugin; no executable code changes, though the docs change agent behavior guidance.",
+      "confidence": "medium",
+      "categories": [
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/references/simple-path.md (git diff --shortstat command with <repo> and <base>..HEAD, two-dot vs three-dot)",
+        "skills/project-lead/references/plan-phase.md (re-entry wording about sweep row of 'Where you enter')",
+        "skills/project-lead/references/autonomy-contract.md (trigger 7 now includes 'route')"
+      ],
+      "file_notes": [
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump 0.1.186 to 0.1.187"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump, matches marketplace.json"
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "adds 'route' to trigger 7 and a cross-reference for where cuts are recorded"
+        },
+        {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "note": "new instruction to rewrite spec.md when the larger design is chosen"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Choices to check now includes small cuts; shortstat command changed to use -C <repo> and <base>..HEAD (changed from three-dot)"
+        }
+      ],
+      "summary": "Bumps the plugin version to 0.1.187. Refines the agent instruction docs: trigger 7 also fires for a new route, and cuts under the threshold are listed in the PR's 'Choices to check'. The plan phase must rewrite spec.md when the larger design is chosen, and the size-measuring git command now uses the repo and the deliverable's base."
+    },
+    "tier": "fast",
+    "tier_reason": "Triage: Version bump plus edits to markdown instruction docs for an agent plugin; no executable code changes, though the docs change agent behavior guidance.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= fast; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1035,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5151,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005266,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 4660,
+              "webSearchRequests": 0,
+              "costUSD": 0.0401136,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0406402
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/plan-phase.md",
+            "start_line": 128,
+            "end_line": 132,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The rewrite step for the larger design sits in \"Write the spec\". A run that resumes after it parks on the trigger 7 ask enters at \"Sweep for preference questions\" through \"Where you enter\", so it never reads the rewrite step, and spec.md keeps the small design.",
+            "evidence": "When the answer picks\nthe larger design, rewrite the design and the requirements of `spec.md` to\nthat design before the sweep. A plan phase that re-enters after the ask reads\nthe sweep row of \"Where you enter\" and finds the small design in `spec.md`.",
+            "suggested_fix": "Add a row or note to \"Where you enter\": when an answered `smallest design` escalation picks the larger design and spec.md still holds the small design, rewrite spec.md before the sweep.",
+            "explanation": "The \"Where you enter\" row for `spec.md` with no `sweep` entry goes straight to the sweep, and park.md resumes a woken run through resume.md, so the new instruction misses the resume case that it was written to fix.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 19913,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 5145,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0005270000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 2048,
+              "cacheReadInputTokens": 84782,
+              "cacheCreationInputTokens": 13678,
+              "webSearchRequests": 0,
+              "costUSD": 0.1673804,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1089,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1679074
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "start_line": 128,
+          "end_line": 132,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The rewrite step for the larger design sits in \"Write the spec\". A run that resumes after it parks on the trigger 7 ask enters at \"Sweep for preference questions\" through \"Where you enter\", so it never reads the rewrite step, and spec.md keeps the small design.",
+          "evidence": "When the answer picks\nthe larger design, rewrite the design and the requirements of `spec.md` to\nthat design before the sweep. A plan phase that re-enters after the ask reads\nthe sweep row of \"Where you enter\" and finds the small design in `spec.md`.",
+          "suggested_fix": "Add a row or note to \"Where you enter\": when an answered `smallest design` escalation picks the larger design and spec.md still holds the small design, rewrite spec.md before the sweep.",
+          "explanation": "The \"Where you enter\" row for `spec.md` with no `sweep` entry goes straight to the sweep, and park.md resumes a woken run through resume.md, so the new instruction misses the resume case that it was written to fix.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |",
+            "A plan phase that re-enters after the ask reads\nthe sweep row of \"Where you enter\" and finds the small design in `spec.md`."
+          ],
+          "rationale": "The entry table sends a re-entry with spec.md and no sweep entry straight to the sweep, and nothing there triggers the rewrite. The new sentence names the problem but adds no entry rule. The agent reads the whole file first, so it may still see the instruction, which weakens the claim.",
+          "score": 50,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "Read\n`<skill-dir>/references/plan-phase.md` whole before you do anything else, and\nfollow it.",
+            "**An answered ask is settled.** An `escalations` entry with an `answer` is a\nquestion the principal answered. Act on the answer, and never ask it again.",
+            "that design before the sweep. A plan phase that re-enters after the ask reads\nthe sweep row of \"Where you enter\" and finds the small design in `spec.md`.",
+            "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |"
+          ],
+          "rationale": "The finding says a re-entering plan phase never reads the rewrite step, but agents/plan-phase.md tells every plan phase to read plan-phase.md whole before it does anything. The re-entrant therefore reads both the rewrite rule and the \"An answered ask is settled... Act on the answer\" rule, and the added text names this exact re-entry case. The sweep row routes past \"Write the spec\", but the rest of the file covers the case, so the claimed result (spec.md keeps the small design) is unlikely.",
+          "score": 28,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "Read\n`<skill-dir>/references/plan-phase.md` whole before you do anything else, and\nfollow it.",
+            "**An answered ask is settled.** An `escalations` entry with an `answer` is a\nquestion the principal answered. Act on the answer, and never ask it again.",
+            "that design before the sweep. A plan phase that re-enters after the ask reads\nthe sweep row of \"Where you enter\" and finds the small design in `spec.md`.",
+            "| `spec.md`, and no `sweep` entry | \"Sweep for preference questions\" |"
+          ],
+          "rationale": "The finding says a re-entering plan phase never reads the rewrite step, but agents/plan-phase.md tells every plan phase to read plan-phase.md whole before it does anything. The re-entrant therefore reads both the rewrite rule and the \"An answered ask is settled... Act on the answer\" rule, and the added text names this exact re-entry case. The sweep row routes past \"Write the spec\", but the rest of the file covers the case, so the claimed result (spec.md keeps the small design) is unlikely.",
+          "score": 28,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6228602044,
+      "review_url": "https://github.com/jerridan/crew/pull/314#pullrequestreview-6228602044",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 146930661878
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5359,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 3582,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0003707,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 744,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 3095,
+            "webSearchRequests": 0,
+            "costUSD": 0.0199502,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.020320900000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1035,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5151,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005266,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 4660,
+            "webSearchRequests": 0,
+            "costUSD": 0.0401136,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0406402
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 19913,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 5145,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005270000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 2048,
+            "cacheReadInputTokens": 84782,
+            "cacheCreationInputTokens": 13678,
+            "webSearchRequests": 0,
+            "costUSD": 0.1673804,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1089,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1679074
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5936,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10348,
+            "outputTokens": 298,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011838,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 268,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 757,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 9857,
+            "webSearchRequests": 0,
+            "costUSD": 0.0474387,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 384,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0486225
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 31046,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10360,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00105,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 3133,
+            "cacheReadInputTokens": 73083,
+            "cacheCreationInputTokens": 15507,
+            "webSearchRequests": 0,
+            "costUSD": 0.2013726,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2052,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2024226
+      }
+    ],
+    "total_cost_usd": 0.47991360000000005,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 38,
+      "gather": 121,
+      "triage": 6258,
+      "find_verify": 58371,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

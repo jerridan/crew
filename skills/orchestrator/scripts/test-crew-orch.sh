@@ -2212,8 +2212,8 @@ pass
 # ---------------------------------------------------------------- issue 200: a machine-file Merge section scoped by repo
 mcfg() { CREW_CONFIG="$TMP/mcfg.md" norch "$@"; }
 rm -f "$TMP/gh/contents.json"
-for i in m1 m2 m3 m4 m5 m6 m7 m8; do expect_exit 0 norch item add $i --title "Scope $i" --repo owner/pc; done
-n=1001; for i in m1 m2 m3 m4 m5 m6 m7 m8; do expect_exit 0 norch item $i pr $n; n=$((n + 1)); done
+for i in m1 m2 m3 m4 m5 m6 m7 m8 m9 m10; do expect_exit 0 norch item add $i --title "Scope $i" --repo owner/pc; done
+n=1001; for i in m1 m2 m3 m4 m5 m6 m7 m8 m9 m10; do expect_exit 0 norch item $i pr $n; n=$((n + 1)); done
 seed_pr 1001 1001100110011001100110011001100110011001
 seed_pr 1002 1002100210021002100210021002100210021002 SUCCESS REVIEW_REQUIRED
 seed_pr 1003 1003100310031003100310031003100310031003 PENDING
@@ -2222,6 +2222,8 @@ seed_pr 1005 1005100510051005100510051005100510051005
 seed_pr 1006 1006100610061006100610061006100610061006
 seed_pr 1007 1007100710071007100710071007100710071007
 seed_pr 1008 1008100810081008100810081008100810081008
+seed_pr 1009 1009100910091009100910091009100910091009
+seed_pr 1010 1010101010101010101010101010101010101010
 printf '# Crew\n\n## Merge\n\n### other/repo\n\nPost the other link.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
 
 STEP="i200 R2 a Merge section for another repo only merges by the default method"
@@ -2279,6 +2281,16 @@ printf '# Crew\n\n## Merge\n\n###notes\n\nPost the kept text.\n\n## Other\n\nx\n
 expect_exit 9 mcfg merge m8 --ready "ready 1008100: ok"
 grep -q '###notes' "$TMP/out" && grep -q 'Post the kept text' "$TMP/out" || fail "the ###notes text did not stay: $(cat "$TMP/out")"
 ! grep -q 'pr merge 1008' "$TMP/gh/calls.log" || fail "gh pr merge ran with a Merge section"
+pass
+
+STEP="i200 a ### line inside a fenced block is body text, not a heading"
+printf '# Crew\n\n## Merge\n\n### owner/pc\n\nRun:\n\n```\n### other/repo\n```\n\nPost the after-fence text.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+expect_exit 9 mcfg merge m9 --ready "ready 1009100: ok"
+grep -q '### other/repo' "$TMP/out" && grep -q 'Post the after-fence text' "$TMP/out" || fail "the fenced ### line or the text after it was hidden: $(cat "$TMP/out")"
+! grep -q 'pr merge 1009' "$TMP/gh/calls.log" || fail "gh pr merge ran with a Merge section"
+printf '# Crew\n\n## Merge\n\n### owner/pc\n\nRun:\n\n~~~\n### other/repo\n~~~\n\nPost the tilde text.\n\n## Other\n\nx\n' >"$TMP/mcfg.md"
+expect_exit 9 mcfg merge m10 --ready "ready 1010100: ok"
+grep -q '### other/repo' "$TMP/out" && grep -q 'Post the tilde text' "$TMP/out" || fail "the ~~~ fenced ### line or the text after it was hidden: $(cat "$TMP/out")"
 pass
 
 STEP="pc1 (3) a rebase word that no one can send is not logged as sent, and the line says so"

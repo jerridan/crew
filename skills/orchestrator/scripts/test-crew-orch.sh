@@ -1465,6 +1465,7 @@ cat >"$TMP/bin/launchstub" <<EOF
 #!/usr/bin/env bash
 echo "\$*" >>"$TMP/launcher.log"
 if [ "\$1" = start ]; then
+  case " \$* " in *" --extra nope "*) echo "launcher: no extra nope in the Launch base of X; the known extras are artifacts, mail" >&2; exit 2 ;; esac
   [ -f "$TMP/exit10" ] && { echo "launcher: no claude process started on the tab iterm2:X (tty ttys001) within 60 seconds; the worktree stays at W (the tab iterm2:X is closed)" >&2; exit 10; }
   name=""
   while [ \$# -gt 0 ]; do [ "\$1" = --name ] && name="\$2"; shift; done
@@ -1544,6 +1545,25 @@ expect_exit 3 lorch launch l3 --wait-seconds 1
 one_line_err
 ljcheck 's["items"]["l3"]["launch"] == {} and s["pace"]["slots"]["busy"] == 2'
 [ "$(grep -c '^start ' "$TMP/launcher.log")" -eq 3 ] || fail "start ran for a refused launch"
+pass
+
+STEP="issue 300 launch --extra passes each extra to start and stores the extras on the item"
+expect_exit 0 lorch pace set '{"mode": "normal", "slots": {"max": 9}}'
+for i in l4 l5; do expect_exit 0 lorch item add $i --title "Launch $i" --repo owner/lr; done
+: >"$TMP/launcher.log"
+expect_exit 0 lorch launch l4 --extra artifacts --extra mail --wait-seconds 1
+grep -q -- '^start --name l4 .* --extra artifacts --extra mail' "$TMP/launcher.log" || fail "no --extra in the start call: $(cat "$TMP/launcher.log")"
+ljcheck 's["items"]["l4"]["extras"] == ["artifacts", "mail"]'
+ljcheck '"extras" not in s["items"]["l1"]'
+pass
+
+STEP="issue 300 launch with an unknown extra exits 2 with the known extras, and stores no launch and takes no slot"
+busy=$(python3 "$ORCH_PY" --orch lch show | python3 -c 'import json,sys; print(json.load(sys.stdin)["pace"]["slots"]["busy"])')
+expect_exit 2 lorch launch l5 --extra nope --wait-seconds 1
+grep -q 'the known extras are artifacts, mail' "$TMP/err" || fail "the line names no known extra: $(cat "$TMP/err")"
+one_line_err
+ljcheck 's["items"]["l5"]["launch"] == {} and "extras" not in s["items"]["l5"] and s["pace"]["slots"]["busy"] == '"$busy"
+expect_exit 2 lorch launch l5 --extra Bad_Name --wait-seconds 1
 pass
 
 # ---------------------------------------------------------------- close-item (R4)
@@ -1825,6 +1845,42 @@ rm -f "$TMP/find-pk1.txt" "$TMP/find-pk1.rc"
 expect_exit 0 porch resume
 grep -q '^resume --name pk1 .*--session-id waiter-1 ' "$TMP/launcher.log" || fail "bad parked resume call: $(cat "$TMP/launcher.log")"
 ! grep -q 'sid-pk1\|i-pk1' "$TMP/launcher.log" || fail "resume used an older implementer id: $(cat "$TMP/launcher.log")"
+pass
+
+STEP="issue 300 resume passes the stored extras to launcher.py resume, and an added extra at the next resume"
+xorch() { python3 "$ORCH_PY" --orch ext "$@"; }
+xjcheck() {
+  python3 "$ORCH_PY" --orch ext show >"$TMP/xshow.json" || fail "show failed"
+  python3 - "$TMP/xshow.json" "$1" <<'PYE' || fail "check is false: $1"
+import json, sys
+s = json.load(open(sys.argv[1]))
+sys.exit(0 if eval(sys.argv[2]) else 1)
+PYE
+}
+expect_exit 0 xorch init
+expect_exit 0 xorch item add e1 --title "Extras e1" --repo owner/lr
+expect_exit 0 xorch launch e1 --extra artifacts --wait-seconds 1
+mkdir -p "$REALCO/.claude/worktrees/e1"
+rm -f "$TMP/find-e1.txt" "$TMP/find-e1.rc"
+: >"$TMP/launcher.log"
+expect_exit 0 xorch resume
+grep -q '^resume --name e1 .*--extra artifacts' "$TMP/launcher.log" || fail "resume passed no stored extra: $(cat "$TMP/launcher.log")"
+expect_exit 0 xorch item e1 extra add mail
+expect_exit 0 xorch item e1 extra add artifacts
+xjcheck 's["items"]["e1"]["extras"] == ["artifacts", "mail"]'
+: >"$TMP/launcher.log"
+expect_exit 0 xorch resume
+grep -q '^resume --name e1 .*--extra artifacts --extra mail' "$TMP/launcher.log" || fail "resume passed no added extra: $(cat "$TMP/launcher.log")"
+expect_exit 0 xorch item e1 extra remove artifacts
+xjcheck 's["items"]["e1"]["extras"] == ["mail"]'
+: >"$TMP/launcher.log"
+expect_exit 0 xorch resume
+grep -q -- '--extra mail' "$TMP/launcher.log" && ! grep -q -- '--extra artifacts' "$TMP/launcher.log" || fail "a removed extra was passed: $(cat "$TMP/launcher.log")"
+expect_exit 2 xorch item e1 extra add Bad_Name
+expect_exit 2 xorch item e1 extra drop mail
+expect_exit 0 xorch item add e2 --title "Extras e2" --repo owner/lr
+expect_exit 0 xorch item e2 extra add artifacts
+xjcheck 's["items"]["e2"]["extras"] == ["artifacts"]'
 pass
 
 # ---------------------------------------------------------------- wait (R5)

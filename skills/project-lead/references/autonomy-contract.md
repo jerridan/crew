@@ -268,17 +268,18 @@ principal reads every choice there and can change it before the merge.
 7. The plan phase prices a design that is bigger than the smallest one that
    meets the intent of `spec.md`. It fires before the split, when the larger
    design is three times or more the changed lines of the small one, or adds
-   a table, a service or shared state that the small one does not need. The
-   trigger text is `smallest design (<goal slug>)`. The ask names both
-   designs, their sizes in changed lines, and what each cut thing would cost
-   to add. It offers "small design" or "larger design". Nothing is built
-   until the principal's word lands.
+   a table, a route, a service or shared state that the small one does not
+   need. The trigger text is `smallest design (<goal slug>)`. The ask names
+   both designs, their sizes in changed lines, and what each cut thing would
+   cost to add. It offers "small design" or "larger design". Nothing is
+   built until the principal's word lands.
 
 **A cut is never silent.** When the plan leaves out a thing that the ticket or
 goal asks for, the principal learns what is left out, why, and what it would
 cost to add. A cut under the thresholds of trigger 7 goes in `## Choices to
-check` of the PR body and in the closing report. A cut above them goes
-through trigger 7, not through that list.
+check` of the PR body (`simple-path.md`'s "End the run" owns that section)
+and in the closing report. A cut above them goes through trigger 7, not
+through that list.
 
 An older record can name a trigger by an old number. Read its trigger text,
 not its number.

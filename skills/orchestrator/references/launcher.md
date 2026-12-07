@@ -436,8 +436,7 @@ base does not hold lifts nothing. `start --extra <name>` and `resume --extra
 <name>` start the session without the lift entries. The flag can repeat.
 
 **The recommended section.** Copy this section into `.claude/crew.md` or into
-the machine file. It starts a session with about 26k tokens at turn 1. A
-session with no base starts with about 43k.
+the machine file. Design finding 15.218 holds the reason.
 
 ```
 ## Launch base

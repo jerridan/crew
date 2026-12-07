@@ -35,7 +35,8 @@ You own what the work is, how it is divided, and the order. The implementer
 owns how.
 
 A goal or a ticket that you write states the goal and the desired outcome.
-It can add context, data and a pointer to something to look at. Mark each of
+It carries the intent too ("The goal message" lists it). It can add
+context, data and a pointer to something to look at. Mark each of
 those as context. Never tell an implementer to use a method, a file layout, a
 constant or a design.
 
@@ -215,6 +216,8 @@ when `ListAgents` shows the name.
 The goal message carries:
 
 - the goal and the desired outcome, under the manager rule;
+- the intent in one sentence, and the words "the outcome list can be cut":
+  the project lead names the smallest design and says what it cuts;
 - context, data and pointers, each marked as context;
 - the charter line `Gate: off`;
 - the line `PR: ready`;

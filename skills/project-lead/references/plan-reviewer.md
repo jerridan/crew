@@ -110,7 +110,8 @@ stop on.
    for this problem, one that this codebase already uses or can take at little
    cost? Name it and say what it removes. Do not propose a pattern for its own
    sake.
-9. Not needed (YAGNI). What does the plan add that the task does not need?
+9. Not needed (YAGNI). What does the plan add that the intent in `spec.md`
+   does not need?
    Look for: options with no caller; handling for cases that cannot occur; a
    general solution to one specific problem; an abstraction with one user;
    code kept for later.

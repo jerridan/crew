@@ -1652,6 +1652,7 @@ grep -q "^remove $TMP/wt/c1 --delete-branch --pr 801\$" "$TMP/launcher.log" || f
 grep -q 'issue view 12 --repo owner/cl' "$TMP/gh/calls.log" || fail "no issue view"
 grep -q 'issue close 12 --repo owner/cl' "$TMP/gh/calls.log" || fail "the open issue was not closed"
 grep -q '^stop: ' "$TMP/out" && grep -q '^remove: ' "$TMP/out" && grep -q '^ticket: ' "$TMP/out" || fail "a step has no line: $(cat "$TMP/out")"
+grep -q '^ticket: closed 12$' "$TMP/out" || fail "no closed line: $(cat "$TMP/out")"
 pass
 
 STEP="R4 a merged item whose PR body has no closing reference leaves the ticket open"
@@ -1686,7 +1687,7 @@ STEP="R4 a failed read of the PR body leaves the ticket open and adds a notice"
 cjitem c10 15 810
 rm -f "$TMP/gh/pr-810.json"
 expect_exit 0 corch close-item c10 --continue
-grep -q '^ticket: ' "$TMP/out" || fail "no ticket line: $(cat "$TMP/out")"
+grep -q '^ticket: 15 left open (could not read the body of PR #810)$' "$TMP/out" || fail "no ticket line: $(cat "$TMP/out")"
 grep -q 'issue close 15' "$TMP/gh/calls.log" && fail "the issue 15 was closed"
 cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c10" and "15" in e["text"]]) == 1'
 pass
@@ -1705,8 +1706,57 @@ expect_exit 0 corch item c12 set launch "{\"session_name\": \"c12\", \"worktree\
 expect_exit 0 corch item c12 set ticket '{"id": "17", "url": "https://github.com/owner/cl/issues/17"}'
 expect_exit 0 corch stage c12 shipped
 expect_exit 0 corch close-item c12 --continue
+grep -q '^ticket: 17 left open (no PR is recorded to show that it closes the ticket)$' "$TMP/out" || fail "no ticket line: $(cat "$TMP/out")"
 grep -q 'issue close 17' "$TMP/gh/calls.log" && fail "the issue 17 was closed"
 cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c12" and "17" in e["text"]]) == 1'
+pass
+
+STEP="R4 a PR body with the URL of the issue after a closing keyword closes the issue"
+cjitem c13 18 813
+echo '{"body": "Closes https://github.com/owner/cl/issues/18"}' >"$TMP/gh/pr-813.json"
+expect_exit 0 corch close-item c13 --continue
+grep -q '^ticket: closed 18$' "$TMP/out" || fail "no closed line: $(cat "$TMP/out")"
+grep -q 'issue close 18 --repo owner/cl' "$TMP/gh/calls.log" || fail "the issue 18 was not closed"
+pass
+
+STEP="R4 a closing keyword in upper case closes the issue"
+cjitem c14 19 814
+echo '{"body": "CLOSES #19"}' >"$TMP/gh/pr-814.json"
+expect_exit 0 corch close-item c14 --continue
+grep -q '^ticket: closed 19$' "$TMP/out" || fail "no closed line: $(cat "$TMP/out")"
+grep -q 'issue close 19 --repo owner/cl' "$TMP/gh/calls.log" || fail "the issue 19 was not closed"
+pass
+
+STEP="R4 a bare #n in the body of a PR of another repo leaves the ticket open"
+expect_exit 0 corch item add c15 --title "Close c15" --repo owner/other
+expect_exit 0 corch item c15 set launch "{\"session_name\": \"c15\", \"worktree\": \"$TMP/wt/c15\", \"tab\": \"tmux:%9\", \"session_id\": \"sid-c15\"}"
+expect_exit 0 corch item c15 pr 815
+expect_exit 0 corch item c15 set ticket '{"id": "20", "url": "https://github.com/owner/cl/issues/20"}'
+expect_exit 0 corch stage c15 shipped
+echo '{"state": "OPEN"}' >"$TMP/gh/issue-20.json"
+echo '{"body": "Closes #20"}' >"$TMP/gh/pr-815.json"
+expect_exit 0 corch close-item c15 --continue
+grep -q '^ticket: 20 left open (PR #815 does not close it)$' "$TMP/out" || fail "no left-open line: $(cat "$TMP/out")"
+grep -q 'pr view 815 --repo owner/other' "$TMP/gh/calls.log" || fail "the PR was not read from owner/other"
+grep -q 'issue close 20' "$TMP/gh/calls.log" && fail "the issue 20 was closed"
+pass
+
+STEP="R4 a JSON null PR body leaves the ticket open and adds a notice"
+cjitem c16 21 816
+echo '{"body": null}' >"$TMP/gh/pr-816.json"
+expect_exit 0 corch close-item c16 --continue
+grep -q '^ticket: 21 left open (could not read the body of PR #816)$' "$TMP/out" || fail "no ticket line: $(cat "$TMP/out")"
+grep -q 'issue close 21' "$TMP/gh/calls.log" && fail "the issue 21 was closed"
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c16" and "21" in e["text"]]) == 1'
+pass
+
+STEP="R4 a PR file that is not JSON leaves the ticket open and adds a notice"
+cjitem c17 22 817
+echo 'not json' >"$TMP/gh/pr-817.json"
+expect_exit 0 corch close-item c17 --continue
+grep -q '^ticket: 22 left open (could not read the body of PR #817)$' "$TMP/out" || fail "no ticket line: $(cat "$TMP/out")"
+grep -q 'issue close 22' "$TMP/gh/calls.log" && fail "the issue 22 was closed"
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c17" and "22" in e["text"]]) == 1'
 pass
 
 STEP="R4 an item with no PR removes with --delete-branch alone, and a closed PR with no flag"

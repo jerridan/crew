@@ -273,8 +273,9 @@ has reset, or a later window shows in the file. With no figures it exits 1 at
 once. At exit 30 (`unknown`) it goes on as at `slowed`: it defers optional work
 that starts a new process on the plan, and it never stops for an unknown level.
 
-`slots` counts implementer sessions only. A subagent item takes no slot. A
-slot is not a brake on burn. In one window, a single working implementer moved the five-hour figure from 61% to 82%
+`slots` limits the working implementer items only (`SKILL.md`'s
+"Concurrency" owns the count). A subagent item takes no slot. A slot is not a
+brake on burn. In one window, a single working implementer moved the five-hour figure from 61% to 82%
 in 19 minutes. A headless review run, a CI review run on the same plan, and the
 implementer's own ICs burn usage outside the slot count. The level is the
 brake: the five-hour figure at 80, and the seven-day figure at 90.

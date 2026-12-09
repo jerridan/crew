@@ -1626,6 +1626,7 @@ expect_exit 0 corch item c6 pr 806
 for i in c1 c2 c3 c4 c5; do expect_exit 0 corch stage $i shipped; done
 expect_exit 0 corch stage c6 closed
 echo '{"state": "OPEN"}' >"$TMP/gh/issue-12.json"
+echo '{"body": "Closes #12"}' >"$TMP/gh/pr-801.json"
 mkdir -p "$CREW_RECORD_ROOT/goal-c5"
 echo '{"run": {"run_state": "delivered", "orchestrator": {"name": "cls", "item": "c5"}}}' >"$CREW_RECORD_ROOT/goal-c5/state.json"
 
@@ -1651,6 +1652,61 @@ grep -q "^remove $TMP/wt/c1 --delete-branch --pr 801\$" "$TMP/launcher.log" || f
 grep -q 'issue view 12 --repo owner/cl' "$TMP/gh/calls.log" || fail "no issue view"
 grep -q 'issue close 12 --repo owner/cl' "$TMP/gh/calls.log" || fail "the open issue was not closed"
 grep -q '^stop: ' "$TMP/out" && grep -q '^remove: ' "$TMP/out" && grep -q '^ticket: ' "$TMP/out" || fail "a step has no line: $(cat "$TMP/out")"
+pass
+
+STEP="R4 a merged item whose PR body has no closing reference leaves the ticket open"
+cjitem() {  # id ticket pr
+  expect_exit 0 corch item add $1 --title "Close $1" --repo owner/cl
+  expect_exit 0 corch item $1 set launch "{\"session_name\": \"$1\", \"worktree\": \"$TMP/wt/$1\", \"tab\": \"tmux:%9\", \"session_id\": \"sid-$1\"}"
+  expect_exit 0 corch item $1 pr $3
+  expect_exit 0 corch item $1 set ticket "{\"id\": \"$2\", \"url\": \"https://github.com/owner/cl/issues/$2\"}"
+  expect_exit 0 corch stage $1 shipped
+  echo '{"state": "OPEN"}' >"$TMP/gh/issue-$2.json"
+}
+cjitem c8 13 808
+echo '{"body": "Part of #13. Closes nothing."}' >"$TMP/gh/pr-808.json"
+before=$(python3 "$ORCH_PY" --orch cls show | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["inbox"]))')
+expect_exit 0 corch close-item c8 --continue
+grep -q '^ticket: 13 left open (PR #808 does not close it)$' "$TMP/out" || fail "no left-open line: $(cat "$TMP/out")"
+grep -q 'issue close 13' "$TMP/gh/calls.log" && fail "the issue 13 was closed"
+grep -q 'issue view 13' "$TMP/gh/calls.log" && fail "issue view ran for 13"
+cjcheck 'len(s["inbox"]) == '"$before"
+pass
+
+STEP="R4 a PR body that closes the issue, with the issue already closed, makes no close call"
+cjitem c9 14 809
+echo '{"body": "Fixes: owner/cl#14"}' >"$TMP/gh/pr-809.json"
+echo '{"state": "CLOSED"}' >"$TMP/gh/issue-14.json"
+expect_exit 0 corch close-item c9 --continue
+grep -q '^ticket: 14 already closed$' "$TMP/out" || fail "no already-closed line: $(cat "$TMP/out")"
+grep -q 'issue close 14' "$TMP/gh/calls.log" && fail "the closed issue 14 was closed again"
+pass
+
+STEP="R4 a failed read of the PR body leaves the ticket open and adds a notice"
+cjitem c10 15 810
+rm -f "$TMP/gh/pr-810.json"
+expect_exit 0 corch close-item c10 --continue
+grep -q '^ticket: ' "$TMP/out" || fail "no ticket line: $(cat "$TMP/out")"
+grep -q 'issue close 15' "$TMP/gh/calls.log" && fail "the issue 15 was closed"
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c10" and "15" in e["text"]]) == 1'
+pass
+
+STEP="R4 a reference to a longer number is not a reference to the issue"
+cjitem c11 16 811
+echo '{"body": "Closes #160"}' >"$TMP/gh/pr-811.json"
+expect_exit 0 corch close-item c11 --continue
+grep -q 'issue close 16 ' "$TMP/gh/calls.log" && fail "the issue 16 was closed by #160"
+grep -q '^ticket: 16 left open' "$TMP/out" || fail "no left-open line: $(cat "$TMP/out")"
+pass
+
+STEP="R4 an item with no PR leaves the ticket open and adds a notice"
+expect_exit 0 corch item add c12 --title "Close c12" --repo owner/cl
+expect_exit 0 corch item c12 set launch "{\"session_name\": \"c12\", \"worktree\": \"$TMP/wt/c12\", \"tab\": \"tmux:%9\", \"session_id\": \"sid-c12\"}"
+expect_exit 0 corch item c12 set ticket '{"id": "17", "url": "https://github.com/owner/cl/issues/17"}'
+expect_exit 0 corch stage c12 shipped
+expect_exit 0 corch close-item c12 --continue
+grep -q 'issue close 17' "$TMP/gh/calls.log" && fail "the issue 17 was closed"
+cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c12" and "17" in e["text"]]) == 1'
 pass
 
 STEP="R4 an item with no PR removes with --delete-branch alone, and a closed PR with no flag"

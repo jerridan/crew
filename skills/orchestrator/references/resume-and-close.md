@@ -146,8 +146,12 @@ also runs on the principal's word for an item that stops early: write
    - Any other one, such as an app, an editor or a language server: keep the
      worktree, and add a notice with `inbox add notice` that names the item,
      the worktree and each process.
-4. **The ticket.** A GitHub issue closes through the `Closes` line of the PR,
-   and the command closes it when it did not. A line `ticket:` says another
+4. **The ticket.** The command closes a GitHub issue only when the body of
+   the merged PR holds a closing keyword for that issue, such as `Closes
+   #<n>`. An item that covers a part of its issue has no such line, and the
+   command leaves the issue open. With no PR on record, or with a body that
+   it cannot read, the command leaves the issue open and adds a notice: close
+   the issue by hand when the work is done. A line `ticket:` says another
    kind of ticket stays: close a Linear ticket, or a ticket in a ticket file,
    as the standing instructions say. For an item closed with no merge, the
    ticket stays open, and the command adds a notice.

@@ -656,7 +656,13 @@ A subagent item gets no `stop`, and its removal reads `subagent.worktree`.
 With no `subagent.worktree` and a `subagent.branch`, the command removes and
 deletes nothing and adds one notice that names the branch.
 A failed `stop` skips the removal and adds a notice. A GitHub ticket closes
-only when the item landed. `--stop-processes` goes with `--continue` only,
+only when the item landed and `gh pr view --json body` shows that the PR body
+holds a closing keyword (close, fix or resolve, in any form and any case)
+with a reference to that issue: `#<n>`, `<owner>/<repo>#<n>`, or the issue
+URL. A longer number does not match. With no closing reference, the command
+prints `ticket: <id> left open (PR #<n> does not close it)`, adds no notice
+and makes no `gh issue` call. With no PR or a failed read, it prints a
+`ticket:` line and adds a notice that names the item and the ticket. `--stop-processes` goes with `--continue` only,
 and tells `remove` to stop the kept processes. Without `--continue` it exits
 2. A refusal for kept processes exits 0.
 

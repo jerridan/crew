@@ -150,9 +150,33 @@ number, the order of sources decides ("Standing instructions" below).
 
 The number is part of the plan. Write each change with `plan change` and its
 reason, so the number survives a slowed period. `pace.slots.max` holds the
-number, except while `usage.md`'s "The slow-down rule" lowers it. You write
-no slot count: `launch` counts a start, and `merge` and `wait` count an end
-(`orchestrator-record.md`'s "`pace`").
+number, except while `usage.md`'s "The slow-down rule" lowers it.
+
+The number limits the items that are actively built. A PR that waits for a
+reviewer does not stop the queue, because a waiting item holds no slot.
+
+An implementer item is working when all of these hold:
+
+- It has a launch, and it is not a subagent item.
+- It has no `slot_released`. A merge, a PR closed with no merge and the split
+  of a goal into slices set it.
+- Its goal record holds no park (`run.park`).
+- Its stage is before `pr`, or its stage is `pr` and the `run.window.session`
+  of its goal record is `launching` or `live`.
+
+A merged, shipped or closed item is never working. An item with no goal record
+has its stage alone decide: a stage before `pr` works, and stage `pr` waits.
+The rule reads the record only. A session that died at stage `build` keeps its
+slot until you resume, relaunch or close the item.
+
+`pace.slots.busy` is the count of working items. You write no slot count:
+`launch`, `finalize` (so `merge` and `wait`), `resume` and `wait` each write
+the recount (`orchestrator-record.md`'s "`pace`"). The `board` shows each
+launched item as working or waiting, and the working count against the max.
+
+A woken round, such as a change request or a rebase, can take the count above
+the max. Then launch nothing new until the count is below the max. Pause no
+woken item: its round or its rebase runs to its end.
 
 `slots` is not a brake on usage. `usage.md`'s "The slow-down rule" says why.
 
@@ -161,7 +185,8 @@ no slot count: `launch` counts a start, and `merge` and `wait` count an end
 Launch the next implementer item when all three hold:
 
 - its intake is done: the ticket or the sub-ticket exists;
-- `pace.slots.busy` is below `pace.slots.max`;
+- the working count is below `pace.slots.max` ("Concurrency" above says what
+  is working);
 - `pace.mode` lets a new implementer start (`usage.md`'s "The slow-down
   rule").
 
@@ -182,8 +207,8 @@ instructions and hooks. Then:
    `launcher.py groups`. Put the implementer in a group that fits, such as
    the group of its item group or its repo. Name a new group when none fits.
 3. **Launch.** Run `crew-orch.py launch <item>` with `--model` (below),
-   `--group` and `--goal-file`. It refuses at a full slot count and at a
-   mode other than `normal`, so a refusal is the answer to the three
+   `--group` and `--goal-file`. It refuses when the working count is at the
+   max, and at a mode other than `normal`, so a refusal is the answer to the three
    conditions above. Otherwise it does the rest of the start: the worktree
    path, the settings value, your current session name as `--principal`,
    `launcher.py start`, the `launch` field, the slot count and the record of
@@ -436,8 +461,8 @@ Three things wake you:
 | A subagent's return | its final message, as the table of `skills/project-lead/SKILL.md`'s "Every dispatch is named" says |
 | A line of `wait` | the exit of the background command. One line for each event, `wake <kind> <item\|->: <detail>` |
 
-`wait` takes the routine events itself: it writes the mode, the slot maximum
-and the state of each PR, and it runs a merge that you queued. Each of those
+`wait` takes the routine events itself: it writes the mode, the slot maximum,
+the working count and the state of each PR, and it runs a merge that you queued. Each of those
 goes to the board ("The board"). It wakes you only for a kind below.
 `orchestrator-record.md`'s "`wait`" owns the line formats.
 

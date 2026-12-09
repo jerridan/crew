@@ -454,7 +454,7 @@ under a `##` heading with one of these names:
 | `Skeptical reviewer` | the reviewer of `/crew:review`'s skeptical review, in the same form as `Plan reviewer`, with the same default |
 | `Review request` | your own steps to ask a reviewer to approve again after a push dismissed the approval, in plain words, such as "post in the PR's review thread and mention the reviewer". The default is a PR comment and a new review request |
 | `Merge` | your own merge steps for an orchestrator, in plain words, such as "post the PR link in the review channel and wait for an approval, then use the merge queue". In the machine file, put the steps of one repo under a `### owner/name` heading |
-| `Concurrency` | how many project leads an orchestrator runs at one time. Only the machine file sets it |
+| `Concurrency` | how many project leads work at one time under an orchestrator. A project lead that waits for a reviewer does not count. Only the machine file sets it |
 | `Implementer model` | the model of each project lead that an orchestrator starts, such as `sonnet`. Only the machine file sets it |
 | `Launch base` | what a session that an orchestrator starts runs without, and the extras that give some of it back. Add a `## Launch base` section and one line per entry. `skills/orchestrator/references/launcher.md` holds a recommended section to copy and the form of a line, and `skills/orchestrator/SKILL.md` says when an orchestrator adds an extra. The repo file's section wins over the machine file's |
 | `Codex price` | the list price of Codex in US dollars per million tokens, such as `2.50`. Crew reports the Codex cost of a run apart from the Claude cost. With no price, it reports the tokens only. Only the machine file sets it |

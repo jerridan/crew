@@ -218,11 +218,14 @@ A closed entry stays in the list. An item can have more than one open entry.
 
 `slots` can also hold `normal_max`: the value of `max` before a slow-down,
 which `wait` restores at the reset (2 when it is not set). These commands
-write `pace`: `launch` writes `slots.busy` one higher. `finalize` writes it
-one lower, once for each item, and `merge` and `wait` call `finalize` ("The
-sequence commands"). `resume` writes the count of live implementers. `wait`
-writes `mode` and `slots.max` when the usage level changes. `pace set` is for
-a change that the orchestrator decides, such as the concurrency number.
+write `pace`: `launch`, `finalize`, `resume` and `wait` write `slots.busy` as
+a recount of the working items. `SKILL.md`'s "Concurrency" owns the rule that
+decides which item is working. `merge` and `wait` call `finalize` ("The
+sequence commands"). `finalize` writes the recount on each path that ends with
+no error. `wait` recounts at each poll, and it writes only when the count
+changes, with one event. `wait` also writes `mode` and `slots.max` when the
+usage level changes. `pace set` is for a change that the orchestrator decides,
+such as the concurrency number.
 
 `pace set <json>` merges its object into `pace`. The record holds no usage
 figure. The account-wide plan figures live in `<record-root>/usage.json`, and
@@ -287,9 +290,9 @@ The text view prints, in this order:
 1. The Plan block, when `crew-usage.py` gives figures. The 5h line holds the
    percent, the reset time and the time the plan is full. The 7d line holds
    the percent and the reset time. A time is local clock time, or a weekday
-   when it is more than a day away. `pace.mode: slowed` adds `SLOWED: <busy>
-   of <max> slots` to the 5h line, and `stopped` adds `STOPPED`. With no Plan
-   block, a `slowed` or `stopped` mode prints that word on its own line.
+   when it is more than a day away. The pace word follows on the 5h line:
+   `<working> of <max> slots working`, with `SLOWED: ` or `STOPPED: ` before
+   it in those modes. With no usage figures, the word prints on its own line.
 2. `Needs you <count>`: every open entry with `for: principal`, oldest first.
    A row holds the id, the kind, the age, the item and the text. The age of a
    routed entry counts from `routed_at`. A
@@ -328,7 +331,7 @@ show --json`, run only when that file exists. The command prints
 `five_hour {used_pct, resets_at, full_at}` and `seven_day {used_pct,
 resets_at}`. A time there is epoch seconds. The board ignores any other field.
 A missing file, a non-zero exit, a run longer than 5 seconds or output that is
-not that JSON gives no Plan block. It is never an error.
+not that JSON gives no usage windows. It is never an error.
 
 `board` reads the time from `$CREW_ORCH_NOW`, in epoch seconds, when it is
 set. The variable is for a test alone: it pins every age and clock time of
@@ -345,9 +348,9 @@ view prints none.
 |---|---|---|
 | `version` | integer | `1`. See the compatibility rule below |
 | `orch` | string | the orchestrator name |
-| `plan` | object or `null` | `null` when the text view prints no Plan block and no pace word |
+| `plan` | object | the Plan block, with the pace word |
 | `plan.windows` | array | one window object per usage window, 5h first. Empty when the board has no usage figures |
-| `plan.word` | string | `SLOWED: <busy> of <max> slots`, `STOPPED`, or `""` |
+| `plan.word` | string | `<working> of <max> slots working`, with `SLOWED: ` or `STOPPED: ` before it in those modes |
 | `needs_you` | object | `{count, entries}`: the `Needs you` line and its rows |
 | `sections` | array | one section object per open group, in the order the text view prints them, then `Single items` |
 | `events` | array | the last 8 routine events, oldest first, each `{at, item, text, age}`. The key is absent when `events` is empty |
@@ -400,7 +403,7 @@ A row object:
 | `status` | string | the status word |
 | `pr` | object or `null` | `{number, label, url}`; `label` is `#<number>` |
 | `ticket` | object or `null` | the ticket the row shows, `{id, url}`: a single item's own ticket. Always `null` for a grouped item |
-| `text` | string | the row text: `subagent`, `after <ids>`, `shipped`, and `doing` or `subagent.outcome` |
+| `text` | string | the row text: `subagent`, `working` or `waiting` for a launched implementer item, `after <ids>`, `shipped`, and `doing` or `subagent.outcome` |
 | `age` | string | the age of `doing_at`, or `""` |
 | `launch_tab` | string or `null` | the `launch.tab` handle: what `launcher.py focus` takes. It is not a board value |
 | `subagent` | boolean | `true` for a subagent item |
@@ -607,7 +610,7 @@ value of `crew-usage.py settings`, and the session name. The session name is
 the item id with `_` changed to `-`. `--principal` is the orchestrator's
 current session name. Without it, the command finds the name from the session
 file of `$CLAUDE_CODE_SESSION_ID`. It stores the start output in `launch`,
-writes `pace.slots.busy` one higher, and records `--goal-file` as the first
+writes `pace.slots.busy` (the recount), and records `--goal-file` as the first
 `told` entry. Then it waits up to `--wait-seconds` (60 by default) for a
 session file that names the implementer. It prints the launcher line, then
 `goal-ready: <session name>` or `goal-wait: <reason>`. On iTerm2,
@@ -649,8 +652,8 @@ item. An upper slice whose lower item has no PR exits 3 before any launcher
 call: `launch stack: <lower item> has no PR yet; an upper slice starts after
 the slice below opened its PR`.
 
-Exit 3 prints `launch refused: <why>` when `pace.mode` is not `normal` or no
-slot is free. Exit 2 gives a bad extra name or a launcher exit 2. Exit 1 gives a failed `start` or settings call, no `Checkouts`
+Exit 3 prints `launch refused: <why>` when `pace.mode` is not `normal` or the
+working count is at the max. Exit 2 gives a bad extra name or a launcher exit 2. Exit 1 gives a failed `start` or settings call, no `Checkouts`
 line for the repo, no principal name, or an item that has a launch or a
 `subagent`. A `start` that exits 10 or 6 is a failed `start`.
 
@@ -715,8 +718,7 @@ A closed record prints one line, `closed: ...`, and nothing else. Without
 `--read-only`, the command also resumes each gone implementer whose worktree
 exists, writes `launch.tab` when a handle moved (also for an item at `shipped`
 or `closed`), writes `pace.slots.busy` (the
-count of implementers that are alive, resumed or delivered, at a stage before
-`merged`), and stores `orchestrator_session_id`. With `--read-only` it writes
+recount), and stores `orchestrator_session_id`. With `--read-only` it writes
 nothing and starts nothing. The `SessionStart` hook (`hooks/session-start.py`)
 runs `resume --read-only` for the open record whose `orchestrator_session_id`
 is the session's, at the start of a compaction or a resume, and prints the

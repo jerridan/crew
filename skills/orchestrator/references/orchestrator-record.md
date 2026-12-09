@@ -221,8 +221,8 @@ which `wait` restores at the reset (2 when it is not set). These commands
 write `pace`: `launch`, `finalize`, `resume` and `wait` write `slots.busy` as
 a recount of the working items. `SKILL.md`'s "Concurrency" owns the rule that
 decides which item is working. `merge` and `wait` call `finalize` ("The
-sequence commands"). `finalize` writes the recount on each path that ends with
-no error. `wait` recounts at each poll, and it writes only when the count
+sequence commands"). `finalize` writes the recount on every path, an error
+included. `wait` recounts at each poll, and it writes only when the count
 changes, with one event. `wait` also writes `mode` and `slots.max` when the
 usage level changes. `pace set` is for a change that the orchestrator decides,
 such as the concurrency number.

@@ -3382,4 +3382,125 @@ grep -q '^| 8 | `conflict` | 12 |' "$REPO/skills/orchestrator/references/orchest
 grep -q '^| 10 | `merge-section` | 9 |' "$REPO/skills/orchestrator/references/orchestrator-record.md" || fail "check 10 is not merge-section"
 pass
 
+# ---------------------------------------------------------------- issue 311: a slot counts only an item that is actively built
+# An item is working when it is built (a stage before pr), or at stage pr with a
+# live or launching window session in its goal record. A park, a PR that waits
+# and a released item are not working. Every command that writes busy writes
+# the recount, so a stale value never stays.
+sorch() { python3 "$ORCH_PY" --orch bsy "$@"; }
+SLD="$CREW_RECORD_ROOT/orchestrators/bsy"
+sjcheck() {
+  python3 "$ORCH_PY" --orch bsy show >"$TMP/sshow.json" || fail "show failed"
+  python3 - "$TMP/sshow.json" "$1" <<'PYS' || fail "check is false: $1"
+import json, sys
+s = json.load(open(sys.argv[1]))
+sys.exit(0 if eval(sys.argv[2]) else 1)
+PYS
+}
+# slt_goal <item> <run fields>: the goal record of an item of slt.
+slt_goal() {
+  mkdir -p "$CREW_RECORD_ROOT/goal-bsy-$1"
+  echo "{\"run\": {\"orchestrator\": {\"name\": \"bsy\", \"item\": \"$1\"}, $2}}" >"$CREW_RECORD_ROOT/goal-bsy-$1/state.json"
+}
+slt_launch() { expect_exit 0 sorch item "$1" set launch "{\"session_name\": \"$1\", \"worktree\": \"$TMP/wt/$1\", \"tab\": \"tmux:%3\", \"session_id\": \"sid-$1\", \"model\": \"sonnet\", \"terminal\": \"tmux\"}"; }
+expect_exit 0 sorch init
+expect_exit 0 sorch pace set '{"slots": {"max": 1}}'
+for i in pw q1 q2; do expect_exit 0 sorch item add $i --title "Slot $i" --repo owner/lr; done
+slt_launch pw
+expect_exit 0 sorch stage pw pr
+slt_goal pw '"window": {"session": null}'
+
+STEP="311 launch: an item at stage pr with no live window session holds no slot, and the count is a recount"
+# The stored count 1 is what the counter of an older run left for the pr item.
+expect_exit 0 sorch pace set '{"slots": {"busy": 1}}'
+expect_exit 0 sorch launch q1 --wait-seconds 1
+sjcheck 's["pace"]["slots"]["busy"] == 1'
+expect_exit 0 sorch stage q1 build
+pass
+
+STEP="311 launch: an item at stage build holds the only slot, so launch exits 3 and writes nothing"
+expect_exit 3 sorch launch q2 --wait-seconds 1
+sjcheck 's["items"]["q2"]["launch"] == {} and s["pace"]["slots"]["busy"] == 1'
+pass
+
+STEP="311 resume: a build item counts, a pr item with no window session and a parked item do not"
+expect_exit 0 sorch pace set '{"slots": {"busy": 9, "max": 3}}'
+mkdir -p "$TMP/wt/pk"
+expect_exit 0 sorch item add pk --title "Slot pk" --repo owner/lr
+slt_launch pk
+expect_exit 0 sorch stage pk build
+slt_goal pk '"park": {"reason": "waits for the principal"}'
+expect_exit 0 sorch resume
+sjcheck 's["pace"]["slots"]["busy"] == 1'
+pass
+
+STEP="311 resume --read-only writes no count"
+expect_exit 0 sorch pace set '{"slots": {"busy": 9}}'
+expect_exit 0 sorch resume --read-only
+sjcheck 's["pace"]["slots"]["busy"] == 9'
+pass
+
+STEP="311 wait: a window session that is live or launching adds one, and a done session takes it away"
+slt_goal pw '"window": {"session": {"name": "w1", "status": "live"}}'
+expect_exit 0 sorch wait --interval 0.05 --polls 1
+sjcheck 's["pace"]["slots"]["busy"] == 2'
+sjcheck 'any("2" in e["text"] and "working" in e["text"] for e in s["events"])'
+slt_goal pw '"window": {"session": {"name": "w1", "status": "launching"}}'
+expect_exit 0 sorch wait --interval 0.05 --polls 1
+sjcheck 's["pace"]["slots"]["busy"] == 2'
+slt_goal pw '"window": {"session": {"name": "w1", "status": "done"}}'
+expect_exit 0 sorch wait --interval 0.05 --polls 1
+sjcheck 's["pace"]["slots"]["busy"] == 1'
+n_events=$(python3 "$ORCH_PY" --orch bsy show | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["events"]))')
+expect_exit 0 sorch wait --interval 0.05 --polls 2
+[ "$(python3 "$ORCH_PY" --orch bsy show | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["events"]))')" = "$n_events" ] || fail "a poll with no change wrote an event"
+pass
+
+STEP="311 board: each launched implementer row says working or waiting, and the plan word shows the count"
+sorch board --json >"$TMP/sboard.json" || fail "board --json failed"
+python3 - "$TMP/sboard.json" <<'PYB' || fail "bad working words on the board"
+import json, sys
+d = json.load(open(sys.argv[1]))
+rows = {}
+for sec in d["sections"]:
+    for r in sec["rows"]:
+        rows[r["id"]] = r["text"]
+assert "working" in rows["q1"] and "waiting" not in rows["q1"], rows
+assert "waiting" in rows["pw"], rows
+assert "waiting" in rows["pk"], rows
+assert "working" not in rows["q2"] and "waiting" not in rows["q2"], rows
+assert "1 of 3" in d["plan"]["word"] and "working" in d["plan"]["word"], d["plan"]
+PYB
+sorch board >"$TMP/sboard.txt" || fail "board failed"
+grep -q '1 of 3' "$TMP/sboard.txt" || fail "no count in the board text: $(cat "$TMP/sboard.txt")"
+pass
+
+STEP="311 finalize: a merge, a queue at GitHub and a second merge of a released item each write the recount"
+echo '{"defaultBranchRef": {"name": "main"}, "rebaseMergeAllowed": true, "squashMergeAllowed": true, "mergeCommitAllowed": true}' >"$TMP/gh/repo-view.json"
+expect_exit 0 sorch item add bw --title "Slot bw" --repo owner/lr
+slt_launch bw
+expect_exit 0 sorch stage bw build
+for i in mg mg2; do expect_exit 0 sorch item add $i --title "Slot $i" --repo owner/lr; slt_launch $i; expect_exit 0 sorch stage $i pr; done
+expect_exit 0 sorch item mg pr 1101
+expect_exit 0 sorch item mg2 pr 1102
+seed_pr 1101 1101110111011101110111011101110111011101
+seed_pr 1102 1102110211021102110211021102110211021102
+: >"$TMP/gh/calls.log"
+expect_exit 0 sorch pace set '{"slots": {"busy": 9}}'
+expect_exit 0 sorch merge mg --ready "ready 1101110: ok"
+sjcheck 's["items"]["mg"]["slot_released"] is True and s["pace"]["slots"]["busy"] == 2'
+expect_exit 0 sorch pace set '{"slots": {"busy": 9}}'
+expect_exit 0 sorch merge mg
+sjcheck 's["pace"]["slots"]["busy"] == 2'
+expect_exit 0 sorch pace set '{"slots": {"busy": 9}}'
+touch "$TMP/gh/queue-mode"
+expect_exit 0 sorch merge mg2 --ready "ready 1102110: ok"
+rm -f "$TMP/gh/queue-mode"
+sjcheck 's["pace"]["slots"]["busy"] == 2 and not s["items"]["mg2"].get("slot_released")'
+pass
+
+STEP="311 no command writes busy as an increment or a decrement"
+! grep -n '"busy"\] += 1\|busy - 1' "$ORCH_PY" || fail "an increment or a decrement is left"
+pass
+
 echo "all checks passed"

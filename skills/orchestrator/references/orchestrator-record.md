@@ -662,9 +662,10 @@ with a reference to that issue: `#<n>`, `<owner>/<repo>#<n>`, or the issue
 URL. A longer number does not match. With no closing reference, the command
 prints `ticket: <id> left open (PR #<n> does not close it)`, adds no notice
 and makes no `gh issue` call. With no PR or a failed read, it prints a
-`ticket:` line and adds a notice that names the item and the ticket. `--stop-processes` goes with `--continue` only,
-and tells `remove` to stop the kept processes. Without `--continue` it exits
-2. A refusal for kept processes exits 0.
+`ticket:` line and adds a notice that names the item and the ticket.
+`--stop-processes` goes with `--continue` only, and tells `remove` to stop
+the kept processes. Without `--continue` it exits 2. A refusal for kept
+processes exits 0.
 
 ### `digest <item> [--diff-file <p>]`
 

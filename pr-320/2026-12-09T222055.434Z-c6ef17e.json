@@ -1,0 +1,1932 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 320,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Close an item's issue only when its PR closes it",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/320"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "36956ed4fa688f77611b0cf3b6f0f8bbdc21b0e4",
+    "head": "c6ef17e029fc26a53fb69f7b2321fdb835d85681",
+    "started_at": "2026-12-09T22:20:55.434Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Close an item's issue only when its PR closes it\n\n\n\n## Summary\n\nWhen an orchestrator closed an item, it closed the item's GitHub issue every time the PR merged, also when the item did only a part of the issue and the principal wanted the issue to stay open. Now the close reads the merged PR's description and closes the issue only when the description holds a closing line for that issue, such as `Closes #12`. An item that does a part of its issue leaves the issue open. When the description cannot be read, the issue stays open and the orchestrator gets a notice to close it by hand.\n\n**Ticket:** https://github.com/jerridan/crew/issues/310\n**Type:** Bug fix\n\nCloses jerridan/crew#310\n\n## Choices to check\n\n- The signal for \"this item covers only a part of its issue\" is the PR body: no closing keyword for the issue means a part. I cut the other option of the issue, a mark at intake, because the goal message already makes the `Closes` line the principal's word, and the mark costs about 40 more lines and one more record field.\n- A partial item adds no inbox notice, only a `ticket:` line: the issue stays open by the principal's own decision, so a notice tells the principal nothing new. A missing PR or a failed body read does add a notice, because a person must decide.\n- The plugin version stays 0.1.189 and the new finding is numbered `§15.N`: the orchestrator owns both and sets them when this PR is next to merge. I declined the plan review finding that asked for a version placeholder in the manifests for this reason.\n\n## Size\n\nEstimate: about 70 changed lines in 7 files. Built: 112 changed lines (107 added, 5 deleted) in 5 files. The manifests are not changed (see above), and the tests are larger than estimated: six cases, not five.\n\n---\n\n## Agent context\n\n### Authority\n\n`skills/orchestrator/references/orchestrator-record.md` owns `close-item`. `skills/orchestrator/references/resume-and-close.md` owns the close of an item (step 4, \"The ticket\"). `skills/orchestrator/SKILL.md`, the goal message's \"The ticket\" rule, makes the `Closes` line the signal. The new finding is `docs/design.md` §15.N.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-orch.py`: `close_ticket` reads the PR body with `gh pr view <n> --repo <repo> --json body` and closes the issue only when `closes_issue` finds a GitHub closing keyword that references the issue (`#<n>` in the same repo, `<owner>/<repo>#<n>`, or the issue URL; `#120` does not match `#12`). No closing reference: `ticket: <id> left open (PR #<n> does not close it)`, no notice, no `gh issue` call. No PR or a failed read: the issue stays open, with a `ticket:` line and a notice.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: the existing close case gets a PR body `Closes #12`; new cases for a body with no closing reference, a body that closes an already closed issue, a failed body read, a longer number (`#160` against #16), and an item with no PR.\n- `skills/orchestrator/references/resume-and-close.md`: step 4 states the rule for the principal's side.\n- `skills/orchestrator/references/orchestrator-record.md`: the `close-item` entry states the command's behavior and output.\n- `docs/design.md`: finding §15.N, the fault of run `stage3` and the decision.\n\n### Constraints that applied\n\nPython 3 stdlib only. The test stays bash with the `gh` stub. ASD-STE100 in the references. No README change: no new command, flag or field. The version bump that CLAUDE.md asks for is left to the orchestrator, which owns the version of this group.\n\n### How this was verified\n\n`bash skills/orchestrator/scripts/test-crew-orch.sh` exits 0 at the head. At the red commit 4698a34 it exits 1 with `ticket: closed 13`, the fault of the issue. I read the whole diff against the spec.\n\n### Known gaps\n\nA PR that merged into a branch other than the default branch with `Closes #<n>` still gets its issue closed by `close-item`, as before this change. The plugin version and the finding number are placeholders for the orchestrator.\n\n<details><summary>spec.md</summary>\n\n# Spec: close-item never closes an issue that the item covers in part\n\n## Intent\n\n\"An orchestrator must not undo the principal's decision that an issue stays open.\" An item that resolves its whole issue still ends with the issue closed.\n\n## Smallest design\n\n`close_ticket` in skills/orchestrator/scripts/crew-orch.py (lines 2098-2129) reads the body of the item's PR. It does this after the `landed()` check (line 2108) and before `gh issue view` (line 2112).\n\nThe read is `gh pr view <n> --repo <pr repo> --json body`. The PR repo comes from `item.pr.url` through `PR_URL_RE`. The call has the same form as the existing calls at crew-orch.py:941, 1594 and 1698.\n\nThe command closes the issue only when the body holds a GitHub closing keyword that references the item's issue. Else it leaves the issue open and prints a `ticket:` line.\n\nClosing reference. This is GitHub's own rule. It is the requirement, not a list to extend.\n\n- The keyword is one of close, closes, closed, fix, fixes, fixed, resolve, resolves, resolved. The case does not matter. A colon after it is optional.\n- A reference to the issue follows the keyword. It has one of three forms: `#<n>` when the PR repo is the issue repo, `<owner>/<repo>#<n>`, or the issue URL.\n- A reference to another number does not count. #3100 is not #310.\n\nFail safe. When no PR is recorded, or the body cannot be read, the command leaves the issue open and prints a `ticket:` line. It also adds a notice that names the item and the ticket. The principal then closes the issue by hand. When the body read fails, no `issue close` call runs.\n\nPartial item (the body has no closing reference). The command prints `ticket: <id> left open (PR #<n> does not close it)`. It adds no notice. It makes no `gh issue view` call and no `gh issue close` call.\n\nWhole item. The behavior stays as it is today. The command runs `issue view`. Then it prints \"already closed\" or runs `issue close`.\n\nSize estimate: about 70 changed lines in 7 files.\n\n- crew-orch.py: about 30 lines.\n- test-crew-orch.sh: about 25 lines.\n- resume-and-close.md and orchestrator-record.md: about 6 lines together.\n- docs/design.md §15, one finding: about 8 lines.\n- The two manifests: one version placeholder each.\n\n## Priced and cut\n\nIntake option. The orchestrator marks at intake that an item covers a part of its ticket.\n\n- Size: about 40 more lines and one more record field. It needs a new item field, a flag on `item add` or `item set`, their docs and a goal-message rule.\n- What it buys: an explicit flag. The PR body already carries that flag.\n- Why cut: the `Closes` line is already the principal's word. skills/orchestrator/SKILL.md:262-263 already makes it the signal.\n\nRead of `closingIssuesReferences` instead of the body.\n\n- Size: no difference from the smallest design.\n- What it buys: GitHub does the parse.\n- Why cut: GitHub fills the field only for a PR into the default branch. A stacked slice would read as partial.\n\n## Requirements\n\nR1. A merged item whose PR body has no closing reference to the item's issue does not close the issue. The issue stays open. The command prints a `ticket:` line that says the issue is left open.\n\nR2. A merged item whose PR body closes the item's issue closes the issue when it is open. When the issue is already closed, the command finds that and makes no close call.\n\nR3. An item with no recorded PR, or an item whose PR body cannot be read, does not close the issue. The command prints a `ticket:` line and adds a notice that names the item and the ticket.\n\nR4. The docs state the new rule. Step 4 of skills/orchestrator/references/resume-and-close.md (lines 149-153) states it. The `close-item` entry of skills/orchestrator/references/orchestrator-record.md (line 643 onward) states it. Each file owns its part. Neither file copies the other.\n\nR5. docs/design.md §15 holds a new finding with a placeholder number. The finding names the fault. The orchestrator run `stage3` saw it on 2026-12-07, on plugin 0.1.183, with item i300 and PR #309.\n\nR6. The `version` in .claude-plugin/plugin.json and in .claude-plugin/marketplace.json holds one placeholder. The two values are equal.\n\n## Acceptance criteria\n\nThe suite is `bash skills/orchestrator/scripts/test-crew-orch.sh`. It exits 0. Each test case below is a case in that file. The `gh` stub there logs each call to `$TMP/gh/calls.log` (test-crew-orch.sh:62-126).\n\nR1 is proved by two cases.\n\n- (a) A merged item has a PR body with no closing reference to the issue. The check: calls.log has no `issue close <n>` line. The `ticket:` line says the issue is left open.\n- (e) A merged item has a PR body `Closes #120`, and the issue is #12. The check: calls.log has no `issue close 12`. A reference to #120 is not a reference to #12.\n\nR2 is proved by two cases.\n\n- (b) A merged item has a PR body `Closes #12`. The existing case at test-crew-orch.sh:1647-1654 gets a seeded `pr-801.json` for this. The check: calls.log has `issue close 12 --repo owner/cl`.\n- (c) A merged item has a PR body `Closes #12`, and the issue state is CLOSED. The check: calls.log has no `issue close` line, and the output says \"already closed\".\n\nR3 is proved by one case.\n\n- (d) The PR body read fails. The check: calls.log has no `issue close` line, and the output holds a notice that names the item and the ticket.\n\nR4 is proved by this checklist.\n\n- [ ] `grep` finds the new rule in resume-and-close.md step 4.\n- [ ] `grep` finds the new rule in orchestrator-record.md under `close-item`.\n- [ ] Neither file repeats the other's sentences.\n- [ ] Both files pass the `## Before you open the PR` checklist of skills/project-lead/references/writing-standard.md.\n\nR5 is proved by this checklist.\n\n- [ ] `grep -n \"stage3\" docs/design.md` finds the finding in §15.\n- [ ] The finding names plugin 0.1.183, item i300 and PR #309.\n- [ ] The finding number is a placeholder.\n\nR6 is proved by this check.\n\n- [ ] The `version` value in plugin.json equals the `version` value in marketplace.json, and both are the placeholder.\n\n## Global constraints\n\n- Python 3 stdlib only (crew-orch.py:9).\n- The test stays bash and uses the `gh` stub.\n- ASD-STE100 applies to the two references. They pass the writing-standard.md checklist.\n- The `version` in both manifests is equal.\n- The §15 number and the version are placeholders. The orchestrator owns them.\n- Write \"project lead\" in full.\n- No README change. This change adds no command and no flag.\n\n## Non-goals\n\n- The intake option.\n- A change to how a PR body is written (SKILL.md:262).\n- Tickets that are not on GitHub.\n- A close by another path, such as finalize or merge.\n- A cross-repo `Closes` resolution beyond the reference forms above.\n\n</details>\n\n<details><summary>decisions.md</summary>\n\n## How does close-item tell that an item covers its issue only in part?\nRoute: preference\nAnswer: The PR body: close-item closes the issue only when the merged PR's body holds a GitHub closing keyword that references the issue. Options: the PR body (about 70 lines, no new field); an intake mark on the item (about 40 more lines, one more item field, a flag and a goal-message rule); GitHub's closingIssuesReferences (same size as the body read).\nCitation: The charter leaves the choice to the project lead. skills/orchestrator/SKILL.md:262-263 already makes the Closes line of the PR the signal, so the intake mark repeats it. closingIssuesReferences is filled only for a PR into the default branch, so a stacked slice would read as partial.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-09T21:42:09Z\n\n## Does a partial item add an inbox notice when its issue stays open?\nRoute: preference\nAnswer: No notice: close-item prints a ticket: line only. A notice is added only when the PR is missing or its body cannot be read. Options: a notice for each partial item, or a ticket: line only.\nCitation: The issue stays open by the principal's own decision, so a notice tells the principal nothing new. The fail-safe case needs a person, so it gets a notice, as the existing failure paths of close_ticket do (crew-orch.py:2108-2128).\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-09T21:42:09Z\n\n## How does the run leave the shared values as placeholders?\nRoute: preference\nAnswer: The new §15 finding is numbered §15.N, and the version in both manifests stays 0.1.189 with no bump. The orchestrator sets both when the PR is next to merge. Spec R6 is read this way.\nCitation: The orchestrator's goal message, Shared values; commit 838c604 replaced a §15.N finding and made the version bump itself.\nConfidence: high\nTimestamp: 2026-12-09T21:42:55Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 0 of 1 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 not real (reviewer: blocking, tag: coverage) — declined: the orchestrator owns the version and sets it at merge; the group's precedent (commit 838c604) leaves the manifests unchanged, and decisions.md records that spec R6 is read that way\nTimestamp: 2026-12-09T21:44:00Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/resume-and-close.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the logic of close_ticket, which decides whether to close a GitHub issue. It adds regex matching on PR bodies and new fail-safe paths, so a bug could close or leave open the wrong issues.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-orch.py: closes_issue regex (forms, lookbehind/lookahead, re.escape, case-insensitive repo match)",
+        "skills/orchestrator/scripts/crew-orch.py: close_ticket PR body read and error handling (run_gh err, JSON parse, body None vs empty string)",
+        "skills/orchestrator/scripts/crew-orch.py: PR_URL_RE group order (group 1 repo, group 2 number) and use of pr['number']",
+        "skills/orchestrator/scripts/crew-orch.py: variables repo and number defined earlier in close_ticket",
+        "skills/orchestrator/scripts/test-crew-orch.sh: new R4 cases and the gh stub fixtures"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "New closes_issue helper and a PR-body gate in close_ticket. Missing PR or unreadable body leaves the issue open and adds a notice. A body with no closing reference leaves it open with no notice."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "Adds a pr-801 fixture and five R4 cases: no closing reference, already closed, unreadable body, longer number, and no PR."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design section §15.N that records the decision and the cuts."
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "Documents the new close-item ticket behavior. Check it matches the code."
+        },
+        {
+          "file": "skills/orchestrator/references/resume-and-close.md",
+          "note": "Documents the ticket step. Check it matches the code."
+        }
+      ],
+      "summary": "`close-item` used to close the GitHub issue of every merged item. It now reads the PR body with `gh pr view --json body` and closes the issue only when the body holds a closing keyword that references that issue. Items with no PR, or with an unreadable body, leave the issue open and add a notice. The change adds tests and updates the docs."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the logic of close_ticket, which decides whether to close a GitHub issue. It adds regex matching on PR bodies and new fail-safe paths, so a bug could close or leave open the wrong issues.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2098,
+            "end_line": 2098,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The change edits files under skills/ that the plugin loads, but it does not bump version in plugin.json and marketplace.json.",
+            "evidence": "CLOSING_KEYWORD = r\"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\"",
+            "suggested_fix": "Bump version in .claude-plugin/plugin.json and .claude-plugin/marketplace.json to the same new value.",
+            "explanation": "CLAUDE.md says a change to agents/, skills/, hooks/ or the manifests bumps version in both manifests, and keeps the two values equal.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7657,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12788,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012908000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 813,
+              "cacheReadInputTokens": 21125,
+              "cacheCreationInputTokens": 21524,
+              "webSearchRequests": 0,
+              "costUSD": 0.192693,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 166,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1939838
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2101,
+            "end_line": 2107,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "`closes_issue` ignores negation, so a partial-item body such as \"Part of #12; does not close #12\" counts as a closing reference and the issue gets closed.",
+            "evidence": "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\"",
+            "suggested_fix": "Accept this as GitHub-compatible behavior and say so in the docs, or reject a match that comes right after `not`/`n't`.",
+            "explanation": "The regex matches the bare keyword `close` anywhere in the body. A sentence that says the PR does not close the issue still matches, so `close-item` closes the issue that the principal wanted to keep open. GitHub's own parser may treat it the same way.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 21974,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12804,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012929,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 2402,
+              "cacheReadInputTokens": 71440,
+              "cacheCreationInputTokens": 26352,
+              "webSearchRequests": 0,
+              "costUSD": 0.273176,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1276,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2744689
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7471,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12808,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012933,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 667,
+              "cacheReadInputTokens": 21055,
+              "cacheCreationInputTokens": 21448,
+              "webSearchRequests": 0,
+              "costUSD": 0.18915099999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 219,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.19044429999999998
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2106,
+            "end_line": 2106,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The closing pattern allows exactly one reference after the keyword, so a PR body that lists several issues for one keyword does not match the later ones.",
+            "evidence": "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\"",
+            "suggested_fix": "Allow a list of references after the keyword (comma or 'and' separated) when you search for the number.",
+            "explanation": "GitHub closes every issue in `Closes #1, #2`, but here #2 reads as not closed and the issue stays open, which makes the check stricter than the stated GitHub rule.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2136,
+            "end_line": 2140,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The messages read pr['number'] from the item record, while the PR that the code views comes from the URL; a record with a URL and no number field would raise KeyError.",
+            "evidence": "print(f\"ticket: {ticket['id']} left open (could not read the body of PR #{pr['number']})\")",
+            "suggested_fix": "Use pr_match.group(2) in the messages.",
+            "explanation": "The code takes the PR number from `pr_match.group(2)` for the gh call, so the messages should use the same value and cannot fail.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 9125,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 16785,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0016910000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1198,
+              "cacheReadInputTokens": 25428,
+              "cacheCreationInputTokens": 27583,
+              "webSearchRequests": 0,
+              "costUSD": 0.1248628,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 316,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1265538
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3969,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12806,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012936,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 365,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 18278,
+              "webSearchRequests": 0,
+              "costUSD": 0.1541438,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 65,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1554374
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+            "start_line": 1689,
+            "end_line": 1689,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The failed-read test only checks that some `ticket:` line exists, so it cannot tell the failed-read branch from other branches.",
+            "evidence": "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\"",
+            "suggested_fix": "Assert the line `ticket: 15 left open (could not read the body of PR #810)`.",
+            "explanation": "Any ticket line, including 'left open (PR does not close it)', passes. The test should check the 'could not read the body' text.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2101,
+            "end_line": 2108,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "Several branches of `closes_issue` and the body read have no test: the issue URL form, a cross-repo PR where bare `#n` must not match, case-insensitive keywords, and a null or non-JSON body.",
+            "evidence": "def closes_issue(body: str, issue_repo: str, number: str, pr_repo: str) -> bool:",
+            "suggested_fix": "Add cases for the URL form, a PR repo that differs from the issue repo with bare `#n`, an upper-case keyword, and a malformed body.",
+            "explanation": "The tests cover only `#n`, `owner/repo#n` and a longer number. A regression in the URL form or the `pr_repo` condition would pass the suite.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+            "start_line": 1703,
+            "end_line": 1710,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The no-PR test checks the notice but not the `ticket:` line that the spec requires.",
+            "evidence": "grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\"",
+            "explanation": "Spec R3 requires both a `ticket:` line and a notice, and the test asserts only the notice and the absence of a close call.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 10515,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12800,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012920000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1330,
+              "cacheReadInputTokens": 25169,
+              "cacheCreationInputTokens": 19749,
+              "webSearchRequests": 0,
+              "costUSD": 0.09482089999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 340,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09611289999999999
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2098,
+          "end_line": 2098,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The change edits files under skills/ that the plugin loads, but it does not bump version in plugin.json and marketplace.json.",
+          "evidence": "CLOSING_KEYWORD = r\"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\"",
+          "suggested_fix": "Bump version in .claude-plugin/plugin.json and .claude-plugin/marketplace.json to the same new value.",
+          "explanation": "CLAUDE.md says a change to agents/, skills/, hooks/ or the manifests bumps version in both manifests, and keeps the two values equal.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "CLOSING_KEYWORD = r\"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\""
+          ],
+          "rationale": "CLAUDE.md requires a version bump for skills/ changes, and the diff has none. The description says the orchestrator owns the bump and sets it when the PR is next to merge, so this is a process matter.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "CLOSING_KEYWORD = r\"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\"",
+            "- A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`. Keep the two values equal.",
+            "\"version\": \"0.1.189\","
+          ],
+          "rationale": "The change edits skills/orchestrator/scripts/crew-orch.py, and both manifests still show 0.1.189, so the claim is true. But the PR description says it skipped the bump on purpose: the orchestrator owns the version and sets it at merge. The finding only repeats that documented process choice.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "CLOSING_KEYWORD = r\"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\"",
+            "- A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`. Keep the two values equal.",
+            "\"version\": \"0.1.189\","
+          ],
+          "rationale": "The change edits skills/orchestrator/scripts/crew-orch.py, and both manifests still show 0.1.189, so the claim is true. But the PR description says it skipped the bump on purpose: the orchestrator owns the version and sets it at merge. The finding only repeats that documented process choice.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2106,
+          "end_line": 2106,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The closing pattern allows exactly one reference after the keyword, so a PR body that lists several issues for one keyword does not match the later ones.",
+          "evidence": "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\"",
+          "suggested_fix": "Allow a list of references after the keyword (comma or 'and' separated) when you search for the number.",
+          "explanation": "GitHub closes every issue in `Closes #1, #2`, but here #2 reads as not closed and the issue stays open, which makes the check stricter than the stated GitHub rule.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\""
+          ],
+          "rationale": "GitHub requires a closing keyword before each issue reference. `Closes #1, #2` closes only #1, so the single-reference pattern matches GitHub's rule and the claim is wrong.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\""
+          ],
+          "rationale": "GitHub requires a closing keyword before each issue reference. `Closes #1, #2` closes only #1, so the single-reference pattern matches GitHub's rule and the claim is wrong.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2136,
+          "end_line": 2140,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The messages read pr['number'] from the item record, while the PR that the code views comes from the URL; a record with a URL and no number field would raise KeyError.",
+          "evidence": "print(f\"ticket: {ticket['id']} left open (could not read the body of PR #{pr['number']})\")",
+          "suggested_fix": "Use pr_match.group(2) in the messages.",
+          "explanation": "The code takes the PR number from `pr_match.group(2)` for the gh call, so the messages should use the same value and cannot fail.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "new = {\"number\": int(url_match.group(2)), \"url\": ref.rstrip(\"/\")}",
+            "print(f\"ticket: {ticket['id']} left open (could not read the body of PR #{pr['number']})\")"
+          ],
+          "rationale": "The `item_pr` function always sets `number` and `url` together, so a PR record with a URL and no number can't occur. The KeyError is only theoretical. Other code, such as `close_stop_remove`, also reads `item[\"pr\"][\"number\"]` directly.",
+          "score": 8,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "print(f\"ticket: {ticket['id']} left open (could not read the body of PR #{pr['number']})\")",
+            "new = {\"number\": int(url_match.group(2)), \"url\": ref.rstrip(\"/\")}",
+            "new = {\"number\": int(ref), \"url\": f\"https://github.com/{item['repo']}/pull/{ref}\"}",
+            "SETTABLE = {\"title\", \"repo\", \"ticket\", \"group\", \"launch\", \"subagent\"}",
+            "argv += [\"--delete-branch\", \"--pr\", str(item[\"pr\"][\"number\"])]"
+          ],
+          "rationale": "The only code that writes a PR record is item_pr, and it always sets both the number and the URL. \"pr\" is not in SETTABLE, so no command can write a record that has a URL and no number. The KeyError cannot happen. Other code in the file already reads item[\"pr\"][\"number\"] directly, so it relies on the same guarantee.",
+          "score": 10,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "print(f\"ticket: {ticket['id']} left open (could not read the body of PR #{pr['number']})\")",
+            "new = {\"number\": int(url_match.group(2)), \"url\": ref.rstrip(\"/\")}",
+            "new = {\"number\": int(ref), \"url\": f\"https://github.com/{item['repo']}/pull/{ref}\"}",
+            "SETTABLE = {\"title\", \"repo\", \"ticket\", \"group\", \"launch\", \"subagent\"}",
+            "argv += [\"--delete-branch\", \"--pr\", str(item[\"pr\"][\"number\"])]"
+          ],
+          "rationale": "The only code that writes a PR record is item_pr, and it always sets both the number and the URL. \"pr\" is not in SETTABLE, so no command can write a record that has a URL and no number. The KeyError cannot happen. Other code in the file already reads item[\"pr\"][\"number\"] directly, so it relies on the same guarantee.",
+          "score": 10,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "start_line": 1689,
+          "end_line": 1689,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The failed-read test only checks that some `ticket:` line exists, so it cannot tell the failed-read branch from other branches.",
+          "evidence": "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\"",
+          "suggested_fix": "Assert the line `ticket: 15 left open (could not read the body of PR #810)`.",
+          "explanation": "Any ticket line, including 'left open (PR does not close it)', passes. The test should check the 'could not read the body' text.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\""
+          ],
+          "rationale": "The ticket-line assertion is loose, so the claim is literally true. The notice check on the next lines already separates the failed-read branch from the partial branch, because a partial item adds no notice. That leaves only a weak text assertion, which is a minor test-strength nit.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\"",
+            "cjcheck 'len([e for e in s[\"inbox\"] if e[\"kind\"] == \"notice\" and e[\"item\"] == \"c10\" and \"15\" in e[\"text\"]]) == 1'",
+            "print(f\"ticket: {ticket['id']} left open (PR #{pr['number']} does not close it)\")\n        return"
+          ],
+          "rationale": "The ticket-line grep is loose, but the same test also requires exactly one notice for c10 that names ticket 15. The \"left open (PR does not close it)\" branch adds no notice, so that check would fail if the code took that branch, which is the case the finding gives as its example. The test does tell the failed-read branch from the partial branch, so the finding's main claim does not hold.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\"",
+            "cjcheck 'len([e for e in s[\"inbox\"] if e[\"kind\"] == \"notice\" and e[\"item\"] == \"c10\" and \"15\" in e[\"text\"]]) == 1'",
+            "print(f\"ticket: {ticket['id']} left open (PR #{pr['number']} does not close it)\")\n        return"
+          ],
+          "rationale": "The ticket-line grep is loose, but the same test also requires exactly one notice for c10 that names ticket 15. The \"left open (PR does not close it)\" branch adds no notice, so that check would fail if the code took that branch, which is the case the finding gives as its example. The test does tell the failed-read branch from the partial branch, so the finding's main claim does not hold.",
+          "score": 20,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2101,
+          "end_line": 2108,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "Several branches of `closes_issue` and the body read have no test: the issue URL form, a cross-repo PR where bare `#n` must not match, case-insensitive keywords, and a null or non-JSON body.",
+          "evidence": "def closes_issue(body: str, issue_repo: str, number: str, pr_repo: str) -> bool:",
+          "suggested_fix": "Add cases for the URL form, a PR repo that differs from the issue repo with bare `#n`, an upper-case keyword, and a malformed body.",
+          "explanation": "The tests cover only `#n`, `owner/repo#n` and a longer number. A regression in the URL form or the `pr_repo` condition would pass the suite.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if pr_repo.lower() == issue_repo.lower():\n        forms.append(rf\"#{number}\")",
+            "return re.search(pattern, body or \"\", re.IGNORECASE) is not None"
+          ],
+          "rationale": "The test bodies are only \"Closes #12\", \"Part of #13. Closes nothing.\" and \"Closes #160\". No test covers the URL form, a cross-repo PR, an upper-case keyword or a null body, so the claim holds. This is a test-coverage gap, not a defect.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "forms = [rf\"https://github\\.com/{re.escape(issue_repo)}/issues/{number}\", rf\"{re.escape(issue_repo)}#{number}\"]",
+            "if pr_repo.lower() == issue_repo.lower():",
+            "echo '{\"body\": \"Closes #12\"}' >\"$TMP/gh/pr-801.json\"",
+            "echo '{\"body\": \"Fixes: owner/cl#14\"}' >\"$TMP/gh/pr-809.json\"",
+            "echo '{\"body\": \"Closes #160\"}' >\"$TMP/gh/pr-811.json\"",
+            "rm -f \"$TMP/gh/pr-810.json\""
+          ],
+          "rationale": "The new tests use only `#n`, `owner/cl#n`, `#160` and a missing stub file. Nothing tests the issue-URL form, the cross-repo case where bare `#n` must not match, a null body or a non-JSON body. The claim about case-insensitivity is only partly true, because the capitalised `Closes` and `Fixes` already need IGNORECASE to match the lowercase keyword pattern.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "forms = [rf\"https://github\\.com/{re.escape(issue_repo)}/issues/{number}\", rf\"{re.escape(issue_repo)}#{number}\"]",
+            "if pr_repo.lower() == issue_repo.lower():",
+            "echo '{\"body\": \"Closes #12\"}' >\"$TMP/gh/pr-801.json\"",
+            "echo '{\"body\": \"Fixes: owner/cl#14\"}' >\"$TMP/gh/pr-809.json\"",
+            "echo '{\"body\": \"Closes #160\"}' >\"$TMP/gh/pr-811.json\"",
+            "rm -f \"$TMP/gh/pr-810.json\""
+          ],
+          "rationale": "The new tests use only `#n`, `owner/cl#n`, `#160` and a missing stub file. Nothing tests the issue-URL form, the cross-repo case where bare `#n` must not match, a null body or a non-JSON body. The claim about case-insensitivity is only partly true, because the capitalised `Closes` and `Fixes` already need IGNORECASE to match the lowercase keyword pattern.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "start_line": 1703,
+          "end_line": 1710,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The no-PR test checks the notice but not the `ticket:` line that the spec requires.",
+          "evidence": "grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\"",
+          "explanation": "Spec R3 requires both a `ticket:` line and a notice, and the test asserts only the notice and the absence of a close call.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\"",
+            "print(f\"ticket: {ticket['id']} left open (no PR is recorded to show that it closes the ticket)\")"
+          ],
+          "rationale": "The no-PR test checks only that no close call ran and that one notice exists. It never greps `$TMP/out` for the `ticket:` line, which the code prints and spec R3 requires. The gap is a minor coverage hole.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "expect_exit 0 corch close-item c12 --continue",
+            "grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\"",
+            "cjcheck 'len([e for e in s[\"inbox\"] if e[\"kind\"] == \"notice\" and e[\"item\"] == \"c12\" and \"17\" in e[\"text\"]]) == 1'",
+            "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\""
+          ],
+          "rationale": "The claim holds. The new no-PR case checks only that issue 17 is not closed and that a notice exists. It has no `^ticket: ` grep, while the failed-read case next to it has one, and spec R3 requires the line. This is a small, cheap gap in test coverage in code that this change adds.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "expect_exit 0 corch close-item c12 --continue",
+            "grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\"",
+            "cjcheck 'len([e for e in s[\"inbox\"] if e[\"kind\"] == \"notice\" and e[\"item\"] == \"c12\" and \"17\" in e[\"text\"]]) == 1'",
+            "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\""
+          ],
+          "rationale": "The claim holds. The new no-PR case checks only that issue 17 is not closed and that a notice exists. It has no `^ticket: ` grep, while the failed-read case next to it has one, and spec R3 requires the line. This is a small, cheap gap in test coverage in code that this change adds.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2101,
+          "end_line": 2107,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "`closes_issue` ignores negation, so a partial-item body such as \"Part of #12; does not close #12\" counts as a closing reference and the issue gets closed.",
+          "evidence": "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\"",
+          "suggested_fix": "Accept this as GitHub-compatible behavior and say so in the docs, or reject a match that comes right after `not`/`n't`.",
+          "explanation": "The regex matches the bare keyword `close` anywhere in the body. A sentence that says the PR does not close the issue still matches, so `close-item` closes the issue that the principal wanted to keep open. GitHub's own parser may treat it the same way.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\""
+          ],
+          "rationale": "The regex has no negation handling, so \"does not close #12\" matches. But the spec says to follow GitHub's own rule, and GitHub also treats that text as closing. The finding itself admits this. It is a theoretical edge case, so it is not worth posting.",
+          "score": 75,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\"",
+            "CLOSING_KEYWORD = r\"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\""
+          ],
+          "rationale": "The claim is technically true: the regex matches \"close #12\" inside \"does not close #12\". This copies GitHub's own parser, which the spec names as the requirement (\"This is GitHub's own rule\"). For a merge into the default branch, GitHub would close the issue on its own anyway. So this is an unusual body text, the behaviour matches the design, and the finding is not worth the author's time.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\"",
+            "CLOSING_KEYWORD = r\"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\""
+          ],
+          "rationale": "The claim is technically true: the regex matches \"close #12\" inside \"does not close #12\". This copies GitHub's own parser, which the spec names as the requirement (\"This is GitHub's own rule\"). For a merge into the default branch, GitHub would close the issue on its own anyway. So this is an unusual body text, the behaviour matches the design, and the finding is not worth the author's time.",
+          "score": 85,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 2101,
+        "end_line": 2108,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "Several branches of `closes_issue` and the body read have no test: the issue URL form, a cross-repo PR where bare `#n` must not match, case-insensitive keywords, and a null or non-JSON body.",
+        "evidence": "def closes_issue(body: str, issue_repo: str, number: str, pr_repo: str) -> bool:",
+        "suggested_fix": "Add cases for the URL form, a PR repo that differs from the issue repo with bare `#n`, an upper-case keyword, and a malformed body.",
+        "explanation": "The tests cover only `#n`, `owner/repo#n` and a longer number. A regression in the URL form or the `pr_repo` condition would pass the suite.",
+        "needs_context": false,
+        "fingerprint": "60a8acb5bf656668",
+        "severity": "suggestion",
+        "score": 78,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "forms = [rf\"https://github\\.com/{re.escape(issue_repo)}/issues/{number}\", rf\"{re.escape(issue_repo)}#{number}\"]",
+            "if pr_repo.lower() == issue_repo.lower():",
+            "echo '{\"body\": \"Closes #12\"}' >\"$TMP/gh/pr-801.json\"",
+            "echo '{\"body\": \"Fixes: owner/cl#14\"}' >\"$TMP/gh/pr-809.json\"",
+            "echo '{\"body\": \"Closes #160\"}' >\"$TMP/gh/pr-811.json\"",
+            "rm -f \"$TMP/gh/pr-810.json\""
+          ],
+          "rationale": "The new tests use only `#n`, `owner/cl#n`, `#160` and a missing stub file. Nothing tests the issue-URL form, the cross-repo case where bare `#n` must not match, a null body or a non-JSON body. The claim about case-insensitivity is only partly true, because the capitalised `Closes` and `Fixes` already need IGNORECASE to match the lowercase keyword pattern.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "span_text": "def closes_issue(body: str, issue_repo: str, number: str, pr_repo: str) -> bool: \"\"\"True when the body holds a GitHub closing keyword that references the issue.\"\"\" forms = [rf\"https://github\\.com/{re.escape(issue_repo)}/issues/{number}\", rf\"{re.escape(issue_repo)}#{number}\"] if pr_repo.lower() == issue_repo.lower(): forms.append(rf\"#{number}\") pattern = rf\"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])\" return re.search(pattern, body or \"\", re.IGNORECASE) is not None",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "start_line": 1703,
+        "end_line": 1710,
+        "category": "test",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The no-PR test checks the notice but not the `ticket:` line that the spec requires.",
+        "evidence": "grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\"",
+        "explanation": "Spec R3 requires both a `ticket:` line and a notice, and the test asserts only the notice and the absence of a close call.",
+        "needs_context": false,
+        "fingerprint": "e3b49b18dbde4545",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "expect_exit 0 corch close-item c12 --continue",
+            "grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\"",
+            "cjcheck 'len([e for e in s[\"inbox\"] if e[\"kind\"] == \"notice\" and e[\"item\"] == \"c12\" and \"17\" in e[\"text\"]]) == 1'",
+            "grep -q '^ticket: ' \"$TMP/out\" || fail \"no ticket line: $(cat \"$TMP/out\")\""
+          ],
+          "rationale": "The claim holds. The new no-PR case checks only that issue 17 is not closed and that a notice exists. It has no `^ticket: ` grep, while the failed-read case next to it has one, and spec R3 requires the line. This is a small, cheap gap in test coverage in code that this change adds.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "expect_exit 0 corch item add c12 --title \"Close c12\" --repo owner/cl expect_exit 0 corch item c12 set launch \"{\\\"session_name\\\": \\\"c12\\\", \\\"worktree\\\": \\\"$TMP/wt/c12\\\", \\\"tab\\\": \\\"tmux:%9\\\", \\\"session_id\\\": \\\"sid-c12\\\"}\" expect_exit 0 corch item c12 set ticket '{\"id\": \"17\", \"url\": \"https://github.com/owner/cl/issues/17\"}' expect_exit 0 corch stage c12 shipped expect_exit 0 corch close-item c12 --continue grep -q 'issue close 17' \"$TMP/gh/calls.log\" && fail \"the issue 17 was closed\" cjcheck 'len([e for e in s[\"inbox\"] if e[\"kind\"] == \"notice\" and e[\"item\"] == \"c12\" and \"17\" in e[\"text\"]]) == 1' pass",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6270305588,
+      "review_url": "https://github.com/jerridan/crew/pull/320#pullrequestreview-6270305588",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "60a8acb5bf656668",
+          "comment_id": 4864542790
+        },
+        {
+          "fingerprint": "e3b49b18dbde4545",
+          "comment_id": 4864542800
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 148716062743
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6178,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7382,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007512,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 927,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 8157,
+            "webSearchRequests": 0,
+            "costUSD": 0.041901999999999995,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.042653199999999995
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3969,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12806,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012936,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 365,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 18278,
+            "webSearchRequests": 0,
+            "costUSD": 0.1541438,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 65,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1554374
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7471,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12808,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012933,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 667,
+            "cacheReadInputTokens": 21055,
+            "cacheCreationInputTokens": 21448,
+            "webSearchRequests": 0,
+            "costUSD": 0.18915099999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 219,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.19044429999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7657,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12788,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012908000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 813,
+            "cacheReadInputTokens": 21125,
+            "cacheCreationInputTokens": 21524,
+            "webSearchRequests": 0,
+            "costUSD": 0.192693,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 166,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1939838
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9125,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16785,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016910000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1198,
+            "cacheReadInputTokens": 25428,
+            "cacheCreationInputTokens": 27583,
+            "webSearchRequests": 0,
+            "costUSD": 0.1248628,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 316,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1265538
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3866,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15173,
+            "outputTokens": 286,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016603,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 264,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 498,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 14682,
+            "webSearchRequests": 0,
+            "costUSD": 0.0641487,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.065809
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5867,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15170,
+            "outputTokens": 319,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016765,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 300,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 518,
+            "cacheReadInputTokens": 19046,
+            "cacheCreationInputTokens": 19346,
+            "webSearchRequests": 0,
+            "costUSD": 0.0844766,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0861531
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10515,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12800,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012920000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1330,
+            "cacheReadInputTokens": 25169,
+            "cacheCreationInputTokens": 19749,
+            "webSearchRequests": 0,
+            "costUSD": 0.09482089999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 340,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09611289999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7099,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 763,
+            "cacheReadInputTokens": 43148,
+            "cacheCreationInputTokens": 16136,
+            "webSearchRequests": 0,
+            "costUSD": 0.0765008,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 30,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 15352,
+            "outputTokens": 541,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018057,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 519,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0783065
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4503,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20330,
+            "outputTokens": 403,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022345,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 382,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 482,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 19839,
+            "webSearchRequests": 0,
+            "costUSD": 0.08461669999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 151,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08685119999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 21974,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12804,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012929,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 2402,
+            "cacheReadInputTokens": 71440,
+            "cacheCreationInputTokens": 26352,
+            "webSearchRequests": 0,
+            "costUSD": 0.273176,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1276,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2744689
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4719,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20630,
+            "outputTokens": 31,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020785,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 565,
+            "cacheReadInputTokens": 28873,
+            "cacheCreationInputTokens": 21493,
+            "webSearchRequests": 0,
+            "costUSD": 0.0945173,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09659580000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8064,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 931,
+            "cacheReadInputTokens": 38504,
+            "cacheCreationInputTokens": 20021,
+            "webSearchRequests": 0,
+            "costUSD": 0.18651279999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 154,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 15174,
+            "outputTokens": 427,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017309,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 402,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1882437
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7268,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15298,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015423000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 790,
+            "cacheReadInputTokens": 44674,
+            "cacheCreationInputTokens": 17267,
+            "webSearchRequests": 0,
+            "costUSD": 0.0814474,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 98,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08298970000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4082,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15313,
+            "outputTokens": 300,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016813000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 281,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 469,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 14822,
+            "webSearchRequests": 0,
+            "costUSD": 0.0644187,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 115,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06609999999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5683,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20620,
+            "outputTokens": 304,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002214,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 283,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 674,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 20125,
+            "webSearchRequests": 0,
+            "costUSD": 0.1753614,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 186,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1775754
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11882,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1152,
+            "cacheReadInputTokens": 63844,
+            "cacheCreationInputTokens": 16671,
+            "webSearchRequests": 0,
+            "costUSD": 0.1692088,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 218,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 15350,
+            "outputTokens": 469,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017695000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 448,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.17097830000000003
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5816,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15311,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015431000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 675,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 14816,
+            "webSearchRequests": 0,
+            "costUSD": 0.13290939999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 229,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.13445249999999997
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11794,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20336,
+            "outputTokens": 339,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022031,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 314,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1311,
+            "cacheReadInputTokens": 28575,
+            "cacheCreationInputTokens": 22271,
+            "webSearchRequests": 0,
+            "costUSD": 0.210119,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 543,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2123221
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11178,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15310,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015440000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1326,
+            "cacheReadInputTokens": 44292,
+            "cacheCreationInputTokens": 19965,
+            "webSearchRequests": 0,
+            "costUSD": 0.19512240000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 447,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.19666640000000002
+      }
+    ],
+    "total_cost_usd": 2.7226980000000003,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 41,
+      "gather": 208,
+      "triage": 7065,
+      "find_verify": 35933,
+      "merge": 8
+    },
+    "errors": []
+  }
+}

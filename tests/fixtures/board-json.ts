@@ -22,7 +22,7 @@ export default {
         "full_at": ""
       }
     ],
-    "word": "SLOWED: 2 of 3 slots"
+    "word": "SLOWED: 1 of 3 slots working"
   },
   "needs_you": {
     "count": 3,
@@ -96,7 +96,7 @@ export default {
             "url": "https://github.com/owner/dash/pull/894"
           },
           "ticket": null,
-          "text": "reads the review",
+          "text": "working · reads the review",
           "age": "40s",
           "launch_tab": "tmux:%7",
           "subagent": false
@@ -138,7 +138,7 @@ export default {
             "id": "owner/other#12",
             "url": "https://github.com/owner/other/issues/12"
           },
-          "text": "",
+          "text": "waiting",
           "age": "",
           "launch_tab": "iterm2:w1t2",
           "subagent": false

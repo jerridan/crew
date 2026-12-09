@@ -1593,6 +1593,15 @@ STACK_REBASE_WORD = ("PR #{n} of item {merged} merged into the default branch, a
 
 
 def finalize(rec: Record, item_id: str, sender) -> list:
+    """Settle a PR, then write the recount of busy on every path, also on an error."""
+    try:
+        return settle(rec, item_id, sender)
+    finally:
+        # A failed read after the release marker still leaves a true count.
+        recount(rec)
+
+
+def settle(rec: Record, item_id: str, sender) -> list:
     """Settle a PR after `gh pr merge` or at an event. Return the live-item actions.
 
     A fresh `gh pr view` read decides, never a stored value. `MERGED` releases the slot (once),
@@ -1644,8 +1653,6 @@ def finalize(rec: Record, item_id: str, sender) -> list:
         it.pop("merge_findings_answered", None)
         if it.get("subagent") or it.get("slot_released"):
             return False
-        busy = st["pace"]["slots"]["busy"]
-        st["pace"]["slots"]["busy"] = max(0, busy - 1)
         it["slot_released"] = True
         return True
 
@@ -1847,8 +1854,9 @@ def cmd_launch(rec: Record, args: list) -> None:
     pace = state["pace"]
     if pace["mode"] != "normal":
         raise Code(3, f"launch refused: pace mode is {pace['mode']}")
-    if pace["slots"]["busy"] >= pace["slots"]["max"]:
-        raise Code(3, f"launch refused: {pace['slots']['busy']} of {pace['slots']['max']} slots are busy")
+    working = count_working(state, goal_runs(rec.name))
+    if working >= pace["slots"]["max"]:
+        raise Code(3, f"launch refused: {working} of {pace['slots']['max']} slots are working")
     goal = read_source(opts["goal-file"]) if "goal-file" in opts else None
     name = item["id"].replace("_", "-")
     rc, top, err = sh(["git", "-C", checkout_path(item["repo"]), "rev-parse", "--show-toplevel"])
@@ -1898,7 +1906,7 @@ def cmd_launch(rec: Record, args: list) -> None:
         it["launch"] = {k: started.get(k) for k in LAUNCH_KEYS}
         if extras:
             it["extras"] = extras
-        st["pace"]["slots"]["busy"] += 1
+        st["pace"]["slots"]["busy"] = count_working(st, goal_runs(rec.name))
         if goal is not None:
             append_told(rec, st, item["id"], goal)
 
@@ -1983,10 +1991,11 @@ def cmd_slices(rec: Record, args: list) -> None:
             added += 1
         if added and not goal.get("subagent") and not goal.get("slot_released"):
             busy = state["pace"]["slots"]["busy"]
-            state["pace"]["slots"]["busy"] = max(0, busy - 1)
             goal["slot_released"] = True
-            if busy > 0:
-                lines.append(f"slot: released the slot of {goal_id} (busy {busy} -> {busy - 1})")
+            now_busy = count_working(state, goal_runs(rec.name))
+            state["pace"]["slots"]["busy"] = now_busy
+            if busy != now_busy:
+                lines.append(f"slot: released the slot of {goal_id} (busy {busy} -> {now_busy})")
         add_event(state, goal_id, f"slices: {len(rows)} slice items")
 
     rec.mutate(change)
@@ -2290,41 +2299,95 @@ def goal_record_dir(rec: Record, item_id: str):
     return None
 
 
+def goal_runs(name: str) -> dict:
+    """The run of the goal record of each item of this orchestrator, by item id."""
+    runs = {}
+    for path in sorted(record_root().glob("*/state.json")):
+        try:
+            run = json.loads(path.read_text(encoding="utf-8")).get("run") or {}
+            o = run.get("orchestrator") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        if str(o.get("name")) == name and o.get("item") is not None:
+            runs.setdefault(str(o["item"]), run)
+    return runs
+
+
+def item_working(item: dict, runs: dict) -> bool:
+    """True when the item is actively built. SKILL.md "Concurrency" owns the rule.
+
+    It reads the record only: no launcher call, no liveness check.
+    """
+    stage = item["stage"]
+    if item.get("subagent") or not item.get("launch") or item.get("slot_released"):
+        return False
+    if STAGES.index(stage) > STAGES.index("pr"):
+        return False
+    run = runs.get(item["id"])
+    if run is None:
+        return stage != "pr"
+    if run.get("park"):
+        return False
+    if stage != "pr":
+        return True
+    session = (run.get("window") or {}).get("session")
+    return isinstance(session, dict) and session.get("status") in ("launching", "live")
+
+
+def count_working(state: dict, runs: dict) -> int:
+    return sum(1 for item in state["items"].values() if item_working(item, runs))
+
+
+def recount(rec: Record, event: bool = False):
+    """Write pace.slots.busy as the count of working items. Return (old, new)."""
+    runs = goal_runs(rec.name)
+
+    def change(st):
+        slots = st["pace"]["slots"]
+        old, new = slots["busy"], count_working(st, runs)
+        if old != new:
+            slots["busy"] = new
+            if event:
+                add_event(st, None, f"slots: {new} working (was {old})")
+        return old, new
+
+    return rec.mutate(change)
+
+
 def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
-    """Return (action line, counts as a live implementer)."""
+    """Return the action line of one item."""
     item_id = item["id"]
     stage = item["stage"]
     launch = item.get("launch") or {}
     sub = item.get("subagent")
-    before_merge = STAGES.index(stage) < STAGES.index("merged")
     if sub:
         what = {"queued": "dispatch it as the subagent items reference says",
                 "build": "dispatch it again under the same name and brief",
                 "pr": "dispatch it again only when its ready line is not for the current head",
                 "merged": "write its deploy watch input file again when one ran",
                 }.get(stage, "close it when its worktree is still there")
-        return f"{item_id} subagent: stage {stage}; {what}", False
+        return f"{item_id} subagent: stage {stage}; {what}"
     if not launch:
         if stage == "queued":
-            return f"{item_id} launch: not launched yet; run launch {item_id}", False
-        return f"{item_id} ok: stage {stage}, no session recorded", False
+            return f"{item_id} launch: not launched yet; run launch {item_id}"
+        return f"{item_id} ok: stage {stage}, no session recorded"
     if stage in DONE_STAGES:
         pairs = [p for p in find_handles(item) if p[1] in ("name", "id")]
         if not pairs:
-            return (f"{item_id} close: stage {stage}; its session is gone; run close-item {item_id} --continue"), False
+            return (f"{item_id} close: stage {stage}; its session is gone; run close-item {item_id} --continue")
         handle = pairs[0][0]
         if handle != launch.get("tab") and not read_only:
             rec.mutate(lambda st: st["items"][item_id]["launch"].__setitem__("tab", handle))
         return (f"{item_id} close: stage {stage}; its session is alive at {handle}; "
-                f"run close-item {item_id} (--continue after its answer)"), False
+                f"run close-item {item_id} (--continue after its answer)")
     if is_delivered(rec, item_id) and stage in ("pr", "merged"):
         gdir = goal_record_dir(rec, item_id)
         if read_only or gdir is None:
             note = "no goal record found" if gdir is None else "ensure not run (read-only)"
-            return f"{item_id} window: delivered; {note}; reach it with send", before_merge
+            return f"{item_id} window: delivered; {note}; reach it with send"
         rc, out, err = sh(watch_cmd() + ["ensure", str(gdir)], timeout=60)
         result = last_line(out, f"exit {rc}: {last_line(err, 'no message')}")
-        return f"{item_id} window: delivered; watcher {result}; reach it with send", before_merge
+        return f"{item_id} window: delivered; watcher {result}; reach it with send"
     pairs = find_handles(item)
     names = [p for p in pairs if p[1] == "name"]
     ids = [p for p in pairs if p[1] == "id"]
@@ -2338,24 +2401,24 @@ def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
         tasks = ("its process restarted (new handle {h}); tell it to arm its background tasks and watches "
                  "again".format(h=handle)) if moved else "alive; tell it to arm only a watch it does not hold"
         if not told:
-            return f"{item_id} send-goal: alive at {handle} but its told holds no goal; send the goal now", before_merge
-        return f"{item_id} rejoin: {tasks}; ask for its ready line, stage and open questions", before_merge
+            return f"{item_id} send-goal: alive at {handle} but its told holds no goal; send the goal now"
+        return f"{item_id} rejoin: {tasks}; ask for its ready line, stage and open questions"
     if ids:
         h = ids[0][0]
         return (f"{item_id} restart: alive at {h}, matched by id only; run launcher.py stop {h} --name "
-                f"{launch['session_name']} --session-id {launch.get('session_id')}, then resume it"), before_merge
+                f"{launch['session_name']} --session-id {launch.get('session_id')}, then resume it")
     if cwds:
         h = cwds[0][0]
         return (f"{item_id} notice: a session at {h} matches by working directory only; never stop it; "
-                f"add a notice for the principal"), False
+                f"add a notice for the principal")
     worktree = launch.get("worktree")
     if not worktree or not os.path.isdir(worktree):
-        return f"{item_id} notice: gone, and its worktree is gone; nothing can resume it; add a notice", False
+        return f"{item_id} notice: gone, and its worktree is gone; nothing can resume it; add a notice"
     if read_only:
-        return f"{item_id} resume: gone, its worktree exists; run resume to restart it", before_merge
+        return f"{item_id} resume: gone, its worktree exists; run resume to restart it"
     rc, settings, err = sh(tool_cmd("CREW_USAGE_CMD", "crew-usage.py") + ["settings", "--cwd", worktree])
     if rc != 0:
-        return f"{item_id} notice: settings value failed: {last_line(err, f'exit {rc}')}", False
+        return f"{item_id} notice: settings value failed: {last_line(err, f'exit {rc}')}"
     argv = tool_cmd("CREW_ORCH_LAUNCHER", "launcher.py") + ["resume", "--name", launch["session_name"],
                                                               "--worktree", worktree]
     if launch.get("session_id"):
@@ -2376,17 +2439,17 @@ def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
     if rc != 0:
         return (f"{item_id} notice: launcher.py resume exited {rc}: {last_line(err, 'no message')}; "
-                f"add a notice or run find"), False
+                f"add a notice or run find")
     try:
         started = json.loads(last_line(out, ""))
         merged = dict(launch)
         merged.update({k: started.get(k) for k in LAUNCH_KEYS if started.get(k) is not None})
         rec.mutate(lambda st: st["items"][item_id].__setitem__("launch", merged))
     except ValueError:
-        return f"{item_id} notice: launcher.py resume printed no JSON line", False
+        return f"{item_id} notice: launcher.py resume printed no JSON line"
     after = (f"resumed in {started.get('tab')}; tell it to arm its background tasks and watches again"
              if told else f"resumed in {started.get('tab')}; its told holds no goal; send the goal now")
-    return f"{item_id} {'rejoin' if told else 'send-goal'}: {after}", before_merge
+    return f"{item_id} {'rejoin' if told else 'send-goal'}: {after}"
 
 
 def cmd_resume(rec: Record, args: list) -> None:
@@ -2400,16 +2463,14 @@ def cmd_resume(rec: Record, args: list) -> None:
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     if session and not read_only and state.get("orchestrator_session_id") != session:
         rec.mutate(lambda st: st.__setitem__("orchestrator_session_id", session))
-    live = 0
     for item in sorted(state["items"].values(), key=lambda i: i["n"]):
         try:
-            line, counts = resume_item(rec, rec.read()["items"][item["id"]], read_only)
+            line = resume_item(rec, rec.read()["items"][item["id"]], read_only)
         except Fail as err:
-            line, counts = f"{item['id']} notice: {err}; add a notice or run find", False
+            line = f"{item['id']} notice: {err}; add a notice or run find"
         print(line)
-        live += 1 if counts else 0
     if not read_only:
-        rec.mutate(lambda st: st["pace"]["slots"].__setitem__("busy", live))
+        recount(rec)
 
 
 # ---------------------------------------------------------------- wait
@@ -2684,6 +2745,7 @@ def poll_once(rec: Record, token: str, sender=None) -> list:
     wakes += poll_prs(rec, token, sender)
     wakes += poll_inbox(rec, token)
     wakes += poll_handoffs(rec)
+    recount(rec, event=True)
     return wakes
 
 
@@ -2762,14 +2824,15 @@ def meter(pct) -> str:
     return "█" * filled + "░" * (10 - filled)
 
 
-def pace_word(pace: dict) -> str:
+def pace_word(pace: dict, working: int) -> str:
+    """The working count against the max, in every mode. SKILL.md "Concurrency" owns the count."""
+    count = f"{working} of {(pace.get('slots') or {}).get('max', 0)} slots working"
     mode = pace.get("mode")
     if mode == "slowed":
-        slots = pace.get("slots") or {}
-        return f"SLOWED: {slots.get('busy', 0)} of {slots.get('max', 0)} slots"
+        return f"SLOWED: {count}"
     if mode == "stopped":
-        return "STOPPED"
-    return ""
+        return f"STOPPED: {count}"
+    return count
 
 
 # An escape sequence: a CSI (ESC [ ... final byte); an OSC, DCS, SOS, PM or
@@ -2848,9 +2911,11 @@ def status_word(item: dict) -> str:
     return clean(f"{stage} {item['detail']}" if item.get("detail") else stage)
 
 
-def row_text(item: dict) -> str:
+def row_text(item: dict, runs: dict) -> str:
     sub = item.get("subagent")
     parts = ["subagent"] if sub is not None else []
+    if sub is None and item.get("launch") and item["stage"] not in DONE_STAGES:
+        parts.append("working" if item_working(item, runs) else "waiting")
     if item.get("waits_on") and not shows_merge(item) and item["stage"] != "closed":
         parts.append("after " + ", ".join(item["waits_on"]))
     if item["stage"] == "shipped" and not item.get("doing"):
@@ -2875,12 +2940,12 @@ def link_value(ticket):
     return {"id": clean(ticket["id"]), "url": url or None}
 
 
-def plan_data(state: dict):
-    """The Plan block: the usage windows and the pace word, or None."""
+def plan_data(state: dict, runs: dict):
+    """The Plan block: the usage windows and the pace word."""
     figures = usage_figures()
-    word = pace_word(state.get("pace") or {})
+    word = pace_word(state.get("pace") or {}, count_working(state, runs))
     if figures is None:
-        return {"windows": [], "word": word} if word else None
+        return {"windows": [], "word": word}
     windows = []
     for key, label in (("five_hour", "5h"), ("seven_day", "7d")):
         part = figures.get(key)
@@ -2897,7 +2962,7 @@ def plan_data(state: dict):
     return {"windows": windows, "word": word}
 
 
-def row_data(item: dict, show_ticket: bool) -> dict:
+def row_data(item: dict, show_ticket: bool, runs: dict) -> dict:
     pr = item.get("pr")
     tab = (item.get("launch") or {}).get("tab")
     return {
@@ -2907,7 +2972,7 @@ def row_data(item: dict, show_ticket: bool) -> dict:
         "status": status_word(item),
         "pr": {"number": pr["number"], "label": f"#{pr['number']}", "url": clean(pr["url"] or "")} if pr else None,
         "ticket": link_value(item.get("ticket")) if show_ticket else None,
-        "text": row_text(item),
+        "text": row_text(item, runs),
         "age": age(item.get("doing_at")) if item.get("doing") else "",
         "launch_tab": clean(tab) if tab else None,
         "subagent": item.get("subagent") is not None,
@@ -2922,6 +2987,7 @@ def board_data(name: str, state: dict) -> dict:
     """
     items = state["items"]
     groups = state["groups"]
+    runs = goal_runs(name)
 
     # Needs you: every open entry for the principal, oldest first.
     needs = [e for e in state["inbox"] if e["state"] == "open" and e["for"] == "principal"]
@@ -2964,20 +3030,20 @@ def board_data(name: str, state: dict) -> dict:
             "repo": clean(group["repo"]) if group.get("repo") else None,
             "merged": sum(1 for i in members if landed(i)),
             "total": len(members),
-            "rows": [row_data(i, False) for i in members],
+            "rows": [row_data(i, False, runs) for i in members],
         })
     singles = sorted((i for i in items.values() if i.get("group") not in groups and not done(i)),
                      key=lambda i: i["n"])
     if singles:
         sections.append({
             "kind": "single", "id": None, "title": "Single items", "ticket": None, "repo": None,
-            "merged": None, "total": None, "rows": [row_data(i, True) for i in singles],
+            "merged": None, "total": None, "rows": [row_data(i, True, runs) for i in singles],
         })
     done_count = sum(1 for i in items.values() if done(i) and i.get("group") not in open_groups)
     data = {
         "version": BOARD_VERSION,
         "orch": name,
-        "plan": plan_data(state),
+        "plan": plan_data(state, runs),
         "needs_you": {"count": len(entries), "entries": entries},
         "sections": sections,
         "done": done_count,

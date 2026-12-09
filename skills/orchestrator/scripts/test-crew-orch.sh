@@ -13,7 +13,7 @@ ORCH_PY="$HERE/crew-orch.py"
 STATS_PY="$HERE/../../project-lead/scripts/crew-stats.py"
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
 export CREW_RECORD_ROOT="$TMP/root"
 mkdir -p "$CREW_RECORD_ROOT" "$TMP/bin" "$TMP/gh" "$TMP/work"
 unset CREW_ORCH
@@ -3511,6 +3511,44 @@ pass
 
 STEP="311 no command writes busy as an increment or a decrement"
 ! grep -n '"busy"\] += 1\|busy - 1' "$ORCH_PY" || fail "an increment or a decrement is left"
+pass
+
+# ---------------------------------------------------------------- issue 311 patch round: merged rows, bad goal records, finalize errors
+STEP="311 board: a launched item at stage merged has neither working nor waiting in its row"
+expect_exit 0 sorch item add mgd --title "Slot mgd" --repo owner/lr
+slt_launch mgd
+expect_exit 0 sorch stage mgd merged
+sorch board --json >"$TMP/sboard.json" || fail "board --json failed"
+python3 - "$TMP/sboard.json" <<'PYB' || fail "a merged item shows a working word"
+import json, sys
+d = json.load(open(sys.argv[1]))
+rows = {r["id"]: r["text"] for sec in d["sections"] for r in sec["rows"]}
+assert "mgd" in rows, rows
+assert "working" not in rows["mgd"] and "waiting" not in rows["mgd"], rows["mgd"]
+PYB
+pass
+
+STEP="311 goal record: a run.orchestrator that is a string breaks neither board nor launch"
+mkdir -p "$CREW_RECORD_ROOT/goal-bsy-bad1" "$CREW_RECORD_ROOT/goal-bsy-bad2" "$CREW_RECORD_ROOT/goal-bsy-bad3"
+echo '{"run": {"orchestrator": "bsy"}}' >"$CREW_RECORD_ROOT/goal-bsy-bad1/state.json"
+echo '{"run": "bsy"}' >"$CREW_RECORD_ROOT/goal-bsy-bad2/state.json"
+echo '{"run": {"orchestrator": {"name": "bsy", "item": "pw"}, "window": "x"}}' >"$CREW_RECORD_ROOT/goal-bsy-bad3/state.json"
+expect_exit 0 sorch board --json
+! grep -q Traceback "$TMP/err" || fail "board crashed: $(cat "$TMP/err")"
+expect_exit 0 sorch launch q2 --wait-seconds 1
+! grep -q Traceback "$TMP/err" || fail "launch crashed: $(cat "$TMP/err")"
+rm -rf "$CREW_RECORD_ROOT"/goal-bsy-bad[123]
+pass
+
+STEP="311 finalize: when settle fails and the recount write fails too, the error of settle is the one that shows"
+expect_exit 0 sorch item add fz --title "Slot fz" --repo owner/lr
+expect_exit 0 sorch item fz pr 1103
+echo 'not json' >"$TMP/gh/pr-1103.json"
+chmod a-w "$SLD"
+expect_exit 10 sorch finalize fz
+chmod u+w "$SLD"
+! grep -q Traceback "$TMP/err" || fail "a traceback shows: $(cat "$TMP/err")"
+grep -q 'state of PR 1103: bad output' "$TMP/err" || fail "not the error of settle: $(cat "$TMP/err")"
 pass
 
 echo "all checks passed"

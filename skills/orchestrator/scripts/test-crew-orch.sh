@@ -893,7 +893,7 @@ CREW_ORCH_NOW=$pin orch board --json >"$TMP/bj" || fail "board --json failed"
 python3 - "$TMP/bj" <<'PY' || fail "a value of board --json is wrong: $(cat "$TMP/bj")"
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
-assert d["orch"] == "fleet" and d["plan"] is None and d["done"] == 1, (d["orch"], d["plan"], d["done"])
+assert d["orch"] == "fleet" and d["plan"] == {"windows": [], "word": "2 of 2 slots working"} and d["done"] == 1, (d["orch"], d["plan"], d["done"])
 assert [e["id"] for e in d["needs_you"]["entries"]] == ["d1", "q2", "i1"], d["needs_you"]
 d1 = d["needs_you"]["entries"][0]
 assert (d1["kind"], d1["item"], d1["item_id"], d1["recommend"]) == ("decision", "dialogs/editor", "editor", "editor"), d1
@@ -906,7 +906,7 @@ assert (g["repo"], g["merged"], g["total"]) == ("owner/dash", 0, 2), g
 ed, se = g["rows"]
 assert (ed["n"], ed["id"], ed["launch_tab"], ed["ticket"]) == (1, "editor", "tmux:%3", None), ed
 assert ed["pr"] == {"number": 893, "label": "#893", "url": "https://github.com/owner/dash/pull/893"}, ed
-assert (se["n"], se["id"], se["marks"], se["status"], se["pr"], se["text"]) == (2, "settings", "●●◐○○", "build 2/3", None, "after editor · ic-2 reads the diff"), se
+assert (se["n"], se["id"], se["marks"], se["status"], se["pr"], se["text"]) == (2, "settings", "●●◐○○", "build 2/3", None, "working · after editor · ic-2 reads the diff"), se
 assert se["age"] != "" and se["launch_tab"] is None, se
 lo = d["sections"][1]["rows"][0]
 assert (lo["n"], lo["id"], lo["status"], lo["pr"]["label"], lo["ticket"], lo["age"]) == (3, "loner", "can merge", "#77", None, ""), lo
@@ -1042,6 +1042,8 @@ compare_main() {
   for flag in "" "--urls"; do
     python3 "$TMP/main/crew-orch.py" --orch old board $flag >"$TMP/main.out" || fail "main board $flag failed"
     python3 "$TMP/this/crew-orch.py" --orch old board $flag >"$TMP/this.out" || fail "board $flag failed"
+    # Issue 311 changed the count in the pace word: the working count, and the word "working".
+    sed -E -i.bak 's/SLOWED: [0-9]+ of ([0-9]+) slots( working)?/SLOWED: N of \1 slots/' "$TMP/main.out" "$TMP/this.out"
     python3 - "$TMP/main.out" "$TMP/this.out" "$@" <<'PY' || fail "board $flag differs from $MAIN_REF: $(diff "$TMP/main.out" "$TMP/this.out")"
 import re, sys
 old = open(sys.argv[1], encoding="utf-8").read().split("\n")
@@ -1390,7 +1392,8 @@ pass
 STEP="R1 --findings-answered lets a PR with findings merge"
 expect_exit 0 morch merge e --findings-answered
 grep -q 'pr merge 705 ' "$TMP/gh/calls.log" || fail "no merge for e"
-mjcheck 's["pace"]["slots"]["busy"] == 0'
+# Issue 311: busy is a recount. The item b has a launch and works, so it holds the one slot.
+mjcheck 's["pace"]["slots"]["busy"] == 1'
 pass
 
 STEP="R1 (F1) a PR closed with no merge releases its slot once, and sends no merge word"
@@ -1952,7 +1955,9 @@ grep -q '^r2 rejoin: ' "$TMP/out" || fail "r2 was not resumed: $(cat "$TMP/out")
 grep -q "^resume --name r2 --worktree $TMP/wt/r2 --session-id sid-r2 --model sonnet " "$TMP/launcher.log" || fail "bad resume call: $(cat "$TMP/launcher.log")"
 rjcheck 's["items"]["r1"]["launch"]["tab"] == "tmux:%9"'
 rjcheck 's["items"]["r2"]["launch"]["tab"] == "tmux:%7"'
-rjcheck 's["pace"]["slots"]["busy"] == 5'
+# Issue 311: r1 to r6 are built, so they work, also r3 and r5 whose session is gone (the count reads the
+# record only). r7 is delivered at stage pr with no live window session, so it waits.
+rjcheck 's["pace"]["slots"]["busy"] == 6'
 grep -q "ensure $CREW_RECORD_ROOT/goal-r7" "$TMP/watch.log" || fail "no ensure: $(cat "$TMP/watch.log")"
 rjcheck 'len(s["items"]["r1"]["told"]) == 1'
 pass
@@ -2168,7 +2173,7 @@ echo slowed >"$TMP/level"
 expect_exit 0 worch wait --interval 0.05 --polls 5
 [ "$(wc -l <"$TMP/out" | tr -d ' ')" -eq 1 ] || fail "not one line: $(cat "$TMP/out")"
 grep -q '^wake usage -: ' "$TMP/out" || fail "bad wake line: $(cat "$TMP/out")"
-wjcheck 's["pace"]["mode"] == "slowed" and s["pace"]["slots"]["max"] == 1 and s["pace"]["slots"]["busy"] == 2'
+wjcheck 's["pace"]["mode"] == "slowed" and s["pace"]["slots"]["max"] == 1 and s["pace"]["slots"]["busy"] == 1'
 wjcheck 'any("slowed" in e["text"] for e in s["events"])'
 worch board --json >"$TMP/board.json"
 python3 - "$TMP/board.json" <<'PY' || fail "no mode event on the board JSON"
@@ -2226,9 +2231,10 @@ flip_pr 953 'd["state"] = "CLOSED"'
 expect_exit 0 worch pace set '{"slots": {"busy": 3}}'
 expect_exit 0 worch wait --interval 0.05 --polls 5
 grep -q '^wake closed r: ' "$TMP/out" || fail "no closed wake: $(cat "$TMP/out")"
-wjcheck 's["pace"]["slots"]["busy"] == 2 and s["items"]["r"]["slot_released"] is True'
+# Issue 311: only u has a launch, so the recount is 1.
+wjcheck 's["pace"]["slots"]["busy"] == 1 and s["items"]["r"]["slot_released"] is True'
 expect_exit 0 worch wait --interval 0.05 --polls 3
-wjcheck 's["pace"]["slots"]["busy"] == 2'
+wjcheck 's["pace"]["slots"]["busy"] == 1'
 pass
 
 STEP="R5 (F2) a pending handoff makes wait exit with a wake send line, until it is cleared"
@@ -2586,7 +2592,8 @@ expect_exit 0 norch told s2 --file "$TMP/g-s2.md"
 expect_exit 0 norch resume
 grep -q '^s1 notice: ' "$TMP/out" || fail "no notice for s1: $(cat "$TMP/out")"
 grep -q '^s2 rejoin: ' "$TMP/out" || fail "resume stopped before s2: $(cat "$TMP/out")"
-pjcheck 's["pace"]["slots"]["busy"] == 1'
+# Issue 311: s1 and s2 are built, so both work, also s1 whose find failed.
+pjcheck 's["pace"]["slots"]["busy"] == 2'
 rm -f "$TMP/find-s1.rc"
 pass
 
@@ -3096,20 +3103,23 @@ pass
 # ---------------------------------------------------------------- slice rerun, slot release, rejoin (p5)
 SO=srr
 expect_exit 0 sorch init
-expect_exit 0 sorch pace set '{"slots": {"busy": 2}}'
 expect_exit 0 sorch item add ga --title "Goal A" --repo owner/sl
+# Issue 311: the goal item is a built implementer item, so it holds the one slot until its slices start.
+expect_exit 0 sorch item ga set launch '{"session_name": "ga", "worktree": "/x/ga"}'
+expect_exit 0 sorch stage ga build
+expect_exit 0 sorch pace set '{"slots": {"busy": 1}}'
 goal_rec goal-a a:- b:a
 expect_exit 0 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
 
 STEP="slices: the first call releases the slot of the goal item once and says so"
 grep -q '^slot: released the slot of ga' "$TMP/out" || fail "no slot line: $(cat "$TMP/out")"
-sjcheck 's["pace"]["slots"]["busy"] == 1 and s["items"]["ga"]["slot_released"] is True'
+sjcheck 's["pace"]["slots"]["busy"] == 0 and s["items"]["ga"]["slot_released"] is True'
 pass
 
 STEP="slices: a rerun releases no slot"
 expect_exit 0 sorch slices ga "$CREW_RECORD_ROOT/goal-a"
 ! grep -q '^slot:' "$TMP/out" || fail "a rerun released: $(cat "$TMP/out")"
-sjcheck 's["pace"]["slots"]["busy"] == 1'
+sjcheck 's["pace"]["slots"]["busy"] == 0'
 pass
 
 STEP="slices: after slice add --below, a rerun writes the new stacks_on and says changed"
@@ -3125,7 +3135,7 @@ grep -q '^ga-b goal-a-b stacks on ga-m (changed: was ga-a)$' "$TMP/out" || fail 
 grep -q '^ga-m goal-a-m stacks on ga-a$' "$TMP/out" || fail "no line for ga-m: $(cat "$TMP/out")"
 sjcheck 's["items"]["ga-b"]["slice"]["stacks_on"] == "ga-m"'
 ! grep -q '^slot:' "$TMP/out" || fail "the rerun released a slot"
-sjcheck 's["pace"]["slots"]["busy"] == 1'
+sjcheck 's["pace"]["slots"]["busy"] == 0'
 pass
 
 STEP="slices: an item with a PR whose stacks_on changed is refused, names the item and writes nothing"

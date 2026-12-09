@@ -1093,10 +1093,11 @@ def is_delivered(rec: Record, item_id: str) -> bool:
     for path in state_files(rec, item_id):
         try:
             run = json.loads(path.read_text(encoding="utf-8")).get("run") or {}
+            o = run.get("orchestrator") or {}
+            hit = str(o.get("name")) == rec.name and str(o.get("item")) == item_id and run.get("run_state") == "delivered"
         except (OSError, ValueError, AttributeError):
             continue
-        o = run.get("orchestrator") or {}
-        if str(o.get("name")) == rec.name and str(o.get("item")) == item_id and run.get("run_state") == "delivered":
+        if hit:
             return True
     return False
 
@@ -1595,10 +1596,17 @@ STACK_REBASE_WORD = ("PR #{n} of item {merged} merged into the default branch, a
 def finalize(rec: Record, item_id: str, sender) -> list:
     """Settle a PR, then write the recount of busy on every path, also on an error."""
     try:
-        return settle(rec, item_id, sender)
-    finally:
+        result = settle(rec, item_id, sender)
+    except BaseException:
         # A failed read after the release marker still leaves a true count.
-        recount(rec)
+        # A failure of the recount must not replace the error of settle.
+        try:
+            recount(rec)
+        except Exception:
+            pass
+        raise
+    recount(rec)
+    return result
 
 
 def settle(rec: Record, item_id: str, sender) -> list:
@@ -2291,10 +2299,11 @@ def goal_record_dir(rec: Record, item_id: str):
     for path in state_files(rec, item_id):
         try:
             run = json.loads(path.read_text(encoding="utf-8")).get("run") or {}
+            o = run.get("orchestrator") or {}
+            matches = str(o.get("name")) == rec.name and str(o.get("item")) == item_id
         except (OSError, ValueError, AttributeError):
             continue
-        o = run.get("orchestrator") or {}
-        if str(o.get("name")) == rec.name and str(o.get("item")) == item_id:
+        if matches:
             return path.parent
     return None
 
@@ -2306,10 +2315,11 @@ def goal_runs(name: str) -> dict:
         try:
             run = json.loads(path.read_text(encoding="utf-8")).get("run") or {}
             o = run.get("orchestrator") or {}
+            key = str(o.get("name")), o.get("item")
         except (OSError, ValueError, AttributeError):
             continue
-        if str(o.get("name")) == name and o.get("item") is not None:
-            runs.setdefault(str(o["item"]), run)
+        if key[0] == name and key[1] is not None:
+            runs.setdefault(str(key[1]), run)
     return runs
 
 
@@ -2330,7 +2340,8 @@ def item_working(item: dict, runs: dict) -> bool:
         return False
     if stage != "pr":
         return True
-    session = (run.get("window") or {}).get("session")
+    window = run.get("window")
+    session = window.get("session") if isinstance(window, dict) else None
     return isinstance(session, dict) and session.get("status") in ("launching", "live")
 
 
@@ -2354,7 +2365,7 @@ def recount(rec: Record, event: bool = False):
     return rec.mutate(change)
 
 
-def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
+def resume_item(rec: Record, item: dict, read_only: bool) -> str:
     """Return the action line of one item."""
     item_id = item["id"]
     stage = item["stage"]
@@ -2914,7 +2925,7 @@ def status_word(item: dict) -> str:
 def row_text(item: dict, runs: dict) -> str:
     sub = item.get("subagent")
     parts = ["subagent"] if sub is not None else []
-    if sub is None and item.get("launch") and item["stage"] not in DONE_STAGES:
+    if sub is None and item.get("launch") and STAGES.index(item["stage"]) <= STAGES.index("pr"):
         parts.append("working" if item_working(item, runs) else "waiting")
     if item.get("waits_on") and not shows_merge(item) and item["stage"] != "closed":
         parts.append("after " + ", ".join(item["waits_on"]))

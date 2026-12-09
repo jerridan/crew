@@ -2095,6 +2095,18 @@ def close_stop_remove(rec: Record, item: dict, stop_processes: bool) -> None:
     add_notice(rec, item_id, f"Removal of {worktree} failed with exit {rc}: {last_line(err, 'no message')}.")
 
 
+CLOSING_KEYWORD = r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)"
+
+
+def closes_issue(body: str, issue_repo: str, number: str, pr_repo: str) -> bool:
+    """True when the body holds a GitHub closing keyword that references the issue."""
+    forms = [rf"https://github\.com/{re.escape(issue_repo)}/issues/{number}", rf"{re.escape(issue_repo)}#{number}"]
+    if pr_repo.lower() == issue_repo.lower():
+        forms.append(rf"#{number}")
+    pattern = rf"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])"
+    return re.search(pattern, body or "", re.IGNORECASE) is not None
+
+
 def close_ticket(rec: Record, item: dict) -> None:
     ticket = item.get("ticket")
     if not ticket:
@@ -2108,6 +2120,24 @@ def close_ticket(rec: Record, item: dict) -> None:
     if not landed(item):
         print(f"ticket: {ticket['id']} left open (the item closed with no merge)")
         add_notice(rec, item["id"], f"{item['id']} closed with no merge; ticket {ticket['id']} stays open.")
+        return
+    pr = item.get("pr") or {}
+    pr_match = PR_URL_RE.fullmatch(pr.get("url") or "")
+    if not pr_match:
+        print(f"ticket: {ticket['id']} left open (no PR is recorded to show that it closes the ticket)")
+        add_notice(rec, item["id"], f"{item['id']} has no PR on record; close ticket {ticket['id']} by hand if it is done.")
+        return
+    out, err = run_gh(["pr", "view", pr_match.group(2), "--repo", pr_match.group(1), "--json", "body"])
+    try:
+        body = json.loads(out).get("body") if not err else None
+    except (ValueError, AttributeError):
+        body = None
+    if body is None:
+        print(f"ticket: {ticket['id']} left open (could not read the body of PR #{pr['number']})")
+        add_notice(rec, item["id"], f"Could not read the body of PR #{pr['number']} of {item['id']}; close ticket {ticket['id']} by hand if it is done.")
+        return
+    if not closes_issue(body, repo, number, pr_match.group(1)):
+        print(f"ticket: {ticket['id']} left open (PR #{pr['number']} does not close it)")
         return
     out, err = run_gh(["issue", "view", number, "--repo", repo, "--json", "state"])
     if err:

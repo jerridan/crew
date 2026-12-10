@@ -150,7 +150,7 @@ alone. No command sets them.
 | `tab` | `iterm2:<session unique id>`, `tmux:<pane id>` or `herdr:<terminal address>` |
 | `tab_group` | a tab group name, or `null` for none |
 | `session_id` | the id of the project lead's conversation, which `launcher.py resume` takes |
-| `record_root` | the record root of the project lead's session: the `--record-root` value that `launch` gave, as an absolute path. `null` when the launch gave none and the caller held no root. `resume` passes it to `launcher.py resume` |
+| `record_root` | the record root of the project lead's session: the `--record-root` value that `launch` gave, as an absolute path. `null` when the launch gave none and the caller held no root. `resume` passes it to `launcher.py resume`, or the default root when it is `null` |
 
 `subagent` is the marker of a subagent item: an item that a subagent of the
 orchestrator runs, with no implementer session (`subagent-items.md`). It

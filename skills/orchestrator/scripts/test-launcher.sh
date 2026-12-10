@@ -3598,6 +3598,19 @@ check 'a ~ in --record-root is expanded, and a path with a space is shell-quoted
 sh -c "$(cat "$STUB_DIR/tmux-cmd")"
 check 'claude sees the expanded path with its space' $([ "$(claude_root)" = "$T/home/rr home" ]; echo $?)
 
+# An explicit empty --record-root is a usage error, never "inherit".
+for sub in start resume window; do
+  reset_stub
+  case "$sub" in
+    start) args=(--name rr-e1 --principal p --checkout "$CO") ;;
+    resume) args=(--name rr-e2 --worktree "$CO/.claude/worktrees/rr-e2" --session-id rr-sid) ;;
+    window) args=(--name rr-e3 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md") ;;
+  esac
+  KEEP_RR=1 CREW_RECORD_ROOT="$RR2" TMUX=/tmp/t,1,0 run "$sub" "${args[@]}" --record-root ""
+  check "$sub --record-root \"\" exits 2 with the usage line" \
+    $([ "$rc" = 2 ] && grep -qF -- '--record-root is empty' "$T/err" && grep -qF -- '[--record-root <path>]' "$T/err" && [ ! -s "$STUB_DIR/tmux-cmd" ]; echo $?)
+done
+
 for w in rr-1 rr-2 rr-3 rr-4 rr-5; do
   git -C "$CO" worktree remove --force "$CO/.claude/worktrees/$w" > /dev/null 2>&1
 done

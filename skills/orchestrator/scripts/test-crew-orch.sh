@@ -2043,12 +2043,13 @@ for t in (m.__doc__, m.START_USAGE, m.RESUME_USAGE, m.WINDOW_USAGE):
 PYU
 pass
 
-STEP="issue 316 resume passes the stored root to launcher.py resume, and none for an item without one"
+STEP="issue 316 resume passes the stored root to launcher.py resume, and the default root for an item without one"
 for i in v1 v2; do mkdir -p "$REALCO/.claude/worktrees/$i"; rm -f "$TMP/find-$i.txt" "$TMP/find-$i.rc"; done
 : >"$TMP/launcher.log"
 expect_exit 0 rorch2 resume
 grep -q "^resume --name v1 .*--record-root $TMP/rr1\( \|\$\)" "$TMP/launcher.log" || fail "resume passed no stored root: $(cat "$TMP/launcher.log")"
-! grep '^resume --name v2 ' "$TMP/launcher.log" | grep -q -- '--record-root' || fail "resume of an item with no root passed one"
+grep -q "^resume --name v2 .*--record-root $HOME/.claude/crew\( \|\$\)" "$TMP/launcher.log" || fail "resume of an item with no root did not pass the default root: $(cat "$TMP/launcher.log")"
+! grep '^resume --name v2 ' "$TMP/launcher.log" | grep -qF -- "$CREW_RECORD_ROOT" || fail "the caller root leaked into the resume of an item with no root"
 rrjcheck 's["items"]["v1"]["launch"]["record_root"] == "'"$TMP"'/rr1"'
 pass
 
@@ -2060,6 +2061,20 @@ expect_exit 0 rorch2 stage v3 pr
 echo '{"run": {"run_state": "delivered", "orchestrator": {"name": "rro", "item": "v3"}}}' >"$TMP/rr3/goal-v3/state.json"
 expect_exit 0 rorch2 resume --read-only
 grep -q '^v3 window: delivered; ensure not run (read-only)' "$TMP/out" || fail "the goal record under the stored root was not found: $(cat "$TMP/out")"
+pass
+
+STEP="issue 316 an empty --record-root of launch exits 2, and an item with no stored root also looks in the default root"
+expect_exit 0 rorch2 item add v5 --title "Root v5" --repo owner/lr
+expect_exit 2 rorch2 launch v5 --record-root "" --wait-seconds 1
+grep -q -- 'record-root' "$TMP/err" || fail "no usage text for an empty --record-root: $(cat "$TMP/err")"
+mkdir -p "$TMP/home6/.claude/crew/goal-v6" "$REALCO/.claude/worktrees/v6"
+expect_exit 0 rorch2 item add v6 --title "Root v6" --repo owner/lr
+expect_exit 0 rorch2 item v6 set launch "{\"session_name\": \"v6\", \"worktree\": \"$REALCO/.claude/worktrees/v6\", \"tab\": \"tmux:%6\", \"session_id\": \"sid-v6\"}"
+expect_exit 0 rorch2 item v6 pr 906
+expect_exit 0 rorch2 stage v6 pr
+echo '{"run": {"run_state": "delivered", "orchestrator": {"name": "rro", "item": "v6"}}}' >"$TMP/home6/.claude/crew/goal-v6/state.json"
+HOME="$TMP/home6" expect_exit 0 rorch2 resume --read-only
+grep -q '^v6 window: delivered; ensure not run (read-only)' "$TMP/out" || fail "the goal record under the default root was not found: $(cat "$TMP/out")"
 pass
 
 # ---------------------------------------------------------------- wait (R5)

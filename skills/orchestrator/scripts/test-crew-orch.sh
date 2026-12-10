@@ -1647,7 +1647,19 @@ pass
 STEP="R4 a delivered item gets its processes message by say"
 expect_exit 0 corch close-item c5
 grep -q '^said: c5$' "$TMP/out" || fail "no said line: $(cat "$TMP/out")"
-grep -q -- '--item cls/c5 ' "$TMP/watch.log" || fail "no say call"
+grep -q -- "^say $CREW_RECORD_ROOT/goal-c5 " "$TMP/watch.log" || fail "no say call with the goal record dir: $(cat "$TMP/watch.log")"
+pass
+
+STEP="issue 316 a word to a delivered item under a stored record root reaches its goal record by say"
+expect_exit 0 corch item add sr1 --title "Stored root" --repo owner/cl
+expect_exit 0 corch item sr1 set launch "{\"session_name\": \"sr1\", \"worktree\": \"$TMP/wt/sr1\", \"tab\": \"tmux:%9\", \"session_id\": \"sid-sr1\", \"record_root\": \"$TMP/srroot\"}"
+mkdir -p "$TMP/srroot/goal-sr1"
+echo '{"run": {"run_state": "delivered", "orchestrator": {"name": "cls", "item": "sr1"}}}' >"$TMP/srroot/goal-sr1/state.json"
+: >"$TMP/watch.log"
+expect_exit 0 corch send sr1 --text "hello" --from boss
+grep -q '^said: sr1$' "$TMP/out" || fail "no said line: $(cat "$TMP/out")"
+grep -q -- "^say $TMP/srroot/goal-sr1 --from boss hello\$" "$TMP/watch.log" || fail "say got no goal record dir: $(cat "$TMP/watch.log")"
+grep -q -- '--item' "$TMP/watch.log" && fail "say used --item"
 pass
 
 STEP="R4 --continue on a merged item stops, removes the branch and the PR branch, and closes the open ticket"

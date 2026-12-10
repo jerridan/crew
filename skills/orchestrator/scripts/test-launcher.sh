@@ -290,6 +290,8 @@ cat > "$T/bin/claude" <<'STUB'
 { pwd -P; for a in "$@"; do printf '%s\n' "$a"; done; } > "$STUB_DIR/claude-args"
 # It writes ENABLE_CLAUDEAI_MCP_SERVERS to claude-env when the variable is set.
 if [ -n "${ENABLE_CLAUDEAI_MCP_SERVERS+x}" ]; then printf '%s\n' "$ENABLE_CLAUDEAI_MCP_SERVERS" > "$STUB_DIR/claude-env"; fi
+# It writes CREW_RECORD_ROOT to claude-root, or nothing when the variable is unset.
+if [ -n "${CREW_RECORD_ROOT+x}" ]; then printf '%s' "$CREW_RECORD_ROOT" > "$STUB_DIR/claude-root"; fi
 STUB
 # git wrapper: when GIT_LOG is set, it logs each call as one line, args
 # joined by `|`, to that file. When $STUB_DIR/git-net-fail exists, each fetch
@@ -380,8 +382,14 @@ check() { total=$((total + 1)); if [ "$2" = 0 ]; then ok "$1"; else bad "$1"; fi
 
 # run <args...>: run the launcher; keep stdout, stderr and the exit code.
 # Each git call of the launcher goes to $T/git.log.
+# The launcher gets no CREW_RECORD_ROOT, so no command holds the assignment,
+# except for remove (it reads the goal records) and for a call with KEEP_RR=1.
 run() {
-  GIT_LOG="$T/git.log" python3 "$L" "$@" > "$T/out" 2> "$T/err"
+  if [ "${1:-}" = remove ] || [ "${KEEP_RR:-}" = 1 ]; then
+    GIT_LOG="$T/git.log" python3 "$L" "$@" > "$T/out" 2> "$T/err"
+  else
+    GIT_LOG="$T/git.log" env -u CREW_RECORD_ROOT python3 "$L" "$@" > "$T/out" 2> "$T/err"
+  fi
   rc=$?
 }
 lines() { grep -c . "$1" | tr -d ' '; }
@@ -3488,6 +3496,149 @@ check 'a bad Launch base line exits 2 in resume, names the line, and opens no ta
 
 for w in lb-1 lb-2 lb-3 lb-4 lb-4b lb-7 lb-8 lb-9 lb-10; do
   git -C "$LBCO" worktree remove --force "$LBCO/.claude/worktrees/$w" > /dev/null 2>&1
+done
+
+# -- --record-root (issue 316) -----------------------------------------------
+# start, resume and window put CREW_RECORD_ROOT=<root> before exec in the one
+# command that every host gets.
+RR="$T/rr-root"
+RR2="$T/rr-env-root"
+RRHD=dev.herdr.app
+# herdr_cmd: the shell command of the tab.new argv of the last Herdr call.
+herdr_cmd() {
+  python3 -c 'import json,sys
+for l in open(sys.argv[1]):
+    p = l.rstrip("\n").split("|")
+    if p[:2] == ["do", "tab.new"]: print(json.loads(p[9])[2])' "$STUB_DIR/herdr.log"
+}
+# root_in <command text> <root>: the command sets the root before exec claude.
+root_in() { case "$1" in *"&& CREW_RECORD_ROOT=$2 exec claude "*) return 0 ;; *) return 1 ;; esac; }
+# claude_root: what CREW_RECORD_ROOT was in the claude stub; empty when unset.
+claude_root() { cat "$STUB_DIR/claude-root" 2>/dev/null; }
+
+reset_stub
+TMUX=/tmp/t,1,0 run start --name rr-1 --principal p --checkout "$CO" --record-root "$RR"
+RRWT="$CO/.claude/worktrees/rr-1"
+check 'start --record-root on tmux: the command sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR"; echo $?)
+check 'start prints record_root in its JSON line' $([ "$(field record_root)" = "\"$RR\"" ]; echo $?)
+sh -c "$(cat "$STUB_DIR/tmux-cmd")"
+check 'the shell runs the tmux command and claude sees CREW_RECORD_ROOT=<root>' $([ "$(claude_root)" = "$RR" ]; echo $?)
+
+reset_stub; auto_tab
+TERM_PROGRAM=iTerm.app run start --name rr-2 --principal p --checkout "$CO" --record-root "$RR"
+check 'start --record-root on iTerm2: the launch file sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$(launch_file)")" "$RR"; echo $?)
+
+reset_stub
+printf '%s\n' "$HERDR_LS" > "$STUB_DIR/herdr-ls"
+__CFBundleIdentifier=$RRHD run start --name rr-3 --group grp --principal p --checkout "$CO" --record-root "$RR"
+check 'start --record-root on Herdr: the tab.new command sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(herdr_cmd)" "$RR"; echo $?)
+
+reset_stub
+TMUX=/tmp/t,1,0 run resume --name rr-1 --worktree "$RRWT" --session-id rr-sid --record-root "$RR"
+check 'resume --record-root on tmux: the command sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR" && [ "$(field record_root)" = "\"$RR\"" ]; echo $?)
+reset_stub; auto_tab
+TERM_PROGRAM=iTerm.app run resume --name rr-2 --worktree "$CO/.claude/worktrees/rr-2" --session-id rr-sid --record-root "$RR"
+check 'resume --record-root on iTerm2: the launch file sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$(launch_file)")" "$RR"; echo $?)
+reset_stub
+printf '%s\n' "$HERDR_LS" > "$STUB_DIR/herdr-ls"
+__CFBundleIdentifier=$RRHD run resume --name rr-3 --worktree "$CO/.claude/worktrees/rr-3" --session-id rr-sid --group grp --record-root "$RR"
+check 'resume --record-root on Herdr: the tab.new command sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(herdr_cmd)" "$RR"; echo $?)
+
+reset_stub
+TMUX=/tmp/t,1,0 run window --name rr-w1 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root "$RR"
+check 'window --record-root on tmux: the command sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR"; echo $?)
+reset_stub; auto_tab
+TERM_PROGRAM=iTerm.app run window --name rr-w2 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root "$RR"
+check 'window --record-root on iTerm2: the launch file sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$(launch_file)")" "$RR"; echo $?)
+reset_stub
+printf '%s\n' "$HERDR_LS" > "$STUB_DIR/herdr-ls"
+__CFBundleIdentifier=$RRHD run window --name rr-w3 --group grp --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root "$RR"
+check 'window --record-root on Herdr: the tab.new command sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(herdr_cmd)" "$RR"; echo $?)
+
+# R2: no flag, so the root of the caller environment; no flag and no root, so no assignment.
+reset_stub
+KEEP_RR=1 CREW_RECORD_ROOT="$RR2" TMUX=/tmp/t,1,0 run start --name rr-4 --principal p --checkout "$CO"
+check 'start with no flag and CREW_RECORD_ROOT in the caller environment carries that root' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR2"; echo $?)
+reset_stub
+KEEP_RR=1 CREW_RECORD_ROOT="$RR2" TMUX=/tmp/t,1,0 run window --name rr-w4 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
+check 'window with no flag and CREW_RECORD_ROOT in the caller environment carries that root' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR2"; echo $?)
+reset_stub
+KEEP_RR=1 CREW_RECORD_ROOT="$RR2" TMUX=/tmp/t,1,0 run window --name rr-w5 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root "$RR"
+check 'the flag wins over the environment of the caller' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR" && ! grep -sqF "$RR2" "$STUB_DIR/tmux-cmd"; echo $?)
+reset_stub
+KEEP_RR=1 CREW_RECORD_ROOT= TMUX=/tmp/t,1,0 run window --name rr-w6 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md"
+check 'an empty CREW_RECORD_ROOT and no flag: no assignment in the command' \
+  $([ "$rc" = 0 ] && ! grep -sqF 'CREW_RECORD_ROOT=' "$STUB_DIR/tmux-cmd"; echo $?)
+reset_stub
+TMUX=/tmp/t,1,0 run start --name rr-5 --principal p --checkout "$CO"
+check 'start with neither flag nor root: no CREW_RECORD_ROOT in the command, and the JSON line holds no record_root' \
+  $([ "$rc" = 0 ] && ! grep -sqF 'CREW_RECORD_ROOT' "$STUB_DIR/tmux-cmd" && [ "$(field record_root)" = '' ]; echo $?)
+
+# R3: the path becomes absolute.
+reset_stub
+(cd "$T" && TMUX=/tmp/t,1,0 GIT_LOG="$T/git.log" env -u CREW_RECORD_ROOT python3 "$L" window --name rr-w7 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root rel/root > "$T/out" 2> "$T/err"); rc=$?
+check 'a relative --record-root becomes absolute against the current directory' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$T/rel/root"; echo $?)
+reset_stub
+TMUX=/tmp/t,1,0 run window --name rr-w8 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root '~/rr home'
+check 'a ~ in --record-root is expanded, and a path with a space is shell-quoted' \
+  $([ "$rc" = 0 ] && grep -sqF "&& CREW_RECORD_ROOT='$T/home/rr home' exec claude " "$STUB_DIR/tmux-cmd"; echo $?)
+sh -c "$(cat "$STUB_DIR/tmux-cmd")"
+check 'claude sees the expanded path with its space' $([ "$(claude_root)" = "$T/home/rr home" ]; echo $?)
+
+for w in rr-1 rr-2 rr-3 rr-4 rr-5; do
+  git -C "$CO" worktree remove --force "$CO/.claude/worktrees/$w" > /dev/null 2>&1
+done
+
+# crew-orch.py launch and resume drive this launcher through all three hosts (issue 316).
+# The orchestrator of this test holds CREW_RECORD_ROOT=$T/records, so a command that
+# names $RR shows that --record-root, not the environment, set the root.
+printf '#!/bin/bash\nexec python3 %q "$@"\n' "$L" > "$T/bin/launcher-real"
+printf '#!/bin/bash\necho "{\\"statusLine\\": {}}"\n' > "$T/bin/usage-real"
+chmod +x "$T/bin/launcher-real" "$T/bin/usage-real"
+printf '# Crew config\n\n## Checkouts\n\no/r: %s\n' "$CO" > "$T/rr-config.md"
+mkdir -p "$T/rr-sessions"
+orch_rr() {
+  CREW_CONFIG="$T/rr-config.md" CREW_ORCH_LAUNCHER="$T/bin/launcher-real" CREW_USAGE_CMD="$T/bin/usage-real" \
+    CREW_SESSIONS_DIR="$T/rr-sessions" python3 "$here/crew-orch.py" --orch rrl "$@" > "$T/out" 2> "$T/err"
+  rc=$?
+}
+orch_rr init
+for i in rl-tmux rl-iterm rl-herdr; do orch_rr item add $i --title "Root $i" --repo o/r; done
+reset_stub
+TMUX=/tmp/t,1,0 orch_rr launch rl-tmux --principal p --terminal tmux --record-root "$RR" --wait-seconds 0.1
+check 'crew-orch launch --record-root on tmux: the real launcher sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR"; echo $?)
+check 'crew-orch launch stores the root as launch.record_root' \
+  $(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); sys.exit(0 if s["items"]["rl-tmux"]["launch"].get("record_root") == sys.argv[2] else 1)' "$T/records/orchestrators/rrl/orchestrator.json" "$RR"; echo $?)
+reset_stub; auto_tab
+orch_rr launch rl-iterm --principal p --terminal iterm2 --record-root "$RR" --wait-seconds 0.1
+check 'crew-orch launch --record-root on iTerm2: the launch file sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(cat "$(launch_file)")" "$RR"; echo $?)
+reset_stub
+printf '%s\n' "$HERDR_LS" > "$STUB_DIR/herdr-ls"
+orch_rr launch rl-herdr --principal p --terminal herdr --group grp --record-root "$RR" --wait-seconds 0.1
+check 'crew-orch launch --record-root on Herdr: the tab.new command sets CREW_RECORD_ROOT=<root> before exec' \
+  $([ "$rc" = 0 ] && root_in "$(herdr_cmd)" "$RR"; echo $?)
+# resume: the worktree stays, no tab is open, so the resume restarts it with the stored root.
+reset_stub
+TMUX=/tmp/t,1,0 orch_rr resume
+check 'crew-orch resume restarts an item with the stored root: the real launcher sets the same CREW_RECORD_ROOT' \
+  $([ "$rc" = 0 ] && grep -sq '^rl-tmux rejoin: resumed' "$T/out" && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR"; echo $?)
+for w in rl-tmux rl-iterm rl-herdr; do
+  git -C "$CO" worktree remove --force "$CO/.claude/worktrees/$w" > /dev/null 2>&1
 done
 
 # -- what launcher.py never does -------------------------------------------

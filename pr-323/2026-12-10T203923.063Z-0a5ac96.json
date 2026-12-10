@@ -1,0 +1,876 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 323,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Let an orchestrator launch give a session its own record root",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/323"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "478b24c23467bbfa3fac44bb62ebcfadee09d581",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-323/2026-12-10T203606.997Z-478b24c.json",
+      "open": [],
+      "dismissed": [
+        "946fb167c20885aa",
+        "f0026b072cd52ba1"
+      ],
+      "fetch_failed": false
+    },
+    "base": "3d9dee5645d92c6d9505cfee11549ee41abba5b0",
+    "head": "0a5ac96cc93dc453aa2163e90c045a970426474d",
+    "started_at": "2026-12-10T20:39:23.063Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Let an orchestrator launch give a session its own record root\n\n## Summary\n\nThe orchestrator can now start a session that keeps its records in a folder of its own. Before this change, a session that opened in a new Herdr tab, tmux window or iTerm2 tab did not get the `CREW_RECORD_ROOT` setting of its caller, so a test run wrote its records among the real records in `~/.claude/crew`. Now `crew-orch.py launch <item> --record-root <path>` puts the setting into the command of the new tab, on all three hosts, and the orchestrator stores it on the item, so each restart of that item gets the same folder. The window sessions and the waiter that such a session starts get the same folder too, because they inherit it.\n\nCloses jerridan/crew#316\n\n**Ticket:** https://github.com/jerridan/crew/issues/316\n**Type:** Bug fix\n\n## Choices to check\n\n- **Where the item stores its root.** I chose `launch.record_root`, an eleventh launch key, which the launcher prints and `resume` reads. The other option was a top-level item field. Reason: the launch object already holds each value that `resume` passes again.\n- **The park and the window watcher.** I chose inheritance, with no change to `crew-step.py park` or `window-watch.py`. With no `--record-root`, the launcher writes the caller's non-empty `CREW_RECORD_ROOT` into the command. Both callers run inside a session that holds the root. An explicit flag on both would cost about 30 lines and add nothing.\n- **An inherited root is stored too.** The launcher prints the root that it used, so an orchestrator that itself runs with `CREW_RECORD_ROOT` set stores that root on each item, not only a root from the flag. Reason: a restart then keeps the root that the first start used.\n- **Cut: `launcher.py remove` still reads only its caller's root.** For an item whose root differs from the orchestrator's, `remove --delete-branch` can miss a branch that only the item's goal record names, and leave it. About 15 lines would fix it.\n- **Cut: no own command to change a stored root.** `item <id> set launch.record_root <json>` does it, or a person relaunches the item.\n- **Cut: no board or digest view of an item's root.**\n\n## Size\n\nThe plan estimated about 150 changed lines in 7 files. Built: 378 changed lines (327 added, 51 deleted) in 10 files, against `origin/main`. Most of the difference is tests: the R4 test runs the real launcher through `crew-orch.py launch` on all three hosts.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.220 (new), and §15.218 for the launch base command form.\n- `skills/orchestrator/references/launcher.md` owns the launcher command lines and \"The record root\".\n- `skills/orchestrator/references/orchestrator-record.md` owns `crew-orch.py launch` and `resume`, and the `launch` keys.\n- `skills/project-lead/references/record-commands.md`, \"Where the record is\", owns the root rule, which is unchanged.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/launcher.py`: `start`, `resume` and `window` take `--record-root`. `new_record_root()` picks the flag, else a non-empty `CREW_RECORD_ROOT` of the caller, makes it absolute, and `base_parts()` puts `CREW_RECORD_ROOT=<quoted root>` before `exec claude`. `start` and `resume` print `record_root` when a root is set.\n- `skills/orchestrator/scripts/crew-orch.py`: `launch --record-root` passes the flag to `launcher.py start`. `record_root` is a launch key. `resume` passes the stored root to `launcher.py resume`. `is_delivered` and `goal_record_dir` also search the item's stored root.\n- `skills/orchestrator/scripts/test-launcher.sh`: checks of R1–R4 on tmux, iTerm2 and Herdr, including a shell run of the tmux command with a stub `claude`, and `crew-orch.py launch` and `resume` through the real launcher.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: checks of R4–R6 with the launcher stub.\n- `skills/orchestrator/references/launcher.md`: the new flag on each command, the output field, and the section \"The record root\".\n- `skills/orchestrator/references/orchestrator-record.md`: the `record_root` launch key, `launch --record-root`, and the resume rule.\n- `README.md`: one row in \"What a run needs, and the command it belongs to\".\n- `docs/design.md`: finding §15.220.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.191.\n\n### Constraints that applied\n\n- Version bump in both manifests, equal values: 0.1.191, the value the orchestrator assigned.\n- Each value in the tab command is shell-quoted: the root goes through `shlex.quote`, and a test runs a path with a space.\n- The root rule stays `$CREW_RECORD_ROOT`, else `~/.claude/crew`. With no flag and no variable, the command is unchanged.\n- No change to `docs/implementation-plan.md`, `docs/stage-2-run/` or `docs/tickets.md`.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh`: all checks passed, on the head after the rebase onto `origin/main`.\n- `bash skills/orchestrator/scripts/test-launcher.sh`: 480 of 480 checks passed, on the same head.\n- At the red commit, `test-crew-orch.sh` stops with `crew-orch: unknown option --record-root`, and `test-launcher.sh` fails 22 checks: the R4 and R5 tests fail before the change.\n- The project lead read the whole diff against the spec.\n- The plan review (Codex) gave 2 blocking findings. One was accepted: the launch test now covers all three hosts. One was declined: the version bump is the project lead's edit at integrate, outside the IC's files.\n\n### Known gaps\n\n- No live run in a real Herdr, tmux or iTerm2 tab. The tests use stubs of each host and a stub `claude`.\n- `launcher.py remove` reads only its caller's root (see Choices to check).\n\n<details><summary>spec.md</summary>\n\n# Spec: an orchestrator launch can give the launched session its own record root (jerridan/crew#316)\n\n## Intent\n\nThe principal states the intent: \"a fixture run that an orchestrator launches must never write its record among the real records in ~/.claude/crew.\"\n\n## Smallest design\n\nThe change is about 150 changed lines in 7 files. `launcher.py` changes about 25 lines. `crew-orch.py` changes about 25 lines. `test-launcher.sh` changes about 45 lines. `test-crew-orch.sh` changes about 35 lines. `launcher.md` changes about 10 lines. `orchestrator-record.md` changes about 10 lines. `README.md`, `docs/design.md` and the two manifests change a few lines each.\n\n1. `launcher.py start`, `resume` and `window` take `--record-root <path>`. With it, the command string that the launcher builds carries the assignment `CREW_RECORD_ROOT=<path, shell-quoted>` in the environment prefix before `exec claude`. The launcher builds one command string for all three hosts (Herdr tab, tmux window, iTerm2 tab launch file). The one change reaches all three hosts. The path is made absolute (expand `~`, resolve against the current directory) before it goes in the string.\n2. Without `--record-root`, the caller's environment can hold a non-empty `CREW_RECORD_ROOT`. In that case the launcher writes that value in the same way. With neither, the command string holds no `CREW_RECORD_ROOT` assignment, as today.\n3. `crew-orch.py launch <item> --record-root <path>` passes the path to `launcher.py start` as `--record-root`. It also stores the path in the item, so that each later restart passes it again.\n4. The restart in `crew-orch.py resume` passes the item's stored root to `launcher.py resume` as `--record-root`.\n5. `crew-orch.py` finds the goal record of an item with a stored root under that root as well as under its own root. This applies to two places: the check that an item is delivered, and the lookup of an item's goal record directory that resume uses for the watcher.\n6. `crew-step.py park` and `window-watch.py` need no change. Each calls `launcher.py window` from a process that inherits `CREW_RECORD_ROOT` from the launched project lead session. Point 2 writes that value into the new session's command. A test shows this for `window`.\n\n## Prices of further things\n\n| Thing | Size | What it buys | Decision |\n|---|---|---|---|\n| An explicit `--record-root` on `crew-step.py park` and on `window-watch.py` | about 30 lines and two test changes | Nothing over point 2's inheritance, because both already run inside a session that holds the root | Cut |\n| A command to change an item's stored root after launch (`item <id> set record_root`) | about 10 lines | A fix for a wrong root without a relaunch | Cut. A person relaunches the item. |\n| `launcher.py remove` reads the item's root when it finds the branches of a worktree | about 15 lines | It reads `$CREW_RECORD_ROOT` of the caller only. For an item whose root differs from the orchestrator's, `remove` can miss a branch that only the goal record names, and leave it. The change would fix this. | Cut. State it in the PR. |\n| Board and digest views of an item's root | no new table, route, service or shared state | A view of the root | Cut |\n\nNone of these is three times the small design or adds a table, route, service or shared state.\n\n## Requirements\n\nR1. `launcher.py start`, `resume` and `window` take `--record-root`. The command for each of the three hosts holds `CREW_RECORD_ROOT=<root>` before `exec`.\nAcceptance: `test-launcher.sh` checks that the tmux command (`tmux-cmd`), the iTerm2 launch file and the Herdr `tab.new` argv command each hold `CREW_RECORD_ROOT=<root>` before `exec`. The check covers `start`, and `resume` on at least one host. The test also runs the tmux command through `sh -c` with a stub `claude` that prints its `CREW_RECORD_ROOT`. The printed value is the root.\n\nR2. Without the flag, the launcher takes the value from the caller's environment. With neither, it writes no assignment.\nAcceptance: `test-launcher.sh` checks that a `start` with `CREW_RECORD_ROOT` set in the caller environment and no flag carries the value. A `window` call does the same. A call with neither holds no `CREW_RECORD_ROOT=`. The existing checks on the command form still pass.\n\nR3. A relative path or a path with `~` becomes absolute before it goes in the command.\nAcceptance: `test-launcher.sh` checks it.\n\nR4. `crew-orch.py launch --record-root` passes the root to `launcher.py start` and stores it in the item.\nAcceptance: `test-crew-orch.sh` checks that the argv of the launcher stub holds `--record-root <root>`, and that the item stores the root. A second check drives the real `launcher.py`, not the stub, under the tmux, iTerm2 and Herdr stubs of `test-launcher.sh`, or an equivalent. It shows that the command sent to each host sets `CREW_RECORD_ROOT` to that root. This is the charter's first test. It fails on main.\n\nR5. `crew-orch.py resume` passes the stored root to `launcher.py resume`.\nAcceptance: `test-crew-orch.sh` checks that the resume argv holds `--record-root <root>` for an item launched with one, and holds none for an item without one. It also checks that the resumed command sets the same root. This is the charter's second test. It fails on main.\n\nR6. `crew-orch.py` finds the goal record of an item under the item's stored root.\nAcceptance: `test-crew-orch.sh` checks that `resume` of a delivered item, whose goal record lives only under its stored root, finds the record. The output line does not say \"no goal record found\".\n\nR7. The docs state the new behaviour.\n- `skills/orchestrator/references/launcher.md` states the `--record-root` argument of `start`, `resume` and `window`, and the inheritance rule. It does so where it says where a tab gets its environment.\n- `skills/orchestrator/references/orchestrator-record.md` states the `launch --record-root` argument, the item field and the resume rule.\n- `README.md`, in the section \"What a run needs, and the command it belongs to\", names the new `launch` argument, as `.claude/rules/readme.md` requires.\n- `docs/design.md` §15 gets one new finding.\nAcceptance: a checklist. Each file names the behaviour. The \"Before you open the PR\" checklist of `writing-standard.md` passes on each changed instruction file.\n\n## Global constraints\n\n- A change under `skills/` bumps `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`. The two values stay equal (CLAUDE.md, \"Constraints that are easy to get wrong\"). The orchestrator's rule for this item: the version stays a placeholder, `0.1.NNN-i316`, in both files.\n- The number of the new `docs/design.md` §15 finding stays a placeholder, `§15.NNN`, by the same rule.\n- Prose follows `skills/project-lead/references/writing-standard.md` and ASD-STE100. Text sent to GitHub is not hard wrapped.\n- Each script keeps its seeded test beside it. The suite is `bash skills/orchestrator/scripts/test-crew-orch.sh && bash skills/orchestrator/scripts/test-launcher.sh`. Both pass. A change to `crew-step.py` or `window-watch.py` (none is planned) also runs their tests.\n- Shell-quote every value that goes into the command string, as the launcher does for each other value.\n- The record root rule stays: `$CREW_RECORD_ROOT`, else `~/.claude/crew` (`skills/project-lead/references/record-commands.md`, \"Where the record is\").\n- Do not change `docs/implementation-plan.md`, `docs/stage-2-run/` or `docs/tickets.md`.\n\n## Non-goals\n\n- No change to `crew-step.py park` or `window-watch.py`. Inheritance covers them.\n- No command to change a stored root after launch.\n- No change to `launcher.py remove` or `find`, which read the caller's root.\n- No change to the record root of the orchestrator record itself.\n- No change to the `--settings` value. The workaround through its `env` key keeps working but is no longer needed.\n\n</details>\n\n<details><summary>decisions.md</summary>\n\n## Where does an item store its record root?\nRoute: preference\nAnswer: In the launch object, as launch.record_root: launcher.py start and resume print it in their JSON line, LAUNCH_KEYS gains it, and resume reads it from there. Options: launch.record_root (an eleventh launch key) or a top-level item field record_root beside extras.\nCitation: charter.md and spec.md are silent on the field. The launch object already holds each single value that resume passes again (model, terminal, tab_group, repo: crew-orch.py:2303-2311), and the launcher writes it (orchestrator-record.md:139). extras is a list that item <id> extra edits, which a root does not need.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-09T21:43:14Z\n\n## Do the park and the delivered-window watcher get the record root?\nRoute: preference\nAnswer: Yes, by inheritance: launcher.py writes the caller's CREW_RECORD_ROOT into the command when no --record-root is given, so crew-step.py park and window-watch.py need no change. Options: inheritance in the launcher; an explicit --record-root on crew-step.py park and window-watch.py; out of scope.\nCitation: charter.md leaves the scope to the project lead's judgment, to state in the PR. Both callers run launcher.py window from a process that holds the root of the launched session (scout.md, Analogous implementation). Inheritance covers both with no change to either script; an explicit flag costs about 30 lines and buys nothing more.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-09T21:43:14Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 1 of 2 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 not real (reviewer: blocking, tag: coverage) — declined: the version placeholder is outside the IC's file set; the project lead sets 0.1.NNN-i316 in both manifests at Integrate, as the brief says\nFinding: F2 blocking (reviewer: blocking, tag: coverage) — sent to ic-p1-r1\nTimestamp: 2026-12-09T21:45:24Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 8
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 15
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 7
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Adds a new --record-root option that changes shell command construction, env propagation, stored record state, resume behavior and goal-record lookup logic in the launcher and orchestrator.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "security",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/launcher.py: new_record_root, base_parts (shell quoting, env inheritance, abspath/expanduser)",
+        "skills/orchestrator/scripts/crew-orch.py: resume_item (always passes --record-root, default root fallback)",
+        "skills/orchestrator/scripts/crew-orch.py: item_roots/state_files/is_delivered/goal_record_dir (multi-root search, rec.read in lookup)",
+        "skills/orchestrator/scripts/crew-orch.py: deliver (say now uses goal record dir instead of --item)",
+        "skills/orchestrator/scripts/launcher.py: open_tab output record_root and empty-value usage errors",
+        "skills/orchestrator/scripts/launcher.py: window_command/launch_command/resume_command signature changes"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "note": "new --record-root flag on start/resume/window; env assignment added to tab command; record_root added to output JSON"
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "launch/resume pass and store record_root; goal record lookups search stored and default roots; say target changed to record dir"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "updated say assertions and new tests for stored root, resume, empty flag"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "note": "run() now strips CREW_RECORD_ROOT; new tests across the three hosts"
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "docs for the record root"
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "docs for launch.record_root key and resume behavior"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new design entry §15.220"
+        },
+        {
+          "file": "README.md",
+          "note": "new table row for --record-root"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump"
+        }
+      ],
+      "summary": "Adds `--record-root` to `launcher.py start/resume/window`. The launcher writes `CREW_RECORD_ROOT=<root>` into the tab command, which one command string shares across iTerm2, tmux and Herdr. `crew-orch.py launch` passes the flag and stores `launch.record_root`. `resume` re-passes the stored root, or the default root when none is stored. Delivered-check and goal-record lookups now also search the stored or default root, and `say` is called with the goal record dir. Tests and docs are updated."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Adds a new --record-root option that changes shell command construction, env propagation, stored record state, resume behavior and goal-record lookup logic in the launcher and orchestrator.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1402,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9295,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0009385,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 74,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 8804,
+              "webSearchRequests": 0,
+              "costUSD": 0.07368559999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.07462409999999998
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2757,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9299,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0009389,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 238,
+              "cacheReadInputTokens": 26918,
+              "cacheCreationInputTokens": 9263,
+              "webSearchRequests": 0,
+              "costUSD": 0.0842636,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 73,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0852025
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5880,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9305,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0009420000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 539,
+              "cacheReadInputTokens": 26290,
+              "cacheCreationInputTokens": 9605,
+              "webSearchRequests": 0,
+              "costUSD": 0.092894,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 45,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.093836
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 5366,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 35869,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0035974,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 477,
+              "cacheReadInputTokens": 53642,
+              "cacheCreationInputTokens": 36465,
+              "webSearchRequests": 0,
+              "costUSD": 0.15600219999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 284,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1595996
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1108,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9295,
+              "outputTokens": 31,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.000945,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 66,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 8804,
+              "webSearchRequests": 0,
+              "costUSD": 0.0735644,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0745094
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 3157,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9317,
+              "outputTokens": 30,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0009467000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 331,
+              "cacheReadInputTokens": 28424,
+              "cacheCreationInputTokens": 9278,
+              "webSearchRequests": 0,
+              "costUSD": 0.0432724,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 104,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.044219100000000004
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6287888036,
+      "review_url": "https://github.com/jerridan/crew/pull/323#pullrequestreview-6287888036",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 149495595100
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7231,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28684,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028799,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1127,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 28197,
+            "webSearchRequests": 0,
+            "costUSD": 0.1241882,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1270681
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1402,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9295,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009385,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 74,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 8804,
+            "webSearchRequests": 0,
+            "costUSD": 0.07368559999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07462409999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1108,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9295,
+            "outputTokens": 31,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000945,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 66,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 8804,
+            "webSearchRequests": 0,
+            "costUSD": 0.0735644,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0745094
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 2757,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9299,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009389,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 238,
+            "cacheReadInputTokens": 26918,
+            "cacheCreationInputTokens": 9263,
+            "webSearchRequests": 0,
+            "costUSD": 0.0842636,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 73,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0852025
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3157,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9317,
+            "outputTokens": 30,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009467000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 331,
+            "cacheReadInputTokens": 28424,
+            "cacheCreationInputTokens": 9278,
+            "webSearchRequests": 0,
+            "costUSD": 0.0432724,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 104,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.044219100000000004
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5366,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 35869,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0035974,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 477,
+            "cacheReadInputTokens": 53642,
+            "cacheCreationInputTokens": 36465,
+            "webSearchRequests": 0,
+            "costUSD": 0.15600219999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 284,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1595996
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5880,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9305,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009420000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 539,
+            "cacheReadInputTokens": 26290,
+            "cacheCreationInputTokens": 9605,
+            "webSearchRequests": 0,
+            "costUSD": 0.092894,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 45,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.093836
+      }
+    ],
+    "total_cost_usd": 0.6590588000000001,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 47,
+      "gather": 437,
+      "scope": 14,
+      "triage": 7969,
+      "find_verify": 7161,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

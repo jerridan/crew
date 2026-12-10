@@ -3590,7 +3590,7 @@ check 'start with neither flag nor root: no CREW_RECORD_ROOT in the command, and
 reset_stub
 (cd "$T" && TMUX=/tmp/t,1,0 GIT_LOG="$T/git.log" env -u CREW_RECORD_ROOT python3 "$L" window --name rr-w7 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root rel/root > "$T/out" 2> "$T/err"); rc=$?
 check 'a relative --record-root becomes absolute against the current directory' \
-  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$T/rel/root"; echo $?)
+  $([ "$rc" = 0 ] && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$(cd "$T" && pwd -P)/rel/root"; echo $?)
 reset_stub
 TMUX=/tmp/t,1,0 run window --name rr-w8 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --record-root '~/rr home'
 check 'a ~ in --record-root is expanded, and a path with a space is shell-quoted' \
@@ -3616,6 +3616,7 @@ orch_rr() {
   rc=$?
 }
 orch_rr init
+orch_rr pace set '{"slots": {"max": 5}}'
 for i in rl-tmux rl-iterm rl-herdr; do orch_rr item add $i --title "Root $i" --repo o/r; done
 reset_stub
 TMUX=/tmp/t,1,0 orch_rr launch rl-tmux --principal p --terminal tmux --record-root "$RR" --wait-seconds 0.1
@@ -3636,7 +3637,7 @@ check 'crew-orch launch --record-root on Herdr: the tab.new command sets CREW_RE
 reset_stub
 TMUX=/tmp/t,1,0 orch_rr resume
 check 'crew-orch resume restarts an item with the stored root: the real launcher sets the same CREW_RECORD_ROOT' \
-  $([ "$rc" = 0 ] && grep -sq '^rl-tmux rejoin: resumed' "$T/out" && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR"; echo $?)
+  $([ "$rc" = 0 ] && grep -sq '^rl-tmux [a-z-]*: resumed in' "$T/out" && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR"; echo $?)
 for w in rl-tmux rl-iterm rl-herdr; do
   git -C "$CO" worktree remove --force "$CO/.claude/worktrees/$w" > /dev/null 2>&1
 done

@@ -1348,7 +1348,7 @@ STEP="R1 (a) a green PR merges by rebase with the head sha, then the words, the 
 expect_exit 0 morch merge a --ready "ready aaaa1111aaaa: fine"
 grep -q "pr merge 701 --repo owner/mr --rebase --match-head-commit $SHA1" "$TMP/gh/calls.log" || fail "no rebase merge with the sha: $(grep 'pr merge' "$TMP/gh/calls.log")"
 mjcheck 's["pace"]["slots"]["busy"] == 1'
-grep -q -- '--item mrg/a ' "$TMP/watch.log" || fail "no merge word by say: $(cat "$TMP/watch.log")"
+grep -q -- "say $CREW_RECORD_ROOT/goal-a " "$TMP/watch.log" || fail "no merge word by say: $(cat "$TMP/watch.log")"
 grep -q 'send-to: sess-b' "$TMP/out" || fail "no send-to line for the rebase word: $(cat "$TMP/out")"
 mjcheck 'len(s["items"]["b"]["told"]) == 1'
 grep -qi 'rebase' "$MD/told/b-1.md" || fail "the rebase word is not recorded in told"
@@ -1411,7 +1411,7 @@ echo hi-delivered >"$TMP/msg.txt"
 : >"$TMP/watch.log"
 expect_exit 0 morch send a --text "check the merge" --from boss
 grep -q '^said: a$' "$TMP/out" || fail "no said line: $(cat "$TMP/out")"
-grep -q -- '--item mrg/a --from boss check the merge' "$TMP/watch.log" || fail "no say call: $(cat "$TMP/watch.log")"
+grep -q -- "say $CREW_RECORD_ROOT/goal-a --from boss check the merge" "$TMP/watch.log" || fail "no say call: $(cat "$TMP/watch.log")"
 mjcheck 'len(s["items"]["a"]["told"]) == 2'
 pass
 
@@ -2646,11 +2646,11 @@ expect_exit 0 norch refresh
 flip_pr 986 'd["state"] = "MERGED"'
 : >"$TMP/watch.log"
 expect_exit 0 nosession wait --interval 0.05 --polls 3
-! grep -q -- '--item pch/w2' "$TMP/watch.log" || fail "a word went out with a wrong name: $(cat "$TMP/watch.log")"
+! grep -q -- "say $CREW_RECORD_ROOT/goal-w2 " "$TMP/watch.log" || fail "a word went out with a wrong name: $(cat "$TMP/watch.log")"
 grep -q '^wake send w2: ' "$TMP/out" || fail "no handoff wake: $(cat "$TMP/out")"
 flip_pr 987 'd["state"] = "MERGED"'
 expect_exit 0 nosession wait --from boss --interval 0.05 --polls 3
-grep -q -- '--item pch/w3 --from boss ' "$TMP/watch.log" || fail "no word from boss: $(cat "$TMP/watch.log")"
+grep -q -- "say $CREW_RECORD_ROOT/goal-w3 --from boss " "$TMP/watch.log" || fail "no word from boss: $(cat "$TMP/watch.log")"
 pass
 
 # ---------------------------------------------------------------- slices (jerridan/crew#205)
@@ -3334,10 +3334,10 @@ one_line_err
 grep -q '^crew-orch: merge conflict: the PR conflicts with its base; the rebase word went to k4 by say$' "$TMP/err" \
   || fail "bad stderr: $(cat "$TMP/err")"
 grep -q '^said: k4$' "$TMP/out" || fail "no said line: $(cat "$TMP/out")"
-[ "$(grep -c -- '--item cfo/k4 --from boss ' "$TMP/watch.log")" -eq 1 ] || fail "not one say: $(cat "$TMP/watch.log")"
+[ "$(grep -c -- "say $CREW_RECORD_ROOT/goal-k4 --from boss " "$TMP/watch.log")" -eq 1 ] || fail "not one say: $(cat "$TMP/watch.log")"
 expect_exit 12 corch2 merge k4 --ready "ready 9949949: ok" --from boss
 grep -q 'already went out at .*: the rebase word went to k4 by say$' "$TMP/err" || fail "bad stderr: $(cat "$TMP/err")"
-[ "$(grep -c -- '--item cfo/k4 ' "$TMP/watch.log")" -eq 1 ] || fail "a second say: $(cat "$TMP/watch.log")"
+[ "$(grep -c -- "say $CREW_RECORD_ROOT/goal-k4 " "$TMP/watch.log")" -eq 1 ] || fail "a second say: $(cat "$TMP/watch.log")"
 [ "$(told_n k4)" -eq 1 ] || fail "a second told file: $(ls "$CFD/told")"
 pass
 

@@ -136,7 +136,7 @@ alone. No command sets them.
 | `refreshed_at` | a time |
 | `error` | one line, or `null` |
 
-`launch` holds ten keys, each a string or `null`. The launcher writes them.
+`launch` holds eleven keys, each a string or `null`. The launcher writes them.
 
 | Key | Holds |
 |---|---|
@@ -150,6 +150,7 @@ alone. No command sets them.
 | `tab` | `iterm2:<session unique id>`, `tmux:<pane id>` or `herdr:<terminal address>` |
 | `tab_group` | a tab group name, or `null` for none |
 | `session_id` | the id of the project lead's conversation, which `launcher.py resume` takes |
+| `record_root` | the record root of the project lead's session: the `--record-root` value that `launch` gave, as an absolute path. `null` when the launch gave none and the caller held no root. `resume` passes it to `launcher.py resume` |
 
 `subagent` is the marker of a subagent item: an item that a subagent of the
 orchestrator runs, with no implementer session (`subagent-items.md`). It
@@ -597,7 +598,7 @@ neither or both of `--text` and `--file`, or no session name and no `--from`.
 Exit 1 gives a subagent item, or an item with
 no session name.
 
-### `launch <item> [--model <m>] [--group <g>] [--terminal <t>] [--principal <name>] [--goal-file <p>] [--wait-seconds <n>] [--extra <name>]...`
+### `launch <item> [--model <m>] [--group <g>] [--terminal <t>] [--principal <name>] [--goal-file <p>] [--wait-seconds <n>] [--extra <name>]... [--record-root <path>]`
 
 Runs `launcher.py start` for the item, with the worktree path, the settings
 value of `crew-usage.py settings`, and the session name. The session name is
@@ -616,6 +617,16 @@ process started on iTerm2), `launch` fails with exit 1 and the launcher line,
 and prints no `goal-wait`. It does the same for exit 6, which includes the case
 where no `claude` process started and the tab did not close: the tab stays open. The orchestrator sends
 the goal on `goal-ready`.
+
+**A record root.** `--record-root <path>` goes to `launcher.py start` as
+`--record-root <path>`. The session, and each window session and waiter that
+it starts, writes its goal record under that root, not under `~/.claude/crew`
+(`launcher.md`, "The record root"). Use it for a test run, so that the run
+writes none of its record among the real records. A good start stores the
+root that the launcher prints in `launch.record_root`. Without the flag, the
+launcher takes the root of the environment of `launch`, when one is set.
+`item <id> set launch.record_root <json>` changes the stored value, and the
+next `resume` uses it.
 
 **An extra.** Each `--extra <name>` goes to `launcher.py start` as `--extra
 <name>`, once, in order. The session starts without the base entries that
@@ -709,7 +720,11 @@ is the session's, at the start of a compaction or a resume, and prints the
 lines as context.
 
 The resume of a gone item passes `--extra <name>` for each name of the item's
-`extras` to `launcher.py resume`.
+`extras` to `launcher.py resume`. It passes `--record-root <launch.record_root>`
+too, when the item stores one, so the restarted session keeps its root. The
+command looks for the goal record of an item under the stored root as well as
+under its own root. This holds for the check that a goal record is `delivered`
+and for the lookup of the goal record directory that the watcher gets.
 
 ### `wait [--interval <seconds>] [--polls <n>] [--from <name>]`
 

@@ -577,7 +577,9 @@ the orchestrator runs it to retry after exit 10.
 | `CLOSED` | releases the slot once, appends an event and sends no word. Prints `closed: <item> (...)` |
 
 A subagent item gets no word and has no slot. A delivered item gets each word
-by `window-watch.py say` (`said: <item>`). A live item gets its word recorded
+by `window-watch.py say` (`said: <item>`). The command finds the goal record
+dir of the item, under the own root or the stored root of the item, and gives
+that dir to `say`. A live item gets its word recorded
 in `handoffs`, and the command prints `send-to: <session name>` and `told:
 <path>`. The orchestrator then sends it with one `SendMessage`, and runs
 `handoff clear <item>`. A read that fails keeps the item in `merge_queue` and

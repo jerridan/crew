@@ -1130,7 +1130,10 @@ def deliver(rec: Record, item_id: str, text: str, sender, pending: bool = False)
 
     action = rec.mutate(change)
     if action["kind"] == "said":
-        rc, _, err = sh(watch_cmd() + ["say", "--item", f"{rec.name}/{item_id}", "--from", sender, text])
+        # `say --item` looks in the caller root only. The record dir works under any root.
+        gdir = goal_record_dir(rec, item_id)
+        target = ["say", str(gdir)] if gdir else ["say", "--item", f"{rec.name}/{item_id}"]
+        rc, _, err = sh(watch_cmd() + target + ["--from", sender, text])
         if rc != 0:
             raise Fail(f"say to {item_id} failed: {last_line(err, f'exit {rc}')}")
     return action

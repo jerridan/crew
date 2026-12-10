@@ -732,8 +732,9 @@ of that item ran under the default root, and `launcher.py resume` must not take
 the root of the orchestrator instead. The launcher prints that root back, so the
 merge stores it in `launch.record_root`. The command looks for the goal record
 of an item under the stored root, or under the default root when none is
-stored, as well as under its own root. This holds for the check that a goal record is `delivered`
-and for the lookup of the goal record directory that the watcher gets.
+stored, as well as under its own root. This holds for the check that a goal record is `delivered`,
+for the lookup of the goal record directory that the watcher gets, and for the
+goal records that the count of working items reads.
 
 ### `wait [--interval <seconds>] [--polls <n>] [--from <name>]`
 

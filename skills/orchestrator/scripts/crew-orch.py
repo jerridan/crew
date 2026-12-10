@@ -1862,7 +1862,7 @@ def cmd_launch(rec: Record, args: list) -> None:
     pace = state["pace"]
     if pace["mode"] != "normal":
         raise Code(3, f"launch refused: pace mode is {pace['mode']}")
-    working = count_working(state, goal_runs(rec.name))
+    working = count_working(state, goal_runs(rec.name, state))
     if working >= pace["slots"]["max"]:
         raise Code(3, f"launch refused: {working} of {pace['slots']['max']} slots are working")
     goal = read_source(opts["goal-file"]) if "goal-file" in opts else None
@@ -1914,7 +1914,7 @@ def cmd_launch(rec: Record, args: list) -> None:
         it["launch"] = {k: started.get(k) for k in LAUNCH_KEYS}
         if extras:
             it["extras"] = extras
-        st["pace"]["slots"]["busy"] = count_working(st, goal_runs(rec.name))
+        st["pace"]["slots"]["busy"] = count_working(st, goal_runs(rec.name, st))
         if goal is not None:
             append_told(rec, st, item["id"], goal)
 
@@ -2000,7 +2000,7 @@ def cmd_slices(rec: Record, args: list) -> None:
         if added and not goal.get("subagent") and not goal.get("slot_released"):
             busy = state["pace"]["slots"]["busy"]
             goal["slot_released"] = True
-            now_busy = count_working(state, goal_runs(rec.name))
+            now_busy = count_working(state, goal_runs(rec.name, state))
             state["pace"]["slots"]["busy"] = now_busy
             if busy != now_busy:
                 lines.append(f"slot: released the slot of {goal_id} (busy {busy} -> {now_busy})")
@@ -2308,10 +2308,23 @@ def goal_record_dir(rec: Record, item_id: str):
     return None
 
 
-def goal_runs(name: str) -> dict:
-    """The run of the goal record of each item of this orchestrator, by item id."""
+def goal_runs(name: str, state: dict) -> dict:
+    """The run of the goal record of each item of this orchestrator, by item id.
+
+    It reads the own root first, then the root that each item stores, or the
+    default root for an item that stores none, as item_roots does.
+    """
+    roots = [record_root()]
+    for item in (state.get("items") or {}).values():
+        try:
+            stored = (item.get("launch") or {}).get("record_root")
+        except AttributeError:
+            stored = None
+        extra = Path(stored).expanduser() if stored else default_record_root()
+        if extra not in roots:
+            roots.append(extra)
     runs = {}
-    for path in sorted(record_root().glob("*/state.json")):
+    for path in [p for root in roots for p in sorted(root.glob("*/state.json"))]:
         try:
             run = json.loads(path.read_text(encoding="utf-8")).get("run") or {}
             o = run.get("orchestrator") or {}
@@ -2351,11 +2364,9 @@ def count_working(state: dict, runs: dict) -> int:
 
 def recount(rec: Record, event: bool = False):
     """Write pace.slots.busy as the count of working items. Return (old, new)."""
-    runs = goal_runs(rec.name)
-
     def change(st):
         slots = st["pace"]["slots"]
-        old, new = slots["busy"], count_working(st, runs)
+        old, new = slots["busy"], count_working(st, goal_runs(rec.name, st))
         if old != new:
             slots["busy"] = new
             if event:
@@ -2998,7 +3009,7 @@ def board_data(name: str, state: dict) -> dict:
     """
     items = state["items"]
     groups = state["groups"]
-    runs = goal_runs(name)
+    runs = goal_runs(name, state)
 
     # Needs you: every open entry for the principal, oldest first.
     needs = [e for e in state["inbox"] if e["state"] == "open" and e["for"] == "principal"]

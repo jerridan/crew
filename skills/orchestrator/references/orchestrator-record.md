@@ -624,7 +624,8 @@ it starts, writes its goal record under that root, not under `~/.claude/crew`
 (`launcher.md`, "The record root"). Use it for a test run, so that the run
 writes none of its record among the real records. A good start stores the
 root that the launcher prints in `launch.record_root`. Without the flag, the
-launcher takes the root of the environment of `launch`, when one is set.
+launcher takes the root of the environment of `launch`, when one is set. An
+empty `--record-root` exits 2 (`launcher.md`, "The record root").
 `item <id> set launch.record_root <json>` changes the stored value, and the
 next `resume` uses it.
 
@@ -721,9 +722,13 @@ lines as context.
 
 The resume of a gone item passes `--extra <name>` for each name of the item's
 `extras` to `launcher.py resume`. It passes `--record-root <launch.record_root>`
-too, when the item stores one, so the restarted session keeps its root. The
-command looks for the goal record of an item under the stored root as well as
-under its own root. This holds for the check that a goal record is `delivered`
+too, so the restarted session keeps its root. When the item stores none, it
+passes the default root, `~/.claude/crew` as an absolute path: the first session
+of that item ran under the default root, and `launcher.py resume` must not take
+the root of the orchestrator instead. The launcher prints that root back, so the
+merge stores it in `launch.record_root`. The command looks for the goal record
+of an item under the stored root, or under the default root when none is
+stored, as well as under its own root. This holds for the check that a goal record is `delivered`
 and for the lookup of the goal record directory that the watcher gets.
 
 ### `wait [--interval <seconds>] [--polls <n>] [--from <name>]`

@@ -457,6 +457,7 @@ def check_window(a):
 
     if not NAME_RE.fullmatch(a.name):
         bad("--name %r does not match [a-z0-9][a-z0-9-]*" % a.name)
+    check_record_root(a, bad)
     a.cwd = os.path.abspath(os.path.expanduser(a.cwd))
     if not os.path.isdir(a.cwd):
         bad("--cwd %s is not a directory" % a.cwd)
@@ -499,7 +500,14 @@ def check_common(a, bad):
         bad("--repo %r is not <owner>/<repo>" % a.repo)
     if a.group is not None and not a.group.strip():
         bad("--group is empty")
+    check_record_root(a, bad)
     a.base = []
+
+
+def check_record_root(a, bad):
+    """An explicit empty --record-root is a usage error. It never means inherit."""
+    if a.record_root is not None and not a.record_root.strip():
+        bad("--record-root is empty")
 
 
 def settings_json(value, bad):

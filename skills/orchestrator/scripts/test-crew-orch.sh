@@ -1589,7 +1589,10 @@ case "\$sub" in
     name=""; prev=""
     for a in "\$@"; do [ "\$prev" = --name ] && name="\$a"; prev="\$a"; done
     [ "\$sub" = resume ] || [ -f "$TMP/no-session" ] || echo "{\"sessionId\": \"i-\$name\", \"name\": \"\$name\"}" >"$TMP/sessions/\$name.json"
-    echo "{\"session_name\": \"\$name\", \"repo\": \"owner/lr\", \"worktree\": \"$REALCO/.claude/worktrees/\$name\", \"branch\": \"worktree-\$name\", \"base\": \"origin/main\", \"model\": \"sonnet\", \"terminal\": \"tmux\", \"tab\": \"tmux:%7\", \"tab_group\": \"lg\", \"session_id\": \"uuid-\$name\"}" ;;
+    # --record-root <path> comes back as record_root, as the launcher prints it.
+    rr=""; prev=""
+    for a in "\$@"; do [ "\$prev" = --record-root ] && rr=", \"record_root\": \"\$a\""; prev="\$a"; done
+    echo "{\"session_name\": \"\$name\", \"repo\": \"owner/lr\", \"worktree\": \"$REALCO/.claude/worktrees/\$name\", \"branch\": \"worktree-\$name\", \"base\": \"origin/main\", \"model\": \"sonnet\", \"terminal\": \"tmux\", \"tab\": \"tmux:%7\", \"tab_group\": \"lg\", \"session_id\": \"uuid-\$name\"\$rr}" ;;
   find) [ -f "$TMP/find-\$2.rc" ] && { echo "find broke" >&2; exit "\$(cat "$TMP/find-\$2.rc")"; }
     [ -f "$TMP/find-\$2.txt" ] && cat "$TMP/find-\$2.txt"; exit 0 ;;
   stop) echo "stopped"; exit 0 ;;
@@ -1996,6 +1999,47 @@ expect_exit 2 xorch item e1 extra drop mail
 expect_exit 0 xorch item add e2 --title "Extras e2" --repo owner/lr
 expect_exit 0 xorch item e2 extra add artifacts
 xjcheck 's["items"]["e2"]["extras"] == ["artifacts"]'
+pass
+
+STEP="issue 316 launch --record-root passes the root to launcher.py start and stores it as launch.record_root"
+rorch2() { python3 "$ORCH_PY" --orch rro "$@"; }
+rrjcheck() {
+  python3 "$ORCH_PY" --orch rro show >"$TMP/rrshow.json" || fail "show failed"
+  python3 - "$TMP/rrshow.json" "$1" <<'PYR' || fail "check is false: $1"
+import json, sys
+s = json.load(open(sys.argv[1]))
+sys.exit(0 if eval(sys.argv[2]) else 1)
+PYR
+}
+expect_exit 0 rorch2 init
+expect_exit 0 rorch2 pace set '{"slots": {"max": 5}}'
+for i in v1 v2 v3; do expect_exit 0 rorch2 item add $i --title "Root $i" --repo owner/lr; done
+: >"$TMP/launcher.log"
+expect_exit 0 rorch2 launch v1 --record-root "$TMP/rr1" --wait-seconds 1
+grep -q -- "^start --name v1 .*--record-root $TMP/rr1\$" "$TMP/launcher.log" || grep -q -- "^start --name v1 .*--record-root $TMP/rr1 " "$TMP/launcher.log" || fail "no --record-root in the start call: $(cat "$TMP/launcher.log")"
+rrjcheck 's["items"]["v1"]["launch"]["record_root"] == "'"$TMP"'/rr1"'
+expect_exit 0 rorch2 launch v2 --wait-seconds 1
+! grep '^start --name v2 ' "$TMP/launcher.log" | grep -q -- '--record-root' || fail "a launch with no root passed one"
+rrjcheck 's["items"]["v2"]["launch"].get("record_root") is None'
+pass
+
+STEP="issue 316 resume passes the stored root to launcher.py resume, and none for an item without one"
+for i in v1 v2; do mkdir -p "$REALCO/.claude/worktrees/$i"; rm -f "$TMP/find-$i.txt" "$TMP/find-$i.rc"; done
+: >"$TMP/launcher.log"
+expect_exit 0 rorch2 resume
+grep -q "^resume --name v1 .*--record-root $TMP/rr1\( \|\$\)" "$TMP/launcher.log" || fail "resume passed no stored root: $(cat "$TMP/launcher.log")"
+! grep '^resume --name v2 ' "$TMP/launcher.log" | grep -q -- '--record-root' || fail "resume of an item with no root passed one"
+rrjcheck 's["items"]["v1"]["launch"]["record_root"] == "'"$TMP"'/rr1"'
+pass
+
+STEP="issue 316 the goal record of a delivered item is found under its stored root"
+mkdir -p "$TMP/rr3/goal-v3" "$REALCO/.claude/worktrees/v3"
+expect_exit 0 rorch2 item v3 set launch "{\"session_name\": \"v3\", \"worktree\": \"$REALCO/.claude/worktrees/v3\", \"tab\": \"tmux:%3\", \"session_id\": \"sid-v3\", \"record_root\": \"$TMP/rr3\"}"
+expect_exit 0 rorch2 item v3 pr 903
+expect_exit 0 rorch2 stage v3 pr
+echo '{"run": {"run_state": "delivered", "orchestrator": {"name": "rro", "item": "v3"}}}' >"$TMP/rr3/goal-v3/state.json"
+expect_exit 0 rorch2 resume --read-only
+grep -q '^v3 window: delivered; ensure not run (read-only)' "$TMP/out" || fail "the goal record under the stored root was not found: $(cat "$TMP/out")"
 pass
 
 # ---------------------------------------------------------------- wait (R5)

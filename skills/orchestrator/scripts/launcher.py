@@ -364,6 +364,7 @@ def parse(argv):
     s.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
     s.add_argument("--prompt-file")
     s.add_argument("--extra", action="append", default=[])
+    s.add_argument("--record-root")
     r = sub.add_parser("resume", add_help=False)
     r.usage_line = RESUME_USAGE
     r.add_argument("--name", required=True)
@@ -376,6 +377,7 @@ def parse(argv):
     r.add_argument("--group-color")
     r.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
     r.add_argument("--extra", action="append", default=[])
+    r.add_argument("--record-root")
     w = sub.add_parser("window", add_help=False)
     w.usage_line = WINDOW_USAGE
     w.add_argument("--name", required=True)
@@ -386,6 +388,7 @@ def parse(argv):
     w.add_argument("--group")
     w.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
     w.add_argument("--lean", action="store_true")
+    w.add_argument("--record-root")
     g = sub.add_parser("groups", add_help=False)
     g.usage_line = "usage: launcher.py groups [--terminal iterm2|tmux|herdr]"
     g.add_argument("--terminal", choices=["iterm2", "tmux", "herdr"])
@@ -685,13 +688,22 @@ def base_settings(text, entries):
     return json.dumps(obj)
 
 
-def base_parts(entries):
+def new_record_root(flag):
+    """The record root of the new session: --record-root, else a non-empty
+    $CREW_RECORD_ROOT of the caller, else ''. The path is absolute."""
+    root = flag or os.environ.get("CREW_RECORD_ROOT") or ""
+    return os.path.abspath(os.path.expanduser(root)) if root else ""
+
+
+def base_parts(entries, root=""):
     """(the env prefix, the tool flag) of the tab command. Each is '' with no
     such entry, and each ends with a space. The tool flag takes more than one
     value, so it comes before another flag, never before the prompt."""
     tools = [v for k, v in entries if k == "tool"]
     flag = "--disallowedTools %s " % shlex.quote(",".join(tools)) if tools else ""
     env = "ENABLE_CLAUDEAI_MCP_SERVERS=false " if CONNECTORS in entries else ""
+    if root:
+        env += "CREW_RECORD_ROOT=%s " % shlex.quote(root)
     return env, flag
 
 
@@ -1021,11 +1033,11 @@ def plugin_args():
     return " --plugin-dir %s" % shlex.quote(root) if root else ""
 
 
-def launch_command(worktree, name, session_id, model, settings, principal, prompt_file=None, base=()):
+def launch_command(worktree, name, session_id, model, settings, principal, prompt_file=None, base=(), root=""):
     """The first prompt is the wait prompt, or the text of --prompt-file (a slice session's resume)."""
     if prompt_file:
-        return window_command(worktree, name, session_id, model, settings, prompt_file, base)
-    env, flag = base_parts(base)
+        return window_command(worktree, name, session_id, model, settings, prompt_file, base, root)
+    env, flag = base_parts(base, root)
     return "cd %s && %sexec %s %s--name %s --session-id %s --model %s --settings %s%s %s" % (
         shlex.quote(worktree),
         env,
@@ -1040,9 +1052,9 @@ def launch_command(worktree, name, session_id, model, settings, principal, promp
     )
 
 
-def window_command(cwd, name, session_id, model, settings, prompt_file, base=()):
+def window_command(cwd, name, session_id, model, settings, prompt_file, base=(), root=""):
     """The prompt is the text of the file, as the last argument."""
-    env, flag = base_parts(base)
+    env, flag = base_parts(base, root)
     return "cd %s && %sexec %s %s--name %s --session-id %s --model %s --settings %s%s \"$(cat %s)\"" % (
         shlex.quote(cwd),
         env,
@@ -1057,8 +1069,8 @@ def window_command(cwd, name, session_id, model, settings, prompt_file, base=())
     )
 
 
-def resume_command(worktree, session_id, name, model, settings, base=()):
-    env, flag = base_parts(base)
+def resume_command(worktree, session_id, name, model, settings, base=(), root=""):
+    env, flag = base_parts(base, root)
     return "cd %s && %sexec %s %s--resume %s --name %s --model %s --settings %s%s" % (
         shlex.quote(worktree),
         env,
@@ -1331,7 +1343,8 @@ def start(a):
         repo = repo_from_url(out) if rc == 0 else None
     session_id = str(uuid.uuid4())
     command = launch_command(
-        worktree, a.name, session_id, a.model, a.settings_json, a.principal, a.prompt_file, a.base
+        worktree, a.name, session_id, a.model, a.settings_json, a.principal, a.prompt_file, a.base,
+        new_record_root(a.record_root),
     )
     open_tab(a, terminal, command, worktree, repo, branch, base, session_id, target, wait)
     return OK
@@ -1343,7 +1356,9 @@ def window(a):
     wait = start_wait() if terminal == "iterm2" else None
     target = herdr_target(a) if terminal == "herdr" else None
     session_id = str(uuid.uuid4())
-    command = window_command(a.cwd, a.name, session_id, a.model, a.settings_json, a.prompt_file, a.base)
+    command = window_command(
+        a.cwd, a.name, session_id, a.model, a.settings_json, a.prompt_file, a.base, new_record_root(a.record_root)
+    )
     if terminal == "tmux":
         tab, group = tmux_start(a.name, a.group, command, a.cwd)
     elif terminal == "herdr":
@@ -1376,22 +1391,22 @@ def open_tab(a, terminal, command, worktree, repo, branch, base, session_id, tar
         tab, group = iterm_launch(
             a.name, a.group, a.group_color, command, worktree, wait, "the worktree stays at %s" % worktree
         )
-    print(
-        json.dumps(
-            {
-                "session_name": a.name,
-                "repo": repo,
-                "worktree": worktree,
-                "branch": branch,
-                "base": base,
-                "model": a.model,
-                "terminal": terminal,
-                "tab": tab,
-                "tab_group": group,
-                "session_id": session_id,
-            }
-        )
-    )
+    out = {
+        "session_name": a.name,
+        "repo": repo,
+        "worktree": worktree,
+        "branch": branch,
+        "base": base,
+        "model": a.model,
+        "terminal": terminal,
+        "tab": tab,
+        "tab_group": group,
+        "session_id": session_id,
+    }
+    root = new_record_root(a.record_root)
+    if root:
+        out["record_root"] = root
+    print(json.dumps(out))
 
 
 # -- resume -------------------------------------------------------------------
@@ -1458,7 +1473,7 @@ def resume(a):
     if not repo:
         rc, out, _ = run(["git", "-C", worktree, "config", "--get", "remote.origin.url"])
         repo = repo_from_url(out) if rc == 0 else None
-    command = resume_command(worktree, session_id, a.name, a.model, a.settings_json, a.base)
+    command = resume_command(worktree, session_id, a.name, a.model, a.settings_json, a.base, new_record_root(a.record_root))
     open_tab(a, terminal, command, worktree, repo, branch, base, session_id, target, wait)
     return OK
 

@@ -47,10 +47,11 @@ and the state of each one. The launcher finds each one on `PATH`, and else in
 **The tab.** `start` and `resume` run `herdr-app do tab.new` with the space,
 the session name as the tab name, the worktree as the folder, and `--focus
 false`. The argv is `["/bin/sh", "-c", <command>]`, where `<command>` is the
-command of the tmux path. `tab.new` has no environment argument, and the
-command needs none. The tab gets its environment from the Herdr core, not from
-the launcher. So no `CLAUDECODE` or `CLAUDE_CODE_*` variable of the caller
-reaches it.
+command of the tmux path. `tab.new` has no environment argument. The tab
+gets its environment from the Herdr core, not from the launcher. So no
+`CLAUDECODE` or `CLAUDE_CODE_*` variable of the caller reaches it. The one
+variable that the launcher sets is `CREW_RECORD_ROOT`, in the command itself
+(see "The record root").
 
 **The space.** With `--group <name>`, the tab goes into the first space of
 that name, in `herdr-app ls` order. With no such space, `do space.new` makes
@@ -91,7 +92,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
                   --principal <orchestrator current session name>
                   [--repo <owner/repo>] [--checkout <path>]
                   [--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr]
-                  [--prompt-file <file>] [--extra <name>]...
+                  [--prompt-file <file>] [--extra <name>]... [--record-root <path>]
 ```
 
 | Argument | Meaning |
@@ -107,6 +108,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
 | `--terminal` | `iterm2`, `tmux` or `herdr`. It wins over the environment |
 | `--prompt-file` | a file that holds the first prompt of the session, in place of the wait prompt. The tab command passes the text of the file, as `window` does. `crew-orch.py launch` passes it for a slice item. A value that is no file exits 2, and no worktree is made |
 | `--extra` | the name of an extra of the launch base. The session starts without the entries of the base that the extra does not lift. Give one flag for each extra. See "The launch base" |
+| `--record-root` | the record root of the new session. See "The record root" |
 
 Give `--repo` or `--checkout`, or both.
 
@@ -251,8 +253,9 @@ answers that dialog. Its status line waits too.
   tmux and Herdr pass the command as an argument. They type nothing, and they
   run no process check.
 
-**The output.** Stdout carries one line: one JSON object with exactly these
-ten fields.
+**The output.** Stdout carries one line: one JSON object with these
+ten fields. It holds an eleventh field, `record_root`, only when a root is set
+(see "The record root").
 
 | Field | Value |
 |---|---|
@@ -271,19 +274,37 @@ Two fields have fixed readers. The board of issue 155 focuses an implementer
 with `tab`. The resume of `resume-and-close.md` finds an implementer again
 after a restart with `session_name`, `worktree`, `branch` and `session_id`.
 
+**The record root.** A tab of any host gets no environment from the caller,
+so the launcher sets `CREW_RECORD_ROOT` in the command itself, as
+`CREW_RECORD_ROOT=<root> exec claude`. One command string serves the three
+hosts, so the one rule holds on each of them. The root is the value of
+`--record-root`. Without the flag, it is the value of `CREW_RECORD_ROOT` in
+the environment of the caller, when that value is not empty. With neither,
+the command holds no assignment, and the session takes the default root
+(`record-commands.md`, "Where the record is"). The launcher makes the path
+absolute: it expands a leading `~` and resolves a relative path against its
+current directory. It shell-quotes the path. `start` and `resume` print the
+root as `record_root` in their output line.
+
+`crew-step.py park` and `window-watch.py` give `window` no flag. They run in
+a session that holds the root, so `window` writes that root into the new
+command by the rule above. A session that `crew-orch.py launch
+--record-root` starts passes its root to each window session of its run in
+this way.
+
 ## resume
 
 ```
 launcher.py resume --name <session-name> --worktree <path> [--session-id <id>]
                    [--model <model>] [--settings <file-or-json>] [--repo <owner/repo>]
                    [--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr]
-                   [--extra <name>]...
+                   [--extra <name>]... [--record-root <path>]
 ```
 
 `resume` opens one tab or window that resumes an implementer's conversation
 in its existing worktree. It makes no worktree and no branch. `--name`,
-`--model`, `--settings`, `--repo`, `--group`, `--group-color`, `--terminal`
-and `--extra` have the meanings and the checks of `start`. The `--model`
+`--model`, `--settings`, `--repo`, `--group`, `--group-color`, `--terminal`,
+`--extra` and `--record-root` have the meanings and the checks of `start`. The `--model`
 default is `opus`, and `<json>` gets `"remoteControlAtStartup": false` as in
 `start`.
 
@@ -341,14 +362,15 @@ The other fields are as in `start`.
 launcher.py window --name <session-name> --cwd <path> --prompt-file <file>
                    [--model <model>] [--settings <file-or-json>]
                    [--group <name>] [--terminal iterm2|tmux|herdr] [--lean]
+                   [--record-root <path>]
 ```
 
 `window` opens one interactive tab or window for a window session of a
 delivered run (`crew:delivered-window`). It makes no worktree and no branch,
 and it takes no `--checkout`. The watcher of `window-watch.py` runs it. The
 rule that only the launcher and `crew-usage.py` start a `claude` process
-holds. `--name`, `--model`, `--settings`, `--group` and `--terminal` have the
-meanings and the checks of `start`. The `--model` default is `opus`. With no
+holds. `--name`, `--model`, `--settings`, `--group`, `--terminal` and
+`--record-root` have the meanings and the checks of `start`. The `--model` default is `opus`. With no
 `--settings`, the `<json>` is `{"remoteControlAtStartup": false}`. With or
 without `--settings`, the launcher adds the plugin values of the paragraph
 "The plugins" below, only when `--lean` is given. The watcher gives no

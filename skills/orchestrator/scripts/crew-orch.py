@@ -80,7 +80,7 @@ SETTABLE = {"title", "repo", "ticket", "group", "launch", "subagent"}
 # The name of an extra of the Launch base (launcher.md).
 EXTRA_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 LAUNCH_KEYS = ["session_name", "repo", "worktree", "branch", "base", "model", "terminal", "tab", "tab_group",
-               "session_id"]
+               "session_id", "record_root"]
 SUBAGENT_KEYS = ["name", "model", "worktree", "branch", "outcome", "ready"]
 PACE_MODES = {"normal", "slowed", "stopped"}
 
@@ -1066,9 +1066,25 @@ def add_event(state: dict, item_id, text: str) -> None:
     del events[:-EVENT_CAP]
 
 
+def item_roots(rec: Record, item_id: str) -> list:
+    """The roots that can hold the goal record of an item: the own root, then the root that the item stores."""
+    roots = [record_root()]
+    try:
+        stored = ((rec.read()["items"].get(item_id) or {}).get("launch") or {}).get("record_root")
+    except (OSError, ValueError, KeyError, AttributeError):
+        stored = None
+    if stored and Path(stored).expanduser() not in roots:
+        roots.append(Path(stored).expanduser())
+    return roots
+
+
+def state_files(rec: Record, item_id: str) -> list:
+    return [p for root in item_roots(rec, item_id) for p in sorted(root.glob("*/state.json"))]
+
+
 def is_delivered(rec: Record, item_id: str) -> bool:
     """True when a goal record that names this item is at run_state `delivered`."""
-    for path in sorted(record_root().glob("*/state.json")):
+    for path in state_files(rec, item_id):
         try:
             run = json.loads(path.read_text(encoding="utf-8")).get("run") or {}
         except (OSError, ValueError, AttributeError):
@@ -1794,9 +1810,10 @@ def checkout_path(repo: str) -> str:
 
 def cmd_launch(rec: Record, args: list) -> None:
     form = ("launch <item> [--model <m>] [--group <g>] [--terminal <t>] [--principal <name>] "
-            "[--goal-file <p>] [--wait-seconds <n>] [--extra <name>]...")
+            "[--goal-file <p>] [--wait-seconds <n>] [--extra <name>]... [--record-root <path>]")
     pos, opts = take_options(args, {"model": True, "group": True, "terminal": True, "principal": True,
-                                    "goal-file": True, "wait-seconds": True, "extra": "many"})
+                                    "goal-file": True, "wait-seconds": True, "extra": "many",
+                                    "record-root": True})
     want(pos, 1, 1, form)
     extras = []
     for raw in opts.get("extra", []):
@@ -1849,6 +1866,8 @@ def cmd_launch(rec: Record, args: list) -> None:
         argv += ["--prompt-file", str(prompt)]
     for extra in extras:
         argv += ["--extra", extra]
+    if "record-root" in opts:
+        argv += ["--record-root", opts["record-root"]]
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
     if rc == 2:
         # A usage error of the launcher, such as an extra that the Launch base does not hold.
@@ -2249,7 +2268,7 @@ def find_handles(item: dict) -> list:
 
 
 def goal_record_dir(rec: Record, item_id: str):
-    for path in sorted(record_root().glob("*/state.json")):
+    for path in state_files(rec, item_id):
         try:
             run = json.loads(path.read_text(encoding="utf-8")).get("run") or {}
         except (OSError, ValueError, AttributeError):
@@ -2341,6 +2360,8 @@ def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
         argv += ["--terminal", launch["terminal"]]
     for name in item.get("extras") or []:
         argv += ["--extra", name]
+    if launch.get("record_root"):
+        argv += ["--record-root", launch["record_root"]]
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
     if rc != 0:
         return (f"{item_id} notice: launcher.py resume exited {rc}: {last_line(err, 'no message')}; "

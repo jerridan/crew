@@ -3509,6 +3509,21 @@ rm -f "$TMP/gh/queue-mode"
 sjcheck 's["pace"]["slots"]["busy"] == 2 and not s["items"]["mg2"].get("slot_released")'
 pass
 
+STEP="311 the count reads the goal record of an item under its stored record root"
+expect_exit 0 sorch item add sr --title "Slot sr" --repo owner/lr
+expect_exit 0 sorch item sr set launch "{\"session_name\": \"sr\", \"worktree\": \"$TMP/wt/sr\", \"tab\": \"tmux:%3\", \"session_id\": \"sid-sr\", \"record_root\": \"$TMP/bsyroot\"}"
+expect_exit 0 sorch stage sr pr
+expect_exit 0 sorch wait --interval 0.05 --polls 1
+before=$(python3 "$ORCH_PY" --orch bsy show | python3 -c 'import json,sys; print(json.load(sys.stdin)["pace"]["slots"]["busy"])')
+mkdir -p "$TMP/bsyroot/goal-bsy-sr"
+echo '{"run": {"orchestrator": {"name": "bsy", "item": "sr"}, "window": {"session": {"name": "w1", "status": "live"}}}}' >"$TMP/bsyroot/goal-bsy-sr/state.json"
+expect_exit 0 sorch wait --interval 0.05 --polls 1
+sjcheck 's["pace"]["slots"]["busy"] == '"$((before + 1))"
+echo '{"run": {"orchestrator": {"name": "bsy", "item": "sr"}, "window": {"session": {"name": "w1", "status": "done"}}}}' >"$TMP/bsyroot/goal-bsy-sr/state.json"
+expect_exit 0 sorch wait --interval 0.05 --polls 1
+sjcheck 's["pace"]["slots"]["busy"] == '"$before"
+pass
+
 STEP="311 no command writes busy as an increment or a decrement"
 ! grep -n '"busy"\] += 1\|busy - 1' "$ORCH_PY" || fail "an increment or a decrement is left"
 pass

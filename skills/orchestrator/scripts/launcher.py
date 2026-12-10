@@ -7,14 +7,16 @@ usage:
                     [--repo <owner/repo>] [--checkout <path>]
                     [--group <name>] [--group-color <#rrggbb>]
                     [--terminal iterm2|tmux|herdr] [--prompt-file <file>]
+                    [--record-root <path>]
   launcher.py resume --name <session-name> --worktree <path>
                      [--session-id <id>] [--model <model>]
                      [--settings <file-or-json>] [--repo <owner/repo>]
                      [--group <name>] [--group-color <#rrggbb>]
-                     [--terminal iterm2|tmux|herdr]
+                     [--terminal iterm2|tmux|herdr] [--record-root <path>]
   launcher.py window --name <session-name> --cwd <dir> --prompt-file <file>
                      [--model <model>] [--settings <file-or-json>]
                      [--group <name>] [--terminal iterm2|tmux|herdr] [--lean]
+                     [--record-root <path>]
   launcher.py groups [--terminal iterm2|tmux|herdr]
   launcher.py find <session-name> [--worktree <path>] [--session-id <id>]
                    [--terminal iterm2|tmux|herdr]
@@ -91,18 +93,19 @@ START_USAGE = (
     "[--settings <file-or-json>] --principal <name> "
     "[--repo <owner/repo>] [--checkout <path>] "
     "[--group <name>] [--group-color <#rrggbb>] [--terminal iterm2|tmux|herdr] [--prompt-file <file>] "
-    "[--extra <name>]..."
+    "[--extra <name>]... [--record-root <path>]"
 )
 RESUME_USAGE = (
     "usage: launcher.py resume --name <session-name> --worktree <path> "
     "[--session-id <id>] [--model <model>] [--settings <file-or-json>] "
     "[--repo <owner/repo>] [--group <name>] [--group-color <#rrggbb>] "
-    "[--terminal iterm2|tmux|herdr] [--extra <name>]..."
+    "[--terminal iterm2|tmux|herdr] [--extra <name>]... [--record-root <path>]"
 )
 REMOVE_USAGE = "usage: launcher.py remove <worktree> [--delete-branch [--pr <number>]] [--stop-processes]"
 WINDOW_USAGE = (
     "usage: launcher.py window --name <session-name> --cwd <dir> --prompt-file <file> "
-    "[--model <model>] [--settings <file-or-json>] [--group <name>] [--terminal iterm2|tmux|herdr] [--lean]"
+    "[--model <model>] [--settings <file-or-json>] [--group <name>] [--terminal iterm2|tmux|herdr] [--lean] "
+    "[--record-root <path>]"
 )
 USAGE_LINE = (
     "usage: launcher.py start ... | resume ... | window ... | groups | find <session-name> "

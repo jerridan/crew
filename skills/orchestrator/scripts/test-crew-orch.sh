@@ -1592,6 +1592,8 @@ case "\$sub" in
     # --record-root <path> comes back as record_root, as the launcher prints it.
     rr=""; prev=""
     for a in "\$@"; do [ "\$prev" = --record-root ] && rr=", \"record_root\": \"\$a\""; prev="\$a"; done
+    # With no flag, the real launcher prints the caller's CREW_RECORD_ROOT. The marker file turns that on.
+    [ -z "\$rr" ] && [ -f "$TMP/inherit-root" ] && [ -n "\${CREW_RECORD_ROOT:-}" ] && rr=", \"record_root\": \"\$CREW_RECORD_ROOT\""
     echo "{\"session_name\": \"\$name\", \"repo\": \"owner/lr\", \"worktree\": \"$REALCO/.claude/worktrees/\$name\", \"branch\": \"worktree-\$name\", \"base\": \"origin/main\", \"model\": \"sonnet\", \"terminal\": \"tmux\", \"tab\": \"tmux:%7\", \"tab_group\": \"lg\", \"session_id\": \"uuid-\$name\"\$rr}" ;;
   find) [ -f "$TMP/find-\$2.rc" ] && { echo "find broke" >&2; exit "\$(cat "$TMP/find-\$2.rc")"; }
     [ -f "$TMP/find-\$2.txt" ] && cat "$TMP/find-\$2.txt"; exit 0 ;;
@@ -2021,6 +2023,24 @@ rrjcheck 's["items"]["v1"]["launch"]["record_root"] == "'"$TMP"'/rr1"'
 expect_exit 0 rorch2 launch v2 --wait-seconds 1
 ! grep '^start --name v2 ' "$TMP/launcher.log" | grep -q -- '--record-root' || fail "a launch with no root passed one"
 rrjcheck 's["items"]["v2"]["launch"].get("record_root") is None'
+pass
+
+STEP="issue 316 launch with no --record-root stores the inherited CREW_RECORD_ROOT the launcher prints, and the usage texts name the flag"
+expect_exit 0 rorch2 item add v4 --title "Root v4" --repo owner/lr
+touch "$TMP/inherit-root"
+: >"$TMP/launcher.log"
+expect_exit 0 rorch2 launch v4 --wait-seconds 1
+rm -f "$TMP/inherit-root"
+! grep '^start --name v4 ' "$TMP/launcher.log" | grep -q -- '--record-root' || fail "a launch with no flag passed a root"
+rrjcheck 's["items"]["v4"]["launch"]["record_root"] == "'"$CREW_RECORD_ROOT"'"'
+python3 - "$(dirname "$ORCH_PY")/launcher.py" <<'PYU' || fail "a usage text of launcher.py does not name --record-root"
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("launcher", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+for t in (m.__doc__, m.START_USAGE, m.RESUME_USAGE, m.WINDOW_USAGE):
+    assert "[--record-root <path>]" in t, t[:60]
+PYU
 pass
 
 STEP="issue 316 resume passes the stored root to launcher.py resume, and none for an item without one"

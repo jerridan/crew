@@ -108,7 +108,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
 | `--terminal` | `iterm2`, `tmux` or `herdr`. It wins over the environment |
 | `--prompt-file` | a file that holds the first prompt of the session, in place of the wait prompt. The tab command passes the text of the file, as `window` does. `crew-orch.py launch` passes it for a slice item. A value that is no file exits 2, and no worktree is made |
 | `--extra` | the name of an extra of the launch base. The session starts without the entries of the base that the extra does not lift. Give one flag for each extra. See "The launch base" |
-| `--record-root` | the record root of the new session. See "The record root" |
+| `--record-root` | the record root of the new session. An empty value exits 2. See "The record root" |
 
 Give `--repo` or `--checkout`, or both.
 
@@ -278,7 +278,9 @@ after a restart with `session_name`, `worktree`, `branch` and `session_id`.
 so the launcher sets `CREW_RECORD_ROOT` in the command itself, as
 `CREW_RECORD_ROOT=<root> exec claude`. One command string serves the three
 hosts, so the one rule holds on each of them. The root is the value of
-`--record-root`. Without the flag, it is the value of `CREW_RECORD_ROOT` in
+`--record-root`. An empty `--record-root` is a usage error: `start`, `resume`
+and `window` exit 2 with their usage line, and they never read it as "inherit".
+Without the flag, the root is the value of `CREW_RECORD_ROOT` in
 the environment of the caller, when that value is not empty. With neither,
 the command holds no assignment, and the session takes the default root
 (`record-commands.md`, "Where the record is"). The launcher makes the path

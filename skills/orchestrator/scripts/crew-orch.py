@@ -172,9 +172,13 @@ def clock(epoch) -> str:
 # ---------------------------------------------------------------- record files
 
 
+def default_record_root() -> Path:
+    return Path.home() / ".claude" / "crew"
+
+
 def record_root() -> Path:
     env = os.environ.get("CREW_RECORD_ROOT")
-    return Path(env).expanduser() if env else Path.home() / ".claude" / "crew"
+    return Path(env).expanduser() if env else default_record_root()
 
 
 class Record:
@@ -1073,8 +1077,10 @@ def item_roots(rec: Record, item_id: str) -> list:
         stored = ((rec.read()["items"].get(item_id) or {}).get("launch") or {}).get("record_root")
     except (OSError, ValueError, KeyError, AttributeError):
         stored = None
-    if stored and Path(stored).expanduser() not in roots:
-        roots.append(Path(stored).expanduser())
+    # No stored root: the first session ran under the default root.
+    extra = Path(stored).expanduser() if stored else default_record_root()
+    if extra not in roots:
+        roots.append(extra)
     return roots
 
 
@@ -1815,6 +1821,8 @@ def cmd_launch(rec: Record, args: list) -> None:
                                     "goal-file": True, "wait-seconds": True, "extra": "many",
                                     "record-root": True})
     want(pos, 1, 1, form)
+    if "record-root" in opts and not opts["record-root"].strip():
+        raise Usage("--record-root is empty; " + form)
     extras = []
     for raw in opts.get("extra", []):
         if check_extra(raw) not in extras:
@@ -2360,8 +2368,8 @@ def resume_item(rec: Record, item: dict, read_only: bool) -> tuple:
         argv += ["--terminal", launch["terminal"]]
     for name in item.get("extras") or []:
         argv += ["--extra", name]
-    if launch.get("record_root"):
-        argv += ["--record-root", launch["record_root"]]
+    # An item with no stored root ran under the default root. Pass it, so the root of the caller does not leak in.
+    argv += ["--record-root", launch.get("record_root") or str(default_record_root())]
     rc, out, err = sh(argv, timeout=LAUNCH_TIMEOUT)
     if rc != 0:
         return (f"{item_id} notice: launcher.py resume exited {rc}: {last_line(err, 'no message')}; "

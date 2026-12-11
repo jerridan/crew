@@ -317,6 +317,12 @@ every other site of the same defect class, and fix each one in this package.
 The IC lists the sites it checked in its report (`ic-contract.md`'s "Report
 contract").
 
+**A fix-round brief tells the IC where its report goes.** Tell the IC: append a
+`## Fix round <n>` section to `reports/<id>.md`, with `<n>` the number of this
+round, and never overwrite the file. "The idle nudge" reads that heading to
+tell this round's report from the last one's. The full path sends the same
+brief in its message.
+
 **Every round goes back through "Verify before you believe"** — a fix you did
 not re-run is a claim. Leave only when every check there passes. Shut down the
 IC of the round that failed, as `SKILL.md`'s "Every dispatch is named" says,

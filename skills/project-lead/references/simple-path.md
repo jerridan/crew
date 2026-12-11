@@ -6,8 +6,9 @@ phase" sends you here.
 
 Each slice of a goal with more than one PR runs this file from its own slice
 record (`slices.md`). The full path, `full-path.md`, finishes only an older
-record. Nothing here applies to it, except the four rules it borrows: "Create
-the branch", "Verify before you believe", "Integrate" and "End the run".
+record. Nothing here applies to it, except the five rules it borrows: "Create
+the branch", "The idle nudge", "Verify before you believe", "Integrate" and
+"End the run".
 
 One named agent does the work, on one branch, in the checkout
 `run.checkout` names. Nothing merges. That checkout
@@ -125,6 +126,54 @@ package was never dispatched, and a resume dispatches it (`SKILL.md`).
 delivered window adds leaves the deliverable where it is: `crew-record.py`
 refuses a move out of a terminal state, and that refusal writes nothing of
 the call.
+
+## The idle nudge
+
+An IC's result — its idle notification, or its hand-back in subagent mode —
+tells you it stopped. This section calls both an idle. Read the record before
+you act on one. No hook does this: a message does. `full-path.md` borrows
+this section.
+
+**While `run.plan_review.status` is `planning`, an idle is a planning stop.**
+`plan-review.md`'s "The planning stop" owns it, its one nudge included, in
+place of the table below. While the status is `blocked`, an idle means
+nothing: wait for the principal.
+
+| What the record holds | The idle means | What you do |
+|---|---|---|
+| A report **for this dispatch** | the IC finished, or stopped and said why | Go to "Verify before you believe". |
+| No such report, `nudges_used` is 0 | the IC stopped with nothing on disk | Nudge it, once. |
+| No such report, `nudges_used` is 1 | the nudge did not land | Fail the package (below). |
+
+**"For this dispatch" is the whole trick.** `reports/<id>.md` carries no round
+suffix, so it survives every fix round. On the first dispatch of a package its
+existence is enough. After that it is not: a round-1 report on disk would make
+a round-2 IC that wrote nothing look finished, and you would verify a range
+whose HEAD never moved. So from the first fix round on, the report counts only
+when it carries a `## Fix round <n>` heading for the round now running ("Fix
+rounds" tells the IC to append one).
+
+An idle carries the IC's final message. When that message is the report itself
+— `ic-contract.md` makes it the report when the record write was denied —
+transcribe it to `reports/<id>.md`, say in the file that you transcribed it,
+and go to "Verify before you believe". That is a report, not an empty idle.
+
+**One nudge per dispatch.** `SendMessage` the IC three things: what is
+missing, the absolute path to write it to, and this instruction: finish any
+wait in the foreground, because a background command does not wake an idle IC.
+Then increment `nudges_used` and write `state.json` before you wait again.
+Read that field on every empty idle: it is the only thing that tells a resumed
+session a nudge already went out.
+
+**A second empty idle is a failure that you saw.** Verify the tree as "Verify
+before you believe" says, and commit any uncommitted work yourself. Treat the
+package as `BLOCKED` with cause `capability`, which `ic-contract.md`'s
+`BLOCKED` row counts as a failure that earns a fix round. "Fix rounds" takes
+it: a fresh named IC, counted against the cap of two.
+
+`nudges_used` counts one dispatch, not the life of the package. Reset it to 0
+whenever you dispatch the package again — a fix round or a respawn after a
+crash.
 
 ## Verify before you believe
 

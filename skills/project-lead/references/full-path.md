@@ -145,50 +145,9 @@ a failure when a single package moved.
 
 ## The idle nudge
 
-An IC's result — its idle notification, or its hand-back in subagent mode —
-is what tells you it stopped. This section calls both an idle. Read the record before
-you answer one, and sort the idle into one of three kinds. No hook does
-this — a message does.
-
-**While `run.plan_review.status` is `planning`, an idle is a planning
-stop.** `plan-review.md`'s "The planning stop" owns it, its one nudge
-included, in place of the table below. While it is `blocked`, an idle means
-nothing: wait for the principal.
-
-| What the record holds | The idle means | What you do |
-|---|---|---|
-| A report **for this dispatch** | the IC finished, or stopped and said why | Go to "Verify before you believe". |
-| No such report, `nudges_used` is 0 | the IC stopped with nothing on disk | Nudge it, once. |
-| No such report, `nudges_used` is 1 | the nudge did not land | Fail the package (below). |
-
-**"For this dispatch" is the whole trick.** `reports/<id>.md` carries no round
-suffix, so it survives every fix round. On a package's first dispatch its
-existence is enough. After that it is not: a round-1 report sitting on disk
-would make a round-2 IC that wrote nothing look finished, and the project lead
-would verify a range whose HEAD never moved. So from the first fix round on,
-the report counts only when it carries a `## Fix round <n>` heading for the
-round now running ("Fix rounds" tells the IC to append one).
-
-An idle carries the IC's final message. When that message is the
-report itself — `ic-contract.md` makes it the report when the record write was
-denied — transcribe it to `reports/<id>.md`, say in the file that you
-transcribed it, and go to "Verify before you believe". That is a report, not an
-empty idle.
-
-**One nudge per dispatch.** `SendMessage` the IC what is missing and the
-absolute path to write it to. Then increment `nudges_used` and write
-`state.json` before you go back to waiting. Read that field on every empty
-idle, as the table's last two rows do: it is the only thing that tells a
-resumed session a nudge already went out.
-
-Failing the package is what the second empty idle earns. Verify the worktree as
-"Verify before you believe" says, commit any uncommitted work yourself, and
-treat the package as `BLOCKED` with cause `capability`. "Fix rounds" below
-takes it from there.
-
-`nudges_used` counts one dispatch, not the package's life. Reset it to 0
-whenever you dispatch that package again — a fix round, a next package, or a
-respawn after a crash.
+Run `simple-path.md`'s "The idle nudge" here. It owns the sort of an idle, the
+one nudge, the second empty idle and the reset of `nudges_used`. Do not keep a
+second copy of any of that.
 
 ## Verify before you believe
 

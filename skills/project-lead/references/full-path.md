@@ -205,9 +205,9 @@ round's message or prompt asks for the whole defect class, as
 `simple-path.md`'s "Fix rounds" says.
 
 - **Both rounds** message the same IC. It keeps its context in both dispatch
-  modes, which is the point of messaging it. Tell it to append a `## Fix round <n>` section to
-  `reports/<id>.md` rather than write a new file — "The idle nudge" reads that
-  heading to tell this round's report from the last one's.
+  modes, which is the point of messaging it. Tell it to append the `## Fix round <n>` section that
+  `simple-path.md`'s "Fix rounds" describes. `simple-path.md`'s "The idle
+  nudge" reads that heading.
 - **The cap and the count** are `simple-path.md`'s "Fix rounds": two rounds,
   and `fix_rounds_used` written before each round runs.
 

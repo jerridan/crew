@@ -1,0 +1,1030 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 325,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Nudge an IC that goes idle with no report on the simple path",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/325"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "a36834bdfc12c144e18273513faa8861aedf2a90",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-325/2026-12-11T144837.867Z-a36834b.json",
+      "open": [],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "636fd1a70f8a1f927c885af2e46e4d2a5d8ba470",
+    "head": "950c60cde25170183a2c8e513d92621d713d862e",
+    "started_at": "2026-12-11T14:55:25.935Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Nudge an IC that goes idle with no report on the simple path\n\n## Summary\n\nOn the simple path, an IC can go idle with no report while it waits on a background command, and the project lead then waits for hours with nobody aware of it. Now the project lead reads the record at every idle notice from its IC. With no report on disk, it nudges the IC one time and tells it to finish any wait in the foreground. A second idle with no report fails the package into a fix round, as on the full path. The rule moved from the full-path file to the simple-path file, so every new run and every slice gets it, and the full path points at it.\n\n**Ticket:** https://github.com/jerridan/crew/issues/324\n**Type:** Bug fix\n\nCloses #324\n\n## Choices to check\n\n- The second idle with no report on the simple path fails the package as on the full path: the project lead verifies the tree, commits any uncommitted work, treats the package as `BLOCKED` with cause `capability`, and \"Fix rounds\" dispatches a fresh named IC against the cap of two. Reason: one rule serves both paths, a fresh IC replaces a stuck one, and the cap bounds the loop. An escalation to the principal would stop the run on a person, which is the stall this issue reports, and a nudge with no cap has no bound.\n- Nothing is cut from the issue's \"Expected\" list. The out-of-scope items (a timer, a watcher script, an orchestrator check, a rule in `ic-contract.md`) are not built.\n- The plugin version is the placeholder `0.1.NNN-i324` and the new finding is `§15.NNN`. The orchestrator assigns both.\n\nSize: the plan estimated about 70 changed lines in 6 files. Built: 114 changed lines (64 added, 50 deleted) in 6 files. Most of the size is the rule moving out of `full-path.md` into `simple-path.md`.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.190 and §15.205 (the two earlier stalls), and the new finding §15.NNN.\n- `skills/project-lead/references/simple-path.md` now owns \"The idle nudge\". `full-path.md` borrows it. `record-format.md` owns the `nudges_used` field. `plan-review.md`'s \"The planning stop\" still owns the idle during planning.\n\n### What changed, by file\n\n- `skills/project-lead/references/simple-path.md`: a new section \"The idle nudge\", between \"Dispatch the IC\" and \"Verify before you believe\". It sorts an idle by the record, sends one nudge that names what is missing, the absolute path, and the instruction to finish any wait in the foreground, and fails the package into \"Fix rounds\" at a second empty idle. The list of rules the full path borrows names it.\n- `skills/project-lead/references/full-path.md`: \"The idle nudge\" keeps its heading and now points at the simple-path section, with no second copy.\n- `skills/project-lead/references/record-format.md`: the `nudges_used` row and its consumer line name `simple-path.md`. The sentence \"The simple path leaves it 0\" is gone.\n- `docs/design.md`: the finding §15.NNN, with the rule, the second-idle decision and the cuts.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: the version placeholder `0.1.NNN-i324`, equal in both.\n\n### Constraints that applied\n\n- A rule lives in one file: the full-path copy is removed, and `grep -n 'Nudge it, once' full-path.md` and `grep -n 'full-path step' record-format.md` find nothing.\n- A change under `skills/` bumps the version in both manifests: set to the same placeholder, which the orchestrator replaces.\n- No timer, no watcher script, no orchestrator check and no `ic-contract.md` rule: the diff touches no script, nothing under `skills/orchestrator/` and not `ic-contract.md`.\n- ASD-STE100 and \"project lead\" in full: read against `writing-standard.md`'s \"Before you open the PR\".\n\n### How this was verified\n\n- `crew-step.py verify` passed twice: clean tree, every file in the file set, and the criterion grep (one `## The idle nudge` in `simple-path.md`, the word \"foreground\" there, no nudge copy in `full-path.md` or `record-format.md`).\n- The project lead read the diff against requirements R1 to R9 of the spec. One fix round restored the reset of `nudges_used` at a next package on the full path, and corrected how the finding cites §15.190 and §15.205.\n- A Codex plan review ran: 1 finding (manifest version), declined because the project lead sets the placeholder at Integrate.\n- The repo has no suite to run.\n\n### Known gaps\n\n- No live run exercised the nudge. The cause of the harness not waking an idle teammate on its own task notification stays unknown, as the issue says.\n\n<details><summary>spec.md</summary>\n\nThe spec is in the record at `i324-idle-nudge-simple-path-575d/spec.md`: move \"The idle nudge\" into `simple-path.md`, add the foreground instruction, keep the second-idle outcome of the full path, point `full-path.md` and `record-format.md` at it, add one §15 finding, and set the version placeholder.\n\n</details>\n\n<details><summary>decisions.md</summary>\n\n- What does a second idle with no report do on the simple path? Fail the package as the full path does (preference, medium confidence). See \"Choices to check\".\n- Plan review: 0 of 1 findings sent to the IC. F1 (reviewer: blocking, coverage, manifest version) declined as not real: the project lead sets the placeholder at Integrate.\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The markdown files are agent-instruction prompts that the project-lead agent executes, so moving the idle-nudge rule from full-path to simple-path and adding a new foreground-wait instruction changes agent behavior, and the version bump touches plugin manifests.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/references/simple-path.md: new 'The idle nudge' section and the new fix-round brief paragraph",
+        "skills/project-lead/references/full-path.md: 'The idle nudge' now only points at simple-path.md; check that nothing from the old text was lost or contradicted",
+        "skills/project-lead/references/simple-path.md: the second-idle rule, where the simple path uses a fresh IC and the full path messages the same IC",
+        "skills/project-lead/references/record-format.md: nudges_used description no longer says the simple path leaves it 0"
+      ],
+      "file_notes": [
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump 0.1.192 to 0.1.193"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump 0.1.192 to 0.1.193; must match marketplace.json"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "repoints one cross-reference and adds §15.222 on the simple-path nudge"
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "replaces the idle-nudge body with a pointer to simple-path.md and repoints the fix-round heading text"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "repoints nudges_used references to simple-path.md and drops the claim that the simple path leaves it 0"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "gains the idle-nudge section moved from the full path, adds the foreground-wait instruction, adds the fix-round report brief, and changes the borrowed-rules count from four to five"
+        }
+      ],
+      "summary": "The change fixes a stall where an idle IC on the simple path got no nudge. It moves the 'idle nudge' rule from full-path.md to simple-path.md and has the full path point at it. The nudge now also tells the IC to finish waits in the foreground. It adds a fix-round brief that tells the IC to append a '## Fix round n' section to its report. It updates cross-references in record-format.md and design.md (new §15.222) and bumps the plugin version to 0.1.193."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The markdown files are agent-instruction prompts that the project-lead agent executes, so moving the idle-nudge rule from full-path to simple-path and adding a new foreground-wait instruction changes agent behavior, and the version bump touches plugin manifests.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 4422,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 6501,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0006591,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 406,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 6010,
+              "webSearchRequests": 0,
+              "costUSD": 0.0579736,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 97,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0586327
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/simple-path.md",
+            "start_line": 168,
+            "end_line": 173,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The new simple-path second-idle rule has the project lead commit the IC's uncommitted work itself, but the simple path says the project lead edits the target repo only at \"Integrate\" plus the fix-round breaker, and that a dirty tree is a fix round where the IC commits.",
+            "evidence": "**A second empty idle is a failure that you saw.** Verify the tree as \"Verify\nbefore you believe\" says, and commit any uncommitted work yourself.",
+            "suggested_fix": "Name this commit as a second exception in the simple-path opening rule, or leave the uncommitted work for the fix-round IC to commit.",
+            "explanation": "The rule came from the full path, where the project lead may commit for a blocked IC. On the simple path it conflicts with \"You edit a file in the target repo at \"Integrate\" and nowhere else\" and with the dirty-tree rule, where the IC does the commit.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 23596,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 6505,
+              "outputTokens": 282,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007915000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 261,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 2447,
+              "cacheReadInputTokens": 125669,
+              "cacheCreationInputTokens": 21822,
+              "webSearchRequests": 0,
+              "costUSD": 0.24869779999999997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1243,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.24948929999999997
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5337,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 6509,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0006604,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 408,
+              "cacheReadInputTokens": 23494,
+              "cacheCreationInputTokens": 7636,
+              "webSearchRequests": 0,
+              "costUSD": 0.0739628,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0746232
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7473,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 16176,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0016286,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 993,
+              "cacheReadInputTokens": 60247,
+              "cacheCreationInputTokens": 19637,
+              "webSearchRequests": 0,
+              "costUSD": 0.09451470000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 532,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09614329999999999
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1572,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 6505,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0006635,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 73,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 6014,
+              "webSearchRequests": 0,
+              "costUSD": 0.051384400000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0520479
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 2239,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 6511,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0006626000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 204,
+              "cacheReadInputTokens": 9797,
+              "cacheCreationInputTokens": 6024,
+              "webSearchRequests": 0,
+              "costUSD": 0.0271197,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 150,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0277823
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/references/simple-path.md",
+          "start_line": 168,
+          "end_line": 173,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The new simple-path second-idle rule has the project lead commit the IC's uncommitted work itself, but the simple path says the project lead edits the target repo only at \"Integrate\" plus the fix-round breaker, and that a dirty tree is a fix round where the IC commits.",
+          "evidence": "**A second empty idle is a failure that you saw.** Verify the tree as \"Verify\nbefore you believe\" says, and commit any uncommitted work yourself.",
+          "suggested_fix": "Name this commit as a second exception in the simple-path opening rule, or leave the uncommitted work for the fix-round IC to commit.",
+          "explanation": "The rule came from the full path, where the project lead may commit for a blocked IC. On the simple path it conflicts with \"You edit a file in the target repo at \"Integrate\" and nowhere else\" and with the dirty-tree rule, where the IC does the commit.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Verify the tree as \"Verify\nbefore you believe\" says, and commit any uncommitted work yourself.",
+            "You edit a file in\nthe target repo at \"Integrate\" and nowhere else, with one exception: the\nfix-round breaker in \"Fix rounds\" below.",
+            "so a dirty tree is a fix round: the IC commits, and\nyou start this section again."
+          ],
+          "rationale": "The new second-idle rule tells the project lead to commit uncommitted work itself. That contradicts the simple-path rule that the lead edits the target repo only at Integrate plus the fix-round breaker, and the rule that a dirty tree is a fix round where the IC commits.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**A second empty idle is a failure that you saw.** Verify the tree as \"Verify\nbefore you believe\" says, and commit any uncommitted work yourself.",
+            "You edit a file in the target repo at \"Integrate\" and nowhere else, with one exception: the\nfix-round breaker in \"Fix rounds\" below.",
+            "Uncommitted work reaches no\ndiff, no branch and no PR, so a dirty tree is a fix round: the IC commits, and\nyou start this section again."
+          ],
+          "rationale": "The finding holds. The new simple-path section tells the project lead to commit the IC's uncommitted work itself. That conflicts with this file's own rules: the opening rule allows target-repo writes only at \"Integrate\" and in the fix-round breaker, and \"Verify before you believe\" says the IC commits when the tree is dirty. Strictly, a commit is not \"editing a file\", but the two rules still give opposite instructions. A fix round follows anyway, so the harm is limited to unclear instructions.",
+          "score": 68,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**A second empty idle is a failure that you saw.** Verify the tree as \"Verify\nbefore you believe\" says, and commit any uncommitted work yourself.",
+            "You edit a file in the target repo at \"Integrate\" and nowhere else, with one exception: the\nfix-round breaker in \"Fix rounds\" below.",
+            "Uncommitted work reaches no\ndiff, no branch and no PR, so a dirty tree is a fix round: the IC commits, and\nyou start this section again."
+          ],
+          "rationale": "The finding holds. The new simple-path section tells the project lead to commit the IC's uncommitted work itself. That conflicts with this file's own rules: the opening rule allows target-repo writes only at \"Integrate\" and in the fix-round breaker, and \"Verify before you believe\" says the IC commits when the tree is dirty. Strictly, a commit is not \"editing a file\", but the two rules still give opposite instructions. A fix round follows anyway, so the harm is limited to unclear instructions.",
+          "score": 68,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6300859169,
+      "review_url": "https://github.com/jerridan/crew/pull/325#pullrequestreview-6300859169",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 150062790047
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/project-lead/references/simple-path.md",
+        "start_line": 168,
+        "end_line": 173,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The new simple-path second-idle rule has the project lead commit the IC's uncommitted work itself, but the simple path says the project lead edits the target repo only at \"Integrate\" plus the fix-round breaker, and that a dirty tree is a fix round where the IC commits.",
+        "evidence": "**A second empty idle is a failure that you saw.** Verify the tree as \"Verify\nbefore you believe\" says, and commit any uncommitted work yourself.",
+        "suggested_fix": "Name this commit as a second exception in the simple-path opening rule, or leave the uncommitted work for the fix-round IC to commit.",
+        "explanation": "The rule came from the full path, where the project lead may commit for a blocked IC. On the simple path it conflicts with \"You edit a file in the target repo at \"Integrate\" and nowhere else\" and with the dirty-tree rule, where the IC does the commit.",
+        "needs_context": false,
+        "fingerprint": "2431f069bc5057cf",
+        "severity": "suggestion",
+        "score": 68,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "**A second empty idle is a failure that you saw.** Verify the tree as \"Verify\nbefore you believe\" says, and commit any uncommitted work yourself.",
+            "You edit a file in the target repo at \"Integrate\" and nowhere else, with one exception: the\nfix-round breaker in \"Fix rounds\" below.",
+            "Uncommitted work reaches no\ndiff, no branch and no PR, so a dirty tree is a fix round: the IC commits, and\nyou start this section again."
+          ],
+          "rationale": "The finding holds. The new simple-path section tells the project lead to commit the IC's uncommitted work itself. That conflicts with this file's own rules: the opening rule allows target-repo writes only at \"Integrate\" and in the fix-round breaker, and \"Verify before you believe\" says the IC commits when the tree is dirty. Strictly, a commit is not \"editing a file\", but the two rules still give opposite instructions. A fix round follows anyway, so the harm is limited to unclear instructions.",
+          "score": 68,
+          "severity": "suggestion"
+        },
+        "span_text": "**A second empty idle is a failure that you saw.** Verify the tree as \"Verify before you believe\" says, and commit any uncommitted work yourself. Treat the package as `BLOCKED` with cause `capability`, which `ic-contract.md`'s `BLOCKED` row counts as a failure that earns a fix round. \"Fix rounds\" takes it: on this path a fresh named IC, on the full path a message to the same IC, and both count against the cap of two.",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5666,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7893,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007983000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 957,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 7406,
+            "webSearchRequests": 0,
+            "costUSD": 0.039324200000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.040122500000000005
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1572,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6505,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006635,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 73,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 6014,
+            "webSearchRequests": 0,
+            "costUSD": 0.051384400000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0520479
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 4422,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6501,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006591,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 406,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 6010,
+            "webSearchRequests": 0,
+            "costUSD": 0.0579736,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 97,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0586327
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2239,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6511,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006626000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 204,
+            "cacheReadInputTokens": 9797,
+            "cacheCreationInputTokens": 6024,
+            "webSearchRequests": 0,
+            "costUSD": 0.0271197,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 150,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0277823
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5337,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6509,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006604,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 408,
+            "cacheReadInputTokens": 23494,
+            "cacheCreationInputTokens": 7636,
+            "webSearchRequests": 0,
+            "costUSD": 0.0739628,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0746232
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7473,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16176,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016286,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 993,
+            "cacheReadInputTokens": 60247,
+            "cacheCreationInputTokens": 19637,
+            "webSearchRequests": 0,
+            "costUSD": 0.09451470000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 532,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09614329999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 23596,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 6505,
+            "outputTokens": 282,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007915000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 261,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 2447,
+            "cacheReadInputTokens": 125669,
+            "cacheCreationInputTokens": 21822,
+            "webSearchRequests": 0,
+            "costUSD": 0.24869779999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1243,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.24948929999999997
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3611,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15259,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015354000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 564,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 14768,
+            "webSearchRequests": 0,
+            "costUSD": 0.0651527,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 148,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0666881
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 8077,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15279,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015384,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 909,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 14784,
+            "webSearchRequests": 0,
+            "costUSD": 0.1373334,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 382,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1388718
+      }
+    ],
+    "total_cost_usd": 0.8044011,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 49,
+      "gather": 1364,
+      "scope": 15,
+      "triage": 6635,
+      "find_verify": 38640,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

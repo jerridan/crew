@@ -1,0 +1,1116 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 325,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Nudge an IC that goes idle with no report on the simple path",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/325"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "636fd1a70f8a1f927c885af2e46e4d2a5d8ba470",
+    "head": "a36834bdfc12c144e18273513faa8861aedf2a90",
+    "started_at": "2026-12-11T14:48:37.867Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Nudge an IC that goes idle with no report on the simple path\n\n## Summary\n\nOn the simple path, an IC can go idle with no report while it waits on a background command, and the project lead then waits for hours with nobody aware of it. Now the project lead reads the record at every idle notice from its IC. With no report on disk, it nudges the IC one time and tells it to finish any wait in the foreground. A second idle with no report fails the package into a fix round, as on the full path. The rule moved from the full-path file to the simple-path file, so every new run and every slice gets it, and the full path points at it.\n\n**Ticket:** https://github.com/jerridan/crew/issues/324\n**Type:** Bug fix\n\nCloses #324\n\n## Choices to check\n\n- The second idle with no report on the simple path fails the package as on the full path: the project lead verifies the tree, commits any uncommitted work, treats the package as `BLOCKED` with cause `capability`, and \"Fix rounds\" dispatches a fresh named IC against the cap of two. Reason: one rule serves both paths, a fresh IC replaces a stuck one, and the cap bounds the loop. An escalation to the principal would stop the run on a person, which is the stall this issue reports, and a nudge with no cap has no bound.\n- Nothing is cut from the issue's \"Expected\" list. The out-of-scope items (a timer, a watcher script, an orchestrator check, a rule in `ic-contract.md`) are not built.\n- The plugin version is the placeholder `0.1.NNN-i324` and the new finding is `§15.NNN`. The orchestrator assigns both.\n\nSize: the plan estimated about 70 changed lines in 6 files. Built: 114 changed lines (64 added, 50 deleted) in 6 files. Most of the size is the rule moving out of `full-path.md` into `simple-path.md`.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.190 and §15.205 (the two earlier stalls), and the new finding §15.NNN.\n- `skills/project-lead/references/simple-path.md` now owns \"The idle nudge\". `full-path.md` borrows it. `record-format.md` owns the `nudges_used` field. `plan-review.md`'s \"The planning stop\" still owns the idle during planning.\n\n### What changed, by file\n\n- `skills/project-lead/references/simple-path.md`: a new section \"The idle nudge\", between \"Dispatch the IC\" and \"Verify before you believe\". It sorts an idle by the record, sends one nudge that names what is missing, the absolute path, and the instruction to finish any wait in the foreground, and fails the package into \"Fix rounds\" at a second empty idle. The list of rules the full path borrows names it.\n- `skills/project-lead/references/full-path.md`: \"The idle nudge\" keeps its heading and now points at the simple-path section, with no second copy.\n- `skills/project-lead/references/record-format.md`: the `nudges_used` row and its consumer line name `simple-path.md`. The sentence \"The simple path leaves it 0\" is gone.\n- `docs/design.md`: the finding §15.NNN, with the rule, the second-idle decision and the cuts.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: the version placeholder `0.1.NNN-i324`, equal in both.\n\n### Constraints that applied\n\n- A rule lives in one file: the full-path copy is removed, and `grep -n 'Nudge it, once' full-path.md` and `grep -n 'full-path step' record-format.md` find nothing.\n- A change under `skills/` bumps the version in both manifests: set to the same placeholder, which the orchestrator replaces.\n- No timer, no watcher script, no orchestrator check and no `ic-contract.md` rule: the diff touches no script, nothing under `skills/orchestrator/` and not `ic-contract.md`.\n- ASD-STE100 and \"project lead\" in full: read against `writing-standard.md`'s \"Before you open the PR\".\n\n### How this was verified\n\n- `crew-step.py verify` passed twice: clean tree, every file in the file set, and the criterion grep (one `## The idle nudge` in `simple-path.md`, the word \"foreground\" there, no nudge copy in `full-path.md` or `record-format.md`).\n- The project lead read the diff against requirements R1 to R9 of the spec. One fix round restored the reset of `nudges_used` at a next package on the full path, and corrected how the finding cites §15.190 and §15.205.\n- A Codex plan review ran: 1 finding (manifest version), declined because the project lead sets the placeholder at Integrate.\n- The repo has no suite to run.\n\n### Known gaps\n\n- No live run exercised the nudge. The cause of the harness not waking an idle teammate on its own task notification stays unknown, as the issue says.\n\n<details><summary>spec.md</summary>\n\nThe spec is in the record at `i324-idle-nudge-simple-path-575d/spec.md`: move \"The idle nudge\" into `simple-path.md`, add the foreground instruction, keep the second-idle outcome of the full path, point `full-path.md` and `record-format.md` at it, add one §15 finding, and set the version placeholder.\n\n</details>\n\n<details><summary>decisions.md</summary>\n\n- What does a second idle with no report do on the simple path? Fail the package as the full path does (preference, medium confidence). See \"Choices to check\".\n- Plan review: 0 of 1 findings sent to the IC. F1 (reviewer: blocking, coverage, manifest version) declined as not real: the project lead sets the placeholder at Integrate.\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "The change alters the orchestration rules that agents execute (idle nudge moved to simple-path with a new instruction), and it sets placeholder version strings in plugin manifests that could break installs.",
+      "confidence": "medium",
+      "categories": [
+        "bug",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        ".claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json",
+        "skills/project-lead/references/simple-path.md",
+        "skills/project-lead/references/full-path.md",
+        "skills/project-lead/references/record-format.md",
+        "docs/design.md"
+      ],
+      "file_notes": [
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version changed from 0.1.192 to the placeholder 0.1.NNN-i324. Check whether a release step substitutes it; it is not valid semver-like if not."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "same placeholder version. It must match plugin.json."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "new 'The idle nudge' section for the simple path, with a new foreground-wait instruction. It is the behavioural change. Check the section is consistent with the full-path section it replaces, and that 'five rules it borrows' is right."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "the idle-nudge body is replaced by a pointer to simple-path.md. Check no rule was lost, for example the reset of nudges_used on the next package."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "nudges_used now points at simple-path.md, and the line that said the simple path leaves it 0 is removed."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new §15.NNN entry, with a placeholder section number. It records the decision and the cuts."
+        }
+      ],
+      "summary": "Moves the project lead's idle-nudge rule from full-path.md into simple-path.md, so a simple-path IC that goes idle with no report gets a nudge. The nudge now also tells the IC to finish waits in the foreground. full-path.md and record-format.md now point at the shared section, and design.md records the decision. The plugin and marketplace versions are set to the placeholder 0.1.NNN-i324."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: The change alters the orchestration rules that agents execute (idle nudge moved to simple-path with a new instruction), and it sets placeholder version strings in plugin manifests that could break installs.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3438,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9495,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0009605000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 328,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 17832,
+              "webSearchRequests": 0,
+              "costUSD": 0.149224,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 43,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1501845
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "Both manifests carry the version placeholder `0.1.NNN-i324`, which is not a valid semver version and is not a real release number.",
+            "evidence": "\"version\": \"0.1.NNN-i324\",",
+            "suggested_fix": "Before merge, replace the placeholder in both plugin.json and marketplace.json with the next numeric version (for example 0.1.193).",
+            "explanation": "In semver the patch field must be numeric. If this merges before the orchestrator replaces the placeholder, the plugin loader or the marketplace could reject the version or order it wrongly.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 13111,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9495,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.000961,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1441,
+              "cacheReadInputTokens": 41422,
+              "cacheCreationInputTokens": 18489,
+              "webSearchRequests": 0,
+              "costUSD": 0.1850404,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 796,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.18600139999999998
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6959,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9495,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.000961,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 628,
+              "cacheReadInputTokens": 37102,
+              "cacheCreationInputTokens": 19833,
+              "webSearchRequests": 0,
+              "costUSD": 0.1786684,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1796294
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The diff sets the plugin version to the placeholder \"0.1.NNN-i324\", which is not a real release version.",
+            "evidence": "\"version\": \"0.1.NNN-i324\",",
+            "suggested_fix": "Make sure the orchestrator sets 0.1.<n> in both manifests before merge.",
+            "explanation": "Prior commit 636fd1a shows the orchestrator replaces the placeholder later; if the placeholder is merged, both manifests carry an invalid version and the plugin update path breaks.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 6902,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 17690,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.001778,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 924,
+              "cacheReadInputTokens": 53286,
+              "cacheCreationInputTokens": 27782,
+              "webSearchRequests": 0,
+              "costUSD": 0.12570859999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 372,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.12748659999999998
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 1182,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9479,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0009589,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 66,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 14951,
+              "webSearchRequests": 0,
+              "costUSD": 0.12154780000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.12250670000000001
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 882,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 9503,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0009597999999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 15754,
+              "webSearchRequests": 0,
+              "costUSD": 0.06385590000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0648157
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The diff sets the plugin version to the placeholder \"0.1.NNN-i324\", which is not a real release version.",
+          "evidence": "\"version\": \"0.1.NNN-i324\",",
+          "suggested_fix": "Make sure the orchestrator sets 0.1.<n> in both manifests before merge.",
+          "explanation": "Prior commit 636fd1a shows the orchestrator replaces the placeholder later; if the placeholder is merged, both manifests carry an invalid version and the plugin update path breaks.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.NNN-i324\","
+          ],
+          "rationale": "The placeholder is in the manifest, but the description says it is intentional and the orchestrator replaces it at Integrate. This is a process step, not a code defect, and the finding only asks to make sure of it.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.NNN-i324\","
+          ],
+          "rationale": "The manifest does contain the placeholder version. The change description says this is on purpose and that the orchestrator puts in the real number at Integrate, as earlier commits like 636fd1a show. So the finding only repeats the description and describes a process step that a code review cannot judge.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.NNN-i324\","
+          ],
+          "rationale": "The manifest does contain the placeholder version. The change description says this is on purpose and that the orchestrator puts in the real number at Integrate, as earlier commits like 636fd1a show. So the finding only repeats the description and describes a process step that a code review cannot judge.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "Both manifests carry the version placeholder `0.1.NNN-i324`, which is not a valid semver version and is not a real release number.",
+          "evidence": "\"version\": \"0.1.NNN-i324\",",
+          "suggested_fix": "Before merge, replace the placeholder in both plugin.json and marketplace.json with the next numeric version (for example 0.1.193).",
+          "explanation": "In semver the patch field must be numeric. If this merges before the orchestrator replaces the placeholder, the plugin loader or the marketplace could reject the version or order it wrongly.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.NNN-i324\","
+          ],
+          "rationale": "The placeholder is present, but the description says it is deliberate and the orchestrator sets the real number at Integrate. Git history shows the same flow, with a later commit setting the version and finding number.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.NNN-i324\","
+          ],
+          "rationale": "The version really is a placeholder whose patch field is not numeric. The PR description says this is on purpose: the orchestrator replaces it at Integrate. Past commits such as \"Set the plugin version to 0.1.192 and the finding number to 15.221\" show that this workflow is in use. So the finding only repeats the description and a known process step.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.NNN-i324\","
+          ],
+          "rationale": "The version really is a placeholder whose patch field is not numeric. The PR description says this is on purpose: the orchestrator replaces it at Integrate. Past commits such as \"Set the plugin version to 0.1.192 and the finding number to 15.221\" show that this workflow is in use. So the finding only repeats the description and a known process step.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6300736207,
+      "review_url": "https://github.com/jerridan/crew/pull/325#pullrequestreview-6300736207",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 150058127494
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5471,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7130,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007220000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 873,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 7905,
+            "webSearchRequests": 0,
+            "costUSD": 0.040354,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.041076
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 1182,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9479,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009589,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 66,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 14951,
+            "webSearchRequests": 0,
+            "costUSD": 0.12154780000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12250670000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 882,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9503,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009597999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 15754,
+            "webSearchRequests": 0,
+            "costUSD": 0.06385590000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0648157
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3438,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9495,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0009605000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 328,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 17832,
+            "webSearchRequests": 0,
+            "costUSD": 0.149224,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 43,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1501845
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6902,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17690,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001778,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 924,
+            "cacheReadInputTokens": 53286,
+            "cacheCreationInputTokens": 27782,
+            "webSearchRequests": 0,
+            "costUSD": 0.12570859999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 372,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12748659999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6959,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9495,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000961,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 628,
+            "cacheReadInputTokens": 37102,
+            "cacheCreationInputTokens": 19833,
+            "webSearchRequests": 0,
+            "costUSD": 0.1786684,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1796294
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2682,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4923,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0005043000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 361,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 8799,
+            "webSearchRequests": 0,
+            "costUSD": 0.03881,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.039314299999999996
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 13111,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 9495,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000961,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1441,
+            "cacheReadInputTokens": 41422,
+            "cacheCreationInputTokens": 18489,
+            "webSearchRequests": 0,
+            "costUSD": 0.1850404,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 796,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18600139999999998
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 3589,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4911,
+            "outputTokens": 306,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006441,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 284,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 370,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 8783,
+            "webSearchRequests": 0,
+            "costUSD": 0.07767199999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 66,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07831609999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2718,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 382,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 4443,
+            "webSearchRequests": 0,
+            "costUSD": 0.0220327,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0220327
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 4108,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4938,
+            "outputTokens": 328,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0006577999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 308,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 463,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 4443,
+            "webSearchRequests": 0,
+            "costUSD": 0.0456854,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 137,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0463432
+      }
+    ],
+    "total_cost_usd": 1.0577066,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 50,
+      "gather": 256,
+      "triage": 6239,
+      "find_verify": 22853,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

@@ -169,11 +169,12 @@ session a nudge already went out.
 before you believe" says, and commit any uncommitted work yourself. Treat the
 package as `BLOCKED` with cause `capability`, which `ic-contract.md`'s
 `BLOCKED` row counts as a failure that earns a fix round. "Fix rounds" takes
-it: a fresh named IC, counted against the cap of two.
+it: on this path a fresh named IC, on the full path a message to the same IC,
+and both count against the cap of two.
 
 `nudges_used` counts one dispatch, not the life of the package. Reset it to 0
-whenever you dispatch the package again — a fix round or a respawn after a
-crash.
+whenever you dispatch the package again: a fix round, a respawn after a
+crash, or, on the full path, the next package of the territory.
 
 ## Verify before you believe
 

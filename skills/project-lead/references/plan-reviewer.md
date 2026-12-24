@@ -65,8 +65,7 @@ test of the behaviour.
 
 The lens holds for your own findings too. Ask for the smallest fix. A case
 that is unlikely and cheap to recover from takes `suggestion` or `nit`, unless
-it meets the meaning of `blocking` in "Your report". A real bug on a path that
-people take, lost data or a security hole stays `blocking`.
+it meets the meaning of `blocking` in "Your report".
 
 ## The approach questions
 
@@ -256,9 +255,10 @@ that names neither is not a finding.
 a bug fix leaves the root cause in place; the plan copies logic, works around
 a boundary or adds a special case that a refactor in this change removes; or
 the plan, built as written, causes a real bug, an incident, or a cost that is
-hard to undo after the merge. This meaning wins over the severity rubric for a
-plan. `suggestion` means the plan works and a different
-design is clearly better.
+hard to undo after the merge. A plan that opens a security hole or loses data is
+`blocking`, also on a rare path. This meaning wins over the severity rubric for
+a plan. `suggestion` means the plan works and a different design is clearly
+better.
 
 After the findings, write `## Refactor recommendations`, with each
 recommendation under it. Write `None.` under the heading when you have none.

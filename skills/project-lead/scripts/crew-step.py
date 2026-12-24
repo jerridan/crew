@@ -5,7 +5,7 @@ one call.
 usage:
   crew-step.py launch-check <record-dir>
   crew-step.py branch <record-dir> <deliverable-id> [--branch <name>] [--held] [--start-point <ref>] [--territory <slug>=<ic-name> ...]
-  crew-step.py verify <record-dir> <package-id> [--repo <path>] [--criterion <cmd>] [--suite <cmd> | --no-suite] [--red <sha>] [--pattern <regex>] [--ic-branch] [--diff]
+  crew-step.py verify <record-dir> <package-id> [--repo <path>] [--criterion <cmd>] [--tests <cmd>] [--suite <cmd> [--local-suite] | --no-suite] [--timeout <s>] [--red <sha>] [--pattern <regex>] [--ic-branch] [--diff]
   crew-step.py hand-over <record-dir> <deliverable-id> --body <file> --title <t>
   crew-step.py hand-over <record-dir> <deliverable-id> --local
   crew-step.py cleanup <record-dir> <deliverable-id>
@@ -56,11 +56,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = os.path.join(HERE, "crew-record.py")
 SPEND = os.path.join(HERE, "spend.py")
+BOUNDED = os.path.join(HERE, "bounded-run.py")
 ORCH = os.path.normpath(os.path.join(HERE, "..", "..", "orchestrator", "scripts", "crew-orch.py"))
 ORCH_SCRIPTS = os.path.normpath(os.path.join(HERE, "..", "..", "orchestrator", "scripts"))
 LAUNCHER = os.path.join(ORCH_SCRIPTS, "launcher.py")
@@ -74,6 +76,9 @@ WINDOW_WATCH = os.path.normpath(os.path.join(HERE, "..", "..", "delivered-window
 # second text, from before the escalation triggers were numbered again.
 NO_REMOTE = ("launch check 3: no remote", "launch check 3 (trigger 6): no remote")
 TAIL = 40
+# The limit of a criterion and of the tests of a package: the longest that one Bash call can last.
+TIMEOUT = 600
+STOPPED = "bounded-run: stopped: "
 
 
 class Usage(Exception):
@@ -170,11 +175,24 @@ def step_args(name, detail):
     return args
 
 
-def shell(cmd, cwd):
-    """Run a criterion or suite command. Return its exit code and output."""
-    result = subprocess.run(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, errors="replace")
-    return result.returncode, result.stdout
+def shell(cmd, cwd, timeout):
+    """Run a criterion, test, suite or gate command through bounded-run.py.
+
+    Return its exit code, its output, and why bounded-run.py stopped it, or
+    None when the command ended by itself. The output goes to a file: a
+    process that escaped can hold a pipe open.
+    """
+    with tempfile.TemporaryFile() as handle:
+        code = subprocess.run([sys.executable, BOUNDED, "--timeout", str(timeout), "--caller", str(os.getpid()), cmd],
+                              cwd=cwd, stdout=handle, stderr=subprocess.STDOUT).returncode
+        handle.seek(0)
+        text = handle.read().decode("utf-8", "replace")
+    said = [line for line in text.splitlines() if line.startswith(STOPPED)]
+    return code, text, said[-1][len(STOPPED):] if code == 124 and said else None
+
+
+def exit_detail(code, stopped):
+    return "exit %d%s" % (code, ", stopped: " + stopped if stopped else "")
 
 
 def tail(text):
@@ -837,12 +855,18 @@ def recut(out, rec, state, dl, checkout, name, lower_branch):
 # --- verify -----------------------------------------------------------------
 
 def cmd_verify(argv):
-    positional, opts = parse(argv, ("--repo", "--criterion", "--suite", "--red", "--pattern"),
-                             ("--no-suite", "--ic-branch", "--diff"))
+    positional, opts = parse(argv, ("--repo", "--criterion", "--tests", "--suite", "--timeout", "--red", "--pattern"),
+                             ("--local-suite", "--no-suite", "--ic-branch", "--diff"))
     rec, pid = want(positional, 2, "verify <record-dir> <package-id> [--repo <path>] [--criterion <cmd>] "
-                                   "[--suite <cmd> | --no-suite] [--red <sha>] [--pattern <regex>] [--ic-branch] [--diff]")
+                                   "[--tests <cmd>] [--suite <cmd> [--local-suite] | --no-suite] [--timeout <s>] "
+                                   "[--red <sha>] [--pattern <regex>] [--ic-branch] [--diff]")
     if "--suite" in opts and "--no-suite" in opts:
         raise Usage("--suite and --no-suite exclude each other")
+    if opts.get("--local-suite") and "--suite" not in opts:
+        raise Usage("--local-suite needs --suite")
+    timeout = opts.get("--timeout", str(TIMEOUT))
+    if not re.match(r"[0-9]+$", timeout):
+        raise Usage("--timeout is a whole number of seconds, and 0 means no limit")
     if "--red" in opts and "--criterion" not in opts:
         raise Usage("--red needs --criterion")
     pattern = None
@@ -863,13 +887,18 @@ def cmd_verify(argv):
     dl = find(state.get("deliverables"), pkg.get("deliverable")) or {}
     checkout = run_state.get("checkout") or run_state.get("repo")
     repo = opts.get("--repo") or checkout
+    ci_suite, _ = scout_commands(rec, run_state)
+    if opts.get("--no-suite") or opts.get("--local-suite"):
+        ci_suite = None
     out = Out()
     evidence = {}
 
     def write_step(hits=None):
         """The step entry, on a pass and on a fail: the fail is the step's outcome."""
         detail = "%s %s" % (pid, "fail" if out.failed else "pass")
-        if opts.get("--no-suite") or "--suite" not in opts:
+        if ci_suite:
+            detail += ", suite in CI (%s)" % ci_suite
+        elif opts.get("--no-suite") or "--suite" not in opts:
             detail += ", no suite"
         if pattern is not None:
             detail += ", pattern %s: %s" % (opts["--pattern"], "not run" if hits is None else "%d hits" % hits)
@@ -942,21 +971,25 @@ def cmd_verify(argv):
         if dl.get("base"):
             evidence["deliverable branch"] = git(checkout, "log", "--oneline", dl["base"] + "..HEAD").stdout
 
-    # criterion and suite
-    for step, flag in (("criterion", "--criterion"), ("suite", "--suite")):
+    # criterion, tests and suite
+    for step, flag, limit in (("criterion", "--criterion", timeout), ("tests", "--tests", timeout),
+                              ("suite", "--suite", 0)):
+        if step == "suite" and ci_suite:
+            out.ok("suite", "CI runs it (%s)" % ci_suite)
+            continue
         if step == "suite" and opts.get("--no-suite"):
             out.ok("suite", "no suite")
             continue
         if flag not in opts:
             out.ok(step, "not given")
             continue
-        code, text = shell(opts[flag], repo)
+        code, text, stopped = shell(opts[flag], repo, limit)
         evidence[step] = tail(text)
-        (out.ok if code == 0 else out.fail)(step, "exit %d" % code)
+        (out.ok if code == 0 else out.fail)(step, exit_detail(code, stopped))
 
     # red
     if "--red" in opts:
-        result = red_check(out, repo, opts["--red"], opts["--criterion"], clean, file_set, evidence)
+        result = red_check(out, repo, opts["--red"], opts["--criterion"], timeout, clean, file_set, evidence)
         if result:
             # One list per package keeps every result. The write adds no output line on a pass.
             kept = pkg.get("red_checks")
@@ -992,7 +1025,7 @@ def cmd_verify(argv):
     else:
         out.ok("compactions", "none")
 
-    for name in ("log", "stat", "untracked", "criterion", "suite", "red", "pattern", "compactions",
+    for name in ("log", "stat", "untracked", "criterion", "tests", "suite", "red", "pattern", "compactions",
                  "deliverable branch"):
         if name in evidence:
             out.add(name, evidence[name])
@@ -1012,11 +1045,12 @@ def cmd_verify(argv):
     return out.finish(diff=diff.stdout if opts.get("--diff") else None)
 
 
-def red_check(out, repo, sha, criterion, clean, file_set, evidence):
+def red_check(out, repo, sha, criterion, timeout, clean, file_set, evidence):
     """Run the criterion at the red commit, then switch back, always.
 
     Return `failed` or `passed` (the criterion's result at the red sha), and
-    None when the criterion did not run.
+    None when the criterion did not run, or when bounded-run.py stopped it: a
+    stopped criterion proves nothing.
     """
     if not clean:
         out.fail("red", "dirty tree, no switch")
@@ -1030,12 +1064,12 @@ def red_check(out, repo, sha, criterion, clean, file_set, evidence):
         return None
     branch = git(repo, "branch", "--show-current").stdout.strip()
     old_head = git(repo, "rev-parse", "HEAD").stdout.strip()
-    code, text = None, ""
+    code, text, stopped = None, "", None
     changed = []
     switched = git(repo, "switch", "--detach", sha, "-q")
     try:
         if switched.returncode == 0:
-            code, text = shell(criterion, repo)
+            code, text, stopped = shell(criterion, repo, timeout)
             # The tree was clean before the detach, so each change came from the criterion.
             after = git(repo, "status", "--porcelain", "-z", "--untracked-files=all")
             tracked, inside, outside = classify(after.stdout, file_set)
@@ -1056,11 +1090,13 @@ def red_check(out, repo, sha, criterion, clean, file_set, evidence):
         out.fail("red", "switch to %s failed: %s" % (sha, err(switched)))
     elif back.returncode != 0:
         out.fail("red", "switch back to %s failed: %s%s" % (branch or old_head, err(back), note))
+    elif stopped:
+        out.fail("red", "the criterion did not end at %s: %s%s" % (sha, stopped, note))
     elif code == 0:
         out.fail("red", "the criterion passes at %s%s" % (sha, note))
     else:
         out.ok("red", "the criterion exits %d at %s%s" % (code, sha, note))
-    if switched.returncode != 0:
+    if switched.returncode != 0 or stopped:
         return None
     return "passed" if code == 0 else "failed"
 
@@ -1780,10 +1816,11 @@ def then_args(writes):
 
 
 def scout_commands(rec, run_state):
-    """(the scout.md path, its commands) of the first scout.md that names a `Suite:` command, else (None, []).
+    """(the CI check that runs the suite or None, the commands) of the first scout.md that names a suite.
 
-    The slice record's scout.md comes first, then the goal record's. The
-    `Gate:` commands come from the same file as the suite.
+    It names one with a `Suite:` command or a `CI suite:` check. With no such
+    file the answer is (None, []). The slice record's scout.md comes first,
+    then the goal record's. The `Gate:` commands come from the same file.
     """
     paths = [os.path.join(rec, "scout.md")]
     found = goal_of(rec, run_state)
@@ -1795,23 +1832,29 @@ def scout_commands(rec, run_state):
                 text = handle.read()
         except OSError:
             continue
-        cmds = []
+        ci_suite, cmds = None, []
         for line in text.splitlines():
-            m = re.match(r"^(Suite|Gate):\s*(.*)$", line.strip())
+            m = re.match(r"^(CI suite|Suite|Gate):\s*(.*)$", line.strip())
             if not m:
                 continue
             value = m.group(2).strip().strip("`").strip()
-            if value and not value.lower().startswith("none"):
+            if not value or value.lower().startswith("none"):
+                continue
+            if m.group(1) == "CI suite":
+                ci_suite = value
+            else:
                 cmds.append((m.group(1).lower(), value))
-        if any(kind == "suite" for kind, _ in cmds):
-            return path, cmds
+        if ci_suite or any(kind == "suite" for kind, _ in cmds):
+            return ci_suite, cmds
     return None, []
 
 
 def restack_checks(out, rec, run_state, checkout, head, files):
     """The checks of a resolved rebase before its push. Return None on a pass, or (why, output).
 
-    A pass needs a suite that ran: with no `Suite:` command, the check fails.
+    When `CI suite:` names a check, only the gates run, and CI runs the suite on
+    the push. Else a pass needs a suite that ran: with no `Suite:` command, the
+    check fails.
     """
     for path in sorted(files):
         blob = git_bytes(checkout, "cat-file", "blob", "%s:%s" % (head, path))
@@ -1821,18 +1864,22 @@ def restack_checks(out, rec, run_state, checkout, head, files):
         if has_marker(blob.stdout):
             out.fail("verify", "a conflict marker line in %s" % path)
             return "%s holds a conflict marker line after the resolution" % path, ""
-    _, cmds = scout_commands(rec, run_state)
-    if not cmds:
+    ci_suite, cmds = scout_commands(rec, run_state)
+    if ci_suite:
+        cmds = [(kind, cmd) for kind, cmd in cmds if kind == "gate"]
+    elif not cmds:
         out.fail("verify", "no Suite command in the scout.md of the slice record or the goal record")
         return ("no Suite command in the scout.md of the slice record or the goal record, so no suite can "
                 "check the resolution of %s" % ", ".join(sorted(files))), ""
     for kind, cmd in cmds:
-        code, output = shell(cmd, checkout)
+        code, output, stopped = shell(cmd, checkout, 0)
         if code != 0:
-            out.fail("verify", "%s %s: exit %d" % (kind, cmd, code))
+            out.fail("verify", "%s %s: %s" % (kind, cmd, exit_detail(code, stopped)))
             out.add("verify", tail(output))
             return "the %s `%s` failed after the resolution of %s" % (kind, cmd, ", ".join(sorted(files))), output
         out.ok("verify", "%s %s" % (kind, cmd))
+    if ci_suite:
+        out.ok("verify", "CI runs the suite (%s)" % ci_suite)
     return None
 
 

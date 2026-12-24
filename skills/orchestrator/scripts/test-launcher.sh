@@ -3806,6 +3806,9 @@ check 'hc-only stop --session-id on a terminal that holds another session sends 
 hc_term; : > "$STUB_DIR/hc-kill-fail"
 PATH="$NOAPP" herdr_stop stop herdr:t3
 check 'hc-only stop when hc kill of a live terminal fails exits 6 and names the handle' $([ "$rc" = 6 ] && grep -sqF 'herdr:t3' "$T/err"; echo $?)
+hc_term; : > "$STUB_DIR/hc-keys-fail"
+PATH="$NOAPP" herdr_stop stop herdr:t3
+check 'hc-only stop when hc keys to a live terminal fails exits 6 and kills nothing' $([ "$rc" = 6 ] && grep -sqF 'herdr:t3' "$T/err" && ! grep -sqE '^kill\|' "$STUB_DIR/hc.log"; echo $?)
 
 # R7: groups and focus.
 reset_stub

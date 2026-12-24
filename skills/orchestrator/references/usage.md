@@ -275,8 +275,8 @@ An implementer's own project lead acts alone only at `stopped`
 waits for your resume word (`park.md`'s pause row). At its own `stopped`, it
 waits with `crew-usage.py wait`, which exits 0 once the stored five-hour window
 has reset, or a later window shows in the file. With no figures it exits 1 at
-once. At exit 30 (`unknown`) it goes on as at `slowed`: it defers optional work
-that starts a new process on the plan, and it never stops for an unknown level.
+once. At exit 30 (`unknown`) it goes on as at `normal`, for the reason in the
+`unknown` rule above. An `unknown` level never stops it.
 
 `slots` limits the working implementer items only (`SKILL.md`'s
 "Concurrency" owns the count). A subagent item takes no slot. A slot is not a

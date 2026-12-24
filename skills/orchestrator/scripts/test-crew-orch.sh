@@ -3566,4 +3566,263 @@ chmod u+w "$SLD"
 grep -q 'state of PR 1103: bad output' "$TMP/err" || fail "not the error of settle: $(cat "$TMP/err")"
 pass
 
+# ---------------------------------------------------------------- stalled sessions (issue 338)
+# A record root, a HOME and a sessions directory of their own. A stub `ps`
+# prints $TMP/stl/ps and exits with $TMP/stl/psrc. The pid of this shell is the
+# live session pid, and the pid of a reaped child is the dead one.
+STL="$TMP/stl"
+mkdir -p "$STL/bin" "$STL/home" "$STL/root" "$STL/sessions" "$STL/wt"
+cat >"$STL/bin/ps" <<EOF
+#!/usr/bin/env bash
+cat "$STL/ps" 2>/dev/null
+exit \$(cat "$STL/psrc" 2>/dev/null || echo 0)
+EOF
+cat >"$STL/bin/usage" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = settings ]; then echo '{}'; exit 0; fi
+lv=\$(cat "$STL/level" 2>/dev/null || echo normal)
+echo "\$lv"
+[ "\$lv" = stopped ] && exit 20
+exit 0
+EOF
+cat >"$STL/bin/launcher" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = resume ] && echo '{"session_name": "sess-s", "session_id": "sid-s", "tab": "tmux:%9"}'
+exit 0
+EOF
+chmod +x "$STL/bin/ps" "$STL/bin/usage" "$STL/bin/launcher"
+sh -c 'exit 0' &
+DEAD=$!
+wait "$DEAD"
+torch() {
+  HOME="$STL/home" CREW_RECORD_ROOT="$STL/root" CREW_SESSIONS_DIR="${STL_SESSIONS:-$STL/sessions}" \
+    CREW_USAGE_CMD="$STL/bin/usage" CREW_ORCH_LAUNCHER="$STL/bin/launcher" PATH="$STL/bin:$PATH" \
+    python3 "$ORCH_PY" --orch stl "$@"
+}
+TD="$STL/root/orchestrators/stl"
+GOAL="$STL/root/goal-stl-s"
+# stl_reset: the item `s` is a sent goal at stage build, with no stored stop, no
+# inbox entry, no goal record and no session file.
+stl_reset() {
+  rec_edit "$TD" 's["items"]["s"].pop("stall", None); s["items"]["s"]["stage"] = "build"; s["items"]["s"]["told"] = [{"at": "2026-12-24T00:00:00Z", "path": "told/s-1.md"}]; s["inbox"] = []; s["wait_seen_inbox"] = []; s["pace"]["mode"] = "normal"'
+  rm -rf "$GOAL" "$STL/sessions" "$STL/ps" "$STL/psrc" "$STL/level"
+  mkdir -p "$STL/sessions"
+}
+# stl_session <status> [pid] [statusUpdatedAt] [waitingFor]
+stl_session() {
+  python3 - "$STL/sessions/1.json" "$1" "${2:-$$}" "${3:-1000}" "${4:-}" <<'PYS'
+import json, sys
+path, status, pid, at, waiting = sys.argv[1:]
+d = {"pid": int(pid), "sessionId": "sid-s", "name": "sess-s", "status": status, "statusUpdatedAt": int(at)}
+if waiting:
+    d["waitingFor"] = waiting
+json.dump(d, open(path, "w"))
+PYS
+}
+stl_goal() { mkdir -p "$GOAL"; echo "{\"run\": {\"orchestrator\": {\"name\": \"stl\", \"item\": \"s\"}, $1}}" >"$GOAL/state.json"; }
+# stl_shell <eval text> [child command...]: add one background shell of this
+# pid to the stub `ps`, with its children.
+STL_N=5000000
+stl_shell() {
+  STL_N=$((STL_N + 100))
+  echo "$STL_N $$ /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-x.sh && eval '$1'" >>"$STL/ps"
+  shift
+  local n=$STL_N
+  for c in "$@"; do
+    n=$((n + 1))
+    echo "$n $STL_N $c" >>"$STL/ps"
+  done
+}
+WATCH="python3 /p/skills/project-lead/scripts/crew-usage.py watch --limit 95 --until stopped"
+stl_wait() { expect_exit 0 torch wait --interval 0.05 --polls "${1:-4}"; }
+stl_silent() {
+  stl_wait
+  ! grep -q '^wake stalled' "$TMP/out" || fail "a wake: $(cat "$TMP/out")"
+}
+# stl_wakes <text after `wake stalled s: `>
+stl_wakes() {
+  stl_wait
+  grep -qF "wake stalled s: $1" "$TMP/out" || fail "no wake '$1': $(cat "$TMP/out")"
+}
+# stl_text <python expression>: `t` is the row text of `s` in the board JSON,
+# `d` the board JSON and `text` the board text.
+stl_text() {
+  torch board --json >"$STL/board.json" || fail "board --json failed"
+  torch board >"$STL/board.txt" || fail "board failed"
+  python3 - "$STL/board.json" "$STL/board.txt" "$1" <<'PYB' || fail "board: $1 is false: $(cat "$STL/board.txt")"
+import json, sys
+d = json.load(open(sys.argv[1]))
+t = next(r["text"] for sec in d["sections"] for r in sec["rows"] if r["id"] == "s")
+text = open(sys.argv[2]).read()
+sys.exit(0 if eval(sys.argv[3]) else 1)
+PYB
+}
+expect_exit 0 torch init
+expect_exit 0 torch item add s --title "Stall s" --repo owner/st
+expect_exit 0 torch item s set launch "{\"session_name\": \"sess-s\", \"session_id\": \"sid-s\", \"worktree\": \"$STL/wt\"}"
+
+STEP="338 AC1 an idle session wakes after one full interval, and not at the first poll"
+stl_reset
+stl_session idle
+stl_wait 1
+[ ! -s "$TMP/out" ] || fail "the first poll woke: $(cat "$TMP/out")"
+# A second poll sooner than the interval of this run is silent.
+expect_exit 0 torch wait --interval 3600 --polls 1
+[ ! -s "$TMP/out" ] || fail "woke before the interval: $(cat "$TMP/out")"
+stl_wakes 'idle, session sess-s'
+pass
+
+STEP="338 AC2 a waiting session wakes, and the line names what it waits for"
+stl_reset
+stl_session waiting $$ 1000 "input needed"
+stl_wakes 'waiting (input needed), session sess-s'
+pass
+
+STEP="338 AC3 a session with no file, or with a dead pid, is gone, also when blocked or with an open question"
+stl_reset
+stl_wakes 'gone, session sess-s'
+stl_reset
+stl_session shell "$DEAD"
+stl_wakes 'gone, '
+stl_reset
+stl_goal '"run_state": "blocked"'
+stl_wakes 'gone, '
+stl_reset
+expect_exit 0 torch inbox add question --item s "which one"
+rec_edit "$TD" 's["wait_seen_inbox"] = [e["id"] for e in s["inbox"]]'
+stl_wakes 'gone, '
+pass
+
+STEP="338 a session file is matched by name when no file has the session id"
+stl_reset
+echo "{\"pid\": $$, \"sessionId\": \"other\", \"name\": \"sess-s\", \"status\": \"idle\", \"statusUpdatedAt\": 1}" >"$STL/sessions/1.json"
+stl_wakes 'idle, '
+pass
+
+STEP="338 AC4 shell with only the usage watch wakes; with another command it is silent"
+stl_reset
+stl_session shell
+stl_shell x "$WATCH"
+stl_wakes 'idle (usage watch only), session sess-s'
+stl_reset
+stl_session shell
+stl_shell x "sleep 600"
+stl_silent
+stl_reset
+stl_session shell
+stl_shell x "$WATCH"
+stl_shell y "sleep 600"
+stl_silent
+stl_reset
+stl_session shell
+stl_shell x
+stl_silent
+stl_reset
+stl_session shell
+stl_silent
+pass
+
+STEP="338 AC4 a compound command counts as the watch only while the watch runs"
+stl_reset
+stl_session shell
+stl_shell 'crew-usage.py watch; echo "exit $?"' "$WATCH"
+stl_wakes 'idle (usage watch only)'
+stl_reset
+stl_session shell
+stl_shell 'bash long.sh && crew-usage.py watch' "bash long.sh"
+stl_silent
+pass
+
+STEP="338 AC5 wait is silent for a state that waits or works"
+stl_reset
+stl_session idle
+stl_goal '"park": {"at": "x"}'
+stl_silent
+stl_reset
+stl_session idle
+stl_goal '"run_state": "blocked"'
+stl_silent
+for kind in question decision; do
+  stl_reset
+  stl_session idle
+  expect_exit 0 torch inbox add $kind --item s "which one"
+  rec_edit "$TD" 's["wait_seen_inbox"] = [e["id"] for e in s["inbox"]]'
+  stl_silent
+done
+stl_reset
+stl_session idle
+echo stopped >"$STL/level"
+rec_edit "$TD" 's["pace"]["mode"] = "stopped"'
+stl_silent
+for state in delivered complete; do
+  stl_reset
+  stl_goal "\"run_state\": \"$state\""
+  stl_silent
+done
+for status in busy shell thinking ""; do
+  stl_reset
+  stl_session "$status"
+  [ "$status" != shell ] || stl_shell x "sleep 600"
+  stl_silent
+done
+stl_reset
+rec_edit "$TD" 's["items"]["s"]["told"] = []'
+stl_silent
+stl_reset
+rec_edit "$TD" 's["items"]["s"]["stage"] = "pr"'
+stl_silent
+stl_reset
+STL_SESSIONS="$STL/no-such-dir" stl_silent
+pass
+
+stl_no_stall() {
+  torch show >"$STL/show.json" || fail "show failed"
+  python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["items"]["s"].get("stall") is None else 1)' "$STL/show.json" \
+    || fail "a stored stop is left"
+}
+
+STEP="338 AC6 one wake for each stop; a new stop wakes again; busy clears the stored value"
+stl_reset
+stl_session idle
+stl_wakes 'idle, '
+stl_silent
+stl_session idle $$ 2000
+stl_wakes 'idle, '
+stl_session busy $$ 3000
+stl_wait 1
+stl_no_stall
+pass
+
+STEP="338 a failed ps keeps the stored value, so the same stop wakes one time"
+stl_reset
+stl_session shell
+stl_shell x "$WATCH"
+stl_wakes 'idle (usage watch only)'
+echo 1 >"$STL/psrc"
+stl_silent
+rm "$STL/psrc"
+stl_silent
+pass
+
+STEP="338 AC7 the board says stalled after the wake, the slot count stays, and a cleared stop says working"
+stl_reset
+stl_session idle
+stl_wait 1
+stl_text '"working" in t and "stalled" not in t'
+stl_wakes 'idle, '
+stl_text '"stalled" in t and "working" not in t and "stalled" in text and d["plan"]["word"].startswith("1 of ")'
+stl_session busy $$ 3000
+stl_wait 1
+stl_text '"working" in t and "stalled" not in t'
+pass
+
+STEP="338 a restart by resume removes the stored stop, so a later disappearance wakes again"
+stl_reset
+stl_wakes 'gone, '
+expect_exit 0 torch resume
+grep -q '^s rejoin: resumed in ' "$TMP/out" || fail "not resumed: $(cat "$TMP/out")"
+stl_no_stall
+stl_wakes 'gone, '
+pass
+
 echo "all checks passed"

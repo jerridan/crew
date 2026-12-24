@@ -13,9 +13,12 @@ does. A `rebase` word runs "Rebase onto the base" below.
 **A PR of a stack merges through `gh stack merge`**, never through `gh pr
 merge` alone on an upper PR. A slice record is in a stack when its
 deliverable has a `pr_base`, or when another slice stacks on its slice in the
-goal record's `run.slices`. Read the stack number with `gh api
-'repos/<owner>/<repo>/stacks?pull_request=<n>'`, then run `gh stack merge
-<stack number> --yes --<method>` in `run.checkout`. Pass the stack number,
+goal record's `run.slices`. A record that is no slice is in a stack when its
+deliverable has a `pr_base`: the PR below is the one on that branch, and it is
+another goal's. Merge nothing on such a record while the PR below is not
+merged, because `gh stack merge` would merge that PR too. Read the stack
+number with `gh api 'repos/<owner>/<repo>/stacks?pull_request=<n>'`, then run
+`gh stack merge <stack number> --yes --<method>` in `run.checkout`. Pass the stack number,
 never the PR number: `gh stack merge` reads a bare number as a stack number
 first. It merges the whole stack, bottom first, in one operation, so take
 the word only for the top PR of the stack. For a lower PR, answer that the
@@ -24,8 +27,9 @@ stack merges from its top PR, and merge nothing.
 ## Rebase onto the base
 
 A `rebase` word and a `conflict` line on a goal run take this section. It
-needs no word from the principal and takes no go-ahead gate. A deliverable
-with a `pr_base` runs `change-request.md`'s "A restack line" instead. The
+needs no word from the principal and takes no go-ahead gate. A slice record's
+deliverable with a `pr_base` runs `change-request.md`'s "A restack line"
+instead. A record that is no slice takes this section, with a `pr_base` too. The
 bottom slice of a stack has no `pr_base`, so it takes this section, as a PR in
 no stack does, with the default branch as its base. Its `cleanup` after the
 push wakes the window of the PR above, which then restacks.
@@ -115,7 +119,8 @@ again. It opens no round and takes no gate.
 1. **Read `mergeable` first** with `gh pr view <pr_url> --json mergeable`.
    Read `UNKNOWN` again as `github-review.md`'s rule for `mergeable` says.
    On `CONFLICTING`, run "Rebase onto the base" first, or `change-request.md`'s
-   "A restack line" for a deliverable with a `pr_base`. Ask after its push.
+   "A restack line" for a slice record's deliverable with a `pr_base`. Ask after
+   its push.
 2. **Skip a reviewer who approved the current head already.** Their latest
    review in `gh api repos/<owner>/<repo>/pulls/<n>/reviews` is `APPROVED`,
    with `commit_id` equal to the head.

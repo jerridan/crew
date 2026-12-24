@@ -1443,6 +1443,53 @@ grep -q '^cleared: 1$' "$TMP/out" || fail "bad clear output: $(cat "$TMP/out")"
 mjcheck 's["handoffs"] == []'
 pass
 
+# ---------------------------------------------------------------- a word to a live window session (jerridan/crew#335)
+# slot <goal dir> <item> <status>: a delivered goal record with a window slot.
+slot() {
+  mkdir -p "$CREW_RECORD_ROOT/$1"
+  local session=null
+  [ -n "$3" ] && session="{\"name\": \"$1-w1\", \"status\": \"$3\"}"
+  echo "{\"run\": {\"run_state\": \"delivered\", \"orchestrator\": {\"name\": \"mrg\", \"item\": \"$2\"}, \"window\": {\"session\": $session}}}" >"$CREW_RECORD_ROOT/$1/state.json"
+}
+
+STEP="335 R2 with no live window session, send prints only said"
+for status in "" launching done; do
+  slot goal-a a "$status"
+  expect_exit 0 morch send a --text "word one" --from boss
+  [ "$(cat "$TMP/out")" = "said: a" ] || fail "status '$status': $(cat "$TMP/out")"
+done
+pass
+
+STEP="335 R1 send to a live window session says the word, then prints send-to and a told file"
+slot goal-a a live
+: >"$TMP/watch.log"
+expect_exit 0 morch send a --text "word two" --from boss
+grep -q -- "say $CREW_RECORD_ROOT/goal-a --from boss word two" "$TMP/watch.log" || fail "no say call: $(cat "$TMP/watch.log")"
+[ "$(sed 's/^told: .*/told:/' "$TMP/out")" = "$(printf 'said: a\nsend-to: goal-a-w1\ntold:')" ] || fail "bad output: $(cat "$TMP/out")"
+path=$(sed -n 's/^told: //p' "$TMP/out")
+grep -q "window-watch.py next $CREW_RECORD_ROOT/goal-a --session goal-a-w1" "$path" || fail "no next command: $(cat "$path")"
+! grep -q 'word two' "$path" || fail "the wake file holds the word"
+mjcheck 's["handoffs"] == []'
+pass
+
+STEP="335 R3 a merge word to a live window session keeps a handoff that wait repeats until it is cleared"
+expect_exit 0 morch item add i --title "Item i" --repo owner/mr
+expect_exit 0 morch item i pr 709
+slot goal-i i live
+seed_pr 709 3333999933339999333399993333999933339999
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); d["state"] = "MERGED"; json.dump(d, open(sys.argv[1], "w"))' "$TMP/gh/pr-709.json"
+expect_exit 0 morch finalize i --from boss
+grep -q '^send-to: goal-i-w1$' "$TMP/out" || fail "no send-to line: $(cat "$TMP/out")"
+path=$(sed -n 's/^told: //p' "$TMP/out")
+expect_exit 0 morch wait --interval 0.05 --polls 3 --from boss
+grep -qx "wake send i: send-to goal-i-w1 told $path" "$TMP/out" || fail "no wake send: $(cat "$TMP/out")"
+grep -q "window-watch.py next $CREW_RECORD_ROOT/goal-i --session goal-i-w1" "$path" || fail "no next command: $(cat "$path")"
+! grep -qi 'merged' "$path" || fail "the wake file holds the word"
+expect_exit 0 morch handoff clear i
+expect_exit 0 morch wait --interval 0.05 --polls 3 --from boss
+! grep -q '^wake send i:' "$TMP/out" || fail "wake send after handoff clear: $(cat "$TMP/out")"
+pass
+
 # ---------------------------------------------------------------- launch (R3)
 lorch() { python3 "$ORCH_PY" --orch lch "$@"; }
 LD="$CREW_RECORD_ROOT/orchestrators/lch"

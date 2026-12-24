@@ -603,7 +603,44 @@ export CREW_WINDOW_ORCH="$T/no-such-orch"
 mksig sgx orchX
 waitfor 20 "[ \"\$(fails_of sgx)\" -ge 4 ]"
 chk 'a send that cannot run stops no retry' "$([ "$(fails_of sgx)" -ge 4 ] && echo yes)" yes
+chk 'a send that cannot run is tried again' \
+  "$([ "$(grep -c 'the question to the orchestrator failed: ' "$RECS/sgx/window/watcher.log")" -ge 2 ] && echo yes)" yes
 rm -f "$STUB_DIR/launch-fail-sgx"
+export CREW_WINDOW_ORCH="$T/orch-sig.sh"
+# A find that cannot run, a missing run.repo and a missing prompt file are failed launches.
+mkbad() { # record orchestrator: a delivered record with a launching session and no live watcher
+  mkrec "$1"
+  rec "$RECS/$1" run set orchestrator "{\"name\":\"$2\",\"item\":\"it-$1\"}" > /dev/null
+  ww start "$RECS/$1" --poll 1 --quiet 2 --cap 5
+  kill -9 "$(pid_of "$1")"
+  rec "$RECS/$1" run set window.session "{\"name\":\"$1-w1\",\"status\":\"launching\",\"events\":\"events-1.jsonl\",\"started_at\":\"2026-01-01T00:00:00Z\"}" > /dev/null
+  printf '{"at":"%s","source":"pr","line":"review 921 jo %s COMMENTED x","from":null}\n' "$TS" "$TS" > "$RECS/$1/window/events-1.jsonl"
+}
+# Seconds from the first failed launch to the fourth: the waits are 1, 2 and 3 polls.
+waited() {
+  python3 - "$RECS/$1/window/watcher.log" <<'PY'
+import datetime, re, sys
+t = [datetime.datetime.strptime(l.split()[0], "%Y-%m-%dT%H:%M:%SZ") for l in open(sys.argv[1]) if re.search(r" launch of \S+ failed \(", l)]
+print("yes" if len(t) >= 4 and (t[3] - t[0]).total_seconds() >= 5 else "no")
+PY
+}
+mkbad nofind orchN; echo x > "$RECS/nofind/window/prompt-1.md"
+CREW_WINDOW_LAUNCHER="$T/no-such-launcher" ww ensure "$RECS/nofind"
+mkbad norepo orchR; echo x > "$RECS/norepo/window/prompt-1.md"
+rec "$RECS/norepo" run set repo null > /dev/null
+ww ensure "$RECS/norepo"
+mkbad noprompt orchP
+ww ensure "$RECS/noprompt"
+waitfor 30 '[ "$(fails_of nofind)" -ge 4 ] && [ "$(fails_of norepo)" -ge 4 ] && [ "$(fails_of noprompt)" -ge 4 ]'
+for c in 'nofind orchN launcher.find.failed' 'norepo orchR run.repo.is.missing' 'noprompt orchP prompt-1.md.is.missing'; do
+  read -r r o why <<< "$c"
+  chk "$r: each try is a failed launch that names the cause" \
+    "$([ "$(fails_of $r)" -ge 4 ] && [ "$(grep -c " launch of $r-w1 failed (.*$why" "$RECS/$r/window/watcher.log")" = "$(fails_of $r)" ] && echo yes)" yes
+  chk "$r: the waits grow between the tries" "$(waited $r)" yes
+  chk "$r: one signal, at the third failure" \
+    "$(asks $o) $(grep -c "ask it-$r .*$r-w1 .* 3 times.*$why" "$STUB_DIR/orch-sig-$o.log")" '1 1'
+  chk "$r: no window launch" "$(nwin $r)" 0
+done
 unset CREW_WINDOW_ORCH
 
 # ---- item 1: the merge sets up the deploy poll from the winning Deploy section

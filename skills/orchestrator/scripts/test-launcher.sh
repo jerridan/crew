@@ -274,7 +274,8 @@ case "$1" in
     [ -e "$D/hc-get-$2.json" ] || { echo '{"error":{"kind":"not_found","message":"no terminal"}}' >&2; exit 3; } ;;
   ls) [ -e "$D/hc-ls-fail" ] && { echo '{"error":{"kind":"internal","message":"core busy"}}'; exit 1; }
     cat "$D/hc-ls" 2>/dev/null || echo '{"hidden_finished":0,"terminals":[]}' ;;
-  keys) [ -e "$D/hc-keys-fail" ] && { echo '{"error":{"kind":"internal","message":"keys refused"}}'; exit 1; }
+  keys) [ -e "$D/hc-esc-gone" ] && [ "$3" != esc ] && { rm -f "$D/hc-get-$2.json"; echo '{"error":{"kind":"finished","message":"terminal has finished"}}' >&2; exit 11; }
+    [ -e "$D/hc-keys-fail" ] && { echo '{"error":{"kind":"internal","message":"keys refused"}}'; exit 1; }
     if [ "$3" = / ]; then
       [ -e "$D/hc-exit-gone" ] && { rm -f "$D/hc-get-$2.json"; echo '{"error":{"kind":"not_found","message":"terminal ended"}}'; exit 1; }
       [ -e "$D/hc-exit-fail" ] && { echo '{"error":{"kind":"internal","message":"keys refused"}}'; exit 1; }
@@ -3793,6 +3794,9 @@ check 'hc-only stop sends the same keys, then ends that one terminal with hc kil
 hc_term; : > "$STUB_DIR/hc-exit-gone"; : > "$STUB_DIR/ps-extra"
 PATH="$NOAPP" herdr_stop stop herdr:t3
 check 'hc-only stop of a terminal that ended at /exit is no failure' $([ "$rc" = 0 ] && [ ! -s "$T/err" ] && grep -sqx 'kill|t3|' "$STUB_DIR/hc.log"; echo $?)
+hc_term; : > "$STUB_DIR/hc-esc-gone"; : > "$STUB_DIR/ps-extra"
+PATH="$NOAPP" herdr_stop stop herdr:t3
+check 'hc-only stop of a terminal that ended at Escape is no failure' $([ "$rc" = 0 ] && [ ! -s "$T/err" ] && grep -sqx 'kill|t3|' "$STUB_DIR/hc.log"; echo $?)
 hc_term
 PATH="$NOAPP" herdr_stop stop herdr:t3 --name other
 check 'hc-only stop --name on a terminal that holds another session sends no key and kills nothing' $([ "$rc" = 0 ] && no_key_no_kill; echo $?)

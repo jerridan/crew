@@ -1,0 +1,1593 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 342,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Start and stop crew sessions on herdr-core with hc alone, and signal a window session that does not start",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/342"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "845cb65df51be7f1c34a39625db0bb919aa5cd53",
+    "head": "bb4bd1471c7193e637d22bf26b5b7951555bcc9f",
+    "started_at": "2026-12-24T21:40:18.449Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Start and stop crew sessions on herdr-core with hc alone, and signal a window session that does not start\n\n## Summary\n\nAn orchestrator in a herdr-core terminal now starts, resumes, finds and stops its sessions on herdr-core on a machine that has `hc` and no `herdr-app`. No flag is necessary. The sessions have no parent terminal, so they keep running when the terminal window closes and when the orchestrator ends. Window sessions and waiters use the same path. Before this change, the launcher refused such a machine, the orchestrator fell back to tmux, and a delivered run could wait for hours with no session and no signal. Now the watcher asks the orchestrator after three failed launches in a row, and the orchestrator must tell its principal before it changes the terminal of a session.\n\n**Ticket:** https://github.com/jerridan/crew/issues/339 and https://github.com/jerridan/crew/issues/330\n\nCloses #339\n\nCloses #330\n\n**Type:** Bug fix\n\n**Size:** estimated about 320 changed lines in 9 files. Built 389 changed lines (365 added, 24 deleted) in 9 files. Tests are 216 of the added lines.\n\n## Choices to check\n\n- **What does `--group` do with `hc` alone?** Options: ignore it, or find a space of that name from the labels of live terminals (about 60 lines with tests). Chosen: ignore it with one line on stderr, and put the terminal in the space of the caller. A tab in the window is optional, and `hc` has no list of spaces. Rule to record: none.\n- **After how many failed launches does the watcher signal?** Options: 3, about 3 minutes at the default poll, or a larger count. Chosen: 3 in a row, one signal for each row. Rule to record: none.\n- **Does the watcher signal a principal when the run has no orchestrator?** Options: no signal, or a desktop notice (about 40 lines for two systems). Chosen: no signal. The watcher log and `watcher.json` hold the failure. Rule to record: none.\n- **What do `groups` and `focus` do with `hc` alone?** Options: this behavior, or a new way to read spaces and focus a tab, which nobody found. Chosen: `groups` prints no group and one line on stderr, and exits 0. `focus` exits 4 and names `herdr-app`. Rule to record: none.\n- **Does a machine with `herdr-app` and no open Herdr window start sessions with `hc`?** Options: exit 6 as today, or use `hc` there too (about 20 lines). Chosen: exit 6 as today, because such a machine keeps what it has. Rule to record: none.\n- **Cut: a new space with `hc` alone.** No `hc` call for it was found, so the cost is not known.\n- **Cut: a check that `claude` started in the new terminal.** The plan reviewer asked for it. The tmux and `herdr-app` paths have no such check, so this path has none.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.NNN, the new finding. The orchestrator sets the number and the plugin version before the merge.\n- `skills/orchestrator/references/launcher.md` owns the launcher: the detection, the behavior without `herdr-app` and the exit codes.\n- `skills/orchestrator/SKILL.md` owns the rule on a change of terminal.\n- `skills/project-lead/references/record-format.md` owns the fields of `watcher.json`.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/launcher.py`: a set `HC_TERMINAL_ID` selects herdr, as the last detection rule. With no `herdr-app`, start, resume and window call `hc run --bg --no-parent`, stop calls `hc kill`, and `groups` lists nothing.\n- `skills/orchestrator/scripts/test-launcher.sh`: the `hc` stub has `run` and `kill`, and new checks run with no `herdr-app` on `PATH`.\n- `skills/delivered-window/scripts/window-watch.py`: the third failed launch in a row of one window session sends one question to the orchestrator. A failed send is tried again at the next failed launch. The stale signal uses the same helper, which now has a timeout.\n- `skills/delivered-window/scripts/test-window-watch.sh`: checks for the signal, its repeat after a failed send, and its reset.\n- `skills/orchestrator/references/launcher.md`: the new section \"Without `herdr-app`\", the detection rule and the exit codes.\n- `skills/orchestrator/SKILL.md`: the rule \"The terminal\".\n- `skills/project-lead/references/record-format.md`: the field `launch_signaled`.\n- `README.md`: the requirement row for the orchestrator's terminal.\n- `docs/design.md`: finding 15.NNN.\n\n### Constraints that applied\n\n- A machine with `herdr-app` keeps its behavior: no expected result of an existing check changed. One thing differs there: `HC_TERMINAL_ID` now selects herdr when no earlier rule matches.\n- The plugin version is not changed, although `skills/` changed. The orchestrator owns that value and sets it before the merge.\n- `skills/orchestrator/SKILL.md` was over the 500-line target before this change, and it gets three more lines. A split of that file is outside this PR.\n\n### How this was verified\n\n- `test-launcher.sh`: 512 of 512. `test-window-watch.sh`: 178 of 178. `test-crew-orch.sh` and `test-crew-step.py` pass. All four ran on the head of this PR.\n- At the first commit, which holds only failing checks, `test-launcher.sh` failed 23 checks.\n- A probe with the real `hc` 0.1.23, with no `herdr-app` on `PATH` and no `__CFBundleIdentifier`: a throwaway terminal opened a session with `launcher.py window`. `find` saw it. The throwaway terminal ended, and `find` still saw the session. `stop` ended the session, and `find` saw nothing.\n- The same probe with `launcher.py start` opened, was found and outlived its caller. Its new worktree was in a folder that Claude Code did not trust, so the session stayed at the trust dialog. The first `stop` there exited 6. That fault is fixed, has its own check, and a second probe stopped such a session with exit 0.\n\n### Known gaps\n\n- No probe ran `start` through to a working session in a trusted repo. `start` and `window` use the same call to open the terminal.\n- `resume` with the real `hc` is not measured. Its stub checks pass.\n- A session that starts in a folder with no trust waits at the trust dialog until a person attaches. tmux has the same behavior.\n- The new terminal gets the environment of the herdr-core login, so a `CLAUDE_CONFIG_DIR` of the caller does not reach it.\n- macOS with `hc` alone is not measured.\n\n\n<details><summary>Spec</summary>\n\n# Spec: start and stop crew sessions on herdr-core with `hc` alone\n\nIntent, quoted: \"the principal wants the sessions on herdr-core so that they survive a closed terminal, has seen this fail many times, and gives it high priority. A visible tab in the Herdr window is good to have and not required.\"\n\n## Smallest design\n\n- In `launcher.py`, a set `HC_TERMINAL_ID` selects herdr. This is the last detection rule.\n- When `launcher.py` does not find `herdr-app` and finds `hc`, start, resume and window open a terminal with `hc`. Stop ends that terminal with `hc`. Find already uses `hc` alone.\n- `window-watch.py` acts at the third failed launch in a row of one window session. It sends one `crew-orch.py ask` to the orchestrator. The stale signal uses the same channel.\n- The orchestrator's `SKILL.md` gets one rule.\n- The estimate is about 320 changed lines in 9 files: 80 code, 140 tests, 100 prose.\n- There is no new table, service, setting or shared state, except one field in `watcher.json`.\n\n## Price of each further thing\n\n| Thing | Size | What it buys | In or cut |\n|---|---|---|---|\n| The new terminal carries the caller's `herdr.space` label | About 5 lines | A tab in the Herdr window beside the orchestrator | In |\n| A named group with `hc` alone | About 60 lines with tests. `hc` has no list of spaces, so the launcher must derive names from labels | The tab goes in another space | Cut. The launcher ignores `--group` with one stderr line |\n| A new space with `hc` alone | Not known. Nobody found an `hc` call that makes one | A space per item group | Cut |\n| Focus with `hc` alone | Not known. `hc` does not control the window | Focus on a tab | Cut. Focus exits 4 as today |\n| A signal to a principal of a run with no orchestrator | About 40 lines for a desktop notice on two systems | A word when no orchestrator exists | Cut. The watcher log and `watcher.json` hold the failure |\n| A launch with `hc` when `herdr-app` is installed but its window is closed | About 20 lines | A start with no window | Cut. The charter says such a machine keeps what it has. It exits 6 as today |\n\n## Requirements\n\n### R1 Detection\n\nWith no `--terminal`, no `TMUX` and no iTerm2 variable, a set `HC_TERMINAL_ID` selects herdr. The rules before this rule keep their order.\n\nAcceptance criterion, seeded checks:\n- `HC_TERMINAL_ID` alone, with `TERM_PROGRAM=ghostty`, picks herdr.\n- With `TMUX` set, the launcher picks tmux.\n- With no variable of a supported terminal, the exit is still 4.\n\n### R2 Start\n\nWith `hc` and no `herdr-app`, start, resume and window each open one herdr-core terminal. The terminal has no parent terminal. It is in the right folder. It runs the same `claude` command as the tmux path. The output has the same fields: `terminal` is herdr, `tab` is `herdr:<address>`, and `tab_group` is null.\n\nAcceptance criterion: seeded checks run each of the three commands with a PATH that holds a stub `hc` and no `herdr-app`. They read the `hc` arguments and the output. The window check stands for the waiter, which `crew-step.py` starts with the same command. One check passes the `--group` and `--terminal` that `crew-step.py` passes.\n\n### R3 The space is optional\n\nThe new terminal carries the caller's `herdr.space` label when `hc` gives one. The start still succeeds without the label in these cases: no `HC_TERMINAL_ID`, no label, or a caller terminal that `hc` does not know. The launcher ignores `--group` and `--group-color`, each with one stderr line.\n\nAcceptance criterion: seeded checks for each case.\n\n### R4 The name never stops a start\n\nA session name longer than 32 characters never makes a start fail. A session name that a live terminal has never makes a start fail.\n\nAcceptance criterion: a seeded check with a 40-character name. Also, either the launcher passes no name to `hc`, or a check proves the taken-name case.\n\n### R5 Failure\n\nWhen `hc run` fails, times out or prints no address, the command exits 6 with one line. The line names the kept worktree. On a timeout, the line tells the caller to run find before a retry. With neither program, the exit stays 4 and the line names `hc`.\n\nAcceptance criterion: seeded checks.\n\n### R6 Find and stop\n\n- Find sees the session.\n- Stop sends the same keys as today, waits for `claude`, then ends that one terminal with `hc`.\n- A terminal that ended after `/exit` is no failure.\n- `--name` and `--session-id` still protect a terminal that holds another session: no key, no close.\n- A failed `hc kill` of a live terminal exits 6 and names the handle.\n\nAcceptance criterion: seeded checks.\n\n### R7 Groups and focus\n\nWith `hc` alone, groups prints no group and one stderr line, and exits 0. Focus exits 4 and names `herdr-app`.\n\nAcceptance criterion: seeded checks.\n\n### R8 No change with herdr-app\n\nWith `herdr-app` present, nothing changes, except R1.\n\nAcceptance criterion: every existing check of `test-launcher.sh` passes with no change to its expected result.\n\n### R9 The watcher signal\n\nAt the third failed launch in a row of one window session, the watcher sends one question to the orchestrator of the run. The question names the session, the count, the last error line and the log file. It says that the watcher goes on trying. Later failures in the same row send no second question. When a send fails, the watcher tries it again at the next failed launch. A success resets the count and the signal. Retries and their delays do not change. With no orchestrator, the watcher sends nothing and the retries go on.\n\nAcceptance criterion, seeded checks in `test-window-watch.sh`:\n- No signal after two failures.\n- Exactly one signal after four or more failures.\n- No signal with no orchestrator.\n\n### R10 The orchestrator rule\n\n`skills/orchestrator/SKILL.md` forbids a change of terminal, such as from Herdr to tmux, with no word to the principal first. The rule covers launch and resume.\n\nAcceptance criterion: a read of the file shows one rule, in that file only.\n\n### R11 The real probe\n\nOne run uses the real `hc`, with no `herdr-app` on PATH and no `__CFBundleIdentifier`. The run does these steps:\n1. Start a session with `launcher.py` from a throwaway herdr-core terminal.\n2. Find the session.\n3. End the throwaway terminal.\n4. Find the session again.\n5. Stop the session.\n\nThe run closes only terminals that it started. The report holds the commands and their output.\n\nAcceptance criterion: each step gives the expected exit code and state.\n\n### R12 The text\n\n`launcher.md`, the `watcher.json` row of `record-format.md` and the README requirement row tell the new behavior. A finding 15.NNN in `docs/design.md` holds the decision, the `hc` facts and the cuts.\n\nAcceptance criterion: the checklist of `writing-standard.md` passes. No sentence still says that a Herdr start needs `herdr-app` without the `hc`-only case.\n\n## Global constraints\n\n- `launcher.py` uses Python 3.9 or newer and the standard library only. It runs on macOS and Linux.\n- Write all prose in ASD-STE100, commit messages too.\n- Read `skills/project-lead/references/writing-standard.md` before an edit of an instruction file or `README.md`. `.claude/rules/readme.md` owns the shape of the README.\n- Do not change the plugin version in `.claude-plugin/`. Write the finding number as 15.NNN. The orchestrator gives both values.\n- Never use `hc send` to type into a session. Never stop or restart the herdr-core server.\n- Close only a terminal that your own test started. The principal's terminals run in the same core.\n- The terminal of this run has a stand-in `herdr-app` on PATH, in a directory named herdr-bridge. It also has `__CFBundleIdentifier` set by hand. Remove both from the environment of each test and probe. Commit nothing of the stand-in.\n- Each script change starts with a failing check in its `test-<script>` file.\n- Put no code, text or data of a private repo in a commit, a PR or an issue.\n- For the commit trailer and the PR footer, follow the attribution instructions of the session.\n\n## Non-goals\n\n- The cut rows in the table above.\n- Any change to `crew-orch.py`. Item `stall`, PR #340, changes it.\n- How a word reaches a live window session. That is item `window`, #335.\n- The retry delays of the watcher.\n- Removal of the `herdr-app` path.\n\n</details>\n\n<details><summary>Decisions</summary>\n\n## What does --group do with hc alone?\nRoute: preference\nAnswer: The launcher ignores it with one stderr line, and the terminal goes to the space of the caller. Options: ignore it, or find a space of that name from the labels of live terminals (about 60 lines with tests).\nCitation: The comment on #339 makes a tab in the window optional. The charter asks for the smallest design. hc has no list of spaces.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-24T20:30:08Z\n\n## After how many failed launches does the watcher signal?\nRoute: preference\nAnswer: Three in a row, once for each row. Options: 3, about 3 minutes at the default poll, or a larger count.\nCitation: The charter asks for a small fixed number and gives none. autonomy-contract.md retries an environment fault three times before it escalates.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-24T20:30:08Z\n\n## Does the watcher signal a principal when the run has no orchestrator?\nRoute: preference\nAnswer: No. The failure stays in watcher.log and watcher.json. Options: no signal, or a desktop notice (about 40 lines for two systems).\nCitation: window-watch.py check_stale has the same limit, and no channel from the watcher to such a principal exists. The acceptance criterion asks for the orchestrator or the principal.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-24T20:30:08Z\n\n## What do groups and focus do with hc alone?\nRoute: preference\nAnswer: groups prints no group, one stderr line and exits 0. focus exits 4 and names herdr-app. Options: this, or a new way to read spaces and focus a tab with hc, which nobody found.\nCitation: groups does the same on iTerm2 with no Python API. The comment on #339 cuts focus.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-24T20:30:08Z\n\n## Does a machine with herdr-app and no open Herdr window start sessions with hc?\nRoute: preference\nAnswer: No. It exits 6 as today. Options: keep exit 6, or use hc there too (about 20 lines).\nCitation: The charter says that a machine with herdr-app keeps what it has today.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-24T20:30:08Z\n\n## Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 4 of 6 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 suggestion (reviewer: blocking, tag: interface) — declined: the tmux and herdr-app paths return a handle with no process check too, and iTerm2 checks only because it types the line. A probe found claude on the PATH of a new herdr-core terminal. CLAUDE_CONFIG_DIR does not reach a herdr-app tab today, and nobody sets it here. The finding in design.md records the limit\nFinding: F2 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-hc-launch-r1\nFinding: F3 don't post (reviewer: blocking, tag: coverage) — declined: the PR body is the work of the project lead at the hand-over, and charter.md holds both lines\nFinding: F4 suggestion (reviewer: suggestion, tag: edge-case) — sent to ic-hc-launch-r1\nFinding: F5 suggestion (reviewer: suggestion, tag: edge-case) — sent to ic-hc-launch-r1\nFinding: F6 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-hc-launch-r1\nTimestamp: 2026-12-24T20:38:45Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/window-watch.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 7
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 8
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes terminal detection, adds new hc-only launch/stop paths with process-killing, and new watcher signalling logic with state and error handling.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/launcher.py: herdr_stop (hc kill path, Escape key failure tolerance, hc_ended)",
+        "skills/orchestrator/scripts/launcher.py: hc_start and herdr_start dispatch on herdr_program('herdr-app')",
+        "skills/orchestrator/scripts/launcher.py: herdr_target without app, detect_terminal HC_TERMINAL_ID rule",
+        "skills/delivered-window/scripts/window-watch.py: launch() signalling, launch_signaled reset, start_session count reset",
+        "skills/delivered-window/scripts/window-watch.py: ask_orch exception handling and check_stale refactor"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "note": "new hc-only start/stop/groups paths; new detection rule; hc kill of terminals"
+        },
+        {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "note": "new failed-launch signal to orchestrator, new watcher state key, ask_orch helper replaces inline subprocess"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "note": "new stubs and hc-only tests"
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "new signalling tests"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "new rule text the orchestrator follows about not changing terminal"
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "documents hc-only behavior and exit codes"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new design entry (section number placeholder 15.NNN)"
+        },
+        {
+          "file": "README.md",
+          "note": "requirements table text"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "documents launch_signaled key"
+        }
+      ],
+      "summary": "Lets the launcher run Herdr sessions with only `hc` (no `herdr-app`): `$HC_TERMINAL_ID` selects herdr, `hc run` opens terminals, and `hc kill` ends them. The window watcher now asks the orchestrator once when a window session fails to launch three times in a row, and it resends if the send fails. Tests and docs are updated."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes terminal detection, adds new hc-only launch/stop paths with process-killing, and new watcher signalling logic with state and error handling.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": ".claude-plugin/plugin.json",
+            "start_line": 4,
+            "end_line": 4,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The change edits files the plugin loads under skills/ but does not bump version in plugin.json and marketplace.json.",
+            "evidence": "\"version\": \"0.1.195\",",
+            "suggested_fix": "Set the same new version in .claude-plugin/plugin.json and .claude-plugin/marketplace.json before the merge.",
+            "explanation": "CLAUDE.md: a change to what the plugin loads (skills/, agents/, hooks/ or the manifests) bumps version in both manifests.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7939,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 28652,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0028757,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 562,
+              "cacheReadInputTokens": 45817,
+              "cacheCreationInputTokens": 28449,
+              "webSearchRequests": 0,
+              "costUSD": 0.2480114,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 72,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2508871
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/launcher.py",
+            "start_line": 894,
+            "end_line": 898,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "When `hc run` fails during `window` or `resume`, the error line says that a worktree stays at the given folder, but `window` makes no worktree and passes the repo cwd.",
+            "evidence": "\"launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s\"\n        % (why, a.name, worktree),",
+            "suggested_fix": "Pass a context suffix from the caller, as `iterm_launch` does with \"the cwd is %s\". Or add the worktree clause only for `start`.",
+            "explanation": "`window` calls `herdr_start(a, command, a.cwd, target)`, so the line calls the principal's repo folder a kept worktree, which can mislead a person or the orchestrator that reads it.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 42284,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 28646,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0028776,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 3355,
+              "cacheReadInputTokens": 232303,
+              "cacheCreationInputTokens": 44843,
+              "webSearchRequests": 0,
+              "costUSD": 0.47235259999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1999,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.4752302
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6064,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 28656,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0028761000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 496,
+              "cacheReadInputTokens": 8738,
+              "cacheCreationInputTokens": 28165,
+              "webSearchRequests": 0,
+              "costUSD": 0.2369956,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 254,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2398717
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8518,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 44212,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0044317,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1017,
+              "cacheReadInputTokens": 115192,
+              "cacheCreationInputTokens": 46736,
+              "webSearchRequests": 0,
+              "costUSD": 0.2086452,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 538,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2130769
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6979,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 28650,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.002876,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 551,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 28159,
+              "webSearchRequests": 0,
+              "costUSD": 0.2381044,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 72,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.24098039999999998
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/delivered-window/scripts/test-window-watch.sh",
+            "start_line": 601,
+            "end_line": 607,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The test for a send that cannot run only checks that launches continue, not that the signal stays unset so it is retried or that the watcher survived the exception path.",
+            "evidence": "chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes",
+            "explanation": "The comment promises 'loses no count', but no assertion checks launch_signaled stays false or that a later send is tried; the check passes if ask_orch is never reached.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/test-launcher.sh",
+            "start_line": 3808,
+            "end_line": 3812,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "No test covers the new branch where a key send fails with the terminal still live and no herdr-app (the error must be re-raised), nor a hc kill timeout.",
+            "evidence": "hc_term; : > \"$STUB_DIR/hc-esc-gone\"; : > \"$STUB_DIR/ps-extra\"",
+            "explanation": "Only the 'terminal ended at Escape' path is tested; the re-raise path of the new try/except in herdr_stop has no check.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8512,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 28642,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0028747000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1071,
+              "cacheReadInputTokens": 47749,
+              "cacheCreationInputTokens": 28902,
+              "webSearchRequests": 0,
+              "costUSD": 0.1311009,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 399,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1339756
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": ".claude-plugin/plugin.json",
+          "start_line": 4,
+          "end_line": 4,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The change edits files the plugin loads under skills/ but does not bump version in plugin.json and marketplace.json.",
+          "evidence": "\"version\": \"0.1.195\",",
+          "suggested_fix": "Set the same new version in .claude-plugin/plugin.json and .claude-plugin/marketplace.json before the merge.",
+          "explanation": "CLAUDE.md: a change to what the plugin loads (skills/, agents/, hooks/ or the manifests) bumps version in both manifests.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.195\","
+          ],
+          "rationale": "The version is not bumped, but the spec and description say this is deliberate. The orchestrator sets the version before the merge, and the spec forbids changing it in this PR.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.195\",",
+            "\"version\": \"0.1.195\"",
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`."
+          ],
+          "rationale": "The claim is true: the change edits files under skills/, and both manifests still say 0.1.195, which breaks the CLAUDE.md rule. The PR description already says this was left on purpose, and that the orchestrator sets the version before the merge. So the finding only repeats the description and points at a process step that this review cannot judge.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"version\": \"0.1.195\",",
+            "\"version\": \"0.1.195\"",
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`."
+          ],
+          "rationale": "The claim is true: the change edits files under skills/, and both manifests still say 0.1.195, which breaks the CLAUDE.md rule. The PR description already says this was left on purpose, and that the orchestrator sets the version before the merge. So the finding only repeats the description and points at a process step that this review cannot judge.",
+          "score": 92,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "start_line": 601,
+          "end_line": 607,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The test for a send that cannot run only checks that launches continue, not that the signal stays unset so it is retried or that the watcher survived the exception path.",
+          "evidence": "chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes",
+          "explanation": "The comment promises 'loses no count', but no assertion checks launch_signaled stays false or that a later send is tried; the check passes if ask_orch is never reached.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes",
+            "wj[\"launch_signaled\"] = ask_orch(orch, text)",
+            "except (OSError, subprocess.SubprocessError) as e:"
+          ],
+          "rationale": "The test only asserts that at least 4 launch failures were logged. It does not check that launch_signaled stays false or that the exception path was reached, so the comment's claim of 'loses no count' is not asserted. The gap is partly covered by the orchF failed-send test.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# A send that cannot run stops no retry and loses no count.",
+            "chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes",
+            "wj[\"launch_signaled\"] = ask_orch(orch, text)"
+          ],
+          "rationale": "The sgx check only asserts four or more failed launches. It does not check that `launch_signaled` stays false, or that the send is tried again, so the \"loses no count\" part of the comment is not tested and the check would pass even if `ask_orch` were never reached. Four failures do show that the watcher survived the third-failure send, so that part of the finding is weaker.",
+          "score": 72,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# A send that cannot run stops no retry and loses no count.",
+            "chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes",
+            "wj[\"launch_signaled\"] = ask_orch(orch, text)"
+          ],
+          "rationale": "The sgx check only asserts four or more failed launches. It does not check that `launch_signaled` stays false, or that the send is tried again, so the \"loses no count\" part of the comment is not tested and the check would pass even if `ask_orch` were never reached. Four failures do show that the watcher survived the third-failure send, so that part of the finding is weaker.",
+          "score": 72,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "start_line": 3808,
+          "end_line": 3812,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "No test covers the new branch where a key send fails with the terminal still live and no herdr-app (the error must be re-raised), nor a hc kill timeout.",
+          "evidence": "hc_term; : > \"$STUB_DIR/hc-esc-gone\"; : > \"$STUB_DIR/ps-extra\"",
+          "explanation": "Only the 'terminal ended at Escape' path is tested; the re-raise path of the new try/except in herdr_stop has no check.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "hc_term; : > \"$STUB_DIR/hc-esc-gone\"; : > \"$STUB_DIR/ps-extra\"",
+            "hc_term; : > \"$STUB_DIR/hc-kill-fail\""
+          ],
+          "rationale": "The hc-only stop tests cover the /exit-gone, Escape-gone, kill-fail, and --name/--session-id guard paths. None combines the hc-keys-fail stub with NOAPP, so the re-raise path is untested. No test covers an hc kill timeout. I did not open launcher.py to confirm the try/except itself.",
+          "score": 75,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "            if app or not hc_ended(ref):\n                raise",
+            "hc_term; : > \"$STUB_DIR/hc-esc-gone\"; : > \"$STUB_DIR/ps-extra\"",
+            "        rc, out, err = run([hc, \"kill\", ref], timeout=60)",
+            ": > \"$STUB_DIR/hc-keys-fail\""
+          ],
+          "rationale": "The claim holds. The only `hc-keys-fail` check (line 2645) runs with herdr-app on PATH, and no check uses a slow `hc kill` stub. So the new no-app re-raise branch in herdr_stop and the kill timeout are both untested. The risk is limited, because a key failure that is wrongly swallowed would still surface in the `/exit` try block, which re-raises when the terminal is live.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "            if app or not hc_ended(ref):\n                raise",
+            "hc_term; : > \"$STUB_DIR/hc-esc-gone\"; : > \"$STUB_DIR/ps-extra\"",
+            "        rc, out, err = run([hc, \"kill\", ref], timeout=60)",
+            ": > \"$STUB_DIR/hc-keys-fail\""
+          ],
+          "rationale": "The claim holds. The only `hc-keys-fail` check (line 2645) runs with herdr-app on PATH, and no check uses a slow `hc kill` stub. So the new no-app re-raise branch in herdr_stop and the kill timeout are both untested. The risk is limited, because a key failure that is wrongly swallowed would still surface in the `/exit` try block, which re-raises when the terminal is live.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "start_line": 894,
+          "end_line": 898,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "When `hc run` fails during `window` or `resume`, the error line says that a worktree stays at the given folder, but `window` makes no worktree and passes the repo cwd.",
+          "evidence": "\"launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s\"\n        % (why, a.name, worktree),",
+          "suggested_fix": "Pass a context suffix from the caller, as `iterm_launch` does with \"the cwd is %s\". Or add the worktree clause only for `start`.",
+          "explanation": "`window` calls `herdr_start(a, command, a.cwd, target)`, so the line calls the principal's repo folder a kept worktree, which can mislead a person or the orchestrator that reads it.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "tab, group = herdr_start(a, command, a.cwd, target)",
+            "the terminal may have opened: run find %s before a retry; the worktree stays at %s"
+          ],
+          "rationale": "`window` passes `a.cwd` (the repo folder) as the worktree argument, so the `hc_start` error line calls it a worktree. The same wording already exists in the `herdr-app` path, and the folder shown is still correct.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s\"",
+            "tab, group = herdr_start(a, command, a.cwd, target)",
+            "\"\"\"Open one interactive tab in an existing directory: no worktree, no branch.\"\"\"",
+            "tab, group = iterm_launch(a.name, a.group, None, command, a.cwd, wait, \"the cwd is %s\" % a.cwd)"
+          ],
+          "rationale": "`window` creates no worktree and passes `a.cwd` to `herdr_start`, which hands it to the new `hc_start`. That function's failure line then calls the repo folder \"the worktree\". The tmux and herdr-app paths already print the same wrong wording for `window`, and the exit code and outcome are correct, so this is a minor message issue.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s\"",
+            "tab, group = herdr_start(a, command, a.cwd, target)",
+            "\"\"\"Open one interactive tab in an existing directory: no worktree, no branch.\"\"\"",
+            "tab, group = iterm_launch(a.name, a.group, None, command, a.cwd, wait, \"the cwd is %s\" % a.cwd)"
+          ],
+          "rationale": "`window` creates no worktree and passes `a.cwd` to `herdr_start`, which hands it to the new `hc_start`. That function's failure line then calls the repo folder \"the worktree\". The tmux and herdr-app paths already print the same wrong wording for `window`, and the exit code and outcome are correct, so this is a minor message issue.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/orchestrator/scripts/test-launcher.sh",
+        "start_line": 3808,
+        "end_line": 3812,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "No test covers the new branch where a key send fails with the terminal still live and no herdr-app (the error must be re-raised), nor a hc kill timeout.",
+        "evidence": "hc_term; : > \"$STUB_DIR/hc-esc-gone\"; : > \"$STUB_DIR/ps-extra\"",
+        "explanation": "Only the 'terminal ended at Escape' path is tested; the re-raise path of the new try/except in herdr_stop has no check.",
+        "needs_context": false,
+        "fingerprint": "e6c7f27b0e72cb04",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "            if app or not hc_ended(ref):\n                raise",
+            "hc_term; : > \"$STUB_DIR/hc-esc-gone\"; : > \"$STUB_DIR/ps-extra\"",
+            "        rc, out, err = run([hc, \"kill\", ref], timeout=60)",
+            ": > \"$STUB_DIR/hc-keys-fail\""
+          ],
+          "rationale": "The claim holds. The only `hc-keys-fail` check (line 2645) runs with herdr-app on PATH, and no check uses a slow `hc kill` stub. So the new no-app re-raise branch in herdr_stop and the kill timeout are both untested. The risk is limited, because a key failure that is wrongly swallowed would still surface in the `/exit` try block, which re-raises when the terminal is live.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "check 'hc-only stop when hc kill of a live terminal fails exits 6 and names the handle' $([ \"$rc\" = 6 ] && grep -sqF 'herdr:t3' \"$T/err\"; echo $?) # R7: groups and focus. reset_stub PATH=\"$NOAPP\" run groups --terminal herdr",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/launcher.py",
+        "start_line": 894,
+        "end_line": 898,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "When `hc run` fails during `window` or `resume`, the error line says that a worktree stays at the given folder, but `window` makes no worktree and passes the repo cwd.",
+        "evidence": "\"launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s\"\n        % (why, a.name, worktree),",
+        "suggested_fix": "Pass a context suffix from the caller, as `iterm_launch` does with \"the cwd is %s\". Or add the worktree clause only for `start`.",
+        "explanation": "`window` calls `herdr_start(a, command, a.cwd, target)`, so the line calls the principal's repo folder a kept worktree, which can mislead a person or the orchestrator that reads it.",
+        "needs_context": false,
+        "fingerprint": "da5758760b8faa47",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s\"",
+            "tab, group = herdr_start(a, command, a.cwd, target)",
+            "\"\"\"Open one interactive tab in an existing directory: no worktree, no branch.\"\"\"",
+            "tab, group = iterm_launch(a.name, a.group, None, command, a.cwd, wait, \"the cwd is %s\" % a.cwd)"
+          ],
+          "rationale": "`window` creates no worktree and passes `a.cwd` to `herdr_start`, which hands it to the new `hc_start`. That function's failure line then calls the repo folder \"the worktree\". The tmux and herdr-app paths already print the same wrong wording for `window`, and the exit code and outcome are correct, so this is a minor message issue.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "raise Fail( TERMINAL_STEP, \"launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s\" % (why, a.name, worktree), )",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/delivered-window/scripts/test-window-watch.sh",
+        "start_line": 601,
+        "end_line": 607,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The test for a send that cannot run only checks that launches continue, not that the signal stays unset so it is retried or that the watcher survived the exception path.",
+        "evidence": "chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes",
+        "explanation": "The comment promises 'loses no count', but no assertion checks launch_signaled stays false or that a later send is tried; the check passes if ask_orch is never reached.",
+        "needs_context": false,
+        "fingerprint": "127353028987c4ea",
+        "severity": "nit",
+        "score": 72,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "# A send that cannot run stops no retry and loses no count.",
+            "chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes",
+            "wj[\"launch_signaled\"] = ask_orch(orch, text)"
+          ],
+          "rationale": "The sgx check only asserts four or more failed launches. It does not check that `launch_signaled` stays false, or that the send is tried again, so the \"loses no count\" part of the comment is not tested and the check would pass even if `ask_orch` were never reached. Four failures do show that the watcher survived the third-failure send, so that part of the finding is weaker.",
+          "score": 72,
+          "severity": "nit"
+        },
+        "span_text": "# A send that cannot run stops no retry and loses no count. export CREW_WINDOW_ORCH=\"$T/no-such-orch\" mksig sgx orchX waitfor 20 \"[ \\\"\\$(fails_of sgx)\\\" -ge 4 ]\" chk 'a send that cannot run stops no retry' \"$([ \"$(fails_of sgx)\" -ge 4 ] && echo yes)\" yes rm -f \"$STUB_DIR/launch-fail-sgx\" unset CREW_WINDOW_ORCH",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6501323620,
+      "review_url": "https://github.com/jerridan/crew/pull/342#pullrequestreview-6501323620",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "e6c7f27b0e72cb04",
+          "comment_id": 5050396978
+        },
+        {
+          "fingerprint": "da5758760b8faa47",
+          "comment_id": 5050396984
+        },
+        {
+          "fingerprint": "127353028987c4ea",
+          "comment_id": 5050396990
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 159726254905
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6169,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21418,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021543,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 979,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 20931,
+            "webSearchRequests": 0,
+            "costUSD": 0.09364420000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09579850000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6064,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28656,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028761000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 496,
+            "cacheReadInputTokens": 8738,
+            "cacheCreationInputTokens": 28165,
+            "webSearchRequests": 0,
+            "costUSD": 0.2369956,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 254,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2398717
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6979,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28650,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.002876,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 551,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 28159,
+            "webSearchRequests": 0,
+            "costUSD": 0.2381044,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 72,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.24098039999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7939,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28652,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028757,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 562,
+            "cacheReadInputTokens": 45817,
+            "cacheCreationInputTokens": 28449,
+            "webSearchRequests": 0,
+            "costUSD": 0.2480114,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 72,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2508871
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8518,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 44212,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0044317,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1017,
+            "cacheReadInputTokens": 115192,
+            "cacheCreationInputTokens": 46736,
+            "webSearchRequests": 0,
+            "costUSD": 0.2086452,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 538,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2130769
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3092,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8627,
+            "outputTokens": 326,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010257,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 306,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 377,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 8136,
+            "webSearchRequests": 0,
+            "costUSD": 0.036754699999999994,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.03778039999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8512,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28642,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028747000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1071,
+            "cacheReadInputTokens": 47749,
+            "cacheCreationInputTokens": 28902,
+            "webSearchRequests": 0,
+            "costUSD": 0.1311009,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 399,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1339756
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5050,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 691,
+            "cacheReadInputTokens": 30371,
+            "cacheCreationInputTokens": 24091,
+            "webSearchRequests": 0,
+            "costUSD": 0.1063191,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 22128,
+            "outputTokens": 334,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023798,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 309,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1086989
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5522,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22880,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022995,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 690,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 22389,
+            "webSearchRequests": 0,
+            "costUSD": 0.0968967,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 301,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0991962
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 15157,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 8621,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0008726000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 961,
+            "cacheReadInputTokens": 29770,
+            "cacheCreationInputTokens": 9217,
+            "webSearchRequests": 0,
+            "costUSD": 0.098934,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 174,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0998066
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12239,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22112,
+            "outputTokens": 353,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023877,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 328,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 851,
+            "cacheReadInputTokens": 30351,
+            "cacheCreationInputTokens": 23037,
+            "webSearchRequests": 0,
+            "costUSD": 0.2074022,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 275,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2097899
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 42284,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28646,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028776,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 3355,
+            "cacheReadInputTokens": 232303,
+            "cacheCreationInputTokens": 44843,
+            "webSearchRequests": 0,
+            "costUSD": 0.47235259999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1999,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.4752302
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 21737,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 22872,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1364,
+            "cacheReadInputTokens": 88476,
+            "cacheCreationInputTokens": 25907,
+            "webSearchRequests": 0,
+            "costUSD": 0.2522632,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 486,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.25456290000000004
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4820,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 636,
+            "cacheReadInputTokens": 28555,
+            "cacheCreationInputTokens": 20115,
+            "webSearchRequests": 0,
+            "costUSD": 0.08968349999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 24,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 20312,
+            "outputTokens": 396,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022291999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 375,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09191269999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 15995,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20310,
+            "outputTokens": 366,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022140000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 344,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 971,
+            "cacheReadInputTokens": 53487,
+            "cacheCreationInputTokens": 22053,
+            "webSearchRequests": 0,
+            "costUSD": 0.2065654,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 234,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2087794
+      }
+    ],
+    "total_cost_usd": 2.7603474000000006,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 44,
+      "gather": 358,
+      "triage": 6968,
+      "find_verify": 65178,
+      "merge": 8
+    },
+    "errors": []
+  }
+}

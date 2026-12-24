@@ -387,11 +387,14 @@ and `digest` prints the shared files.
 
 **A `Review bot findings` section adds a fourth judgment.** It holds for each
 `merge` call, a retry and a `--when-green` call included, and for each PR that
-the call merges. Wait until the review bot finished its review of the current
-head. Then read, in that PR's newest ready line, each declined blocking finding
-and its reason. Judge the reason by the section. Put a doubtful decline in the
-inbox for the principal, and do not call `merge`. The approval of the bot is not
-a condition of the merge.
+the call merges. Before the call, read each declined blocking finding and its
+reason in that PR's newest ready line. Judge the reason by the section. Put a
+doubtful decline in the inbox for the principal, and do not call `merge`. Else
+call it with `--when-green`: the queued merge waits for the bot's check, a part
+of CI, so you do not. Add `--findings-answered` when the ready line names each
+finding that `digest` prints. After a stop at `threads`, the next ready line
+wakes you: read it in the same way before the next call. The approval of the bot
+is not a condition of the merge.
 
 1. **The brief check.** Run it before each merge of an implementer item, and
    after each fix round on a finding that you raised. Run `digest <item>

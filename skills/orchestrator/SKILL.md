@@ -341,11 +341,19 @@ names the id in its message. Read the entry. Then:
    a `claude` process, and you start none by hand. Only the launcher and
    `crew-usage.py` start one.
 7. **A word to an item.** Send each message to an item with `crew-orch.py
-   send <item>`. It records the message. A delivered item gets the word at
-   once, because a project lead that handed over has no session to wake, and
-   a message to its tab would wake its whole build context. For a live item
-   the command prints `send-to: <session name>` and `told: <path>`: send the
-   text of that file with one `SendMessage`. A subagent item takes
+   send <item>`. It records the message. A delivered item gets the word by
+   `say`, into the record of its run. Send nothing to the tab of its project
+   lead: a message would wake the whole build context. For a live item, and
+   for a delivered item with a live window session, the command prints
+   `send-to: <session name>` and `told: <path>`. Send the text of that file
+   with one `SendMessage`. For a window session the file holds a wake
+   message, not the word. When that send fails because the window session
+   ended, run `handoff clear <item>` when a handoff exists, and send nothing
+   more: the word is in the record, and it starts the next session. A
+   question of the watcher says that a window session left a word unread:
+   send that session one message to run `window-watch.py next`. When that
+   send fails, the record holds a `live` slot with no session behind it. Put
+   a notice in the inbox for the principal. A subagent item takes
    `SendMessage` alone. Say it after it ran (rule 2).
 
 ## Groups and shared things
@@ -414,9 +422,9 @@ and `digest` prints the shared files.
    merge word, it sent the rebase word to the next item of the group that
    shares a file, it sent the stack rebase word to the open item right above
    a merged item of a stack, it freed the slot of an implementer item, and it
-   wrote the routine events. For a live item it prints each word as
-   `send-to:` and `told:`: send each with one `SendMessage`, then run
-   `handoff clear <item>`. A line `rebase-word-needed: <item> (...)` means
+   wrote the routine events. It prints `send-to:` and `told:` for a live item,
+   and for a delivered item with a live window session: send each told file
+   with one `SendMessage`, then run `handoff clear <item>`. A line `rebase-word-needed: <item> (...)` means
    the command sent no rebase word: send it yourself, to the session or the
    subagent that the line names. A subagent item has no implementer and no slot:
    `subagent-items.md`'s "The PR" says what follows its merge.
@@ -480,7 +488,7 @@ goes to the board ("The board"). It wakes you only for a kind below.
 | `closed` | the PR closed with no merge, and `wait` freed the slot. Put a notice in the inbox, and close the item |
 | `merge-failed` | a queued merge failed a check. Act as "The merge", step 3, says for that check |
 | `inbox` | an implementer asked a question. Read it and act as "Questions and the inbox" says |
-| `send` | a word waits for a live item. Send the text of the `told:` file with one `SendMessage`, then run `handoff clear <item>` |
+| `send` | a message waits for a live item or a live window session. Send the text of the `told:` file with one `SendMessage`, then run `handoff clear <item>` |
 | `stalled` | the session of an item stopped with work left, or is gone. Act as "A stalled item" says |
 
 ### A stalled item

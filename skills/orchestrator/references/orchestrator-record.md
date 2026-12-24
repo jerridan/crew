@@ -71,7 +71,7 @@ Top-level keys:
 | `pace` | the slot limit and the pace mode |
 | `events` | the routine events, oldest first: a list of `{at, item, text}`. `item` is an item id, or `null` for a mode change. A command that handles a routine thing appends one, and the list keeps the last 50. The board shows the last 8. It is not an inbox |
 | `merge_queue` | the item ids whose merge `merge --when-green` queued. `wait` runs each again when its checks pass |
-| `handoffs` | the words for a live item that a script recorded and cannot send: a list of `{item, name, path, at}`. `handoff clear` removes them |
+| `handoffs` | the messages for a live item or a live window session that a script recorded and cannot send: a list of `{item, name, path, at}`. `handoff clear` removes them |
 | `orchestrator_session_id` | the session id of the orchestrator, from `$CLAUDE_CODE_SESSION_ID`, or `null`. `init` and `resume` write it. The `SessionStart` hook reads it |
 | `wait_owner`, `wait_pid` | the token and the pid of the one running `wait`, or `null` |
 | `wait_seen_inbox` | the inbox ids that `wait` has seen. The first `wait` seeds it with the entries then open |
@@ -592,7 +592,10 @@ the orchestrator runs it to retry after exit 10.
 A subagent item gets no word and has no slot. A delivered item gets each word
 by `window-watch.py say` (`said: <item>`). The command finds the goal record
 dir of the item, under the own root or the stored root of the item, and gives
-that dir to `say`. A live item gets its word recorded
+that dir to `say`. When the window session of that record is `live`, the
+command also writes a wake message to `told/`, records it in `handoffs`, and
+prints `send-to: <window session name>` and `told: <path>`. The wake message
+names the `next` call and holds no word. A live item gets its word recorded
 in `handoffs`, and the command prints `send-to: <session name>` and `told:
 <path>`. The orchestrator then sends it with one `SendMessage`, and runs
 `handoff clear <item>`. A read that fails keeps the item in `merge_queue` and
@@ -605,10 +608,13 @@ Removes the `handoffs` of the item and prints `cleared: <n>`.
 ### `send <item> (--text <t> | --file <p>) [--from <name>]`
 
 Records the message as `told` does. For a delivered item, it delivers it by
-`window-watch.py say`, and prints `said: <item>`. For an item with a live
-project lead, it prints `send-to: <session name>` and `told: <path>`: the
-orchestrator then sends the text with one `SendMessage` to that name. A
-delivered item takes one call, and a live item takes two. Exit 2 gives
+`window-watch.py say`, and prints `said: <item>`. When the window session of
+that item is `live`, it then prints `send-to: <window session name>` and
+`told: <path>` of a wake message, as `finalize` does, with no handoff. For an
+item with a live project lead, it prints
+`send-to: <session name>` and `told: <path>`: the orchestrator then sends the
+text with one `SendMessage` to that name. A delivered item with no live window
+session takes one call. Each of the other two takes two. Exit 2 gives
 neither or both of `--text` and `--file`, or no session name and no `--from`.
 Exit 1 gives a subagent item, or an item with
 no session name.
@@ -671,7 +677,8 @@ line for the repo, no principal name, or an item that has a launch or a
 
 The first call sends the processes word, by `say` for a delivered item or as
 the `send-to:` and `told:` lines of `send`, and writes `close_asked_at`. A
-subagent item gets no word. With no session name and no `--from`, the
+subagent item gets no word. A live window session also gets the lines of a
+wake message, as `send` says. With no session name and no `--from`, the
 first call exits 2.
 
 `--continue` runs the stop, the removal and the ticket check, and prints one

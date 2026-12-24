@@ -1065,5 +1065,82 @@ echo '{"session_id": "sid-held"}' | CREW_RECORD_ROOT="$HR" python3 "$HOOK"
 chk 'a delivered run with an old window.hold of true stays delivered when its project lead session ends' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run"]["run_state"])' "$HR/held/state.json")" delivered
 chk 'the hook still marks an active run interrupted' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run"]["run_state"])' "$HR/ac/state.json")" interrupted
 
+# ---- jerridan/crew#335: a word to a live window session
+# R4 and R5 with no watcher process, so no tick runs between `say` and `next`.
+mkrec word
+R="$RECS/word"
+ww claim "$R" --session word-s1
+ww say "$R" --from orch "merge it"
+chk 'R5: say to a live claimed session names the session alone' "$out" 'said
+window session word-s1 is live: tell it to run next'
+rec "$R" run set window.session.handle '"tmux:%88"' > /dev/null
+ww say "$R" --from orch "go ahead"
+chk 'R5: say to a live session names the session and its tab' "$out" 'said
+window session word-s1 is live in tab tmux:%88: tell it to run next'
+ww next "$R" --session word-s1
+chk 'R4: next right after say prints each word once, with its sender' \
+  "$(printf '%s\n' "$out" | python3 -c 'import json,sys; print(" | ".join(e["from"] + " " + e["line"] for e in map(json.loads, filter(str.strip, sys.stdin))))')" \
+  'orch merge it | orch go ahead'
+ww start "$R" --poll 1 --quiet 2 --cap 3600
+after_ticks word
+ww next "$R" --session word-s1
+chk 'R4: after later ticks the session gets no word a second time' "$out $(nlines "$R/window/pending.jsonl")" ' 0'
+chk 'R4: inbox.jsonl holds each word one time' "$(nlines "$R/window/inbox.jsonl")" 2
+ww stop "$R" --session word-s1
+after_ticks word
+ww say "$R" --from orch "with intake off"
+ww next "$R" --session word-s1
+chk 'R4: with intake off, next gets the word at once' "$(printf '%s\n' "$out" | grep -c '"with intake off"')" 1
+after_ticks word
+ww next "$R" --session word-s1
+chk 'R4: with intake off, the word comes one time' "$out" ''
+ww start "$R"
+ww say "$R" --from orch "not read"
+ww done "$R" --session word-s1
+waitfor 20 "[ \"\$(nwin word)\" -ge 1 ]"
+chk 'R4: a word that the session did not read starts the next session' "$(nwin word) $(grep -c '"not read"' "$R/window/events-2.jsonl")" '1 1'
+
+# R6: the watcher notices an unread word.
+cat > "$T/unread-orch.sh" <<'STUB'
+#!/bin/bash
+[ -e "$STUB_DIR/unread-fail" ] && { echo x >> "$STUB_DIR/unread.fails"; exit 1; }
+echo "$*" >> "$STUB_DIR/unread.log"
+STUB
+chmod +x "$T/unread-orch.sh"
+export CREW_WINDOW_ORCH="$T/unread-orch.sh"
+: > "$STUB_DIR/unread.log"
+for n in unread alone; do
+  mkrec $n
+  [ $n = unread ] && rec "$RECS/$n" run set orchestrator '{"name":"orchU","item":"itU"}' > /dev/null
+  ww start "$RECS/$n" --poll 1 --quiet 2 --cap 5
+  ww claim "$RECS/$n" --session $n-s1
+done
+R="$RECS/unread"
+rec "$R" run set window.session.handle '"tmux:%77"' > /dev/null
+emit unread "review 970 jo $TS COMMENTED a PR event"
+sleep 8
+chk 'R6: a pending PR event alone raises no ask' "$(nlines "$STUB_DIR/unread.log") $(nlines "$R/window/pending.jsonl")" '0 1'
+touch "$STUB_DIR/unread-fail"
+ww say "$R" --from orch "first word"
+ww say "$RECS/alone" --from person "a word"
+sleep 2
+chk 'R6: a new word raises no ask before the cap' "$(nlines "$STUB_DIR/unread.fails")" 0
+waitfor 20 "[ \"\$(nlines $STUB_DIR/unread.fails)\" -ge 2 ]"
+chk 'R6: an ask that failed is tried again' "$([ "$(nlines "$STUB_DIR/unread.fails")" -ge 2 ] && echo yes)" yes
+rm -f "$STUB_DIR/unread-fail"
+waitfor 20 "[ \"\$(nlines $STUB_DIR/unread.log)\" -ge 1 ]"
+sleep 3
+chk 'R6: one word raises one ask that names the session, its tab and next' \
+  "$(nlines "$STUB_DIR/unread.log") $(grep -c '^--orch orchU ask itU .*unread-s1.*tmux:%77.*next' "$STUB_DIR/unread.log")" '1 1'
+ww say "$R" --from orch "second word"
+waitfor 20 "[ \"\$(nlines $STUB_DIR/unread.log)\" -ge 2 ]"
+sleep 3
+chk 'R6: a later word raises its own ask' "$(nlines "$STUB_DIR/unread.log")" 2
+chk 'R6: one log line for each ask, and no stale_at' \
+  "$(grep -c 'left a word unread' "$R/window/watcher.log") $(sj unread window.session.stale_at)" '2 null'
+chk 'R6: with no orchestrator the watcher writes only the log line' \
+  "$(grep -c 'left a word unread' "$RECS/alone/window/watcher.log") $(grep -c alone "$STUB_DIR/unread.log")" '1 0'
+unset CREW_WINDOW_ORCH
+
 echo "$((total - fails)) of $total checks passed"
 [ "$fails" = 0 ]

@@ -624,6 +624,16 @@ go(c, "run", *PLANS)
 check("no setting: the default reviewer from plan-review.md, with the source default",
       pr_of(c)["reviewer"] == {"runner": "codex", "model": DEFAULT[1], "effort": DEFAULT[2], "source": "default"}
       and "-m %s " % DEFAULT[1] in sh_of(c))
+check("no setting: the default is codex gpt-6.2-sol medium, in the record and in the run script",
+      pr_of(c)["reviewer"] == {"runner": "codex", "model": "gpt-6.2-sol", "effort": "medium", "source": "default"}
+      and "-m gpt-6.2-sol -c model_reasoning_effort=medium " in sh_of(c))
+sent = rv(c, "plan-review-r1-instructions.md") or ""
+lens = re.search(r"^## The Grug lens\n(.*?)(?=^## |\Z)", sent, re.M | re.S)
+lens = " ".join(lens.group(1).split()) if lens else ""
+check("the sent instructions hold the Grug lens with its three questions",
+      all(q in lens for q in ("Is this needed now?", "Does a simpler thing do the job?", "What can be cut?")))
+check("the lens holds for the reviewer's own findings: the smallest fix, and blocking keeps its one meaning",
+      all(q in lens for q in ("Ask for the smallest fix", "`suggestion` at most", "stays `blocking`")))
 c = seed(machine="## Plan reviewer\ncodex machine-model low\n")
 go(c, "run", *PLANS)
 check("the machine file names the reviewer",

@@ -872,11 +872,19 @@ def cmd_pace(rec: Record, args: list) -> None:
 
     def change(state):
         pace = state["pace"]
-        for key, val in value.items():
-            if key == "slots":
-                pace["slots"].update(val)
-            else:
-                pace[key] = val
+        old, held = pace["mode"], pace["slots"]
+        slots = dict(value.get("slots") or {})
+        # `normal_max` holds the maximum that the return to normal restores.
+        if old == "normal":
+            held.pop("normal_max", None)
+        elif value.get("mode") == "normal":
+            saved = held.pop("normal_max", None)
+            if saved is not None:
+                slots.setdefault("max", saved)
+        elif "normal_max" in held and "max" in slots:
+            held["normal_max"] = slots.pop("max")
+        held.update(slots)
+        pace.update({key: val for key, val in value.items() if key != "slots"})
 
     rec.mutate(change)
 

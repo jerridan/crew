@@ -311,7 +311,9 @@ principal answers by id. Write each answer with `answer`, or `dismiss`, and
 relay it to the implementer that waits on it.
 
 When an implementer asks a question, it writes the question with `ask` and
-names the id in its message. Read the entry. Then:
+names the id in its message. Read the entry. For the watcher's question about
+an unread word, act as "Message discipline", rule 7, says. For each other
+question:
 
 1. Answer it yourself when it is yours: the division of the work, the order,
    the owner of a shared thing, a boundary between items, or the meaning of
@@ -350,11 +352,13 @@ names the id in its message. Read the entry. Then:
    message, not the word. When that send fails because the window session
    ended, run `handoff clear <item>` when a handoff exists, and send nothing
    more: the word is in the record, and it starts the next session. A
-   question of the watcher says that a window session left a word unread:
-   send that session one message to run `window-watch.py next`. When that
-   send fails, the record holds a `live` slot with no session behind it. Put
-   a notice in the inbox for the principal. A subagent item takes
-   `SendMessage` alone. Say it after it ran (rule 2).
+   question of the watcher says that a window session left a word unread.
+   Send that session one `SendMessage` to run `window-watch.py next`. Do not
+   use `send`: it adds a second word. When the `SendMessage` fails, the record
+   holds a `live` slot with no session behind it. Then put a notice in the
+   inbox for the principal. In both cases, close the question with `answer`,
+   which sends nothing. A subagent item takes `SendMessage` alone. Say it
+   after it ran (rule 2).
 
 ## Groups and shared things
 

@@ -1449,6 +1449,8 @@ def cmd_slices(argv):
         raise Usage("the record %s has no run.slices: it is not a goal record with slices" % gdir)
     slug = gstate.get("goal_slug")
     parent = os.path.dirname(gdir)
+    # run.goal is a directory name: the readers join it to the record root. It can differ from the slug.
+    name = os.path.basename(gdir)
     orch = grun.get("orchestrator")
     base = grun.get("worktree_base")
     out = Out()
@@ -1458,7 +1460,8 @@ def cmd_slices(argv):
         state_path = os.path.join(sdir, "state.json")
         if os.path.isfile(state_path):
             have = load_state(sdir).get("run", {})
-            if have.get("goal") != slug or have.get("slice") != sid:
+            # An older slice record holds the slug.
+            if have.get("goal") not in (name, slug) or have.get("slice") != sid:
                 out.fail("exists", "%s holds another record" % sdir)
                 continue
             # A slice already made: the slice below it can have changed (a slice added below it).
@@ -1492,20 +1495,20 @@ def cmd_slices(argv):
             out.ok("slice", "%s: already done" % sid)
             continue
         os.makedirs(sdir, exist_ok=True)
-        for name in SLICE_COPIES:
-            src, dst = os.path.join(gdir, name), os.path.join(sdir, name)
+        for copy in SLICE_COPIES:
+            src, dst = os.path.join(gdir, copy), os.path.join(sdir, copy)
             if os.path.exists(dst):
                 continue
             if not os.path.isfile(src):
-                out.ok("copy", "%s absent in the goal record" % name)
+                out.ok("copy", "%s absent in the goal record" % copy)
                 continue
-            extra = "\nSlice: %s of the goal record %s.\n" % (sid, slug) if name == "charter.md" else None
+            extra = "\nSlice: %s of the goal record %s.\n" % (sid, name) if copy == "charter.md" else None
             copy_slice_file(src, dst, extra)
         sess = session_id(grun) or "none"
         args = ["init", "%s (slice %s)" % (gstate.get("goal") or slug, sid), entry["record"], sess]
         if grun.get("path"):
             args += ["--path", grun["path"]]
-        sets = [("goal", slug), ("slice", sid)]
+        sets = [("goal", name), ("slice", sid)]
         for key in ("repo", "standing_instructions", "principal"):
             if key in grun:
                 sets.append((key, grun[key]))

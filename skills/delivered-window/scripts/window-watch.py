@@ -14,7 +14,11 @@ usage:
 `start` writes `run.window`, takes the first PR cursor, and starts the watcher
 detached. The watcher polls the PR (and, after the merge, the deploy) every
 `--poll` seconds, drops the events that need no model, queues the rest in
-`<record>/window/pending.jsonl`, and moves the PR cursor on. After the first
+`<record>/window/pending.jsonl`, and moves the PR cursor on. A word that `say`
+appends to the inbox moves there at the next poll or at the next `next` call.
+`say` to a live session also prints its name and tab. When a live session
+leaves a word unread and writes no record for `--cap` seconds, the watcher asks
+the orchestrator to wake it. After the first
 queued event it waits `--quiet` seconds with no new event (at most `--cap`
 seconds), then starts one window session through the launcher, with every
 queued event. One session holds the slot at a time.
@@ -163,7 +167,7 @@ def wdir(record):
 
 
 class Lock:
-    """One lock for the pending file, the slot and the event files."""
+    """One lock for the pending file, the slot, the event files and `watcher.json`."""
 
     def __init__(self, record):
         self.path = wdir(record) / ".lock"
@@ -185,6 +189,15 @@ def wj_read(record):
 
 
 def wj_write(record, data):
+    """Write the watcher's marks. `inbox_offset` on disk wins: `take_inbox` owns it."""
+    with Lock(record):
+        disk = wj_read(record)
+        if "inbox_offset" in disk:
+            data["inbox_offset"] = disk["inbox_offset"]
+        wj_dump(record, data)
+
+
+def wj_dump(record, data):
     path = wdir(record) / "watcher.json"
     tmp = path.with_name(f"watcher.json.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -212,6 +225,41 @@ def append_lines(path, lines):
         fh.write("".join(l + "\n" for l in lines))
         fh.flush()
         os.fsync(fh.fileno())
+
+
+def take_inbox(record):
+    """Move the new inbox words to the pending file. Return their count. The caller holds the Lock.
+
+    A kill between the two writes leaves the words in the pending file, so the next call skips them.
+    """
+    wj = wj_read(record)
+    offset = int(wj.get("inbox_offset") or 0)
+    try:
+        with (wdir(record) / "inbox.jsonl").open("rb") as fh:
+            fh.seek(offset)
+            chunk = fh.read()
+    except OSError:
+        return 0
+    cut = chunk.rfind(b"\n") + 1
+    if not cut:
+        return 0
+    pending = wdir(record) / "pending.jsonl"
+    held = set(read_lines(pending))
+    fresh = []
+    for raw in chunk[:cut].decode("utf-8", "replace").split("\n"):
+        if not raw.strip() or raw in held:
+            continue
+        try:
+            json.loads(raw)
+        except ValueError:
+            print(f"{now()} skipped an unreadable inbox line: {raw[:80]}", file=sys.stderr, flush=True)
+            continue
+        fresh.append(raw)
+    if fresh:
+        append_lines(pending, fresh)
+    wj["inbox_offset"] = offset + cut
+    wj_dump(record, wj)
+    return len(fresh)
 
 
 def pid_alive(pid):
@@ -371,6 +419,7 @@ def cmd_next(a):
     record = record_dir(a.record)
     with Lock(record):
         sess = holder(record, a.session)
+        take_inbox(record)
         pending = wdir(record) / "pending.jsonl"
         lines = read_lines(pending)
         if lines:
@@ -444,6 +493,10 @@ def cmd_say(a):
         raise Usage("say needs the text of the word")
     append_lines(wdir(record) / "inbox.jsonl", [event("inbox", text, a.sender)])
     print("said")
+    sess = win_of(load(record)).get("session") or {}
+    if sess.get("status") == "live":
+        tab = f" in tab {sess['handle']}" if sess.get("handle") else ""
+        print(f"window session {sess.get('name')} is live{tab}: tell it to run next")
     return 0
 
 
@@ -690,8 +743,41 @@ def check_stale(record, state, sess, wj):
         ask_orch(orch, text)
 
 
+def said_before(raw, limit):
+    """True for an inbox word whose `at` time is `limit` or earlier."""
+    try:
+        e = json.loads(raw)
+        at = datetime.datetime.strptime(e["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    except (ValueError, KeyError, TypeError):
+        return False
+    return e.get("source") == "inbox" and at.timestamp() <= limit
+
+
+def check_unread(record, state, sess, wj):
+    """One ask for each word that a silent live session left unread for `cap` seconds."""
+    cap = int(win_of(state).get("cap") or 600)
+    pending = read_lines(wdir(record) / "pending.jsonl")
+    asked = [l for l in wj.get("asked_words") or [] if l in pending]
+    wj["asked_words"] = asked
+    limit = time.time() - cap
+    due = [l for l in pending if l not in asked and said_before(l, limit)]
+    if not due or (wj.get("activity_at") or time.time()) > limit:
+        return
+    name, handle = sess.get("name"), sess.get("handle")
+    orch = run_orchestrator(state)
+    if orch:
+        tab = f" (tab {handle})" if handle else ""
+        text = (f"The window session {name} of this item{tab} left a word unread for {cap} seconds. "
+                f"Send it one message with SendMessage: run window-watch.py next now.")
+        if not ask_orch(orch, text):
+            log("the ask for an unread word failed, retried on the next tick")
+            return
+    log(f"the session {name} left a word unread for {cap} s")
+    wj["asked_words"] = asked + due
+
+
 def collect(record, state, wj):
-    """Poll and read the inbox. Returns the events to queue and the lines to ack."""
+    """Poll the PR and the deploy. Returns the events to queue and the lines to ack."""
     w = win_of(state)
     events, ack = [], []
     run = state.get("run") or {}
@@ -707,21 +793,6 @@ def collect(record, state, wj):
     if wj.get("merged_seen") and isinstance(deploy, dict) and not deploy.get("ended") and not wj.get("deploy_done"):
         for line in run_poll(record, "deploy-once"):
             events.append(("deploy", line))
-    inbox = wdir(record) / "inbox.jsonl"
-    try:
-        data = inbox.read_bytes()
-    except OSError:
-        data = b""
-    offset = int(wj.get("inbox_offset") or 0)
-    chunk = data[offset:]
-    cut = chunk.rfind(b"\n") + 1
-    for raw in chunk[:cut].decode("utf-8", "replace").splitlines():
-        try:
-            e = json.loads(raw)
-            events.append(("inbox", e.get("line", ""), e.get("from")))
-        except ValueError:
-            log(f"skipped an unreadable inbox line: {raw[:80]}")
-    wj["inbox_offset"] = offset + cut
     return events, ack
 
 
@@ -930,7 +1001,7 @@ def tick(record, ctx):
         events = [e for e in seen if not drop_merge(record, state, e)]
         if events:
             with Lock(record):
-                append_lines(wdir(record) / "pending.jsonl", [event(*e) if len(e) == 3 else event(e[0], e[1]) for e in events])
+                append_lines(wdir(record) / "pending.jsonl", [event(*e) for e in events])
             wj["last_event_at"] = time.time()
             if not wj.get("first_event_at"):
                 wj["first_event_at"] = wj["last_event_at"]
@@ -944,6 +1015,12 @@ def tick(record, ctx):
                 if line.startswith("held: "):
                     log(line)
         after_queue(record, seen, wj)
+    if intake or (w.get("session") or {}).get("status") == "live":
+        with Lock(record):
+            words = take_inbox(record)
+        if words:
+            wj["last_event_at"] = time.time()
+            wj["first_event_at"] = wj.get("first_event_at") or wj["last_event_at"]
     merged_stage(record, load(record))
     wj["heartbeat_at"] = now()
     wj_write(record, wj)
@@ -983,6 +1060,7 @@ def tick(record, ctx):
             wj_write(record, wj)
     elif sess and sess.get("status") == "live":
         check_stale(record, state, sess, wj)
+        check_unread(record, state, sess, wj)
     elif not sess and closing and not failed:
         if run_close(record, None, wj, poll):
             return False

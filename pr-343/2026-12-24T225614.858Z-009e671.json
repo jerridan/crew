@@ -1,0 +1,1247 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 343,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Wake a live window session when a word waits for it",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/343"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "7af7afa523de2ac3372860f2591c4fde3768e4a3",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-343/2026-12-24T222104.625Z-7af7afa.json",
+      "open": [],
+      "dismissed": [
+        "19c1ceb0bbd21c53",
+        "93de2816525fb5f0",
+        "c5aa659c1767b705"
+      ],
+      "fetch_failed": false
+    },
+    "base": "6b57ebee19a6a1d33890c833b1f9e641a8295d7f",
+    "head": "009e671aea0bc72e0fb29bf2d48f00bc47fe587b",
+    "started_at": "2026-12-24T22:56:14.858Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Wake a live window session when a word waits for it\n\n## Summary\n\nA word that you or the orchestrator sends to a delivered item now reaches the window session of that item while it is alive, also when that session waits for exactly that word. Before, the word waited in the record for the next session: one window session sat idle for 4 hours after its answer was sent twice. The sender now sees which session to wake, and the session gets the word at once. If a session still leaves a word unread for 10 minutes and writes nothing in that time, the watcher asks the orchestrator to wake it.\n\nCloses #335\n\n**Ticket:** https://github.com/jerridan/crew/issues/335\n**Type:** Bug fix\n\n## Choices to check\n\n1. **Which way of the issue does this build?**\n   - Options: (a) keep the word in the record and also print whom to wake; (b) send the word only as a message (way 1 as the issue writes it); (c) the watcher passes the word to the session (way 2), by typing into its tab; (d) a session reads its inbox while it waits (way 3).\n   - Chosen: (a). The word is not lost when the session ends at the same moment, and the session acts on it once.\n   - Rule to record: none.\n2. **When does the watcher report an unread word?**\n   - Options: the existing `cap` of the watcher (600 seconds by default); a new limit; a shorter stale limit.\n   - Chosen: the existing `cap`. It needs no new number and no new setting.\n   - Rule to record: none.\n3. **What is cut?**\n   - The watcher does not type into the tab of the session. To add it: about 60 lines and a new launcher command.\n   - A waiting session does not watch its own inbox. To add it: about 60 lines, and an instruction at each wait.\n   - The 4 hour stale limit stays for a silent session with no unread word. To change it: 1 line.\n   - A run with no orchestrator gets the session name and tab from `say`, and a log line, but no automatic wake.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.226, the new finding.\n- `skills/orchestrator/SKILL.md`, \"Message discipline\", rule 7: how the orchestrator sends a word and a wake message.\n- `skills/delivered-window/SKILL.md`: what a window session does with a wake message.\n- `skills/orchestrator/references/orchestrator-record.md`: the output of `send`, `finalize` and `close-item`, and the `handoffs` field.\n- `skills/project-lead/references/record-format.md`: the files under `window/`.\n\n### What changed, by file\n\n- `skills/delivered-window/scripts/window-watch.py`: `next` moves new inbox words to `pending.jsonl` itself, under the window lock, so it needs no watcher tick. The tick uses the same function, `take_inbox`, also with intake off while a session is `live`. `wj_write` takes the lock and keeps the `inbox_offset` that is on disk. `say` prints a second line that names a live session and its tab. `check_unread` raises one `ask` when a silent live session left a word unread for `cap` seconds, and tries again on the next tick when the `ask` fails. It sends through `ask_orch`, which came with #342.\n- `skills/orchestrator/scripts/crew-orch.py`: for a delivered item with a `live` window session, `deliver` still runs `say`, then writes a wake message to `told/` and prints `send-to:` and `told:`. The message holds the `next` command and not the word. A word that `merge` or `finalize` makes also keeps a handoff, so `wait` prints `wake send` until `handoff clear`.\n- `skills/delivered-window/scripts/test-window-watch.sh`, `skills/orchestrator/scripts/test-crew-orch.sh`: the seeded checks of this behavior.\n- `skills/orchestrator/SKILL.md`, `skills/orchestrator/references/orchestrator-record.md`, `skills/orchestrator/references/resume-and-close.md`, `skills/project-lead/references/orchestrator-report.md`, `skills/project-lead/references/record-format.md`, `skills/delivered-window/SKILL.md`: each passage that the change made false now agrees with it.\n- `docs/design.md`: finding 15.226, with the decision, the cuts and what is not covered.\n\n### Constraints that applied\n\n- No script sends a cross-session message: the scripts print whom to wake, and the orchestrator sends.\n- Every `state.json` write goes through `crew-record.py`. The new mark, `asked_words`, is in `watcher.json`.\n- No new setting, flag, environment variable or time limit.\n- `inbox.jsonl` still holds each word one time, because `crew-step.py` reads it to send a restack line once.\n- The plugin version is 0.1.197 in both manifests. The orchestrator gave it, and the finding number.\n- `skills/orchestrator/SKILL.md` is 560 lines, over the 500-line target. It was 548 before this change. A split of that file is a change of its own, so it stays whole here.\n- The README needs no change: there is no new command, argument, agent, path or record file.\n\n### How this was verified\n\n- At 009e671, after the rebase onto main at 6b57ebe, `test-window-watch.sh` passes 207 of 207 checks and `test-crew-orch.sh` passes whole.\n- At the red commit (`cfbf2e9` before the rebase, `8a09612` after it), which holds only the new checks, `test-window-watch.sh` fails 10 checks and `test-crew-orch.sh` stops at its first new check for a live session.\n- One plan review ran before the code (Codex, gpt-6.2-sol): 7 findings, 3 applied and 4 declined.\n- The project lead read the whole diff against the spec.\n- Not run: a real orchestrator with a real live window session. The tests use a temporary record root and stubs for the launcher, the poll and the orchestrator call.\n- Size: the spec estimated about 165 changed lines, and the plan about 195. The PR changes 377 lines (326 added, 51 deleted) in 13 files, 137 of them tests.\n\n### Known gaps\n\n- When `wait` or `finalize` finds no session name, the word of a delivered item stays a handoff and does not go by `say`, as before this change.\n- A watcher process that started from an older plugin version can queue a word a second time until it restarts.\n- With intake off, a kill between the two writes of the inbox move can give a word twice to the session of a failed close.\n- When a session writes its record only during a PR poll, the watcher can miss that write and ask for a wake too soon. The cost is one extra message.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/test-window-watch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/scripts/window-watch.py",
+        "hunks": 11
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/orchestrator/references/resume-and-close.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes inbox handling, locking, watcher state and orchestrator send/wake logic in concurrent scripts, which can lose or duplicate words.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/delivered-window/scripts/window-watch.py: take_inbox (offset, dedupe against pending, partial lines, kill between writes)",
+        "skills/delivered-window/scripts/window-watch.py: wj_write/wj_dump (Lock re-entrancy; inbox_offset on-disk precedence; callers already holding Lock)",
+        "skills/delivered-window/scripts/window-watch.py: tick intake block and check_unread (asked_words, activity_at, retry on failed ask)",
+        "skills/delivered-window/scripts/window-watch.py: cmd_next calling take_inbox under the Lock",
+        "skills/orchestrator/scripts/crew-orch.py: wake_window and show_action change (said and send-to both printed; handoffs; rec.mutate)",
+        "skills/delivered-window/scripts/window-watch.py: said_before timestamp parsing"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "note": "Core logic: inbox move now done by take_inbox in next and tick; new check_unread ask; wj_write takes Lock and keeps on-disk inbox_offset; cmd_say prints live-session hint"
+        },
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "New wake_window adds a send-to and told wake message for a live window session; show_action prints both said and send-to"
+        },
+        {
+          "file": "skills/delivered-window/scripts/test-window-watch.sh",
+          "note": "New tests for R4 to R6 (word delivery, dedupe, unread ask)"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "New tests for the wake message and handoff"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "Behavior spec for rule 7 and the unread-word question; agents read this as instructions"
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "New wake message paragraph telling the session to run next"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design section 15.226"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump"
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "Doc update for handoffs and send"
+        },
+        {
+          "file": "skills/orchestrator/references/resume-and-close.md",
+          "note": "Doc update"
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "Doc update"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Doc update: asked_words and inbox flow"
+        }
+      ],
+      "summary": "Fixes a window session that waited for a word the watcher held. `next` now moves new inbox words to pending itself, so the session gets each word once. `say` and `crew-orch.py send` also tell a live session to run `next`, with a wake message that holds no word. The watcher asks the orchestrator when a live session leaves a word unread for `cap` seconds. Docs, tests and the version are updated."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes inbox handling, locking, watcher state and orchestrator send/wake logic in concurrent scripts, which can lose or duplicate words.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2709,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7668,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007763000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 7178,
+              "webSearchRequests": 0,
+              "costUSD": 0.0602576,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0610339
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/delivered-window/scripts/window-watch.py",
+            "start_line": 248,
+            "end_line": 252,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "`take_inbox` drops a new inbox word when the pending file already holds a line with the same bytes, so a word that is sent twice is lost if both sends fall in the same second.",
+            "evidence": "        if not raw.strip() or raw in held:\n            continue",
+            "suggested_fix": "Dedupe only the lines that come before the stored offset in a replay (for example, keep a count per line, or write the offset before the append and skip on recovery), or add a unique id to each inbox event.",
+            "explanation": "`event()` stamps `at` only to the second, so two `say` calls with the same sender and text in one second give identical lines, and the dedupe that guards against a kill between writes treats the second real word as a replay.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 46917,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7676,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007761,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 3946,
+              "cacheReadInputTokens": 171525,
+              "cacheCreationInputTokens": 26481,
+              "webSearchRequests": 0,
+              "costUSD": 0.32512900000000006,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 2325,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.32590510000000006
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7264,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7660,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007755,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 371,
+              "cacheReadInputTokens": 40809,
+              "cacheCreationInputTokens": 8063,
+              "webSearchRequests": 0,
+              "costUSD": 0.08010980000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 57,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0808853
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8487,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 25353,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0025448000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 883,
+              "cacheReadInputTokens": 77765,
+              "cacheCreationInputTokens": 26554,
+              "webSearchRequests": 0,
+              "costUSD": 0.1228345,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 409,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1253793
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6071,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7662,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007757,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 404,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 7172,
+              "webSearchRequests": 0,
+              "costUSD": 0.0672684,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 49,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.06804410000000001
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/delivered-window/scripts/window-watch.py",
+            "start_line": 757,
+            "end_line": 778,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "No test shows that a session that writes a record within `cap` suppresses the unread-word ask (the `activity_at` condition).",
+            "evidence": "if not due or (wj.get(\"activity_at\") or time.time()) > limit:",
+            "suggested_fix": "Add an R6 check where the session writes its record after the word arrives and before `cap` passes, and assert that the ask count stays 0.",
+            "explanation": "The R6 tests cover the silent session only. If the activity check were removed, no test would fail, so a live and active session would get a needless wake.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8589,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 7664,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0007758999999999999,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 1020,
+              "cacheReadInputTokens": 81515,
+              "cacheCreationInputTokens": 10907,
+              "webSearchRequests": 0,
+              "costUSD": 0.0619995,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 117,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.06277540000000001
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "start_line": 757,
+          "end_line": 778,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "No test shows that a session that writes a record within `cap` suppresses the unread-word ask (the `activity_at` condition).",
+          "evidence": "if not due or (wj.get(\"activity_at\") or time.time()) > limit:",
+          "suggested_fix": "Add an R6 check where the session writes its record after the word arrives and before `cap` passes, and assert that the ask count stays 0.",
+          "explanation": "The R6 tests cover the silent session only. If the activity check were removed, no test would fail, so a live and active session would get a needless wake.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not due or (wj.get(\"activity_at\") or time.time()) > limit:"
+          ],
+          "rationale": "The R6 tests only cover a silent session. None writes a record after the word and before `cap` passes, so removing the `activity_at` condition would fail no test. This is a missing-test gap, not a functional bug.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not due or (wj.get(\"activity_at\") or time.time()) > limit:",
+            "chk 'R6: a new word raises no ask before the cap' \"$(nlines \"$STUB_DIR/unread.fails\")\" 0",
+            "rec \"$R\" run set window.session.handle '\"tmux:%77\"' > /dev/null"
+          ],
+          "rationale": "Every R6 check uses a session that writes nothing after the word arrives. The one \"no ask\" check before the cap depends on the word's age (`said_before`), not on `activity_at`. If the activity guard were removed, no R6 check would fail.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not due or (wj.get(\"activity_at\") or time.time()) > limit:",
+            "chk 'R6: a new word raises no ask before the cap' \"$(nlines \"$STUB_DIR/unread.fails\")\" 0",
+            "rec \"$R\" run set window.session.handle '\"tmux:%77\"' > /dev/null"
+          ],
+          "rationale": "Every R6 check uses a session that writes nothing after the word arrives. The one \"no ask\" check before the cap depends on the word's age (`said_before`), not on `activity_at`. If the activity guard were removed, no R6 check would fail.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/scripts/window-watch.py",
+          "start_line": 248,
+          "end_line": 252,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "`take_inbox` drops a new inbox word when the pending file already holds a line with the same bytes, so a word that is sent twice is lost if both sends fall in the same second.",
+          "evidence": "        if not raw.strip() or raw in held:\n            continue",
+          "suggested_fix": "Dedupe only the lines that come before the stored offset in a replay (for example, keep a count per line, or write the offset before the append and skip on recovery), or add a unique id to each inbox event.",
+          "explanation": "`event()` stamps `at` only to the second, so two `say` calls with the same sender and text in one second give identical lines, and the dedupe that guards against a kill between writes treats the second real word as a replay.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not raw.strip() or raw in held:",
+            "return json.dumps({\"at\": now(), \"source\": source, \"line\": line, \"from\": sender})"
+          ],
+          "rationale": "The dedupe against pending lines does drop a byte-identical word sent within the same second as one already pending. But the dropped word is an exact duplicate of one the session still reads, and the timing is rare, so the harm is negligible.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "held = set(read_lines(pending))",
+            "if not raw.strip() or raw in held:",
+            "return datetime.datetime.now(datetime.timezone.utc).strftime(\"%Y-%m-%dT%H:%M:%SZ\")",
+            "return json.dumps({\"at\": now(), \"source\": source, \"line\": line, \"from\": sender})"
+          ],
+          "rationale": "The claim is true. `take_inbox`, which this change adds, skips any inbox line that is byte-for-byte equal to a line already in pending.jsonl, and `at` only goes down to the second. A second `say` with the same sender and text in the same second is dropped if the first copy was moved to pending in an earlier call. Copies that arrive in the same chunk are both kept, because `held` is not updated as lines are added. The only loss is a second copy of identical text sent within one second, which is almost always a duplicate send, so this is not worth posting.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "held = set(read_lines(pending))",
+            "if not raw.strip() or raw in held:",
+            "return datetime.datetime.now(datetime.timezone.utc).strftime(\"%Y-%m-%dT%H:%M:%SZ\")",
+            "return json.dumps({\"at\": now(), \"source\": source, \"line\": line, \"from\": sender})"
+          ],
+          "rationale": "The claim is true. `take_inbox`, which this change adds, skips any inbox line that is byte-for-byte equal to a line already in pending.jsonl, and `at` only goes down to the second. A second `say` with the same sender and text in the same second is dropped if the first copy was moved to pending in an earlier call. Copies that arrive in the same chunk are both kept, because `held` is not updated as lines are added. The only loss is a second copy of identical text sent within one second, which is almost always a duplicate send, so this is not worth posting.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6501816533,
+      "review_url": "https://github.com/jerridan/crew/pull/343#pullrequestreview-6501816533",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 159760379395
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/delivered-window/scripts/window-watch.py",
+        "start_line": 757,
+        "end_line": 778,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "No test shows that a session that writes a record within `cap` suppresses the unread-word ask (the `activity_at` condition).",
+        "evidence": "if not due or (wj.get(\"activity_at\") or time.time()) > limit:",
+        "suggested_fix": "Add an R6 check where the session writes its record after the word arrives and before `cap` passes, and assert that the ask count stays 0.",
+        "explanation": "The R6 tests cover the silent session only. If the activity check were removed, no test would fail, so a live and active session would get a needless wake.",
+        "needs_context": true,
+        "fingerprint": "9fab2e71189f446a",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not due or (wj.get(\"activity_at\") or time.time()) > limit:",
+            "chk 'R6: a new word raises no ask before the cap' \"$(nlines \"$STUB_DIR/unread.fails\")\" 0",
+            "rec \"$R\" run set window.session.handle '\"tmux:%77\"' > /dev/null"
+          ],
+          "rationale": "Every R6 check uses a session that writes nothing after the word arrives. The one \"no ask\" check before the cap depends on the word's age (`said_before`), not on `activity_at`. If the activity guard were removed, no R6 check would fail.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "def check_unread(record, state, sess, wj): \"\"\"One ask for each word that a silent live session left unread for `cap` seconds.\"\"\" cap = int(win_of(state).get(\"cap\") or 600) pending = read_lines(wdir(record) / \"pending.jsonl\") asked = [l for l in wj.get(\"asked_words\") or [] if l in pending] wj[\"asked_words\"] = asked limit = time.time() - cap due = [l for l in pending if l not in asked and said_before(l, limit)] if not due or (wj.get(\"activity_at\") or time.time()) > limit: return name, handle = sess.get(\"name\"), sess.get(\"handle\") orch = run_orchestrator(state) if orch: tab = f\" (tab {handle})\" if handle else \"\" text = (f\"The window session {name} of this item{tab} left a word unread for {cap} seconds. \" f\"Send it one message with SendMessage: run window-watch.py next now.\") if not ask_orch(orch, text): log(\"the ask for an unread word failed, retried on the next tick\") return log(f\"the session {name} left a word unread for {cap} s\") wj[\"asked_words\"] = asked + due",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7608,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17734,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017829,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1253,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 17248,
+            "webSearchRequests": 0,
+            "costUSD": 0.0816522,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0834351
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2709,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7668,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007763000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 7178,
+            "webSearchRequests": 0,
+            "costUSD": 0.0602576,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0610339
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6071,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7662,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007757,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 404,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 7172,
+            "webSearchRequests": 0,
+            "costUSD": 0.0672684,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 49,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06804410000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7264,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7660,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007755,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 371,
+            "cacheReadInputTokens": 40809,
+            "cacheCreationInputTokens": 8063,
+            "webSearchRequests": 0,
+            "costUSD": 0.08010980000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 57,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0808853
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8487,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 25353,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0025448000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 883,
+            "cacheReadInputTokens": 77765,
+            "cacheCreationInputTokens": 26554,
+            "webSearchRequests": 0,
+            "costUSD": 0.1228345,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 409,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1253793
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8589,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7664,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007758999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1020,
+            "cacheReadInputTokens": 81515,
+            "cacheCreationInputTokens": 10907,
+            "webSearchRequests": 0,
+            "costUSD": 0.0619995,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 117,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06277540000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3739,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 466,
+            "cacheReadInputTokens": 23728,
+            "cacheCreationInputTokens": 16253,
+            "webSearchRequests": 0,
+            "costUSD": 0.0720528,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 15484,
+            "outputTokens": 283,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016899,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 259,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0737427
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 13993,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15488,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015593000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1150,
+            "cacheReadInputTokens": 66731,
+            "cacheCreationInputTokens": 18655,
+            "webSearchRequests": 0,
+            "costUSD": 0.1856182,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 334,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18717750000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 46917,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7676,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007761,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 3946,
+            "cacheReadInputTokens": 171525,
+            "cacheCreationInputTokens": 26481,
+            "webSearchRequests": 0,
+            "costUSD": 0.32512900000000006,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2325,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.32590510000000006
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7285,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14176,
+            "outputTokens": 310,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015726,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 287,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 889,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 13686,
+            "webSearchRequests": 0,
+            "costUSD": 0.0640747,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 340,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06564729999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14846,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14192,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014337,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1186,
+            "cacheReadInputTokens": 22432,
+            "cacheCreationInputTokens": 14390,
+            "webSearchRequests": 0,
+            "costUSD": 0.1433424,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 561,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1447761
+      }
+    ],
+    "total_cost_usd": 1.2788018000000003,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 51,
+      "gather": 611,
+      "scope": 26,
+      "triage": 8399,
+      "find_verify": 71651,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

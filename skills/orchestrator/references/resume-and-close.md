@@ -149,7 +149,8 @@ also runs on the principal's word for an item that stops early: write
      the worktree and each process.
 4. **The ticket.** The command closes a GitHub issue only when the body of
    the merged PR holds a closing keyword for that issue, such as `Closes
-   #<n>`. An item that covers a part of its issue has no such line, and the
+   #<n>`, outside every inline code span and fenced code block. An item that
+   covers a part of its issue has no such line, and the
    command leaves the issue open. With no PR on record, or with a body that
    it cannot read, the command leaves the issue open and adds a notice: close
    the issue by hand when the work is done. A line `ticket:` says another

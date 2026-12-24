@@ -558,7 +558,12 @@ its reason. The `merge` of an item of a stack changes in five ways:
 4. `gh api repos/<repo>/stacks?pull_request=<n>` must give one stack whose
    PRs, bottom to top, are the PRs of the slice items of the chain, else exit
    10: `merge gh: stack #<s> holds PRs <a>, <b>; the slice items hold <a>,
-   <c>`.
+   <c>`. One case merges with no stack: GitHub answers an empty list, the
+   item stacks on no slice, and each PR above it on record reads live as
+   merged or closed. The item then merges alone, as an item of no stack does.
+   An open PR above, or a failed read of it, exits 10: `merge gh: PR <n> is in
+   no stack on GitHub, and PR <m> of <upper item> above it is open or cannot
+   be read`.
 5. The top item merges with `gh stack merge <stack number> --yes
    --<method>`. A lower item merges with `gh stack merge <PR number> --yes
    --<method>`, which merges every PR of the stack up to its PR.
@@ -693,7 +698,8 @@ A failed `stop` skips the removal and adds a notice. A GitHub ticket closes
 only when the item landed and `gh pr view --json body` shows that the PR body
 holds a closing keyword (close, fix or resolve, in any form and any case)
 with a reference to that issue: `#<n>`, `<owner>/<repo>#<n>`, or the issue
-URL. A longer number does not match. With no closing reference, the command
+URL. A longer number does not match. A keyword inside an inline code span or a
+fenced code block does not count. With no closing reference, the command
 prints `ticket: <id> left open (PR #<n> does not close it)`, adds no notice
 and makes no `gh issue` call. With no PR or a failed read, it prints a
 `ticket:` line and adds a notice that names the item and the ticket.

@@ -365,9 +365,10 @@ A record with no `run.slices` is a usage error, exit 2. For each slice, in
 order, it creates the slice record `<record-root>/<goal-slug>-<slice-id>/`:
 copies of `charter.md`, `scout.md`, `spec.md`, `split.md` and
 `decisions.md`, with the line `Slice: <slice-id> of the goal record
-<goal-slug>.` at the end of the charter, then one `crew-record.py` call. The
-call runs `init` with the goal record's `run.path`, writes `run.goal`,
-`run.slice`, and each of `run.repo`, `run.standing_instructions` and
+<goal-record-name>.` at the end of the charter, then one `crew-record.py` call.
+`<goal-record-name>` is the directory name of `<goal-record-dir>`. The call
+runs `init` with the goal record's `run.path`, writes that name to `run.goal`,
+writes `run.slice`, and each of `run.repo`, `run.standing_instructions` and
 `run.principal` that the goal record holds, adds the slice's package, and
 writes the `plan` step `simple`. With `run.orchestrator`, the slice record
 gets `run.orchestrator` with the item `<goal item>-<slice-id>`, and an empty

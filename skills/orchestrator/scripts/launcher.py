@@ -730,6 +730,8 @@ def detect_terminal(flag=None):
         return "iterm2"
     if os.environ.get("__CFBundleIdentifier") == HERDR_BUNDLE:
         return "herdr"
+    if os.environ.get("HC_TERMINAL_ID"):
+        return "herdr"
     raise Fail(
         NO_TERMINAL,
         "launcher: unsupported terminal (TERM_PROGRAM=%s); the supported terminals are iterm2, tmux and herdr"
@@ -841,11 +843,22 @@ def herdr_spaces():
 def herdr_target(a):
     """Read the Herdr space of a start or resume: (space id or None, space
     name). None for the id means that no space has that name, so open_tab
-    makes it. Reads only: it makes no space and no worktree."""
-    herdr_programs()
+    makes it. Reads only: it makes no space and no worktree.
+
+    With no herdr-app, hc has no list of spaces: (the space label of this
+    terminal or None, None), and --group is ignored."""
+    app, _ = herdr_programs(need_app=False)
     if a.group_color:
         print("launcher: Herdr has no space color; --group-color %s is ignored" % a.group_color, file=sys.stderr)
     own = os.environ.get("HC_TERMINAL_ID", "")
+    if not app:
+        if a.group:
+            print("launcher: hc alone has no named space; --group %s is ignored" % a.group, file=sys.stderr)
+        try:
+            rec = hc_get(own) if own else None
+        except Fail:
+            rec = None  # the label is optional: it never stops a start
+        return ((rec or {}).get("labels") or {}).get("herdr.space") or None, None
     if not a.group and not own:
         raise Fail(USAGE, "launcher: Herdr has no space for this terminal ($HC_TERMINAL_ID is not set); pass --group <space name>")
     spaces = herdr_spaces()
@@ -864,8 +877,31 @@ def herdr_target(a):
     return sid, sid
 
 
+def hc_start(a, command, worktree, space):
+    """Open a terminal with no parent through hc, and return its handle. It
+    gets no name: an hc name has limits that a session name does not have."""
+    _, hc = herdr_programs(need_app=False)
+    cmd = [hc, "run", "--bg", "--json", "--no-parent", "--no-notify", "--cwd", worktree]
+    if space:
+        cmd += ["--label", "herdr.space=" + space]
+    rc, out, err = run(cmd + ["--", "/bin/sh", "-c", command], timeout=HERDR_TIMEOUT)
+    obj = herdr_json(out)
+    term = obj.get("address") if isinstance(obj, dict) else None
+    if rc == 0 and isinstance(term, str) and HERDR_ID_RE.fullmatch(term):
+        return "herdr:" + term
+    # A program can run after each of these failures, so each line says find.
+    why = one_line(err) or herdr_error(out) or "no terminal address"
+    raise Fail(
+        TERMINAL_STEP,
+        "launcher: hc run gave no terminal (%s); the terminal may have opened: run find %s before a retry; the worktree stays at %s"
+        % (why, a.name, worktree),
+    )
+
+
 def herdr_start(a, command, worktree, target):
     space, group = target
+    if not herdr_program("herdr-app"):
+        return hc_start(a, command, worktree, space), None
     argv = json.dumps(["/bin/sh", "-c", command])
     try:
         if space:
@@ -1656,6 +1692,9 @@ def groups(a):
             print(json.dumps({"window_id": None, "group_id": gid, "name": name, "color": None}))
         return OK
     if terminal == "herdr":
+        if not herdr_programs(need_app=False)[0]:
+            print("launcher: no groups to list: hc alone has no list of spaces", file=sys.stderr)
+            return OK
         for sp in herdr_spaces():
             print(json.dumps({"window_id": None, "group_id": sp.get("id"), "name": sp.get("name"), "color": None}))
         return OK
@@ -1961,8 +2000,9 @@ def herdr_stop(a, ref):
     shell of a Herdr terminal stays open after claude ends, so the tab must
     close. Each key goes with hc keys. Never hc send: it puts the text in an
     <hc> tag, and the session gets /exit as a message to the model, not as a
-    command. Return OK."""
-    _, hc = herdr_programs()
+    command. With no herdr-app there is no tab: hc kill ends the terminal.
+    Return OK."""
+    app, hc = herdr_programs(need_app=False)
     rec = hc_get(ref)
     pid = (rec or {}).get("pid")
     if rec is None or rec.get("state") != "live" or not isinstance(pid, int):
@@ -1973,7 +2013,7 @@ def herdr_stop(a, ref):
     if a.name or a.session_id:
         if tty is None or not holds_target(a, tty):
             return not_target(a)
-    if not tab:
+    if app and not tab:
         # No herdr.tab label: the tab that holds the terminal, from ls. Read
         # before any key, so a stop that cannot close the tab ends nothing.
         try:
@@ -1996,7 +2036,13 @@ def herdr_stop(a, ref):
 
     confirm = exit_confirm(screen, lambda: keys("enter"))
     for name in ("esc", "ctrl+u"):
-        keys(name)
+        try:
+            keys(name)
+        except Fail:
+            # With no herdr-app the terminal ends when claude does: Escape can
+            # end it, at a trust dialog for one.
+            if app or not hc_ended(ref):
+                raise
         time.sleep(KEY_WAIT)
     try:
         keys(*"/exit")
@@ -2008,6 +2054,14 @@ def herdr_stop(a, ref):
         if not hc_ended(ref):
             raise
     left = wait_claude_gone(tty, a.handle, confirm) if tty else {}
+    if not app:
+        rc, out, err = run([hc, "kill", ref], timeout=60)
+        # A terminal that ended after /exit is no failure.
+        if rc != 0 and not hc_ended(ref):
+            raise Fail(TERMINAL_STEP, "launcher: hc kill failed for %s: %s" % (a.handle, one_line(err) or herdr_error(out) or "exit %d" % rc))
+        if left:
+            wait_pids_gone(left, a.handle)
+        return OK
     try:
         herdr_do("tab.close", [("id", tab), ("confirmed", "true")], "stop")
     except HerdrError as e:

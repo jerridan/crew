@@ -64,6 +64,8 @@ LAUNCHER = os.environ.get("CREW_WINDOW_LAUNCHER") or str(SKILLS / "orchestrator"
 # The launcher's window call: the helper timeout (120 s), the default wait for
 # a claude process (60 s) and the bounded terminal steps fit in it.
 LAUNCH_TIMEOUT = 300
+ASK_TIMEOUT = 60
+SIGNAL_AT = 3  # failed launches in a row
 STALE_DEFAULT = 4 * 3600
 SCRIPT = Path(os.path.abspath(__file__))
 
@@ -567,6 +569,12 @@ def launch(record, name, find_first, wj, poll):
             wj["next_launch_at"] = time.time() + min(fails, 10) * poll
             err = done.stderr.strip()[:300] if done is not None else "no answer"
             log(f"launch of {name} failed ({fails}): {err}")
+            orch = run_orchestrator(state)
+            if orch and fails >= SIGNAL_AT and not wj.get("launch_signaled"):
+                last = (err.splitlines() or ["no error line"])[-1]
+                text = (f"The window session {name} of this item did not start {fails} times in a row. "
+                        f"Last error: {last}. Log: {wdir(record) / 'watcher.log'}. The watcher goes on trying.")
+                wj["launch_signaled"] = ask_orch(orch, text)
             return
         handle, session_id = out["tab"], out.get("session_id")
     rec_set(record, "session.handle", handle)
@@ -574,6 +582,7 @@ def launch(record, name, find_first, wj, poll):
     rec_set(record, "session.status", "live")
     wj["activity_at"] = time.time()
     wj["launch_fails"] = 0
+    wj["launch_signaled"] = False
     wj["next_launch_at"] = None
     log(f"session {name} is live at {handle}")
 
@@ -606,6 +615,9 @@ def start_session(record, wj, poll, extra=None, failed=False):
             rec_set(record, "session", slot)
         write_lines(pending_path, [])
         wj["first_event_at"] = wj["last_event_at"] = None
+    # The count and the signal belong to one window session.
+    wj["launch_fails"] = 0
+    wj["launch_signaled"] = False
     log(f"starting {name} with {len(lines)} event(s)")
     launch(record, name, False, wj, poll)
 
@@ -634,6 +646,25 @@ def state_mtime(record):
         return 0.0
 
 
+def run_orchestrator(state):
+    return (state.get("run") or {}).get("orchestrator")
+
+
+def ask_orch(orch, text):
+    """Ask the orchestrator of the run. True when the send succeeded. Never
+    raises: a send that fails or hangs must not stop the watcher."""
+    cmd = [ORCH_PY, "--orch", str(orch.get("name")), "ask", str(orch.get("item")), text]
+    try:
+        done = subprocess.run(([sys.executable] if ORCH_PY.endswith(".py") else []) + cmd,
+                              capture_output=True, text=True, timeout=ASK_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"the question to the orchestrator failed: {e}")
+        return False
+    if done.returncode != 0:
+        log(f"the question to the orchestrator failed ({done.returncode}): {done.stderr.strip()[:300]}")
+    return done.returncode == 0
+
+
 def check_stale(record, state, sess, wj):
     """The clock is the last write that the watcher did not make, or the launch."""
     if sess.get("stale_at"):
@@ -646,11 +677,10 @@ def check_stale(record, state, sess, wj):
         return
     rec_set(record, "session.stale_at", now())
     log(f"the session {sess.get('name')} wrote no record for {int(idle)} s and its tab did not end: it is stale")
-    orch = (state.get("run") or {}).get("orchestrator")
+    orch = run_orchestrator(state)
     if orch:
         text = f"The window session {sess.get('name')} of this item is stale: its tab {sess.get('handle')} wrote no record for {int(idle)} seconds."
-        subprocess.run(([sys.executable] if ORCH_PY.endswith(".py") else []) + [ORCH_PY, "--orch", str(orch.get("name")), "ask", str(orch.get("item")), text],
-                       capture_output=True, text=True)
+        ask_orch(orch, text)
 
 
 def collect(record, state, wj):

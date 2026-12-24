@@ -19,7 +19,8 @@ commands:
                            after it prints as unknown, not as 0%. --fresh takes a
                            fresh reading first when the file is stale
   check [--limit N]        print the level; exit 0 normal, 10 slowed, 20 stopped,
-                           30 unknown (a window that reset with no reading after it)
+                           30 unknown (a window that reset with no reading after it,
+                           and no current seven-day figure at or above 90)
   watch [--limit N] [--interval S] [--ticks N] [--until stopped]
                            print one line when the level changes and on a reset
                            (not after a window that stayed normal). With --until
@@ -243,20 +244,20 @@ def level_of(d, limit, at):
     five = d.get("five_hour") if d else None
     if not five or d.get("plan_limits") is False:
         return "normal"
-    if five["resets_at"] <= at:
-        # The window of the stored figure has reset and no reading came after
-        # it. The figure says nothing about the new window.
-        return "unknown"
-    pct = five["used_pct"]
-    if pct >= limit:
-        return "stopped"
-    if pct >= SLOW_FIVE:
-        return "slowed"
+    # The window of the stored figure has reset and no reading came after it:
+    # the figure says nothing about the new window.
+    reset = five["resets_at"] <= at
+    if not reset:
+        pct = five["used_pct"]
+        if pct >= limit:
+            return "stopped"
+        if pct >= SLOW_FIVE:
+            return "slowed"
     seven = d.get("seven_day")
     # A seven-day window that has reset says nothing about the new window.
     if seven and seven["resets_at"] > at and seven["used_pct"] >= SLOW_SEVEN:
         return "slowed"
-    return "normal"
+    return "unknown" if reset else "normal"
 
 
 def is_stale(d, at):
@@ -664,13 +665,14 @@ def limit_arg(a):
 
 def cmd_check(a):
     d = ensure_fresh()
-    lv = level_of(d, limit_arg(a), now())
+    at = now()
+    lv = level_of(d, limit_arg(a), at)
     # The first word is the level. The rest says how old the reading is, so a
     # caller that passes the reading on never states a time from memory.
     parts = [lv]
     five = d.get("five_hour")
     if five and d.get("plan_limits") is not False:
-        if lv == "unknown":
+        if five["resets_at"] <= at:
             # Not `five_hour=`: that word names a current figure, and this is not one.
             parts.append("last_five_hour=%s%%" % five["used_pct"])
             parts.append("window_reset=%s" % time.strftime("%Y-%m-%dT%H:%M:%SZ",
@@ -714,7 +716,7 @@ def cmd_watch(a):
                 reset = True
             prev_reset = cur
         pct = ("%s%%" % five["used_pct"]) if five else "none"
-        if lv == "unknown":
+        if five and five["resets_at"] <= at:
             pct = "none (last reading %s)" % pct
         if until_stopped:
             if lv == "unknown" and last_level != "unknown":

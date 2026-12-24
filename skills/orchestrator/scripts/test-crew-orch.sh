@@ -1826,6 +1826,41 @@ grep -q 'issue close 22' "$TMP/gh/calls.log" && fail "the issue 22 was closed"
 cjcheck 'len([e for e in s["inbox"] if e["kind"] == "notice" and e["item"] == "c17" and "22" in e["text"]]) == 1'
 pass
 
+# quoted <item> <issue> <pr> <left|closed> <body>: close-item on a merged item with this PR body.
+quoted() {
+  cjitem $1 $2 $3
+  python3 -c 'import json, sys; print(json.dumps({"body": sys.argv[1]}))' "$5" >"$TMP/gh/pr-$3.json"
+  expect_exit 0 corch close-item $1 --continue
+  if [ $4 = closed ]; then
+    grep -q "^ticket: closed $2\$" "$TMP/out" || fail "no closed line: $(cat "$TMP/out")"
+  else
+    grep -q "^ticket: $2 left open (PR #$3 does not close it)\$" "$TMP/out" || fail "no left-open line: $(cat "$TMP/out")"
+    ! grep -q "issue close $2 \|issue view $2 " "$TMP/gh/calls.log" || fail "a gh issue call ran for $2"
+  fi
+}
+
+STEP="R5 (#331) a closing keyword only in an inline code span leaves the ticket open"
+quoted k1 30 830 left 'The body holds `Closes #30`.'
+quoted k2 31 831 left 'A span of two ticks: ``a ` Closes #31``.'
+pass
+
+STEP="R5 (#331) a closing keyword only in a fenced code block leaves the ticket open"
+quoted k3 32 832 left $'Text.\n\n```text\nCloses #32\n```\n'
+quoted k4 33 833 left $'> ~~~\n> Closes #33\n> ~~~\n'
+pass
+
+STEP="R5 (#331) a quoted keyword and a real one close the ticket"
+quoted k5 34 834 closed $'The line `Closes #34` closes it.\n\n```\nCloses #34\n```\n\nCloses #34\n'
+pass
+
+STEP="R5 (#331) an escaped backtick opens no code span"
+quoted k6 35 835 left 'The \` character is used in `Closes #35`.'
+pass
+
+STEP="R5 (#331) a fence line with text after the run closes no fence"
+quoted k7 36 836 left $'~~~\n~~~example\nCloses #36\n~~~\n'
+pass
+
 STEP="R4 an item with no PR removes with --delete-branch alone, and a closed PR with no flag"
 expect_exit 0 corch close-item c2 --continue
 grep -q "^remove $TMP/wt/c2 --delete-branch\$" "$TMP/launcher.log" || fail "bad remove call for c2: $(grep '^remove' "$TMP/launcher.log")"

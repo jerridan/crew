@@ -1,0 +1,1445 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 344,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Fix three faults of slices and stacks",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/344"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "b726a92a79dc8cbc56037548987f7d754ff65c78",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-344/2026-12-24T223459.525Z-b726a92.json",
+      "open": [],
+      "dismissed": [
+        "0e7fc0f4f7101c65",
+        "668f01ddd186e989",
+        "6a3e9e928bb63809"
+      ],
+      "fetch_failed": false
+    },
+    "base": "14309e6273d61fb47eb00f9a68fd8df700775878",
+    "head": "1a4863aedd1640f41f56c30aa73c74d769eea1b9",
+    "started_at": "2026-12-24T23:06:38.908Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Fix three faults of slices and stacks\n\n## Summary\n\nAn orchestrator had to repair each split goal by hand in three places. Now a slice session finds the record of its goal, also when the record directory has a random suffix. The bottom slice of a split merges as a plain PR when GitHub holds no stack for it and no PR above it is open. The close of an item reads the PR body as GitHub does: a closing keyword that is only quoted as code closes no issue.\n\n**Ticket:** https://github.com/jerridan/crew/issues/328, https://github.com/jerridan/crew/issues/329, https://github.com/jerridan/crew/issues/331\n**Type:** Bug fix\n\nCloses #328\n\nCloses #329\n\nCloses #331\n\n## Choices to check\n\n- **Does `merge` also take an upper slice in no GitHub stack as a plain PR?** Options: the bottom slice only, or also an upper slice when each slice below landed (about 10 lines and a read of the PR base). Chosen: the bottom slice only, because a plain merge into a branch that already merged loses the work, and no run reported the case. That merge still exits 10. Rule to record: none.\n- **Does the fix repair `run.goal` in slice records that already exist?** Options: leave them, or rewrite the value on a rerun of `slices` (about 10 lines and a test). Chosen: leave them, because the known ones already have a repair by hand. A rerun accepts the older value. Rule to record: none.\n- **Cut: a rule in `close-item` that knows which slice is last.** The PR body already says which PR closes the issue, so a second source is not necessary. Rule to record: none.\n\n**Size:** the plan estimated about 135 changed lines in 9 files. Built: 274 changed lines (247 added, 27 deleted) in 11 files, the two manifests included. Most of the difference is tests.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.219 (the issue close reads the PR body, not `closingIssuesReferences`) and the new §15.227.\n- `skills/project-lead/references/record-format.md` owns `run.goal`. `skills/project-lead/references/crew-step.md` owns `slices`. `skills/orchestrator/references/orchestrator-record.md` owns `merge` and `close-item`.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: `slices` writes the directory name of the goal record to `run.goal` and to the `Slice:` line of the charter. A rerun also accepts the slug of an older record.\n- `skills/orchestrator/scripts/crew-orch.py`: `stack_merge` returns False for a bottom slice with an empty stack list, after a live read shows each PR above it merged or closed, and `cmd_merge` then runs its plain merge. `closes_issue` skips inline code spans and fenced code blocks, through the new `without_code`.\n- `skills/project-lead/scripts/test-crew-step.py`, `skills/orchestrator/scripts/test-crew-orch.sh`: the seeded cases of the three faults.\n- `skills/project-lead/references/crew-step.md`, `skills/project-lead/references/record-format.md`, `skills/orchestrator/references/orchestrator-record.md`, `skills/orchestrator/references/resume-and-close.md`: the sentences that state the changed behavior.\n- `docs/design.md`: finding §15.227, with the causes and the cuts.\n\n### Constraints that applied\n\n- The orchestrator of this work gave the plugin version, 0.1.198, and the finding number, 15.227.\n- Each rule stays in the reference that owns it. The prose is ASD-STE100.\n\n### How this was verified\n\n- `python3 skills/project-lead/scripts/test-crew-step.py`: 564 of 564 checks passed on the head. `bash skills/orchestrator/scripts/test-crew-orch.sh`: all checks passed on the head.\n- Each new test fails without its fix: ad03831 (#328, 561 of 564 checks), b5df9c8 (#329, exit 10 with \"PR 981 is in 0 stack(s) on GitHub\") and 185b2ea (#331, the ticket closed) and 6423092 (#331, a code span that crosses a fence, the ticket left open).\n- One plan review ran before the code (codex gpt-6.2-sol): 4 findings, each fixed, except one half of one finding (see Known gaps).\n- Not run: a merge or a close against real GitHub PRs. The tests use a `gh` stub.\n\n### Known gaps\n\n- An unclosed code fence in a quote or a list hides the rest of the body from the keyword check. The issue then stays open, and a person closes it.\n- An indented code block is not skipped.\n\n### Spec\n\n#### Intent\n\nEach slice run needs repair by hand today, and each repair costs the orchestrator several turns. Remove the three repairs (#328, #329, #331).\n\n#### Smallest design\n\nThe size is about 25 changed lines of script, 80 of tests and 30 of docs, in 9 files. There is no new table, route, service, field, flag or shared state.\n\n- #328: `crew-step.py slices` writes the directory name of the goal record, not the slug, to run.goal and to the `Slice:` line of the copied charter. The readers do not change.\n- #329: `crew-orch.py merge` takes the existing plain `gh pr merge` path when GitHub gives an empty stack list for the bottom slice and no slice above has an open PR.\n- #331: the closing-keyword check ignores text inside code spans and fenced code blocks.\n\n#### Price of each further thing (all cut)\n\n- A repair of run.goal in slice records that already exist. Price: about 10 lines and a test. It buys nothing for a record that a person already repaired. Cut.\n- A plain merge of an upper slice in no GitHub stack after the slices below landed. Price: about 10 lines, plus a read of the PR base, because a plain merge into a branch that already merged loses the work. No run reported it. Cut: that merge still exits 10.\n- A read of GitHub's closingIssuesReferences instead of the body. Design §15.219 rejected it. Cut.\n- A rule in close-item that knows which slice is last. It is a second source for what the PR body says. Cut.\n\n#### Requirements\n\nEach requirement has an acceptance criterion (AC).\n\n##### R1 (#328)\n\nAfter `crew-step.py slices` on a goal record whose directory name differs from its goal_slug, run.goal of each slice record is the directory name. Each lookup of the goal record from a slice record finds it with no manual step.\n\nAC: a case in test-crew-step.py seeds a goal directory with a suffix and a slug without it. It runs `slices`. Then it runs a crew-step.py command on a slice record that uses the goal lookup, and that command finds the goal record. The case fails on the base commit.\n\n##### R2 (#328)\n\nA rerun of `slices` still says \"already done\" for a slice record of the same goal. It also says this for an older slice record whose run.goal holds the slug. It still says `FAIL exists` for a record of another goal.\n\nAC: checks in test-crew-step.py for the new value, the older value and another goal.\n\n##### R3 (#329)\n\n`merge` merges an item with `gh pr merge` and then finalizes it when all of these are true:\n\n- GitHub answers the stack read with an empty list.\n- The item stacks on no slice.\n- No slice above it has an open PR on record.\n\nThe merge uses the method of the repo and `--match-head-commit` on the checked head. Every check of `merge` before that still runs.\n\nAC: a case in test-crew-orch.sh has a stack of slices, an empty stack list and only the bottom PR open. It asserts the `gh pr merge` call, no `gh stack merge` call and exit 0. The case fails on the base commit.\n\n##### R4 (#329)\n\n`merge` still refuses with exit 10 and merges nothing in each of these cases:\n\n- A slice above has an open PR.\n- The item is an upper slice.\n- The stack read fails or is malformed.\n\nA stack marked to land together still exits 8.\n\nAC: a case with an empty list and an open PR above asserts exit 10 and no merge call. A case with an upper slice and an empty list does the same. The existing cases pass.\n\n##### R5 (#331)\n\n`close-item` closes the issue only when a closing keyword that references it is outside every inline code span and fenced code block of the merged PR body. Otherwise the issue stays open, with the existing `left open` line and no `gh issue` call.\n\nAC: cases in test-crew-orch.sh:\n\n- A body with the keyword only in an inline span leaves the issue open. This case fails on the base commit.\n- A body with the keyword only in a fence leaves the issue open.\n- A body with a quoted keyword and a real one closes the issue.\n\n##### R6 (docs)\n\nEach reference sentence that scout.md lists under \"Sentences that describe the changed behavior\" states the new behavior. docs/design.md §15 has one new finding, numbered 15.NNN, with the three causes, decisions and cuts.\n\nAC checklist:\n\n- [ ] Each listed sentence agrees with the code.\n- [ ] The finding exists.\n- [ ] No rule is in two files.\n\n#### Global constraints\n\n- Do not change the version in .claude-plugin/plugin.json or .claude-plugin/marketplace.json. Write the finding number as 15.NNN. The orchestrator sets both.\n- Prose, comments and messages follow ASD-STE100. Read skills/project-lead/references/writing-standard.md before an edit of a reference file.\n- Use the Python standard library only. Add no new dependency.\n- Commit no change of tests/fixtures/board-json.ts or tests/fixtures/board-text.ts that this work did not cause.\n- Commit the failing test before the fix.\n- Both suites of scout.md pass on the head of the branch.\n- The PR body holds `Closes #328`, `Closes #329` and `Closes #331`.\n\n#### Non-goals\n\n- A repair of run.goal in slice records that already exist.\n- A plain merge of an upper slice in no GitHub stack.\n- A read of GitHub's closingIssuesReferences.\n- A rule in close-item that knows which slice is last.\n- A change to how the goal slug or suffix is made.\n- A change to the delivered window's own merge path.\n- A change to the use of `gh stack` for a real stack.\n\n### Decisions\n\n#### Does close-item read closingIssuesReferences or the PR body?\n\n- Route: precedent\n- Answer: The PR body, with code spans and fenced blocks ignored.\n- Citation: docs/design.md §15.219, Cuts (2): GitHub fills closingIssuesReferences only for a PR into the default branch, so a stacked slice would read as partial.\n- Confidence: high\n- Timestamp: 2026-12-24T21:43:15Z\n\n#### Does merge also take an upper slice in no GitHub stack as a plain PR?\n\n- Route: preference\n- Answer: No: only the bottom slice, as #329 asks. Options: the bottom slice only, or also an upper slice when each slice below landed. The second costs about 10 lines and a read of the PR base.\n- Citation: charter.md names the bottom slice only. A plain merge into a branch that already merged loses the work, so the wider rule needs one more check. No run reported that case.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T21:43:15Z\n\n#### Does the fix repair run.goal in slice records that already exist?\n\n- Route: preference\n- Answer: No. A rerun of slices accepts an older record as the same goal and changes nothing in it. Options: leave older records, or rewrite run.goal on a rerun, for about 10 lines and a test.\n- Citation: Issue #328 and its comment: the older slice records that met the fault already have a workaround by hand.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T21:43:15Z\n\n#### Plan review: which findings does the run act on?\n\n- Route: precedent\n- Answer: 4 of 4 findings sent to the ICs\n- Citation: reviews/plan-review-r1.md\n- Confidence: high\n- Finding: F1 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\n- Finding: F2 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\n- Finding: F3 blocking (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\n- Finding: F4 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-p1-r1\n- Timestamp: 2026-12-24T21:46:30Z\n\n#### Plan review: which part of finding F2 does the run decline?\n\n- Route: precedent\n- Answer: The run fixes the fence closer: only whitespace can follow it. It declines the end of an unclosed fence at the end of its quote or list container.\n- Citation: spec.md, Smallest design. In that rare case the issue stays open with a printed line and a notice, so the failure is safe. Container tracking costs more than it gives.\n- Confidence: high\n- Timestamp: 2026-12-24T21:46:30Z\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/resume-and-close.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes merge logic (new no-stack path calling gh pr merge), closing-keyword parsing with a new regex-based code stripper, and the run.goal record field written by crew-step.py, all of which are logic and data changes.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "security",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-orch.py: stack_merge (empty-stack branch, cmd_refresh side effects, return bool) and cmd_merge caller",
+        "skills/orchestrator/scripts/crew-orch.py: without_code, FENCE_LINE and CODE_SPAN regexes (backtracking, unclosed fences, NUL mark, escape handling)",
+        "skills/project-lead/scripts/crew-step.py: cmd_slices run.goal now the directory name, the rerun check accepting name or slug, and the renamed loop variable",
+        "skills/orchestrator/scripts/crew-orch.py: closes_issue now using without_code"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "Logic: stack_merge can return False so the PR merges alone. New code-stripping for the closing-keyword check. The regexes are risky."
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "run.goal and the charter line now use the directory name. A rerun accepts either name or slug. The variable `name` was renamed to `copy` in the inner loop to avoid shadowing."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "New tests for the empty-stack merge and for code-span and fence handling."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "New test case for a goal directory that differs from the slug."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.198."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.198."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design entry §15.227."
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "Docs for the no-stack merge and the code-span rule."
+        },
+        {
+          "file": "skills/orchestrator/references/resume-and-close.md",
+          "note": "Docs for the closing keyword outside code."
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "Docs for the goal-record-name change."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Docs for the run.goal semantics."
+        }
+      ],
+      "summary": "The change fixes three issues. (#328) `crew-step.py slices` now writes the goal record's directory name to `run.goal`, and reruns accept the old slug. (#329) `merge` lets a bottom slice that is in no GitHub stack merge alone with `gh pr merge`, after a live read shows each PR above it merged or closed. (#331) The closing-keyword check now ignores code spans and fenced blocks. Docs, tests and a version bump come with it."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes merge logic (new no-stack path calling gh pr merge), closing-keyword parsing with a new regex-based code stripper, and the run.goal record field written by crew-step.py, all of which are logic and data changes.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2462,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 9826,
+              "webSearchRequests": 0,
+              "costUSD": 0.0814416,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0814416
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2201,
+            "end_line": 2218,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "Inside an open fence, any line that matches FENCE_LINE closes the fence, even with a quote mark, a list marker or deep indentation in front. So a top-level code block can end early, and a quoted closing keyword after that point counts as real.",
+            "evidence": "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None",
+            "suggested_fix": "Store the prefix (the quote marks and the indent) of the opening fence. Close the fence only on a line with the same container prefix and an indent of at most 3 spaces.",
+            "explanation": "In CommonMark, a line such as `> ```` or `- ```` inside a top-level fenced block is code, not a closing fence. When the check ends the fence there, the code lines after it are read as text, and a `Closes #N` in them closes the issue by mistake.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2201,
+            "end_line": 2202,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "FENCE_LINE allows any amount of leading whitespace, so a line indented 4 or more spaces at top level counts as a fence opener. In CommonMark that line is an indented code block, and the rest of the body is then hidden from the keyword check.",
+            "evidence": "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "suggested_fix": "Limit the indent in front of the fence to at most 3 spaces outside list or quote containers.",
+            "explanation": "An indented code line that holds ``` opens a fence that is never closed. Each real closing keyword after it is then ignored, and the issue stays open.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2203,
+            "end_line": 2203,
+            "category": "performance",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "CODE_SPAN uses a lazy scan to the end of the paragraph from each backtick run that has no partner, so a long paragraph with many unpaired runs costs quadratic time.",
+            "evidence": "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)",
+            "suggested_fix": "Tokenize the backtick runs in one pass and pair runs of equal length, the way CommonMark does.",
+            "explanation": "Each opening run with no closing run of the same length scans to the end of its paragraph. Many such runs in a large PR body give O(n^2) work.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 71825,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10315,
+              "outputTokens": 30,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010465000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 6876,
+              "cacheReadInputTokens": 76490,
+              "cacheCreationInputTokens": 21119,
+              "webSearchRequests": 0,
+              "costUSD": 0.32180200000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 5380,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.32284850000000004
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 12773,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10307,
+              "outputTokens": 30,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010457,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 913,
+              "cacheReadInputTokens": 46232,
+              "cacheCreationInputTokens": 11105,
+              "webSearchRequests": 0,
+              "costUSD": 0.11637040000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 125,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1174161
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7470,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 24431,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0024561,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 796,
+              "cacheReadInputTokens": 9130,
+              "cacheCreationInputTokens": 23944,
+              "webSearchRequests": 0,
+              "costUSD": 0.104653,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 742,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1071091
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6195,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10311,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010416000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 493,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 9820,
+              "webSearchRequests": 0,
+              "costUSD": 0.0902324,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 100,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.09127400000000001
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8849,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10321,
+              "outputTokens": 30,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010471,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1002,
+              "cacheReadInputTokens": 51252,
+              "cacheCreationInputTokens": 12845,
+              "webSearchRequests": 0,
+              "costUSD": 0.0665372,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 250,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0675843
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2201,
+          "end_line": 2218,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "Inside an open fence, any line that matches FENCE_LINE closes the fence, even with a quote mark, a list marker or deep indentation in front. So a top-level code block can end early, and a quoted closing keyword after that point counts as real.",
+          "evidence": "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None",
+          "suggested_fix": "Store the prefix (the quote marks and the indent) of the opening fence. Close the fence only on a line with the same container prefix and an indent of at most 3 spaces.",
+          "explanation": "In CommonMark, a line such as `> ```` or `- ```` inside a top-level fenced block is code, not a closing fence. When the check ends the fence there, the code lines after it are read as text, and a `Closes #N` in them closes the issue by mistake.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None"
+          ],
+          "rationale": "An open fence closes on any line that matches FENCE_LINE, including lines with a quote mark, a list marker or deep indentation in front. CommonMark treats those as code, so the fence can close early and a later closing keyword in the code can count. The path is unusual.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None"
+          ],
+          "rationale": "The closer check reuses FENCE_LINE, which accepts any number of `>`, spaces, tabs and a list marker in front of the fence. So a line like `> ``` ` or a deeply indented ``` inside a top-level fence ends the fence, and the code lines after it are scanned for a closing keyword. This can only happen with an unusual body, and the code before the change closed the issue on any keyword anyway, so it is a narrow edge case and not a regression.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None"
+          ],
+          "rationale": "The closer check reuses FENCE_LINE, which accepts any number of `>`, spaces, tabs and a list marker in front of the fence. So a line like `> ``` ` or a deeply indented ``` inside a top-level fence ends the fence, and the code lines after it are scanned for a closing keyword. This can only happen with an unusual body, and the code before the change closed the issue on any keyword anyway, so it is a narrow edge case and not a regression.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2201,
+          "end_line": 2202,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "FENCE_LINE allows any amount of leading whitespace, so a line indented 4 or more spaces at top level counts as a fence opener. In CommonMark that line is an indented code block, and the rest of the body is then hidden from the keyword check.",
+          "evidence": "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+          "suggested_fix": "Limit the indent in front of the fence to at most 3 spaces outside list or quote containers.",
+          "explanation": "An indented code line that holds ``` opens a fence that is never closed. Each real closing keyword after it is then ignored, and the issue stays open.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")"
+          ],
+          "rationale": "The regex allows unlimited leading whitespace, so a 4-space-indented ``` line opens a fence that may never close. This hides later closing keywords, and the issue stays open (a safe failure). It is a rare edge case, and it is related to the gaps the description already lists.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)):\n            fence = mark.group(1)",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None"
+          ],
+          "rationale": "The claim holds. `[ \\t>]*` accepts any indent, so a top-level line indented 4 or more spaces that starts with ``` opens a fence in `without_code`. If no matching closer comes later, every closing keyword after that line is masked and the issue stays open. This only happens on an unusual input, and the failure is safe and visible: close-item prints a \"left open\" line and a person can close the issue by hand.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)):\n            fence = mark.group(1)",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None"
+          ],
+          "rationale": "The claim holds. `[ \\t>]*` accepts any indent, so a top-level line indented 4 or more spaces that starts with ``` opens a fence in `without_code`. If no matching closer comes later, every closing keyword after that line is masked and the issue stays open. This only happens on an unusual input, and the failure is safe and visible: close-item prints a \"left open\" line and a person can close the issue by hand.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2203,
+          "end_line": 2203,
+          "category": "performance",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "CODE_SPAN uses a lazy scan to the end of the paragraph from each backtick run that has no partner, so a long paragraph with many unpaired runs costs quadratic time.",
+          "evidence": "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)",
+          "suggested_fix": "Tokenize the backtick runs in one pass and pair runs of equal length, the way CommonMark does.",
+          "explanation": "Each opening run with no closing run of the same length scans to the end of its paragraph. Many such runs in a large PR body give O(n^2) work.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)"
+          ],
+          "rationale": "The lazy scan to paragraph end from each unpaired run is quadratic in theory. PR bodies are small (GitHub caps them near 65k chars) and unpaired runs are rare, so it has no practical effect.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)",
+            "return CODE_SPAN.sub(\"\\\\1\\0\", \"\\n\".join(out))"
+          ],
+          "rationale": "A backtick run with no partner does scan to the end of its paragraph. But runs of the same length pair with each other, so the runs with no partner in one paragraph must all have different lengths. That makes the worst case about O(n^1.5), not quadratic, and a PR body is capped at 65,536 characters, so the real cost is negligible.",
+          "score": 35,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)",
+            "return CODE_SPAN.sub(\"\\\\1\\0\", \"\\n\".join(out))"
+          ],
+          "rationale": "A backtick run with no partner does scan to the end of its paragraph. But runs of the same length pair with each other, so the runs with no partner in one paragraph must all have different lengths. That makes the worst case about O(n^1.5), not quadratic, and a PR body is capped at 65,536 characters, so the real cost is negligible.",
+          "score": 35,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [
+      {
+        "group": [
+          0,
+          1
+        ],
+        "result": {
+          "merged": [
+            {
+              "member_index": 0,
+              "claim": "Inside an open fence, any line matching FENCE_LINE closes the fence even with a quote mark, list marker or deep indentation in front, so a top-level code block can end early and a later quoted closing keyword counts as real.",
+              "explanation": "In CommonMark a line like `> ```` or `- ```` inside a top-level fenced block is code, not a closing fence, so ending the fence there exposes later code lines and a `Closes #N` in them closes the issue by mistake.",
+              "suggested_fix": "Store the prefix (quote marks and indent) of the opening fence. Close the fence only on a line with the same container prefix and an indent of at most 3 spaces.",
+              "severity": "suggestion"
+            },
+            {
+              "member_index": 1,
+              "claim": "FENCE_LINE allows any leading whitespace, so a top-level line indented 4 or more spaces is treated as a fence opener when CommonMark treats it as an indented code block.",
+              "explanation": "The bogus fence is never closed, so real closing keywords after it are hidden from the keyword check and the issue stays open.",
+              "suggested_fix": "Limit the indent in front of the fence to at most 3 spaces outside list or quote containers.",
+              "severity": "suggestion"
+            }
+          ]
+        }
+      }
+    ],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6501898832,
+      "review_url": "https://github.com/jerridan/crew/pull/344#pullrequestreview-6501898832",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 159765318179
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 2201,
+        "end_line": 2218,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "Inside an open fence, any line matching FENCE_LINE closes the fence even with a quote mark, list marker or deep indentation in front, so a top-level code block can end early and a later quoted closing keyword counts as real.",
+        "evidence": "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None",
+        "explanation": "In CommonMark a line like `> ```` or `- ```` inside a top-level fenced block is code, not a closing fence, so ending the fence there exposes later code lines and a `Closes #N` in them closes the issue by mistake.",
+        "needs_context": false,
+        "fingerprint": "575112a5a5ab7010",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None"
+          ],
+          "rationale": "The closer check reuses FENCE_LINE, which accepts any number of `>`, spaces, tabs and a list marker in front of the fence. So a line like `> ``` ` or a deeply indented ``` inside a top-level fence ends the fence, and the code lines after it are scanned for a closing keyword. This can only happen with an unusual body, and the code before the change closed the issue on any keyword anyway, so it is a narrow edge case and not a regression.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\") # A run of backticks that no backslash escapes, up to a run of the same length in the same paragraph. CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL) def without_code(body: str) -> str: \"\"\"The body with each fenced code block and inline code span replaced by a NUL mark. The mark is not a space, so the text on two sides of code never joins into a match. \"\"\" out, fence = [], None for line in body.splitlines(): mark = FENCE_LINE.match(line) if fence: if mark and mark.group(1).startswith(fence) and not mark.group(2).strip(): fence = None out.append(\"\\n\\0\\n\") elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)):",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Store the prefix (quote marks and indent) of the opening fence. Close the fence only on a line with the same container prefix and an indent of at most 3 spaces."
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 2201,
+        "end_line": 2202,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "FENCE_LINE allows any leading whitespace, so a top-level line indented 4 or more spaces is treated as a fence opener when CommonMark treats it as an indented code block.",
+        "evidence": "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+        "explanation": "The bogus fence is never closed, so real closing keywords after it are hidden from the keyword check and the issue stays open.",
+        "needs_context": false,
+        "fingerprint": "2ba6eec5b047c831",
+        "severity": "suggestion",
+        "score": 78,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\")",
+            "elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)):\n            fence = mark.group(1)",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():\n                fence = None"
+          ],
+          "rationale": "The claim holds. `[ \\t>]*` accepts any indent, so a top-level line indented 4 or more spaces that starts with ``` opens a fence in `without_code`. If no matching closer comes later, every closing keyword after that line is masked and the issue stays open. This only happens on an unusual input, and the failure is safe and visible: close-item prints a \"left open\" line and a person can close the issue by hand.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "span_text": "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\") # A run of backticks that no backslash escapes, up to a run of the same length in the same paragraph.",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Limit the indent in front of the fence to at most 3 spaces outside list or quote containers."
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7465,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15304,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015414,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1172,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 14817,
+            "webSearchRequests": 0,
+            "costUSD": 0.0711182,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0726596
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2462,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 9826,
+            "webSearchRequests": 0,
+            "costUSD": 0.0814416,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0814416
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6195,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10311,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010416000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 493,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 9820,
+            "webSearchRequests": 0,
+            "costUSD": 0.0902324,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 100,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09127400000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7470,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 24431,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0024561,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 796,
+            "cacheReadInputTokens": 9130,
+            "cacheCreationInputTokens": 23944,
+            "webSearchRequests": 0,
+            "costUSD": 0.104653,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 742,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1071091
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8849,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10321,
+            "outputTokens": 30,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010471,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1002,
+            "cacheReadInputTokens": 51252,
+            "cacheCreationInputTokens": 12845,
+            "webSearchRequests": 0,
+            "costUSD": 0.0665372,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 250,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0675843
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 12773,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10307,
+            "outputTokens": 30,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010457,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 913,
+            "cacheReadInputTokens": 46232,
+            "cacheCreationInputTokens": 11105,
+            "webSearchRequests": 0,
+            "costUSD": 0.11637040000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 125,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1174161
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 71825,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10315,
+            "outputTokens": 30,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010465000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 6876,
+            "cacheReadInputTokens": 76490,
+            "cacheCreationInputTokens": 21119,
+            "webSearchRequests": 0,
+            "costUSD": 0.32180200000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 5380,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.32284850000000004
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4562,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16980,
+            "outputTokens": 252,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018239999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 234,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 638,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16489,
+            "webSearchRequests": 0,
+            "costUSD": 0.0727767,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0746007
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4939,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16595,
+            "outputTokens": 414,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018664999999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 386,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 596,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16104,
+            "webSearchRequests": 0,
+            "costUSD": 0.0708167,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07268319999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5987,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16554,
+            "outputTokens": 330,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018204,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 303,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 722,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16063,
+            "webSearchRequests": 0,
+            "costUSD": 0.0719127,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 354,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0737331
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9712,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16976,
+            "outputTokens": 438,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019166000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 419,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 931,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16481,
+            "webSearchRequests": 0,
+            "costUSD": 0.1513494,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 471,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15326599999999999
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10574,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16625,
+            "outputTokens": 434,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018795,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 414,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 992,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16130,
+            "webSearchRequests": 0,
+            "costUSD": 0.1497614,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 495,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1516409
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 37213,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16538,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016673000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 3335,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 16043,
+            "webSearchRequests": 0,
+            "costUSD": 0.1959254,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2595,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1975927
+      },
+      {
+        "role": "merge",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3304,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2001,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00021460000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 511,
+            "cacheReadInputTokens": 1062,
+            "cacheCreationInputTokens": 1514,
+            "webSearchRequests": 0,
+            "costUSD": 0.0112762,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 56,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0114908
+      }
+    ],
+    "total_cost_usd": 1.5953406,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 55,
+      "gather": 543,
+      "scope": 30,
+      "triage": 8285,
+      "find_verify": 117794,
+      "merge": 4034
+    },
+    "errors": []
+  }
+}

@@ -3825,4 +3825,12 @@ stl_no_stall
 stl_wakes 'gone, '
 pass
 
+STEP="338 a slice item with no told entry wakes"
+stl_reset
+stl_session idle
+rec_edit "$TD" 's["items"]["s"]["told"] = []; s["items"]["s"]["slice"] = "1"'
+stl_wakes 'idle, session sess-s'
+rec_edit "$TD" 's["items"]["s"].pop("slice")'
+pass
+
 echo "all checks passed"

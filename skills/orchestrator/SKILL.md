@@ -484,11 +484,11 @@ Take the first case that fits:
 
 | Case | You do |
 |---|---|
-| You paused this item yourself, and you sent no resume word | nothing |
-| `gone` | run `resume`. Act on the line of each item that it restarted (`resumed in`), and on each `notice` line |
-| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |
+| Its `told` holds your pause or stop message, and no resume word after it | nothing |
+| A file in its `told` opens with `Stalled at stage <stage>:`, with its current stage | put a notice in the inbox, so that the principal gets a signal |
+| `gone` | run `resume`. Act on each `notice` line. For each `resumed in` line, send the message that it asks for, as the `idle` row sends one |
 | `waiting`, on a dialog | a message cannot answer a dialog. Put a notice in the inbox that names the tab |
-| `idle` | send one `SendMessage`. Tell the project lead that it stopped with work left. Tell it to read its record, to act by the idle nudge on an IC with no report, and to continue or to write its question with `ask` |
+| `idle` | send one message with `send` ("Message discipline", rule 7). Open it with `Stalled at stage <stage>:`, with its current stage. Tell the project lead that it stopped with work left. Tell it to read its record, to act by the idle nudge on an IC with no report, and to continue or to write its question with `ask` |
 
 ## Standing instructions
 

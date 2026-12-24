@@ -817,7 +817,7 @@ session reads.
 | File | Holds |
 |---|---|
 | `watcher.log` | the watcher's stdout and stderr |
-| `watcher.json` | the watcher's own state: `heartbeat_at`, `first_event_at`, `last_event_at` (epoch seconds), `inbox_offset`, `ready_consumed`, `merged_seen`, `closed_seen`, `deploy_done`, `launch_fails` and `next_launch_at` |
+| `watcher.json` | the watcher's own state: `heartbeat_at`, `first_event_at`, `last_event_at` (epoch seconds), `inbox_offset`, `ready_consumed`, `merged_seen`, `closed_seen`, `deploy_done`, `launch_fails`, `next_launch_at` and `launch_signaled` (the watcher asked the orchestrator about three or more failed launches in a row of this window session) |
 | `prompt-<n>.md` | the first prompt of window session `<n>` |
 | `stop-now` | a flag file that asks the watcher to exit |
 | `.lock` | the lock of the watcher's own files |

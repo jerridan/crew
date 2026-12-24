@@ -10,8 +10,8 @@ window session with `window` (see "window").
 
 Run the script from the plugin with `python3 <skill dir>/scripts/launcher.py`.
 It needs Python 3.9 or newer and no package. On iTerm2 it runs
-`scripts/iterm2-tabs.py` with `uv run --with iterm2`. On Herdr it runs
-`herdr-app` and `hc`.
+`scripts/iterm2-tabs.py` with `uv run --with iterm2`. On Herdr it runs `hc`,
+and `herdr-app` when the machine has it.
 
 The launcher writes no record file. The orchestrator stores the start
 output, unchanged, as the item's `launch` object.
@@ -27,17 +27,21 @@ holds:
 2. `$TMUX` is set: tmux. A tmux inside Herdr uses tmux.
 3. `$TERM_PROGRAM` is `iTerm.app`, or `$ITERM_SESSION_ID` is set: iterm2.
 4. `$__CFBundleIdentifier` is `dev.herdr.app`: herdr.
-5. Otherwise the command exits 4.
+5. `$HC_TERMINAL_ID` is set: herdr. A terminal of herdr-core with no Herdr
+   window sets it.
+6. Otherwise the command exits 4.
 
 `groups` and `find` take `--terminal` too, so rule 1 holds for them. With no
-flag they use rules 2 to 5.
+flag they use rules 2 to 6.
 
 ## Herdr
 
-Herdr is a macOS terminal app. Two programs control it. `herdr-app` controls
+Herdr is a macOS terminal app. herdr-core holds its terminals, and it also
+runs on Linux with no app. Two programs control them. `herdr-app` controls
 the window: spaces, tabs and focus. `hc` controls the terminals: keys, text
 and the state of each one. The launcher finds each one on `PATH`, and else in
-`~/.local/bin`.
+`~/.local/bin`. With `hc` and no `herdr-app`, see "Without `herdr-app`". Every
+other text of this section that names `herdr-app` holds only with `herdr-app`.
 
 | Launcher term | On Herdr |
 |---|---|
@@ -82,6 +86,33 @@ line on stderr that says so.
   restart the old handle can name a terminal with no `claude`, and `find` and
   the target check of `stop` see no match.
 
+### Without `herdr-app`
+
+The sessions live in herdr-core and survive a closed terminal.
+
+- **Open.** `start`, `resume` and `window` run `hc run --bg --json
+  --no-parent --no-notify --cwd <folder> -- /bin/sh -c <command>`. `<command>`
+  is the command of the tmux path. The terminal has no parent, so it does not
+  end with the terminal of the caller. It gets no `hc` name: an `hc` name has
+  at most 32 characters and is unique, and a session name need not be.
+- **Environment.** The terminal gets the environment of the herdr-core login,
+  not of the caller.
+- **Label.** The launcher adds `--label herdr.space=<id>` with the label of
+  `$HC_TERMINAL_ID`, so that a Herdr window shows the tab in the space of the
+  caller. With no `$HC_TERMINAL_ID`, no label, or a failed `hc get`, it adds
+  no label and does not fail.
+- **Groups.** `tab_group` is `null`. The launcher ignores `--group` and
+  `--group-color`, each with one line on stderr. `groups` prints no group and
+  one line on stderr, and exits 0.
+- **Focus.** `focus` exits 4 and names `herdr-app`.
+- **Stop.** `stop` sends the keys of "focus and stop", then ends that one
+  terminal with `hc kill <address>`, in place of `tab.close`. A failed `hc
+  kill` is no failure when the terminal has ended. Else it exits 6, and the
+  line names the handle.
+- **Failure.** When `hc run` fails, times out or prints no address, the
+  command exits 6. The terminal may have opened. So the line says to run
+  `find` for the session before a retry. It names the worktree, which stays.
+
 ## start
 
 The orchestrator runs `start` through `crew-orch.py launch`, which gives it
@@ -103,7 +134,7 @@ launcher.py start --name <session-name> [--model <model>] [--settings <file-or-j
 | `--principal` | the orchestrator's current session name, read from the first line of `ListAgents`. It is not the record name. The wait prompt names it |
 | `--repo` | `<owner>/<repo>`. Without `--checkout`, it selects the `Checkouts` line |
 | `--checkout` | the principal's checkout. It wins over `--repo`. Then `--repo` sets only the `repo` field |
-| `--group` | the iTerm2 tab group, the tmux session, or the Herdr space. The tmux default is `crew`. iTerm2 with no `--group` puts the tab in no group. Herdr with no `--group` uses the space of the caller |
+| `--group` | the iTerm2 tab group, the tmux session, or the Herdr space. The tmux default is `crew`. iTerm2 with no `--group` puts the tab in no group. Herdr with no `--group` uses the space of the caller. Without `herdr-app`, Herdr ignores it |
 | `--group-color` | `#rrggbb`, the color of a new iTerm2 group. Without it, iTerm2 picks one. iTerm2 rounds colors, so never compare one for exact equality. Herdr ignores it |
 | `--terminal` | `iterm2`, `tmux` or `herdr`. It wins over the environment |
 | `--prompt-file` | a file that holds the first prompt of the session, in place of the wait prompt. The tab command passes the text of the file, as `window` does. `crew-orch.py launch` passes it for a slice item. A value that is no file exits 2, and no worktree is made |
@@ -506,7 +537,8 @@ It prints one JSON line per group, with exactly the fields `window_id`,
 `group_id`, `name` and `color`. On iTerm2 a group is an open tab group, and
 `color` is `#rrggbb`. On tmux a group is a tmux session: `group_id` is its id,
 such as `$3`, and `window_id` and `color` are `null`. On Herdr a group is a
-space: `group_id` is its id, and `window_id` and `color` are `null`. When the iTerm2 Python
+space: `group_id` is its id, and `window_id` and `color` are `null`. Without
+`herdr-app`, see "Without `herdr-app`". When the iTerm2 Python
 API is not available, it prints one line on stderr, no group line, and exits
 0.
 
@@ -888,7 +920,8 @@ a fixed order, and the first check that fails decides the exit:
 
 - `start`: 2, 4, 3, 5, then 2 for the launch base, then 5, 6, then 10 on
   iTerm2. On Herdr, 4 means a missing
-  program, and 2 and 6 come from the space check before any worktree. On
+  program. With `herdr-app`, 2 and 6 come from the space check before any
+  worktree. On
   iTerm2, 2 includes a bad `CREW_LAUNCHER_START_WAIT`, before any worktree.
   Then 6 when the tab does not open, and 10 when no `claude` process starts.
 - `window`: 2 (the launch base too), 4, 6. Then 6 when the tab does not open, then 10 on iTerm2
@@ -910,11 +943,11 @@ a fixed order, and the first check that fails decides the exit:
 | Code | Meaning |
 |---|---|
 | 0 | done |
-| 2 | usage: a missing or bad argument, a bad line of the launch base or an unknown extra, or on Herdr no `--group` from a terminal with no Herdr space. No worktree. `remove`: a path that is not a linked worktree, or a bad `--pr` |
+| 2 | usage: a missing or bad argument, a bad line of the launch base or an unknown extra, or with `herdr-app` no `--group` from a terminal with no Herdr space. No worktree. `remove`: a path that is not a linked worktree, or a bad `--pr` |
 | 3 | no `Checkouts` line for `--repo`. The line names the repo and the section. No worktree |
-| 4 | unsupported terminal, or on Herdr no `herdr-app` or no `hc`. The line names `$TERM_PROGRAM` and the supported terminals, or the missing program. No worktree |
+| 4 | unsupported terminal, or on Herdr no `hc`, or `focus` with no `herdr-app`. The line names `$TERM_PROGRAM` and the supported terminals, or the missing program. No worktree |
 | 5 | git failure, or the worktree path or branch exists. No tab. `resume`: a missing worktree, or no transcript and no `--session-id` |
-| 6 | the terminal step failed. `start` on tmux: the window did not open. `start` on iTerm2: the helper and the `osascript` fallback both failed, or a tab the helper opened did not close. `start`, `resume` and `window` on iTerm2: no `claude` process started and the tab did not close (the line names the tab), the launch file cannot be written, the typed line is longer than 1024 bytes, or the tty of the new tab or the processes cannot be read. For `start`, the worktree stays, and the line names its path. `focus` or `stop` on iTerm2: `osascript` failed. `stop` on tmux: `tmux kill-pane` failed. On Herdr: the window does not answer, `tab.new` or `space.new` failed or timed out, `hc` failed, `herdr-app` failed in any other way (`focus`), no tab holds the terminal (`stop`), or `tab.close` failed and the tab is still there. For `focus` and `stop`, the line names the handle and no worktree. `find`, and `resume` on iTerm2: `osascript` could not list the sessions. `ps` or `lsof` failed |
+| 6 | the terminal step failed. `start` on tmux: the window did not open. `start` on iTerm2: the helper and the `osascript` fallback both failed, or a tab the helper opened did not close. `start`, `resume` and `window` on iTerm2: no `claude` process started and the tab did not close (the line names the tab), the launch file cannot be written, the typed line is longer than 1024 bytes, or the tty of the new tab or the processes cannot be read. For `start`, the worktree stays, and the line names its path. `focus` or `stop` on iTerm2: `osascript` failed. `stop` on tmux: `tmux kill-pane` failed. On Herdr: the window does not answer, `tab.new`, `space.new`, `hc run` or `hc kill` failed or timed out, `hc` failed, `herdr-app` failed in any other way (`focus`), no tab holds the terminal (`stop`), or `tab.close` failed and the tab is still there. For `focus` and `stop`, the line names the handle and no worktree. `find`, and `resume` on iTerm2: `osascript` could not list the sessions. `ps` or `lsof` failed |
 | 7 | `focus` or `stop`: a handle with an unknown prefix. `focus`: a tab, pane or Herdr terminal that does not exist (on Herdr, one that Herdr names as unknown or that `hc get` does not find) |
 | 8 | `resume`: `find` sees an open tab or pane for this session. The line names each handle. No tab |
 | 9 | `remove` refused: changed or untracked files, a process in the worktree (with `--stop-processes`, only a process with a terminal), the caller's own working directory in the worktree, or a lock that `remove` cannot prove dead. Nothing changed. With `--stop-processes`, also a process in the worktree after `TERM` and `KILL`: one that did not stop, that `remove` could not signal, that changed its command, or that started during the stop. Also a dead lock owner whose pid runs again right before the unlock. The worktree, its lock and the branches stay |

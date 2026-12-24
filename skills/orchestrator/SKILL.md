@@ -221,6 +221,9 @@ line beside `launcher.md`'s "Exit codes". Fix the cause and run `launch`
 again, or put a notice in the inbox. Send no goal to an implementer that did
 not start.
 
+**The terminal.** Do not change the terminal of a session, such as from Herdr
+to tmux, before you tell the principal. This holds at launch and at resume.
+
 **The model and Remote Control.** `launcher.md` owns both defaults of an
 implementer: the model, and Remote Control off. Two things change the model:
 the principal's word, and an `Implementer model` section of the machine file.

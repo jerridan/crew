@@ -2334,15 +2334,16 @@ def slice_pkg(pid, path):
             "acceptance_criterion": "test -f " + path}
 
 
-def seed_goal(name, goal_slug, slices):
+def seed_goal(name, goal_slug, slices, directory=None):
     """A repo with a remote, and a goal record under <d>/root with these slices.
 
     `slices` is a list of (slice id, stacks_on, file path). Each slice record is
-    <d>/root/<goal_slug>-<slice id>. The calls run the real crew-record.py.
+    <d>/root/<goal_slug>-<slice id>. `directory` names the goal record directory
+    when it differs from the slug. The calls run the real crew-record.py.
     """
     d, repo, bare = make_repo(name)
     root = os.path.join(d, "root")
-    goal = os.path.join(root, goal_slug)
+    goal = os.path.join(root, directory or goal_slug)
     rec_call(goal, "init", "the goal", goal_slug, SESSION, "--path", "change")
     rec_call(goal, "run", "set", "repo", json.dumps(repo))
     write(os.path.join(goal, "charter.md"), "Goal: the goal\n")
@@ -2563,6 +2564,29 @@ def case_slices_records():
     write(os.path.join(other, "state.json"), json.dumps(st2))
     rc, out, _ = stack_step("slices", goal, d=d)
     check("slices: a directory that holds another record is FAIL exists, exit 1", rc == 1 and has(out, "FAIL exists:"))
+
+
+def case_slices_goal_dir():
+    """#328: the goal record directory has a suffix that the goal slug lacks."""
+    d, repo, bare, goal = seed_goal("sl-dir", "goal-dir", [("s1", None, "a.txt")], directory="goal-dir-1a2b")
+    stack_step("slices", goal, d=d)
+    s1 = os.path.join(os.path.dirname(goal), "goal-dir-s1")
+    check("slices: run.goal and the slice charter name the goal record directory",
+          state(s1)["run"].get("goal") == "goal-dir-1a2b"
+          and (raw(os.path.join(s1, "charter.md")) or b"").decode().splitlines()[-1]
+          == "Slice: s1 of the goal record goal-dir-1a2b.")
+    rc, out, _ = stack_step("branch", s1, "d1", d=d)
+    check("slices: a command on a slice record finds the goal record", rc == 0)
+    for value, label in (("goal-dir-1a2b", "the directory name"), ("goal-dir", "the slug, from an older run")):
+        st = state(s1)
+        st["run"]["goal"] = value
+        write(os.path.join(s1, "state.json"), json.dumps(st))
+        rc, out, _ = stack_step("slices", goal, d=d)
+        check("slices: a rerun accepts run.goal with " + label, rc == 0 and "ok slice: s1: already done" in lines(out))
+    st["run"]["goal"] = "goal-other"
+    write(os.path.join(s1, "state.json"), json.dumps(st))
+    rc, out, _ = stack_step("slices", goal, d=d)
+    check("slices: a record of another goal is FAIL exists", rc == 1 and has(out, "FAIL exists:"))
 
 
 def case_three_slices():
@@ -3334,6 +3358,7 @@ def case_put_back():
 
 
 run_case("slices: the slice records", case_slices_records)
+run_case("slices: the goal directory", case_slices_goal_dir)
 run_case("F1 three slices", case_three_slices)
 run_case("F2 the goal reconcile", case_reconcile_order)
 run_case("F4 a refactor slice below", case_refactor_below)

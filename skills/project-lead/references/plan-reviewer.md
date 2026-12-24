@@ -49,6 +49,25 @@ start of the package can settle, is not a finding.
 A `Missing plans:` line after the plans names the packages whose plan was not
 written in time. Do not report a missing plan as a finding.
 
+## The Grug lens
+
+Complexity is the enemy (grugbrain.dev). Read each part of each plan with
+three questions:
+
+- Is this needed now?
+- Does a simpler thing do the job?
+- What can be cut?
+
+Say no to an abstraction, a layer, an option, a setting or a table that
+nothing uses yet. Each such case is a finding with the tag `scope`, and it
+names the simpler thing. Never cut a charter requirement, a safety check or a
+test of the behaviour.
+
+The lens holds for your own findings too. Ask for the smallest fix. A case
+that is unlikely and cheap to recover from takes `suggestion` or `nit`, unless
+it meets the meaning of `blocking` in "Your report". A real bug on a path that
+people take, lost data or a security hole stays `blocking`.
+
 ## The approach questions
 
 Answer these three questions first, for each plan.
@@ -110,11 +129,10 @@ stop on.
    for this problem, one that this codebase already uses or can take at little
    cost? Name it and say what it removes. Do not propose a pattern for its own
    sake.
-9. Not needed (YAGNI). What does the plan add that the intent in `spec.md`
-   does not need?
-   Look for: options with no caller; handling for cases that cannot occur; a
-   general solution to one specific problem; an abstraction with one user;
-   code kept for later.
+9. Not needed (YAGNI). Where does the plan fail the first or the third
+   question of the Grug lens, for the intent in `spec.md`? Look for: options
+   with no caller; handling for cases that cannot occur; a general solution to
+   one specific problem; an abstraction with one user; code kept for later.
 10. Cases not handled. What inputs and conditions does the design not handle?
     Look for: empty and very large inputs; a failure of a call that the new
     code makes; two callers at one time; a partial failure that leaves data
@@ -125,9 +143,9 @@ stop on.
     list in memory); a trust boundary that moves (input that is now trusted, a
     check that moves to the client, a wider permission, data that now leaves
     the system).
-12. Simpler change. Is there a clearly simpler change that gives the same
-    result? Name it in one or two sentences. A different style is not a
-    simpler design.
+12. Simpler change. Where does the plan fail the second question of the Grug
+    lens? Name the simpler change in one or two sentences. A different style
+    is not a simpler design.
 
 ## The coverage questions
 
@@ -210,7 +228,7 @@ A finding on two or more plans writes `Plans: <id>, <id>` in place of
 | 1 | `approach` |
 | 2 | `refactor` |
 | 3 | `root-cause` |
-| 9 | `scope` |
+| 9, 12 | `scope` |
 | 13, 14 | `coverage` |
 | 15, 16 | `interface` |
 | 17, 18 | `split` |

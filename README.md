@@ -85,7 +85,7 @@ It then cuts a worktree of its own instead of switching the branch under the
 first run.
 
 One reviewer reads the implementers' plans before any code is written. It
-runs through the Codex CLI with `gpt-6.1-terra` unless you name another. Name
+runs through the Codex CLI with `gpt-6.2-sol` unless you name another. Name
 it with the goal, as a runner, a model and an optional effort:
 
 ```
@@ -102,7 +102,7 @@ write it in a file:
 
 ```
 ## Plan reviewer
-codex gpt-6.1-terra medium
+codex gpt-6.2-sol medium
 ```
 
 Words with the goal win over the repo file, and the repo file wins over the
@@ -450,8 +450,8 @@ under a `##` heading with one of these names:
 | `Branch names` | your rule for a branch name |
 | `Go-ahead` | `on` or `off`: whether crew waits for you before it pushes and replies on the PR. A goal run's default is `off`, and a review run's is `on` |
 | `Plan review` | `on` or `off`: whether a reviewer reads the implementers' plans before any code is written. The default is `on` |
-| `Plan reviewer` | the plan reviewer: `codex` or `claude`, a model and an optional effort, such as `codex gpt-6.1-terra medium`, the default |
-| `Skeptical reviewer` | the reviewer of `/crew:review`'s skeptical review, in the same form as `Plan reviewer`, with the same default |
+| `Plan reviewer` | the plan reviewer: `codex` or `claude`, a model and an optional effort, such as `codex gpt-6.2-sol medium`, the default |
+| `Skeptical reviewer` | the reviewer of `/crew:review`'s skeptical review, in the same form as `Plan reviewer`. The default is `codex gpt-6.1-terra medium` |
 | `Review request` | your own steps to ask a reviewer to approve again after a push dismissed the approval, in plain words, such as "post in the PR's review thread and mention the reviewer". The default is a PR comment and a new review request |
 | `Merge` | your own merge steps for an orchestrator, in plain words, such as "post the PR link in the review channel and wait for an approval, then use the merge queue". In the machine file, put the steps of one repo under a `### owner/name` heading |
 | `Concurrency` | how many project leads work at one time under an orchestrator. A project lead that waits for a reviewer does not count. Only the machine file sets it |
@@ -579,7 +579,7 @@ model and nothing else: every package takes the same steps.
 | IC, Instruction IC | the package's band: sonnet or opus | your session's |
 | Scout | haiku | your session's |
 | Council advocate | sonnet, or opus for a deep decision | high |
-| Plan review | `gpt-6.1-terra`, through the Codex CLI, unless `Plan reviewer` names another | medium |
+| Plan review | `gpt-6.2-sol`, through the Codex CLI, unless `Plan reviewer` names another | medium |
 | Skeptical review, in `/crew:review` | `gpt-6.1-terra`, through the Codex CLI, unless `Skeptical reviewer` names another | medium |
 
 The project lead, the plan phase, the ICs and the scouts take your session's effort, so set

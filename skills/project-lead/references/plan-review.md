@@ -30,7 +30,7 @@ has one:
 | `machine` | the first line under `## Plan reviewer` in `~/.claude/crew/config.md` |
 | `default` | the line below |
 
-Default plan reviewer: codex gpt-6.1-terra medium
+Default plan reviewer: codex gpt-6.2-sol medium
 
 The script holds no model name: it reads the default from the line above. A
 setting is the principal's choice made before the run, so it is never a

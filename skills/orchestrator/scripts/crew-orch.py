@@ -1483,8 +1483,12 @@ def merge_checks(rec: Record, state: dict, item: dict, findings_answered: bool, 
     return head, repo_info
 
 
-def stack_merge(rec: Record, state: dict, item: dict, chain: list, method: str, head: str, sender) -> None:
+def stack_merge(rec: Record, state: dict, item: dict, chain: list, method: str, head: str, sender) -> bool:
     """Merge the stack up to `item` through `gh stack merge`, then finalize each merged item.
+
+    False, with no merge, when GitHub holds no stack for the bottom slice and
+    a live read shows each PR above it merged or closed. The caller then merges
+    the PR alone. Else True.
 
     The stack is the one GitHub holds for the item's PR. Its members, bottom to
     top, must be the PRs of the slice items. The top item merges the whole
@@ -1495,6 +1499,17 @@ def stack_merge(rec: Record, state: dict, item: dict, chain: list, method: str, 
     """
     item_id, repo, number = item["id"], item["repo"], item["pr"]["number"]
     found = gh_data(["api", f"repos/{repo}/stacks?pull_request={number}"], f"stacks of PR {number}")
+    if found == [] and not item["slice"].get("stacks_on"):
+        # A stored state can be old: a closed PR above can be open again.
+        for upper in chain[1:]:
+            if not upper.get("pr"):
+                continue
+            cmd_refresh(rec, [upper["id"]])
+            gh = rec.read()["items"][upper["id"]].get("github") or {}
+            if not gh or gh.get("error") or gh.get("state") not in ("MERGED", "CLOSED"):
+                raise Code(10, f"merge gh: PR {number} is in no stack on GitHub, and PR {upper['pr']['number']} "
+                               f"of {upper['id']} above it is open or cannot be read")
+        return False
     if not isinstance(found, list) or len(found) != 1 or not isinstance(found[0], dict):
         raise Code(10, f"merge gh: PR {number} is in {len(found) if isinstance(found, list) else 'no'} stack(s) "
                        f"on GitHub; a stack merge needs one")
@@ -1528,6 +1543,7 @@ def stack_merge(rec: Record, state: dict, item: dict, chain: list, method: str, 
     for member in chain[: chain.index(item) + 1]:
         if not landed(rec.read()["items"][member["id"]]):
             finalize(rec, member["id"], sender)
+    return True
 
 
 def cmd_merge(rec: Record, args: list) -> None:
@@ -1606,9 +1622,8 @@ def cmd_merge(rec: Record, args: list) -> None:
     method = next((m for m, key in MERGE_METHODS if repo_info.get(key)), None)
     if method is None:
         raise Code(10, f"merge gh: {repo} allows no merge method")
-    if chain:
-        stack_merge(rec, rec.read(), state["items"][item_id], [state["items"][i["id"]] for i in chain], method,
-                    head, sender)
+    if chain and stack_merge(rec, rec.read(), state["items"][item_id], [state["items"][i["id"]] for i in chain],
+                             method, head, sender):
         return
     out, err = run_gh(["pr", "merge", str(number), "--repo", repo, f"--{method}", "--match-head-commit", head])
     if err:

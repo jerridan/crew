@@ -158,17 +158,18 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Twenty-two exist. The orchestrator
+**Each file holds optional `##` sections.** Twenty-three exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
 model`. `scripts/spend.py` reads `Codex price`, `scripts/plan-review.py` reads
 `Plan reviewer`, `scripts/review-run.py` reads `Skeptical reviewer`, and the
 orchestrator's `launcher.py` reads `Launch base`. You act on the other
-thirteen:
+fourteen:
 
 | Section | What you do with it |
 |---|---|
 | `Gates` | the exact verification commands. Check the suite and the gates of `scout.md` against it. A review run reads `Gates` not at all: it runs no local check. A `Gates` section whose only line is `ci` reads as no `Gates` section, so an old file does not run `ci` as a command; the suite and the gates of `scout.md` stand for your verification |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run reads that bot's review as claims (`/crew:review`'s "Adjudicate"). With no section, nothing reads a bot's review |
+| `Review bot findings` | how to judge the findings of the repo's CI review bot, on a goal run. Three readers act on it: you, by "Every review in this run is adjudicated the same way"; the window session, by steps 1 and 11 of `skills/delivered-window/references/patch-mode.md`; the orchestrator, by "The merge" of `skills/orchestrator/SKILL.md`. It is not `Auto-review`, which only a review run reads |
 | `Hook workarounds` | read it before every push and every merge |
 | `Ticket defaults` | read it before you create or name a ticket. It answers that question without an escalation (`autonomy-contract.md`, "How to escalate") |
 | `PR readiness` | `ready` or `draft`. `draft` adds `PR: draft` to `charter.md` |
@@ -460,7 +461,8 @@ principal's reading of the diff, a `/code-review` run, or any other reviewer.
 A finding with no proposed label gets yours alone. A reviewer's own definition
 of `blocking` holds for its artifact. A question or a notice is not a finding
 and gets no label. You can also give `don't post` or `not real`. Your label
-is final, and it alone decides whether the finding takes action:
+is final, and it alone decides whether the finding takes action, with the one
+exception below the table:
 
 | Your label | The action |
 |---|---|
@@ -468,6 +470,11 @@ is final, and it alone decides whether the finding takes action:
 | `suggestion`, `nit` | on a plan review finding, `plan-review.md`'s "Adjudicate the findings" says what the IC does. Any finding after the hand-over: decline it, or accept it as one patch-round package. You edit the target repo only at your path file's "Integrate", so no inline edit is possible there |
 | `don't post`, `not real` | the ledger only: `decisions.md` for the plan review, the reply file after the hand-over |
 | `unsure` | no question to the principal. Decide it on your recommendation, and give it one of the labels above. Before the hand-over, list it under the PR body's `## Choices to check` (`autonomy-contract.md`'s "The preference sweep"). After the hand-over, name it and your choice in your next message to the principal |
+
+**With a `Review bot findings` section, the section replaces the map for the CI
+review bot.** On a goal run, the section decides fix or decline for each
+finding of that bot, a `blocking` one included. Label the finding as above all
+the same, because each ledger line names the label.
 
 The label decides whether a finding takes action, as a package. It never
 removes the reply that an item from the PR or CI gets by

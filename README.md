@@ -443,6 +443,7 @@ under a `##` heading with one of these names:
 |---|---|
 | `Gates` | the exact commands CI runs: tests, types, lint and build. Only a goal run reads this section |
 | `Auto-review` | the GitHub login of the repo's review bot, such as `claude[bot]`. A review run checks that bot's blocking findings too |
+| `Review bot findings` | how to judge the findings of your CI review bot, such as `fix a real bug with the smallest fix, and decline the rest with a reason`. A goal run follows it. An orchestrator reads each declined blocking finding before it merges |
 | `Hook workarounds` | what to do when a git hook stops a push or a merge |
 | `Ticket defaults` | where a new ticket goes, such as its team |
 | `PR readiness` | `ready` or `draft` |

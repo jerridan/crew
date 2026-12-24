@@ -51,6 +51,15 @@ In order:
    dispositions. Each ledger line names the label. Write each
    decision in `decisions.md` as well, with `decision`, as
    `record-commands.md`'s "The decision forms" says.
+
+   **On a goal run with a `Review bot findings` section**, the section decides
+   each finding of the CI review bot: accepted or declined. It replaces the
+   label map and `ledger.md`'s rubric, for a `blocking` finding too. Read it in
+   the files at `run.standing_instructions`, in the order that
+   `<project-lead-dir>/SKILL.md`'s "Standing instructions" gives. A finding
+   outside the charter's goal stays out of scope. Under an orchestrator, each
+   later ready line names, with its reason, each `blocking` finding that you
+   declined or left out of scope. The bot's label or yours makes it `blocking`.
 2. **An out-of-scope finding is a proposed new goal.** It is the rubric's
    "Otherwise" case, a pre-existing issue that is not a small cleanup related
    to the change, so it takes no package in this run. It goes in the reply,
@@ -126,6 +135,11 @@ In order:
       the item's first line;
     - a `check` gets a PR conversation comment, which links the failing run's
       URL.
+
+    On a goal run with a `Review bot findings` section, a declined finding of
+    the CI review bot in a review thread also gets `resolve` on its reply
+    (`pr-watch.md`'s "Post a reply"). One outside a thread gets its reason in
+    its PR conversation comment.
 
     Post nothing for an item whose ledger line says `no reply`. Each reply
     states that item's ledger line in plain words, with no hard wrap. **Its

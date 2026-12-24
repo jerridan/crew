@@ -2005,6 +2005,8 @@ def cmd_slices(rec: Record, args: list) -> None:
             }
             lines.append(text)
             added += 1
+        if added:
+            goal["new_slices"] = goal.get("new_slices", 0) + added  # `wait` reports and removes it
         if added and not goal.get("subagent") and not goal.get("slot_released"):
             busy = state["pace"]["slots"]["busy"]
             goal["slot_released"] = True
@@ -2912,6 +2914,23 @@ def poll_stalls(rec: Record, token: str, interval: float) -> list:
     return wakes
 
 
+def poll_slices(rec: Record, token: str) -> list:
+    if not any(item.get("new_slices") for item in rec.read()["items"].values()):
+        return []
+    wakes = []
+
+    def change(st):
+        check_owner(st, token)
+        wakes.clear()
+        for item in sorted(st["items"].values(), key=lambda i: i["n"]):
+            added = item.pop("new_slices", None)
+            if added:
+                wakes.append(f"wake slices {item['id']}: {added} slice items")
+
+    rec.mutate(change)
+    return wakes
+
+
 def poll_once(rec: Record, token: str, sender=None, interval: float = DEFAULT_INTERVAL) -> list:
     state = rec.read()
     check_owner(state, token)
@@ -2920,8 +2939,10 @@ def poll_once(rec: Record, token: str, sender=None, interval: float = DEFAULT_IN
     wakes += poll_inbox(rec, token)
     wakes += poll_handoffs(rec)
     recount(rec, event=True)
-    # Last: no other write sits between the stored `woke` and the printed line.
+    # These two run last: each one clears or marks its event in the record before
+    # the line prints, so little work must stay between that write and the print.
     wakes += poll_stalls(rec, token, interval)
+    wakes += poll_slices(rec, token)
     return wakes
 
 

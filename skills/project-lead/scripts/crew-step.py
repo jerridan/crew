@@ -1078,15 +1078,19 @@ def escalation_line(out, run_state):
 
 
 def open_pr(checkout, branch):
-    """The URL of an open PR on the branch, or None when there is none or gh cannot say."""
-    listed = run(["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url"], cwd=checkout)
+    """The URL of an open PR on the branch, or None when there is none or gh cannot say.
+
+    A PR of a fork can have the same branch name, so it is skipped.
+    """
+    listed = run(["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url,isCrossRepository"],
+                 cwd=checkout)
     if listed.returncode != 0:
         return None
     try:
         found = json.loads(listed.stdout or "[]")
     except ValueError:
         return None
-    urls = [item.get("url") for item in found if isinstance(item, dict) and item.get("url")]
+    urls = [item.get("url") for item in found if isinstance(item, dict) and item.get("url") and not item.get("isCrossRepository")]
     return urls[0] if urls else None
 
 
@@ -1274,6 +1278,9 @@ def cmd_hand_over(argv):
 def link(out, rec, run_state, dl, url, checkout):
     """Record the PR URL, then link the PR into a stack on GitHub with the PR below.
 
+    The PR below is that of the slice below. On a record that is no slice, it
+    is the open PR on the `pr_base` branch.
+
     The link is required: `gh stack merge` cannot merge a PR outside the
     stack. A failed link leaves the PR open, its URL recorded and the
     deliverable not `pr-opened`, so a rerun retries only the link.
@@ -1282,10 +1289,15 @@ def link(out, rec, run_state, dl, url, checkout):
     if dl.get("pr_url") != url and not record_step(
             out, rec, "deliverable %s set pr_url" % did, ["deliverable", did, "set", "pr_url", json.dumps(url)]):
         return False
-    below = below_of(rec, run_state)
-    lower_url = ((below or (None, None, None, None))[2] or {}).get("pr_url")
+    if run_state.get("goal"):
+        below = below_of(rec, run_state)
+        lower_url = ((below or (None, None, None, None))[2] or {}).get("pr_url")
+        missing = "the slice below has no PR"
+    else:
+        lower_url = open_pr(checkout, dl["pr_base"])
+        missing = "no open PR on %s, or gh cannot tell" % dl["pr_base"]
     if not lower_url:
-        out.fail("link", "the slice below has no PR")
+        out.fail("link", missing)
         return False
     linked = gh(["stack", "link", lower_url, url], checkout)
     if linked.returncode != 0:

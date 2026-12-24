@@ -476,6 +476,19 @@ goes to the board ("The board"). It wakes you only for a kind below.
 | `merge-failed` | a queued merge failed a check. Act as "The merge", step 3, says for that check |
 | `inbox` | an implementer asked a question. Read it and act as "Questions and the inbox" says |
 | `send` | a word waits for a live item. Send the text of the `told:` file with one `SendMessage`, then run `handoff clear <item>` |
+| `stalled` | the session of an item stopped with work left, or is gone. Act as "A stalled item" says |
+
+### A stalled item
+
+Take the first case that fits:
+
+| Case | You do |
+|---|---|
+| You paused this item yourself, and you sent no resume word | nothing |
+| `gone` | run `resume`. Act on the line of each item that it restarted (`resumed in`), and on each `notice` line |
+| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |
+| `waiting`, on a dialog | a message cannot answer a dialog. Put a notice in the inbox that names the tab |
+| `idle` | send one `SendMessage`. Tell the project lead that it stopped with work left. Tell it to read its record, to act by the idle nudge on an IC with no report, and to continue or to write its question with `ask` |
 
 ## Standing instructions
 

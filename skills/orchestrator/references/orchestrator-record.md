@@ -111,6 +111,7 @@ display number `n` is `counters.item` after the add.
 | `ready` | `{sha, line, at}` of the newest ready line that `merge --ready` stored, or `null` |
 | `watch` | the review and comment ids, authors and times that `wait` has seen: `{reviews, comments}`. It is the baseline of the next poll |
 | `slot_released` | `true` once the item gave back its slot. It makes the release happen once |
+| `stall` | the stopped session that `wait` sees: `{stop, since, woke}`. `stop` is `"gone"`, or the session id and the `statusUpdatedAt` of the session file. `since` is the epoch time of the first poll that saw it. `woke` is `true` once the `wake stalled` line went out. Only `wait` writes it, and `resume` removes it when it restarts the session. An item with no such key has no stop |
 | `words_sent` | `true` once the merge word and the rebase words went out |
 | `conflict_word` | `{head, at, delivery}` of the last rebase word that the `conflict` check of `merge` sent, or asked the orchestrator to send: the PR head it was for, the time, and the `<delivery>` of its line. Absent until the first one |
 | `merge_findings_answered` | `true` when `merge --when-green --findings-answered` queued the item. The queued merge keeps the flag. A failed queued merge and `finalize` clear it |
@@ -403,7 +404,7 @@ A row object:
 | `status` | string | the status word |
 | `pr` | object or `null` | `{number, label, url}`; `label` is `#<number>` |
 | `ticket` | object or `null` | the ticket the row shows, `{id, url}`: a single item's own ticket. Always `null` for a grouped item |
-| `text` | string | the row text: `subagent`, `working` or `waiting` for a launched implementer item, `after <ids>`, `shipped`, and `doing` or `subagent.outcome` |
+| `text` | string | the row text: `subagent`, `working`, `stalled` or `waiting` for a launched implementer item (`stalled` replaces `working` when `stall.woke` is `true`), `after <ids>`, `shipped`, and `doing` or `subagent.outcome` |
 | `age` | string | the age of `doing_at`, or `""` |
 | `launch_tab` | string or `null` | the `launch.tab` handle: what `launcher.py focus` takes. It is not a board value |
 | `subagent` | boolean | `true` for a subagent item |
@@ -745,9 +746,10 @@ output. It is for a test.
 
 Each poll: it runs `crew-usage.py check`, runs `refresh` on each item with a
 PR, runs a queued merge whose checks now pass (`merge <item> --when-green`),
-finalizes a PR that reads `MERGED` or `CLOSED`, and reads the inbox. It writes
-`pace.mode`, `pace.slots.max`, `events`, `github`, `watch` and
-`wait_seen_inbox` itself. It wakes the orchestrator only for an event in the
+finalizes a PR that reads `MERGED` or `CLOSED`, reads the inbox, and, as its
+last step, reads the session of each item (below). It writes `pace.mode`,
+`pace.slots.max`, `events`, `github`, `watch`, `wait_seen_inbox` and `stall`
+itself. It wakes the orchestrator only for an event in the
 table. A red check, a conflict, a new comment and a new review with words
 on an implementer item (an item with a `launch`, not in `merge_queue`) are
 board events and wake nobody: the implementer handles them. They still wake
@@ -769,6 +771,26 @@ each event and exits 0:
 | `wake merge-failed <item>: exit <code> <line>` | a queued merge failed a check other than `pending`. The item leaves `merge_queue` |
 | `wake inbox <item\|->: <id> <text>` | a new open entry with `for: orchestrator` |
 | `wake send <item>: send-to <name> told <path>` | a handoff waits. It repeats at each `wait` until `handoff clear` runs |
+| `wake stalled <item>: <state>, session <name>` | a session stopped. `<state>` is `gone`, `idle`, `idle (usage watch only)`, `waiting` or `waiting (<waitingFor>)` |
+
+`wait` reads the session of an item only when all of these hold: the item is
+working, its stage is before `pr`, its goal was sent (`told` or `slice`),
+`pace.mode` is not `stopped`, and the `run_state` of its goal record is not
+`delivered` or `complete`. It reads the session files of the harness, by
+`launch.session_id`, or by `launch.session_name` when no file has the id. It
+reads nothing when it cannot read their directory.
+
+| Session | It is stopped |
+|---|---|
+| no live process has a session file for it | yes, as `gone`, also with a `blocked` run or an open question |
+| live, and the run is `blocked`, or an open `question` or `decision` entry names the item | no |
+| live, `idle` or `waiting` | yes |
+| live, `shell` | only when each background Bash command of the session runs `crew-usage.py watch` and nothing else. One `ps` call gives this. A failed `ps` leaves `stall` as it is |
+| live, any other status | no |
+
+The wake comes when a later poll, at least `--interval` seconds after the
+first, sees the same stop. Each stop wakes one time. `wait` removes `stall`
+when the item is not stopped or is no longer read.
 
 A step down from `stopped` to `slowed`, a re-check with no change, and a
 queued merge that went through wake nobody. The first poll of an item with no

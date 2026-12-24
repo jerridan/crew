@@ -540,8 +540,25 @@ def launch(record, name, find_first, wj, poll):
     w = win_of(state)
     sess = w.get("session") or {}
     handle = session_id = None
+
+    def failed(err):
+        fails = int(wj.get("launch_fails") or 0) + 1
+        wj["launch_fails"] = fails
+        wj["next_launch_at"] = time.time() + min(fails, 10) * poll
+        log(f"launch of {name} failed ({fails}): {err}")
+        orch = run_orchestrator(state)
+        if orch and fails >= SIGNAL_AT and not wj.get("launch_signaled"):
+            last = (err.splitlines() or ["no error line"])[-1]
+            text = (f"The window session {name} of this item did not start {fails} times in a row. "
+                    f"Last error: {last}. Log: {wdir(record) / 'watcher.log'}. The watcher goes on trying.")
+            wj["launch_signaled"] = ask_orch(orch, text)
+
     if find_first:
-        done = subprocess.run(launcher_cmd() + ["find", name], capture_output=True, text=True, timeout=120)
+        try:
+            done = subprocess.run(launcher_cmd() + ["find", name], capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            # A session of this name can be open, so no window call follows.
+            return failed(f"launcher find failed: {e}")
         found = [l.split()[0] for l in done.stdout.splitlines() if l.strip()] if done.returncode == 0 else []
         if found:
             handle = found[0]
@@ -551,9 +568,10 @@ def launch(record, name, find_first, wj, poll):
         cwd = run.get("repo")
         n = re.search(r"-w(\d+)$", name)
         prompt = wdir(record) / f"prompt-{n.group(1) if n else '0'}.md"
-        if not cwd or not prompt.is_file():
-            log(f"cannot launch {name}: run.repo or {prompt} is missing")
-            return
+        if not cwd:
+            return failed("run.repo is missing")
+        if not prompt.is_file():
+            return failed(f"{prompt} is missing")
         cmd = launcher_cmd() + ["window", "--name", name, "--cwd", cwd, "--prompt-file", str(prompt),
                                 "--model", str(w.get("model") or "opus")]
         if w.get("start") == "lean":
@@ -564,18 +582,7 @@ def launch(record, name, find_first, wj, poll):
         except (OSError, subprocess.SubprocessError, ValueError, IndexError):
             done, out = None, None
         if not out or not out.get("tab"):
-            fails = int(wj.get("launch_fails") or 0) + 1
-            wj["launch_fails"] = fails
-            wj["next_launch_at"] = time.time() + min(fails, 10) * poll
-            err = done.stderr.strip()[:300] if done is not None else "no answer"
-            log(f"launch of {name} failed ({fails}): {err}")
-            orch = run_orchestrator(state)
-            if orch and fails >= SIGNAL_AT and not wj.get("launch_signaled"):
-                last = (err.splitlines() or ["no error line"])[-1]
-                text = (f"The window session {name} of this item did not start {fails} times in a row. "
-                        f"Last error: {last}. Log: {wdir(record) / 'watcher.log'}. The watcher goes on trying.")
-                wj["launch_signaled"] = ask_orch(orch, text)
-            return
+            return failed(done.stderr.strip()[:300] if done is not None else "no answer")
         handle, session_id = out["tab"], out.get("session_id")
     rec_set(record, "session.handle", handle)
     rec_set(record, "session.session_id", session_id)

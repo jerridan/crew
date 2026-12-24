@@ -18,6 +18,10 @@ one that does, the rubric below decides the disposition. So a `blocking`
 finding on pre-existing code can still go out of scope. A question gets no
 label.
 
+On a goal run with a `Review bot findings` section, the map and the rubric
+below do not decide a finding of the CI review bot. `patch-mode.md`'s step 1
+does.
+
 ## The dispositions
 
 **Every item takes one of four dispositions**, for every round of every

@@ -3035,6 +3035,101 @@ grep -l 'Restack your branch onto the default branch' "$SPMD"/told/gp-s3-*.md >/
 grep -q 'PR #962 of item gp-s2 merged' "$SPMD"/told/gp-s3-*.md || fail "the word does not name the merged PR"
 pass
 
+# ---------------------------------------------------------------- slices that GitHub holds in no stack (issue 329)
+SO=se1
+expect_exit 0 sorch init
+expect_exit 0 sorch item add ge --title "Goal E" --repo owner/sl
+goal_rec goal-e s1:- s2:s1
+expect_exit 0 sorch slices ge "$CREW_RECORD_ROOT/goal-e"
+expect_exit 0 sorch pace set '{"slots": {"busy": 2}}'
+expect_exit 0 sorch item ge-s1 pr 981
+seed_pr 981 9819819819819819819819819819819819819819
+set_pr_state() {
+  python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); d["state"] = sys.argv[2]; json.dump(d, open(sys.argv[1], "w"))' \
+    "$TMP/gh/pr-$1.json" "$2"
+}
+refused_10() {  # label: the last merge exited 10, and no merge call ran
+  one_line_err
+  grep -q '^crew-orch: merge gh: ' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+  ! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran: $(cat "$TMP/gh/calls.log")"
+}
+
+STEP="merge (#329): a failed or a malformed stack list exits 10 on a bottom slice, and no merge runs"
+rm -f "$TMP/gh/stacks-981.json"
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge ge-s1 --ready "ready 9819819: ok"
+refused_10
+echo '{"message": "odd"}' >"$TMP/gh/stacks-981.json"
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge ge-s1
+refused_10
+pass
+
+echo '[]' >"$TMP/gh/stacks-981.json"
+expect_exit 0 sorch item ge-s2 pr 982
+seed_pr 982 9829829829829829829829829829829829829829
+
+STEP="merge (#329): an empty stack list with an open PR above exits 10, and no merge runs"
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge ge-s1
+refused_10
+pass
+
+STEP="merge (#329): an upper slice with an empty stack list exits 10, and no merge runs"
+echo '[]' >"$TMP/gh/stacks-982.json"
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge ge-s2 --ready "ready 9829829: ok"
+refused_10
+pass
+
+STEP="merge (#329): a PR above with a stored CLOSED state that is open again exits 10"
+set_pr_state 982 CLOSED
+expect_exit 0 sorch refresh ge-s2
+set_pr_state 982 OPEN
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge ge-s1
+refused_10
+pass
+
+STEP="merge (#329): a failed read of the PR above exits 10"
+set_pr_state 982 CLOSED
+expect_exit 0 sorch refresh ge-s2
+rm -f "$TMP/gh/pr-982.json"
+: >"$TMP/gh/calls.log"
+expect_exit 10 sorch merge ge-s1
+grep -q 'crew-orch: merge gh: ' "$TMP/err" || fail "bad refusal: $(cat "$TMP/err")"
+! grep -q 'stack merge\|pr merge' "$TMP/gh/calls.log" || fail "a merge ran"
+pass
+
+STEP="merge (#329): an empty stack list and a closed PR above merge the bottom slice with gh pr merge"
+seed_pr 982 9829829829829829829829829829829829829829
+set_pr_state 982 CLOSED
+: >"$TMP/gh/calls.log"
+expect_exit 0 sorch merge ge-s1
+grep -qx 'pr merge 981 --repo owner/sl --rebase --match-head-commit 9819819819819819819819819819819819819819' "$TMP/gh/calls.log" \
+  || fail "no pr merge: $(cat "$TMP/gh/calls.log")"
+! grep -q '^stack merge' "$TMP/gh/calls.log" || fail "gh stack merge ran"
+grep -q '^merged: ge-s1 (PR #981)' "$TMP/out" || fail "not finalized: $(cat "$TMP/out")"
+pass
+
+SO=se2
+expect_exit 0 sorch init
+expect_exit 0 sorch item add gf --title "Goal F" --repo owner/sl
+goal_rec goal-f s1:- s2:s1
+expect_exit 0 sorch slices gf "$CREW_RECORD_ROOT/goal-f"
+expect_exit 0 sorch pace set '{"slots": {"busy": 2}}'
+expect_exit 0 sorch item gf-s1 pr 983
+seed_pr 983 9839839839839839839839839839839839839839
+echo '[]' >"$TMP/gh/stacks-983.json"
+
+STEP="merge (#329): an empty stack list and no PR above merge the bottom slice with gh pr merge"
+: >"$TMP/gh/calls.log"
+expect_exit 0 sorch merge gf-s1 --ready "ready 9839839: ok"
+grep -q '^pr merge 983 --repo owner/sl --rebase --match-head-commit 98398' "$TMP/gh/calls.log" || fail "no pr merge"
+! grep -q '^stack merge' "$TMP/gh/calls.log" || fail "gh stack merge ran"
+sjcheck 's["items"]["gf-s1"]["merge"] == "merged"'
+pass
+
 # ---------------------------------------------------------------- the word after a lower stack item merges (round pr-comments-r1)
 # pair <orch> <goal id> <slug> <lower PR> <upper PR> <upper session or ->: a stack of two. The lower PR is MERGED.
 set_pr_state() {

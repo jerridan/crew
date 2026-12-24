@@ -1114,7 +1114,7 @@ def deliver(rec: Record, item_id: str, text: str, sender, pending: bool = False)
     """Record a message to an item and deliver it when a script can.
 
     A subagent item gets no word (`none`). A delivered item gets `window-watch.py say`
-    (`said`). A live item gets nothing sent: the action `send-to` names its session and
+    (`said`), and with a live window session also a wake message (`wake_window`). A live item gets nothing sent: the action `send-to` names its session and
     the recorded copy, and with `pending` the record keeps the handoff until
     `handoff clear`. No script sends a cross-session message. With `sender` `None` no word
     goes out by `say`: the record keeps a handoff, so the orchestrator sends it under its own name.
@@ -1145,13 +1145,40 @@ def deliver(rec: Record, item_id: str, text: str, sender, pending: bool = False)
         rc, _, err = sh(watch_cmd() + target + ["--from", sender, text])
         if rc != 0:
             raise Fail(f"say to {item_id} failed: {last_line(err, f'exit {rc}')}")
+        if gdir:
+            wake_window(rec, action, gdir, pending)
     return action
+
+
+def wake_window(rec: Record, action: dict, gdir: Path, pending: bool) -> None:
+    """For a live window session, add its name and a wake message to a `said` action.
+
+    The message holds no word: the session reads the word with `next`, so it acts on it once.
+    """
+    try:
+        sess = json.loads((gdir / "state.json").read_text(encoding="utf-8"))["run"]["window"]["session"]
+        if sess["status"] != "live":
+            return
+        name = sess["name"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    script = SKILLS_DIR / "delivered-window" / "scripts" / "window-watch.py"
+    text = (f"A word waits for you in the record of your run. Run this now, and act on what it prints:\n"
+            f"python3 {script} next {gdir} --session {name}\n")
+
+    def change(state):
+        rel = append_told(rec, state, action["item"], text)
+        if pending:
+            state["handoffs"].append({"item": action["item"], "name": name, "path": rel, "at": now_iso()})
+        action.update(name=name, path=rel)
+
+    rec.mutate(change)
 
 
 def show_action(rec: Record, action: dict) -> None:
     if action["kind"] == "said":
         print(f"said: {action['item']}")
-    elif action["kind"] == "send-to":
+    if action["kind"] == "send-to" or (action["kind"] == "said" and "name" in action):
         print(f"send-to: {action['name']}")
         print(f"told: {rec.dir / action['path']}")
 

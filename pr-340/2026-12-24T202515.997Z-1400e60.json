@@ -1,0 +1,2256 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 340,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Wake the orchestrator when a session stops with work left",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/340"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "db67de984f59df08059ec6cf3b5f14ad1c3f73d6",
+    "head": "1400e6089971a9043fb0b64e026f27c56290af6d",
+    "started_at": "2026-12-24T20:25:15.997Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Wake the orchestrator when a session stops with work left\n\n## Summary\n\nA project lead or its implementer could stop with work left and stay inactive for hours, and only a person noticed. The orchestrator's background wait now checks the session of each item that is being built. When a session stopped or is gone, and the record names nothing that it waits for, the wait wakes the orchestrator one to two minutes later. The orchestrator then sends the session a message, starts it again, or tells the principal. The board marks such an item `stalled` in place of `working`.\n\n**Ticket:** https://github.com/jerridan/crew/issues/338\n**Type:** Bug fix\n\nCloses #338\n\n## Choices to check\n\n- **Does a stall restart by itself, or signal the orchestrator?** Options: a wake line that the orchestrator acts on, or a restart inside `wait` with no orchestrator turn. Chosen: the wake line. A message to a session needs a model turn, and a restart inside `wait` would start sessions that nobody sees. It would cost about 40 more lines. Rule to record: none.\n- **How long does a stop last before the wake?** Options: one poll interval of `wait` (60 seconds by default), the first sight, or a longer fixed limit. Chosen: one poll interval. In the measurements, a session did not read `idle` while its command or its implementer worked, so no longer limit is needed. Rule to record: none.\n- **Does a session that waits on a dialog count as stalled?** Options: yes or no. Chosen: yes. No person watches that tab, and a question for the principal goes through the inbox, not through a dialog. Rule to record: none.\n- **A pause where the park failed.** A paused project lead normally parks, and a park gives no signal. When the park fails, the session waits in place with no record of the pause, so the orchestrator gets one wake for it. The orchestrator sent the pause, so its instructions tell it to do nothing. Options: accept that one wake, or record the pause. Chosen: accept it. Rule to record: none.\n- **Cut: a run with no orchestrator.** It stays uncovered. A hook in every session could cover it, for about 160 lines with its tests. It has a loop risk, and nobody measured whether the hook can tell a waiting project lead from a stalled one.\n- **Cut: a session that hangs in `busy`, or a background command that never ends.** Both need a time limit, and no run supports a number.\n- **Cut: a stall of the orchestrator itself.** It needs one more process, about 100 lines.\n- **Cut: a session that stalls after its answer arrived, while its record still says `blocked`.** The record says that it waits, so a signal could be false.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.NNN is the new finding. §15.190, §15.205 and §15.222 record the earlier stalls. §15.221 owns the slot count, which does not change.\n- `skills/orchestrator/references/orchestrator-record.md`, \"`wait`\", owns the conditions, the wake line, the `stall` field and the board word.\n- `skills/orchestrator/SKILL.md`, \"A stalled item\", owns what the orchestrator does.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-orch.py`: `poll_stalls` is the last step of each poll of `wait`. It reads the session files of the harness and prints `wake stalled <item>: <state>, session <name>`. `resume` removes the stored stop of a session that it restarted. `row_text` writes `stalled`. `sh` accepts output that is not UTF-8.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: 11 new checks, with a record root, a HOME and a sessions directory of their own.\n- `skills/orchestrator/SKILL.md`: the `stalled` wake kind and the section \"A stalled item\".\n- `skills/orchestrator/references/orchestrator-record.md`: the field, the wake line, its conditions and the board word.\n- `docs/design.md`: the finding, with the measurements, the cuts and what stays uncovered.\n\n### Constraints that applied\n\n- The version in both manifests and the finding number are open on purpose. The orchestrator gives both values just before the merge. Until then the finding reads `15.NNN`, and the version bump that this change needs is missing.\n- `skills/orchestrator/SKILL.md` is 543 lines and was 530 before this change. The target is 500. The new rows are what the orchestrator does at a wake, so they stay beside the other wake kinds. A move of a subject to a reference is a change of its own.\n- Python standard library only. The one `ps` call uses a form that Linux and macOS both have. It ran on Linux only.\n- `crew-usage.py`, the watcher and the delivery of words to a window session do not change: other issues own them.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh` prints `all checks passed` at the branch head. At the commit that holds only the new tests, it fails at the first new check. The file stops at its first failure, so the other new checks did not run there.\n- The project lead read the whole diff against the spec.\n- The session states were measured with Claude Code 2.1.358 on Linux. The table is in the finding.\n- Not run: a real orchestrator that wakes for a real stalled session. The tests use seeded session files.\n\n### Known gaps\n\n- A run with no orchestrator, the window after the hand-over, a session that hangs in `busy`, a background command that never ends, and an orchestrator that stopped are not covered.\n- With split panes (`--teammate-mode tmux` or `iterm2`), an implementer is a process of its own. Its project lead can then read `idle` while the implementer works, and that can give a false signal. It is not measured.\n- macOS and a permission prompt are not measured.\n\n### Size\n\nEstimated: about 240 changed lines in 5 to 6 files (70 code, 130 test, 40 prose). Built: 480 changed lines in 5 files.\n\n### Spec\n\nThe plan review changed two points of the spec below. In R8, the orchestrator acts on the line of each item that `resume` restarted, not of one item. In R3, `wait` reads the process that runs under each background shell, not the text of the shell.\n\n#### Spec: A project lead or an IC that stops with work left does not stay inactive for hours (issue #338)\n\n##### Intent\n\nPrincipal's words: \"the principal keeps finding sessions that stopped hours ago, and wants to stop being the one who notices.\"\n\n##### Smallest design\n\nAdd one more poll to `crew-orch.py wait`. For each item that is being built, the poll reads the session file that the harness writes. It wakes the orchestrator with `wake stalled <item>: <reason>` when two conditions are true:\n\n- the session stopped or is gone;\n- the record names nothing that the session waits for.\n\nThe orchestrator then starts the session again. It sends one message to an idle session. It runs `resume` for a gone session. A message cannot answer a dialog, so a session that waits on a dialog gives the principal a notice (R8).\n\nThe poll sees an IC stall through the project lead of the IC: the session of the project lead reads `idle` when its IC is idle. The board row says `stalled`.\n\nEstimate (judgment, not measured):\n\n- ~70 lines in `crew-orch.py`\n- ~130 lines of test\n- ~40 lines of prose\n- 5-6 files\n\nThe design adds no new command, setting, route or process. It adds one new item field.\n\n##### Price of each further thing\n\n| Thing | Size / adds | Buys | Decision |\n|---|---|---|---|\n| `shell` with only the usage watch counts as stopped | ~12 lines, and one `ps` call only for a `shell` session | Covers #324, because every project lead with a usage limit line holds that watch | IN |\n| A run with no orchestrator: a Stop hook in every session | ~80 lines and ~80 test lines, and a loop risk. The hook input that tells a waiting project lead from a stalled one is not measured | Covers a hand-started run | CUT |\n| `wait` restarts or messages a session automatically, with no orchestrator turn | ~40 lines | Saves one orchestrator turn for each stall | CUT: SendMessage needs a model, and `wait` would restart sessions that nobody sees |\n| The window session after the hand-over | — | — | CUT: item `window` owns it (#330, #335) |\n| A session that hangs in `busy`, or a background command that never ends | — | — | CUT: it needs a time limit that no run supports |\n| An orchestrator that itself stopped, or that runs no `wait` | A further process, ~100 lines | Covers a stall of the orchestrator | CUT |\n| A live session that stalls after its answer arrived, while run_state still says `blocked` | — | — | CUT: the record says that it waits, and a signal here can be false for a question that waits on the principal |\n\n##### Requirements\n\n###### R1: Which items\n\n`wait` checks an item only when all of these are true:\n\n- `item_working` is true.\n- The stage of the item is before `pr`.\n- The goal of the item was sent (`told` is not empty, or `slice`).\n- `pace.mode` is not `stopped`.\n\n`wait` never checks a goal with run_state `delivered` or `complete`.\n\n###### R2: Gone\n\nA session is stopped as `gone` when the session files directory exists and is readable, and no live process has a session file for the session of the item. `wait` matches the file by `launch.session_id`. When no file has the id, `wait` matches by `launch.session_name`. A session file with a dead pid does not count, because `kill -9` leaves the file.\n\n`gone` applies also when run_state is `blocked` or a question is open: an answer would reach nobody.\n\n###### R3: Idle\n\nA live session is stopped when one of these is true:\n\n- Its status is `idle` or `waiting`.\n- Its status is `shell`, and each background Bash command of the session is `crew-usage.py watch`.\n\nA live session is not stopped when run_state is `blocked`. It is also not stopped when an open inbox entry of kind question or decision names the item.\n\nThese give no signal:\n\n- `busy`\n- a missing or unknown status\n- any other `shell`\n- a `ps` that fails or shows no background command\n\n###### R4: The same stop for one full poll interval before the wake\n\nThe first poll that sees a stop stores it. A later poll, at least `--interval` seconds later, wakes the orchestrator.\n\nThe same stop has the same session id and the same statusUpdatedAt. For a gone session, the same stop is `gone`.\n\nReason to state: a session passes through `idle` between a message and its turn, and a restart leaves a short gap. The poll interval is the existing number, so the design adds no new limit.\n\nThe stored state stays when `wait` exits and runs again.\n\n###### R5: One wake for each stop\n\n`wait` sends one wake for each stop. A new stop of the same item (the status changed since) wakes the orchestrator again. `wait` removes the stored value when the item is no longer stopped.\n\n###### R6: The wake line\n\nThe wake line is `wake stalled <item>: <reason>`. The reason names the state: gone, idle or waiting (with waitingFor, if it is present). The reason also names the session name.\n\n###### R7: Board\n\nThe row of an item whose stop woke the orchestrator says `stalled` in place of `working`. This applies to the text view and the JSON view, and thus to the pane. `board` reads only the record. It reads no session.\n\nThe item still counts as working for the slots, because it holds its slot. The rule of design §15.221 does not change.\n\n###### R8: The action of the orchestrator\n\nThe table in \"The wait\" of the orchestrator `SKILL.md` gives these actions:\n\n| Case | Action |\n|---|---|\n| Idle | Send one SendMessage that tells the project lead that it stopped with work left. The message tells the project lead to read its record, to act by the idle nudge on an IC with no report, and to continue or write its question with `ask`. |\n| Gone | Run `resume`, and act only on the line of that item. |\n| Waiting on a dialog | A message cannot answer a dialog. Put a notice in the inbox that names the tab. |\n| The same item stalls again after your message, and its stage did not change | Put a notice in the inbox, so that the principal gets a signal. |\n\n###### R9: Records\n\n- `orchestrator-record.md` owns the wake line, the item field and the board word.\n- `docs/design.md` §15 gets a finding with the number 15.NNN. The finding has the measurements table, the decision, the cuts, and what stays uncovered.\n- Change the README only if the table in `.claude/rules/readme.md` requires it.\n\n##### Acceptance criteria\n\nEach of AC1 to AC7 is a seeded test in `test-crew-orch.sh`, with a temporary record root and `CREW_SESSIONS_DIR`. The whole test file passes: `bash skills/orchestrator/scripts/test-crew-orch.sh`.\n\n###### AC1 (R3, R4, R6)\n\nAn idle session in an active run, over the interval, wakes the orchestrator with `wake stalled <id>`. The first poll alone does not.\n\n###### AC2 (R3)\n\nA `waiting` session wakes the orchestrator.\n\n###### AC3 (R2)\n\nThese wake the orchestrator:\n\n- no session file;\n- a session file with a dead pid and status `shell`.\n\nThey wake the orchestrator also when run_state is `blocked`, and when a question of the item is open.\n\n###### AC4 (R3)\n\nThe IC case, with a stub `ps` on PATH:\n\n- `shell` with only the usage watch child: wakes.\n- `shell` with another command: silent.\n- `shell` with the watch and another command: silent.\n\n###### AC5 (R1, R2, R3; charter criterion 2)\n\n`wait` is silent for each of these:\n\n- `run.park`\n- run_state `blocked` with a live idle session\n- an open question of a live idle session (a gone session with an open question wakes: R2, AC3)\n- `pace.mode` `stopped`\n- run_state `delivered`\n- `busy`\n- `shell` with another command\n- a goal that was not sent\n- no sessions directory\n- an unknown status\n\n###### AC6 (R5)\n\nA second `wait` on the same stop is silent. A new statusUpdatedAt wakes the orchestrator again. `busy` clears the stored value.\n\n###### AC7 (R7)\n\nThe board text and the board JSON say `stalled` and do not say `working`. The slot count does not change. After the stored value clears, the board says `working`.\n\n###### AC8 (R8, R9)\n\nThis is a checklist: the rows and the finding exist, and each rule is in one file.\n\n##### Global constraints\n\n- Tests never touch `~/.claude/crew` or `~/.claude/sessions`, and never start `claude`.\n- Leave the version in `.claude-plugin/plugin.json` and `marketplace.json` as it is. Write the finding number literally as 15.NNN. The orchestrator gives both values.\n- Use only the Python standard library.\n- The `ps` form must work on Linux and macOS.\n- Write prose in ASD-STE100, and obey the checklist of `writing-standard.md`. Write \"project lead\" in full, never the bare word \"lead\". A rule lives in one file. Write tables and diagrams as text, with no mermaid.\n- Items `wakes` (#334, #336, #337) and `window` (#330, #335) merge first. Expect a rebase. Do not solve their items. `wakes` owns the wake kind of a split.\n- Do not change `crew-usage.py`.\n- The PR body says `Closes #338`, what stays uncovered (a run with no orchestrator included), and what was cut.\n- Commit messages are one line.\n- Write the failing test first.\n\n##### Non-goals\n\n- Each row with the decision CUT in the price table.\n- #330.\n- The cause of the harness that does not wake an idle IC.\n- Any change to the idle nudge or to hooks.\n- A stall in a display mode with panes, or on macOS, is not measured. The finding says so.\n\n### Decisions\n\n##### Do the cuts of the outcome list go to the principal as a smallest-design ask?\n- Route: precedent\n- Answer: No ask. The spec takes the smallest design and names each cut with its price. The PR body says what was cut and what stays uncovered, a run with no orchestrator included.\n- Citation: charter.md, Intent: 'The outcome list can be cut: name the smallest design that covers the real stalls, and say what you cut.' The charter answers trigger 7 before it is asked.\n- Confidence: high\n- Timestamp: 2026-12-24T20:04:09Z\n\n##### Does a stall restart by itself or signal the orchestrator?\n- Route: preference\n- Answer: It signals: wait prints a wake line, and the orchestrator sends one message or runs resume. Options: a signal, or a restart inside wait with no orchestrator turn.\n- Citation: charter.md criterion 1 allows both. A message to a session needs a model turn, and a restart inside wait would start sessions that nobody sees. The restart costs about 40 lines more.\n- Confidence: high\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T20:04:09Z\n\n##### How long does a stop last before it wakes the orchestrator?\n- Route: preference\n- Answer: One poll interval of wait, 60 s by default. Options: the poll interval, wake at the first sight, or a longer fixed limit.\n- Citation: scout.md, measured: a session does not go idle while its command or IC works, so no long limit is needed. The interval only covers the gap between a message and its turn, and a restart. It is the existing number (crew-orch.py:2500), not a new one.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T20:04:09Z\n\n##### Does a session that waits on a dialog count as stalled?\n- Route: preference\n- Answer: Yes. Status waiting wakes the orchestrator as idle does, and it puts a notice in the inbox. Options: count it, or leave it out.\n- Citation: No person watches the tab of an implementer, so a dialog there waits for hours. A question for the principal goes through ask and run_state blocked, not through a dialog, so the two stay apart.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T20:04:09Z\n\n##### Plan review: which findings does the run act on?\n- Route: precedent\n- Answer: 8 of 9 findings sent to the ICs\n- Citation: reviews/plan-review-r1.md\n- Confidence: high\n- Finding: F1 suggestion (reviewer: blocking, tag: design) — sent to ic-p1-r1 (prose, no item selector: resume restarts only sessions that are gone, so the orchestrator acts on each line of a restarted item)\n- Finding: F2 suggestion (reviewer: blocking, tag: coverage) — sent to ic-p1-r1 (read the running child of the background shell, not the text of the shell)\n- Finding: F3 not real (reviewer: blocking, tag: coverage) — declined: scout.md measured busy while a named in-process IC works, and the project lead measured busy for 60 s while a background subagent worked after its turn ended (2026-12-24 20:09, Claude Code 2.1.358)\n- Finding: F4 suggestion (reviewer: blocking, tag: coverage) — sent to ic-p1-r1 (one line in the wake table: the orchestrator paused it, so it does nothing; a normal pause parks and gives no signal; no new pause record)\n- Finding: F5 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1 (run the poll after recount; no handoff pattern, poll_inbox has the same short gap)\n- Finding: F6 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1 (resume_item removes the stored stop)\n- Finding: F7 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1 (a failed ps leaves the stored stop as it is)\n- Finding: F8 suggestion (reviewer: blocking, tag: coverage) — sent to ic-p1-r1 (temporary HOME in the stall tests)\n- Finding: F9 suggestion (reviewer: suggestion, tag: scope) — sent to ic-p1-r1 (no README change)\n- Timestamp: 2026-12-24T20:10:21Z\n\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "New stall-detection logic in crew-orch.py wait (process inspection, state writes, wake events, resume change, subprocess decoding change) alters orchestrator behavior and record schema.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-orch.py: poll_stalls (conditions, state mutation, `continue` on unknown, wake timing)",
+        "skills/orchestrator/scripts/crew-orch.py: session_stop (gone/blocked/shell logic, children() returning None vs tuple)",
+        "skills/orchestrator/scripts/crew-orch.py: only_usage_watch / is_usage_watch / process_children (ps parsing, shell-snapshots heuristic)",
+        "skills/orchestrator/scripts/crew-orch.py: poll_once ordering and interval param; resume_item stall pop",
+        "skills/orchestrator/scripts/crew-orch.py: sh() errors=\"replace\" change affects all callers",
+        "skills/orchestrator/scripts/crew-orch.py: pid_alive and row_text board word",
+        "skills/orchestrator/SKILL.md: A stalled item action table"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "new poll_stalls and helpers, new `stall` item key, new wake kind, board text `stalled`, resume clears stall, sh() decoding now replaces errors"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "new test section with stub ps/usage/launcher covering wake, silence, clearing, board and resume cases"
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "documents the stall field, wake line, stop conditions, board text"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "new `stalled` wake kind and handling table for the orchestrator"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "design entry with measurements and decisions; section number placeholder §15.NNN"
+        }
+      ],
+      "summary": "Adds stall detection to `crew-orch.py wait`. It reads harness session files and the process table, and wakes the orchestrator with `wake stalled <item>` when an implementer session is idle, waiting or gone with work left. The change adds a persisted `stall` field, a `stalled` board word, and clearing of `stall` on resume. It also changes `sh()` to decode with `errors=\"replace\"`, and it adds docs, an orchestrator action table and a large test section."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: New stall-detection logic in crew-orch.py wait (process inspection, state writes, wake events, resume change, subprocess decoding change) alters orchestrator behavior and record schema.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2768,
+            "end_line": 2768,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The change edits files under `skills/` but does not bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.",
+            "evidence": "def readable_dir(path: Path) -> bool:",
+            "suggested_fix": "Bump the version in both manifests, with equal values, before the merge.",
+            "explanation": "CLAUDE.md says that a change to what the plugin loads (`skills/`) bumps `version` in both manifests. The PR body says the bump is left open until just before the merge.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6020,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21832,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021952,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 423,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 30169,
+              "webSearchRequests": 0,
+              "costUSD": 0.24982000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 119,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2520152
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2802,
+            "end_line": 2806,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "is_usage_watch only looks for crew-usage.py in the first two words, so a watch started with interpreter options or via `env` is not recognised and the usage-watch-only stall gives no signal.",
+            "evidence": "    return any(os.path.basename(word) == \"crew-usage.py\" and words[i + 1:i + 2] == [\"watch\"]\n               for i, word in enumerate(words[:2]))",
+            "suggested_fix": "Search all words, or skip leading interpreter and option words, to find the `crew-usage.py` word followed by `watch`.",
+            "explanation": "A command line such as `python3 -u /p/crew-usage.py watch` or `/usr/bin/env python3 /p/crew-usage.py watch` puts the script at index 2 or later, so the check returns False and the stall of §15.222 is missed.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 3081,
+            "end_line": 3084,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "Only `wait` and `resume` remove the stored `stall`, so the board can keep saying `stalled` after the item moved on while no `wait` runs.",
+            "evidence": "            word = \"stalled\" if (item.get(\"stall\") or {}).get(\"woke\") else \"working\"",
+            "suggested_fix": "Accept this, or also clear `stall` when the item gets a new told word or a new stage.",
+            "explanation": "After a message that restarts the session, or a stage change, the board shows a stale `stalled` until the next poll of `wait` clears the stored stop.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 51794,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21822,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021942,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 12,
+              "outputTokens": 4643,
+              "cacheReadInputTokens": 165719,
+              "cacheCreationInputTokens": 37827,
+              "webSearchRequests": 0,
+              "costUSD": 0.42866780000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 3064,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.43086199999999997
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10327,
+            "end_line": 10327,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new finding says that \"The wait\" in SKILL.md owns what the orchestrator does, but the change puts those rules in a new section, \"A stalled item\".",
+            "evidence": "`skills/orchestrator/SKILL.md`'s \"The wait\" owns what the orchestrator does.",
+            "suggested_fix": "Write `skills/orchestrator/SKILL.md`'s \"A stalled item\" owns what the orchestrator does.",
+            "explanation": "The pointer names the wrong section: the action table is under \"### A stalled item\", and the PR's own Authority list names that section too.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7985,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21826,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021946,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 684,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 30073,
+              "webSearchRequests": 0,
+              "costUSD": 0.254272,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 295,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2564666
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2878,
+            "end_line": 2886,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The deferred mutate indexes st[\"items\"][item_id] for each stored change with no check that the item still exists.",
+            "evidence": "                st[\"items\"][item_id][\"stall\"] = value",
+            "suggested_fix": "Skip an item_id that is not in st[\"items\"] inside change().",
+            "explanation": "The record is read before the ps call and the write comes later, so an item removed in between would raise KeyError and kill the wait poll.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/SKILL.md",
+            "start_line": 484,
+            "end_line": 491,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "In the stalled-item table the `gone` row comes before the repeat-stall row, so a repeated stall of a gone item always runs `resume` again and never reaches the inbox notice.",
+            "evidence": "| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |",
+            "suggested_fix": "Put the repeat row before the `gone` row.",
+            "explanation": "The text says to take the first case that fits, so the repeat case never applies to a `gone` item that keeps dying.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 12980,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 28520,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0028640000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 1566,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 37163,
+              "webSearchRequests": 0,
+              "costUSD": 0.16431600000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 1049,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16718000000000002
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5575,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21818,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021938,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 419,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 30349,
+              "webSearchRequests": 0,
+              "costUSD": 0.25118,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 70,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.25337380000000004
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 1031,
+            "end_line": 1032,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The change to sh() to decode with errors=\"replace\" affects every caller, and no test feeds it non-UTF-8 output.",
+            "evidence": "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout,",
+            "suggested_fix": "Make the stub ps print an invalid UTF-8 byte and check that wait still reads the process table.",
+            "explanation": "If the option is reverted, no test fails, because the stub ps prints ASCII only.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/orchestrator/scripts/crew-orch.py",
+            "start_line": 2870,
+            "end_line": 2870,
+            "category": "test",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The `slice` alternative of the goal-sent gate has no test. The tests only clear `told`.",
+            "evidence": "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\"",
+            "suggested_fix": "Add a check for an item with `slice` set and `told` empty, with an idle session.",
+            "explanation": "A slice item with no `told` entry would be checked, and nothing checks that this happens.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 13477,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21814,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021934,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1827,
+              "cacheReadInputTokens": 66217,
+              "cacheCreationInputTokens": 29614,
+              "webSearchRequests": 0,
+              "costUSD": 0.14335969999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 607,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1455531
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2768,
+          "end_line": 2768,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The change edits files under `skills/` but does not bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.",
+          "evidence": "def readable_dir(path: Path) -> bool:",
+          "suggested_fix": "Bump the version in both manifests, with equal values, before the merge.",
+          "explanation": "CLAUDE.md says that a change to what the plugin loads (`skills/`) bumps `version` in both manifests. The PR body says the bump is left open until just before the merge.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "def readable_dir(path: Path) -> bool:"
+          ],
+          "rationale": "The diff touches only skills/ files and no manifest, so the version is not bumped. The PR body says this is deliberate, because the orchestrator gives the version just before the merge, so a comment would not help the author.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "def readable_dir(path: Path) -> bool:",
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`."
+          ],
+          "rationale": "The finding is correct: CLAUDE.md requires a version bump when `skills/` changes, and the change does not bump either manifest. But the PR body already says the bump is left open on purpose and will be set just before the merge, so the finding only repeats what the description says.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "def readable_dir(path: Path) -> bool:",
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the\n  manifests — bumps `version` in both `.claude-plugin/plugin.json` and\n  `.claude-plugin/marketplace.json`."
+          ],
+          "rationale": "The finding is correct: CLAUDE.md requires a version bump when `skills/` changes, and the change does not bump either manifest. But the PR body already says the bump is left open on purpose and will be set just before the merge, so the finding only repeats what the description says.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10327,
+          "end_line": 10327,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new finding says that \"The wait\" in SKILL.md owns what the orchestrator does, but the change puts those rules in a new section, \"A stalled item\".",
+          "evidence": "`skills/orchestrator/SKILL.md`'s \"The wait\" owns what the orchestrator does.",
+          "suggested_fix": "Write `skills/orchestrator/SKILL.md`'s \"A stalled item\" owns what the orchestrator does.",
+          "explanation": "The pointer names the wrong section: the action table is under \"### A stalled item\", and the PR's own Authority list names that section too.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`skills/orchestrator/SKILL.md`'s \"The wait\" owns what the orchestrator does."
+          ],
+          "rationale": "The action rules are under \\\"### A stalled item\\\", which is a subsection of \\\"## The wait\\\". The pointer is still correct but coarse, and the PR's own Authority list names \\\"A stalled item\\\".",
+          "score": 60,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`skills/orchestrator/SKILL.md`'s \"The wait\" owns what the orchestrator does.",
+            "## The wait",
+            "| `stalled` | the session of an item stopped with work left, or is gone. Act as \"A stalled item\" says |",
+            "### A stalled item"
+          ],
+          "rationale": "The action table is in \"### A stalled item\", and the PR's Authority list names that subsection. But the subsection sits inside \"## The wait\", and the `stalled` row of that section's wake table points to it. So the finding's pointer is imprecise rather than wrong, and a more exact name would be a small, cheap fix.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`skills/orchestrator/SKILL.md`'s \"The wait\" owns what the orchestrator does.",
+            "## The wait",
+            "| `stalled` | the session of an item stopped with work left, or is gone. Act as \"A stalled item\" says |",
+            "### A stalled item"
+          ],
+          "rationale": "The action table is in \"### A stalled item\", and the PR's Authority list names that subsection. But the subsection sits inside \"## The wait\", and the `stalled` row of that section's wake table points to it. So the finding's pointer is imprecise rather than wrong, and a more exact name would be a small, cheap fix.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2878,
+          "end_line": 2886,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The deferred mutate indexes st[\"items\"][item_id] for each stored change with no check that the item still exists.",
+          "evidence": "                st[\"items\"][item_id][\"stall\"] = value",
+          "suggested_fix": "Skip an item_id that is not in st[\"items\"] inside change().",
+          "explanation": "The record is read before the ps call and the write comes later, so an item removed in between would raise KeyError and kill the wait poll.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "st[\"items\"][item_id][\"stall\"] = value"
+          ],
+          "rationale": "The code does index `st[\\\"items\\\"][item_id]` with no existence check. But a search of the file found no code that removes an entry from `items`, so the `KeyError` the finding describes cannot happen. The same unguarded indexing already appears in `drop` and `resume_item`.",
+          "score": 8,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "                st[\"items\"][item_id][\"stall\"] = value",
+            "            st[\"items\"][item_id].pop(\"merge_findings_answered\", None)",
+            "        state[\"items\"][item_id] = {"
+          ],
+          "rationale": "The finding is correct that `change()` indexes `st[\"items\"][item_id]` without checking that the item exists. But nothing in crew-orch.py ever removes an item from `st[\"items\"]`: items are only added, and close-item changes the stage. So the KeyError cannot happen on any real path, and other mutators in the file (for example the `drop` mutator in the merge poll) index the same way.",
+          "score": 15,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": true,
+          "quotes": [
+            "                st[\"items\"][item_id][\"stall\"] = value",
+            "            st[\"items\"][item_id].pop(\"merge_findings_answered\", None)",
+            "        state[\"items\"][item_id] = {"
+          ],
+          "rationale": "The finding is correct that `change()` indexes `st[\"items\"][item_id]` without checking that the item exists. But nothing in crew-orch.py ever removes an item from `st[\"items\"]`: items are only added, and close-item changes the stage. So the KeyError cannot happen on any real path, and other mutators in the file (for example the `drop` mutator in the merge poll) index the same way.",
+          "score": 15,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/SKILL.md",
+          "start_line": 484,
+          "end_line": 491,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "In the stalled-item table the `gone` row comes before the repeat-stall row, so a repeated stall of a gone item always runs `resume` again and never reaches the inbox notice.",
+          "evidence": "| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |",
+          "suggested_fix": "Put the repeat row before the `gone` row.",
+          "explanation": "The text says to take the first case that fits, so the repeat case never applies to a `gone` item that keeps dying.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Take the first case that fits:",
+            "| `gone` | run `resume`. Act on the line of each item that it restarted (`resumed in`), and on each `notice` line |",
+            "| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |"
+          ],
+          "rationale": "The table says to take the first case that fits, and `gone` sits above the repeat-stall row. A repeatedly gone item therefore always gets `resume` and never the inbox notice. Only the `gone` row is affected, so this is a real but unusual-path flaw.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Take the first case that fits:",
+            "| `gone` | run `resume`. Act on the line of each item that it restarted (`resumed in`), and on each `notice` line |",
+            "| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |"
+          ],
+          "rationale": "The new table says to take the first case that fits, and the `gone` row comes before the repeat-stall row. So a gone item that keeps dying after each `resume` matches `gone` every time and never reaches the inbox notice, which can become a silent restart loop. This only happens on the unusual path of a session that keeps crashing, and the repeat row's words \"after your message\" may be meant for idle items, so the effect is narrower than a normal-path bug.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Take the first case that fits:",
+            "| `gone` | run `resume`. Act on the line of each item that it restarted (`resumed in`), and on each `notice` line |",
+            "| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |"
+          ],
+          "rationale": "The new table says to take the first case that fits, and the `gone` row comes before the repeat-stall row. So a gone item that keeps dying after each `resume` matches `gone` every time and never reaches the inbox notice, which can become a silent restart loop. This only happens on the unusual path of a session that keeps crashing, and the repeat row's words \"after your message\" may be meant for idle items, so the effect is narrower than a normal-path bug.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 1031,
+          "end_line": 1032,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The change to sh() to decode with errors=\"replace\" affects every caller, and no test feeds it non-UTF-8 output.",
+          "evidence": "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout,",
+          "suggested_fix": "Make the stub ps print an invalid UTF-8 byte and check that wait still reads the process table.",
+          "explanation": "If the option is reverted, no test fails, because the stub ps prints ASCII only.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout,"
+          ],
+          "rationale": "The PR added errors=\"replace\" to sh(). The test file has no check that feeds non-UTF-8 output through sh(). The only invalid-byte tests, near lines 545–554, cover the `doing` command, not sh(). Reverting the option would fail no test. This is a small gap in test coverage.",
+          "score": 72,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout,",
+            "rc, out, _ = sh([\"ps\", \"-axww\", \"-o\", \"pid=,ppid=,command=\"], timeout=30)",
+            "cat \"$STL/ps\" 2>/dev/null",
+            "echo \"$STL_N $$ /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-x.sh && eval '$1'\" >>\"$STL/ps\""
+          ],
+          "rationale": "The stub `ps` only prints the ASCII lines that `stl_shell` writes, and no other test sends non-UTF-8 bytes through `sh`. If `errors=\"replace\"` were removed, no test would fail. This is a small gap in test coverage for a one-word change, not a bug.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout,",
+            "rc, out, _ = sh([\"ps\", \"-axww\", \"-o\", \"pid=,ppid=,command=\"], timeout=30)",
+            "cat \"$STL/ps\" 2>/dev/null",
+            "echo \"$STL_N $$ /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-x.sh && eval '$1'\" >>\"$STL/ps\""
+          ],
+          "rationale": "The stub `ps` only prints the ASCII lines that `stl_shell` writes, and no other test sends non-UTF-8 bytes through `sh`. If `errors=\"replace\"` were removed, no test would fail. This is a small gap in test coverage for a one-word change, not a bug.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2870,
+          "end_line": 2870,
+          "category": "test",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The `slice` alternative of the goal-sent gate has no test. The tests only clear `told`.",
+          "evidence": "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\"",
+          "suggested_fix": "Add a check for an item with `slice` set and `told` empty, with an idle session.",
+          "explanation": "A slice item with no `told` entry would be checked, and nothing checks that this happens.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\""
+          ],
+          "rationale": "The new gate accepts `slice` as an alternative to `told`. The stall tests in test-crew-orch.sh (lines 3569 and after) contain no `slice` setup, so that branch is untested. The gap is real but minor.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\"",
+            "rec_edit \"$TD\" 's[\"items\"][\"s\"][\"told\"] = []'",
+            "s[\"items\"][\"s\"][\"told\"] = [{\"at\": \"2026-12-24T00:00:00Z\", \"path\": \"told/s-1.md\"}]"
+          ],
+          "rationale": "The finding is correct. Every stall test starts with `told` set, and the only test that clears it checks that `wait` stays silent. No stall test sets `slice`, so nothing covers the `slice` branch of R1. Slice items normally have no `told` entry, so if someone dropped `or item.get(\"slice\")`, slice stalls would go unseen and every test would still pass.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\"",
+            "rec_edit \"$TD\" 's[\"items\"][\"s\"][\"told\"] = []'",
+            "s[\"items\"][\"s\"][\"told\"] = [{\"at\": \"2026-12-24T00:00:00Z\", \"path\": \"told/s-1.md\"}]"
+          ],
+          "rationale": "The finding is correct. Every stall test starts with `told` set, and the only test that clears it checks that `wait` stays silent. No stall test sets `slice`, so nothing covers the `slice` branch of R1. Slice items normally have no `told` entry, so if someone dropped `or item.get(\"slice\")`, slice stalls would go unseen and every test would still pass.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 2802,
+          "end_line": 2806,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "is_usage_watch only looks for crew-usage.py in the first two words, so a watch started with interpreter options or via `env` is not recognised and the usage-watch-only stall gives no signal.",
+          "evidence": "    return any(os.path.basename(word) == \"crew-usage.py\" and words[i + 1:i + 2] == [\"watch\"]\n               for i, word in enumerate(words[:2]))",
+          "suggested_fix": "Search all words, or skip leading interpreter and option words, to find the `crew-usage.py` word followed by `watch`.",
+          "explanation": "A command line such as `python3 -u /p/crew-usage.py watch` or `/usr/bin/env python3 /p/crew-usage.py watch` puts the script at index 2 or later, so the check returns False and the stall of §15.222 is missed.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "for i, word in enumerate(words[:2]))"
+          ],
+          "rationale": "The check only inspects the first two words, so a watch started with interpreter options or via env is missed. The documented forms (direct or `python3 script`) work, so this affects only unusual invocations, and the failure is a missed wake.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "for i, word in enumerate(words[:2]))",
+            "return any(os.path.basename(word) == \"crew-usage.py\" and words[i + 1:i + 2] == [\"watch\"]",
+            "WATCH=\"python3 /p/skills/project-lead/scripts/crew-usage.py watch --limit 95 --until stopped\""
+          ],
+          "rationale": "The check only looks at the first two words. So `python3 -u /p/crew-usage.py watch`, or any form with an interpreter option or a wrapper, is not recognised, and that stall would go unsignalled. The documented and tested forms (`python3 path watch`, a direct run, or an env shebang that ps shows as `python3 path`) put the script within the first two words, so this only happens on an unusual path.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "for i, word in enumerate(words[:2]))",
+            "return any(os.path.basename(word) == \"crew-usage.py\" and words[i + 1:i + 2] == [\"watch\"]",
+            "WATCH=\"python3 /p/skills/project-lead/scripts/crew-usage.py watch --limit 95 --until stopped\""
+          ],
+          "rationale": "The check only looks at the first two words. So `python3 -u /p/crew-usage.py watch`, or any form with an interpreter option or a wrapper, is not recognised, and that stall would go unsignalled. The documented and tested forms (`python3 path watch`, a direct run, or an env shebang that ps shows as `python3 path`) put the script within the first two words, so this only happens on an unusual path.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "start_line": 3081,
+          "end_line": 3084,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "Only `wait` and `resume` remove the stored `stall`, so the board can keep saying `stalled` after the item moved on while no `wait` runs.",
+          "evidence": "            word = \"stalled\" if (item.get(\"stall\") or {}).get(\"woke\") else \"working\"",
+          "suggested_fix": "Accept this, or also clear `stall` when the item gets a new told word or a new stage.",
+          "explanation": "After a message that restarts the session, or a stage change, the board shows a stale `stalled` until the next poll of `wait` clears the stored stop.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "word = \"stalled\" if (item.get(\"stall\") or {}).get(\"woke\") else \"working\"",
+            "if old is not None:\n                changes[item_id] = None"
+          ],
+          "rationale": "The stored stall is cleared only by the wait poll (poll_stalls) and by resume, so the board can show a stale `stalled` between polls. The orchestrator normally runs wait continuously, so the window is about one poll interval. The finding itself suggests accepting it.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "st[\"items\"][item_id].pop(\"stall\", None)  # a new session: a new stop wakes again",
+            "st[\"items\"][item_id].pop(\"stall\", None)",
+            "word = \"stalled\" if (item.get(\"stall\") or {}).get(\"woke\") else \"working\""
+          ],
+          "rationale": "The claim is true: only `poll_stalls` (in `wait`) and `resume_item` clear `stall`, so after a message or a stage change the board shows `stalled` until the next poll. The spec intends this (R5: wait clears the stored stop; R7: board reads only the record). While `wait` runs, the stale word lasts at most one poll interval, so it is not worth a comment.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "st[\"items\"][item_id].pop(\"stall\", None)  # a new session: a new stop wakes again",
+            "st[\"items\"][item_id].pop(\"stall\", None)",
+            "word = \"stalled\" if (item.get(\"stall\") or {}).get(\"woke\") else \"working\""
+          ],
+          "rationale": "The claim is true: only `poll_stalls` (in `wait`) and `resume_item` clear `stall`, so after a message or a stage change the board shows `stalled` until the next poll. The spec intends this (R5: wait clears the stored stop; R7: board reads only the record). While `wait` runs, the stale word lasts at most one poll interval, so it is not worth a comment.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 2870,
+        "end_line": 2870,
+        "category": "test",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The `slice` alternative of the goal-sent gate has no test. The tests only clear `told`.",
+        "evidence": "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\"",
+        "suggested_fix": "Add a check for an item with `slice` set and `told` empty, with an idle session.",
+        "explanation": "A slice item with no `told` entry would be checked, and nothing checks that this happens.",
+        "needs_context": true,
+        "fingerprint": "1558dfe943b1bec4",
+        "severity": "suggestion",
+        "score": 95,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\"",
+            "rec_edit \"$TD\" 's[\"items\"][\"s\"][\"told\"] = []'",
+            "s[\"items\"][\"s\"][\"told\"] = [{\"at\": \"2026-12-24T00:00:00Z\", \"path\": \"told/s-1.md\"}]"
+          ],
+          "rationale": "The finding is correct. Every stall test starts with `told` set, and the only test that clears it checks that `wait` stays silent. No stall test sets `slice`, so nothing covers the `slice` branch of R1. Slice items normally have no `told` entry, so if someone dropped `or item.get(\"slice\")`, slice stalls would go unseen and every test would still pass.",
+          "score": 95,
+          "severity": "suggestion"
+        },
+        "span_text": "and (item.get(\"told\") or item.get(\"slice\")) and state[\"pace\"][\"mode\"] != \"stopped\"",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 2802,
+        "end_line": 2806,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "is_usage_watch only looks for crew-usage.py in the first two words, so a watch started with interpreter options or via `env` is not recognised and the usage-watch-only stall gives no signal.",
+        "evidence": "    return any(os.path.basename(word) == \"crew-usage.py\" and words[i + 1:i + 2] == [\"watch\"]\n               for i, word in enumerate(words[:2]))",
+        "suggested_fix": "Search all words, or skip leading interpreter and option words, to find the `crew-usage.py` word followed by `watch`.",
+        "explanation": "A command line such as `python3 -u /p/crew-usage.py watch` or `/usr/bin/env python3 /p/crew-usage.py watch` puts the script at index 2 or later, so the check returns False and the stall of §15.222 is missed.",
+        "needs_context": true,
+        "fingerprint": "e43099874e909aa0",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "for i, word in enumerate(words[:2]))",
+            "return any(os.path.basename(word) == \"crew-usage.py\" and words[i + 1:i + 2] == [\"watch\"]",
+            "WATCH=\"python3 /p/skills/project-lead/scripts/crew-usage.py watch --limit 95 --until stopped\""
+          ],
+          "rationale": "The check only looks at the first two words. So `python3 -u /p/crew-usage.py watch`, or any form with an interpreter option or a wrapper, is not recognised, and that stall would go unsignalled. The documented and tested forms (`python3 path watch`, a direct run, or an env shebang that ps shows as `python3 path`) put the script within the first two words, so this only happens on an unusual path.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "def is_usage_watch(command: str) -> bool: \"\"\"True for a `crew-usage.py watch` process, run directly or by an interpreter.\"\"\" words = command.split() return any(os.path.basename(word) == \"crew-usage.py\" and words[i + 1:i + 2] == [\"watch\"] for i, word in enumerate(words[:2]))",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/SKILL.md",
+        "start_line": 484,
+        "end_line": 491,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "In the stalled-item table the `gone` row comes before the repeat-stall row, so a repeated stall of a gone item always runs `resume` again and never reaches the inbox notice.",
+        "evidence": "| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |",
+        "suggested_fix": "Put the repeat row before the `gone` row.",
+        "explanation": "The text says to take the first case that fits, so the repeat case never applies to a `gone` item that keeps dying.",
+        "needs_context": false,
+        "fingerprint": "38ba33b4653ef125",
+        "severity": "suggestion",
+        "score": 78,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Take the first case that fits:",
+            "| `gone` | run `resume`. Act on the line of each item that it restarted (`resumed in`), and on each `notice` line |",
+            "| The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal |"
+          ],
+          "rationale": "The new table says to take the first case that fits, and the `gone` row comes before the repeat-stall row. So a gone item that keeps dying after each `resume` matches `gone` every time and never reaches the inbox notice, which can become a silent restart loop. This only happens on the unusual path of a session that keeps crashing, and the repeat row's words \"after your message\" may be meant for idle items, so the effect is narrower than a normal-path bug.",
+          "score": 78,
+          "severity": "suggestion"
+        },
+        "span_text": "| Case | You do | |---|---| | You paused this item yourself, and you sent no resume word | nothing | | `gone` | run `resume`. Act on the line of each item that it restarted (`resumed in`), and on each `notice` line | | The same item stalls again after your message, and its stage did not change | put a notice in the inbox, so that the principal gets a signal | | `waiting`, on a dialog | a message cannot answer a dialog. Put a notice in the inbox that names the tab | | `idle` | send one `SendMessage`. Tell the project lead that it stopped with work left. Tell it to read its record, to act by the idle nudge on an IC with no report, and to continue or to write its question with `ask` |",
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1031,
+        "end_line": 1032,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The change to sh() to decode with errors=\"replace\" affects every caller, and no test feeds it non-UTF-8 output.",
+        "evidence": "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout,",
+        "suggested_fix": "Make the stub ps print an invalid UTF-8 byte and check that wait still reads the process table.",
+        "explanation": "If the option is reverted, no test fails, because the stub ps prints ASCII only.",
+        "needs_context": false,
+        "fingerprint": "5c62a644c136653f",
+        "severity": "nit",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout,",
+            "rc, out, _ = sh([\"ps\", \"-axww\", \"-o\", \"pid=,ppid=,command=\"], timeout=30)",
+            "cat \"$STL/ps\" 2>/dev/null",
+            "echo \"$STL_N $$ /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-x.sh && eval '$1'\" >>\"$STL/ps\""
+          ],
+          "rationale": "The stub `ps` only prints the ASCII lines that `stl_shell` writes, and no other test sends non-UTF-8 bytes through `sh`. If `errors=\"replace\"` were removed, no test would fail. This is a small gap in test coverage for a one-word change, not a bug.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "span_text": "proc = subprocess.run(argv, capture_output=True, text=True, errors=\"replace\", timeout=timeout, cwd=cwd, stdin=subprocess.DEVNULL)",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 10327,
+        "end_line": 10327,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The new finding says that \"The wait\" in SKILL.md owns what the orchestrator does, but the change puts those rules in a new section, \"A stalled item\".",
+        "evidence": "`skills/orchestrator/SKILL.md`'s \"The wait\" owns what the orchestrator does.",
+        "suggested_fix": "Write `skills/orchestrator/SKILL.md`'s \"A stalled item\" owns what the orchestrator does.",
+        "explanation": "The pointer names the wrong section: the action table is under \"### A stalled item\", and the PR's own Authority list names that section too.",
+        "needs_context": false,
+        "fingerprint": "ffab59a451b80482",
+        "severity": "nit",
+        "score": 55,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`skills/orchestrator/SKILL.md`'s \"The wait\" owns what the orchestrator does.",
+            "## The wait",
+            "| `stalled` | the session of an item stopped with work left, or is gone. Act as \"A stalled item\" says |",
+            "### A stalled item"
+          ],
+          "rationale": "The action table is in \"### A stalled item\", and the PR's Authority list names that subsection. But the subsection sits inside \"## The wait\", and the `stalled` row of that section's wake table points to it. So the finding's pointer is imprecise rather than wrong, and a more exact name would be a small, cheap fix.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "span_text": "A background Bash command is a direct child of the session pid, and its command line holds `shell-snapshots`. The watch process is a child of that shell.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6500763671,
+      "review_url": "https://github.com/jerridan/crew/pull/340#pullrequestreview-6500763671",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "1558dfe943b1bec4",
+          "comment_id": 5049959690
+        },
+        {
+          "fingerprint": "e43099874e909aa0",
+          "comment_id": 5049959694
+        },
+        {
+          "fingerprint": "38ba33b4653ef125",
+          "comment_id": 5049959697
+        },
+        {
+          "fingerprint": "5c62a644c136653f",
+          "comment_id": 5049959700
+        },
+        {
+          "fingerprint": "ffab59a451b80482",
+          "comment_id": 5049959703
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 159691277799
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7072,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14264,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0014384000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1002,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 15039,
+            "webSearchRequests": 0,
+            "costUSD": 0.07018,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07161840000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5575,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21818,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021938,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 419,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 30349,
+            "webSearchRequests": 0,
+            "costUSD": 0.25118,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 70,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.25337380000000004
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6020,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21832,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021952,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 423,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 30169,
+            "webSearchRequests": 0,
+            "costUSD": 0.24982000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 119,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2520152
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7985,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21826,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021946,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 684,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 30073,
+            "webSearchRequests": 0,
+            "costUSD": 0.254272,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 295,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2564666
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3147,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20553,
+            "outputTokens": 253,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021818,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 231,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 376,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 24429,
+            "webSearchRequests": 0,
+            "costUSD": 0.10148,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 93,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1036618
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 12980,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28520,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0028640000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1566,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 37163,
+            "webSearchRequests": 0,
+            "costUSD": 0.16431600000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1049,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16718000000000002
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5073,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 36249,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0036369,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 599,
+            "cacheReadInputTokens": 44492,
+            "cacheCreationInputTokens": 35998,
+            "webSearchRequests": 0,
+            "costUSD": 0.1544392,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 155,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1580761
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5145,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 560,
+            "cacheReadInputTokens": 28368,
+            "cacheCreationInputTokens": 19967,
+            "webSearchRequests": 0,
+            "costUSD": 0.0883128,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 30,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 20125,
+            "outputTokens": 330,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021774999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 307,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0904903
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 13477,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21814,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021934,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1827,
+            "cacheReadInputTokens": 66217,
+            "cacheCreationInputTokens": 29614,
+            "webSearchRequests": 0,
+            "costUSD": 0.14335969999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 607,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1455531
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5642,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21608,
+            "outputTokens": 276,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022988,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 248,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 703,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 21117,
+            "webSearchRequests": 0,
+            "costUSD": 0.0919387,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0942375
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10408,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20561,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020681,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 730,
+            "cacheReadInputTokens": 49117,
+            "cacheCreationInputTokens": 25100,
+            "webSearchRequests": 0,
+            "costUSD": 0.2252474,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 103,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2273155
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4803,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 596,
+            "cacheReadInputTokens": 28935,
+            "cacheCreationInputTokens": 20606,
+            "webSearchRequests": 0,
+            "costUSD": 0.0912855,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 57,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 20692,
+            "outputTokens": 488,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0023131999999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 465,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0935987
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7670,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20068,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020188,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1149,
+            "cacheReadInputTokens": 54484,
+            "cacheCreationInputTokens": 24668,
+            "webSearchRequests": 0,
+            "costUSD": 0.11562239999999999,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1176412
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12667,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 36265,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0036365,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 982,
+            "cacheReadInputTokens": 84908,
+            "cacheCreationInputTokens": 37781,
+            "webSearchRequests": 0,
+            "costUSD": 0.33889359999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 336,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.34253009999999995
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 18356,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20129,
+            "outputTokens": 29,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020274000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1217,
+            "cacheReadInputTokens": 102489,
+            "cacheCreationInputTokens": 22037,
+            "webSearchRequests": 0,
+            "costUSD": 0.2211738,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 270,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22320120000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 15271,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21592,
+            "outputTokens": 198,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0022582,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 176,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1244,
+            "cacheReadInputTokens": 55926,
+            "cacheCreationInputTokens": 23617,
+            "webSearchRequests": 0,
+            "costUSD": 0.22502519999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 357,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22728339999999997
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14586,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20712,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020822,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1127,
+            "cacheReadInputTokens": 54863,
+            "cacheCreationInputTokens": 23357,
+            "webSearchRequests": 0,
+            "costUSD": 0.2203926,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 145,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2224748
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 13305,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20060,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020180000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1167,
+            "cacheReadInputTokens": 58210,
+            "cacheCreationInputTokens": 30906,
+            "webSearchRequests": 0,
+            "costUSD": 0.282254,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 270,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.28427199999999997
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 51794,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21822,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021942,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 12,
+            "outputTokens": 4643,
+            "cacheReadInputTokens": 165719,
+            "cacheCreationInputTokens": 37827,
+            "webSearchRequests": 0,
+            "costUSD": 0.42866780000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 3064,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.43086199999999997
+      },
+      {
+        "role": "verifier",
+        "verification": 7,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4486,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20109,
+            "outputTokens": 364,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021929,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 340,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 559,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 19618,
+            "webSearchRequests": 0,
+            "costUSD": 0.0845027,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 214,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0866956
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5590,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20655,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020775,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 683,
+            "cacheReadInputTokens": 28898,
+            "cacheCreationInputTokens": 20897,
+            "webSearchRequests": 0,
+            "costUSD": 0.0933158,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 106,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0953933
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 7,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 11214,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20107,
+            "outputTokens": 310,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021657000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 288,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1037,
+            "cacheReadInputTokens": 28346,
+            "cacheCreationInputTokens": 20201,
+            "webSearchRequests": 0,
+            "costUSD": 0.1880332,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 494,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1901989
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 10948,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20663,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020773000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 973,
+            "cacheReadInputTokens": 28902,
+            "cacheCreationInputTokens": 21087,
+            "webSearchRequests": 0,
+            "costUSD": 0.1939524,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 418,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1960297
+      }
+    ],
+    "total_cost_usd": 4.330169200000001,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 46,
+      "gather": 274,
+      "triage": 8155,
+      "find_verify": 70907,
+      "merge": 12
+    },
+    "errors": []
+  }
+}

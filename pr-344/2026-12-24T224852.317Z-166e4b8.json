@@ -1,0 +1,311 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 344,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Fix three faults of slices and stacks",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/344"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "b726a92a79dc8cbc56037548987f7d754ff65c78",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-344/2026-12-24T223459.525Z-b726a92.json",
+      "open": [
+        "0e7fc0f4f7101c65",
+        "668f01ddd186e989",
+        "6a3e9e928bb63809"
+      ],
+      "dismissed": [],
+      "fetch_failed": false
+    },
+    "base": "6b57ebee19a6a1d33890c833b1f9e641a8295d7f",
+    "head": "166e4b830069e42a6dda550e02a22f66f4a4f84d",
+    "started_at": "2026-12-24T22:48:52.317Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Fix three faults of slices and stacks\n\n## Summary\n\nAn orchestrator had to repair each split goal by hand in three places. Now a slice session finds the record of its goal, also when the record directory has a random suffix. The bottom slice of a split merges as a plain PR when GitHub holds no stack for it and no PR above it is open. The close of an item reads the PR body as GitHub does: a closing keyword that is only quoted as code closes no issue.\n\n**Ticket:** https://github.com/jerridan/crew/issues/328, https://github.com/jerridan/crew/issues/329, https://github.com/jerridan/crew/issues/331\n**Type:** Bug fix\n\nCloses #328\n\nCloses #329\n\nCloses #331\n\n## Choices to check\n\n- **Does `merge` also take an upper slice in no GitHub stack as a plain PR?** Options: the bottom slice only, or also an upper slice when each slice below landed (about 10 lines and a read of the PR base). Chosen: the bottom slice only, because a plain merge into a branch that already merged loses the work, and no run reported the case. That merge still exits 10. Rule to record: none.\n- **Does the fix repair `run.goal` in slice records that already exist?** Options: leave them, or rewrite the value on a rerun of `slices` (about 10 lines and a test). Chosen: leave them, because the known ones already have a repair by hand. A rerun accepts the older value. Rule to record: none.\n- **Cut: a rule in `close-item` that knows which slice is last.** The PR body already says which PR closes the issue, so a second source is not necessary. Rule to record: none.\n\n**Size:** the plan estimated about 135 changed lines in 9 files. Built: 266 changed lines (241 added, 25 deleted) in 9 files. Most of the difference is tests.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.219 (the issue close reads the PR body, not `closingIssuesReferences`) and the new §15.NNN.\n- `skills/project-lead/references/record-format.md` owns `run.goal`. `skills/project-lead/references/crew-step.md` owns `slices`. `skills/orchestrator/references/orchestrator-record.md` owns `merge` and `close-item`.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: `slices` writes the directory name of the goal record to `run.goal` and to the `Slice:` line of the charter. A rerun also accepts the slug of an older record.\n- `skills/orchestrator/scripts/crew-orch.py`: `stack_merge` returns False for a bottom slice with an empty stack list, after a live read shows each PR above it merged or closed, and `cmd_merge` then runs its plain merge. `closes_issue` skips inline code spans and fenced code blocks, through the new `without_code`.\n- `skills/project-lead/scripts/test-crew-step.py`, `skills/orchestrator/scripts/test-crew-orch.sh`: the seeded cases of the three faults.\n- `skills/project-lead/references/crew-step.md`, `skills/project-lead/references/record-format.md`, `skills/orchestrator/references/orchestrator-record.md`, `skills/orchestrator/references/resume-and-close.md`: the sentences that state the changed behavior.\n- `docs/design.md`: finding §15.NNN, with the causes and the cuts.\n\n### Constraints that applied\n\n- The plugin version is not changed, and the finding number is a placeholder. The orchestrator of this work gives both values before the merge.\n- Each rule stays in the reference that owns it. The prose is ASD-STE100.\n\n### How this was verified\n\n- `python3 skills/project-lead/scripts/test-crew-step.py`: 564 of 564 checks passed on the head. `bash skills/orchestrator/scripts/test-crew-orch.sh`: all checks passed on the head.\n- Each new test fails without its fix: 830b8d8 (#328, 561 of 564 checks), bd7a151 (#329, exit 10 with \"PR 981 is in 0 stack(s) on GitHub\") and cb813ef (#331, the ticket closed).\n- One plan review ran before the code (codex gpt-6.2-sol): 4 findings, each fixed, except one half of one finding (see Known gaps).\n- Not run: a merge or a close against real GitHub PRs. The tests use a `gh` stub.\n\n### Known gaps\n\n- An unclosed code fence in a quote or a list hides the rest of the body from the keyword check. The issue then stays open, and a person closes it.\n- An indented code block is not skipped.\n\n### Spec\n\n#### Intent\n\nEach slice run needs repair by hand today, and each repair costs the orchestrator several turns. Remove the three repairs (#328, #329, #331).\n\n#### Smallest design\n\nThe size is about 25 changed lines of script, 80 of tests and 30 of docs, in 9 files. There is no new table, route, service, field, flag or shared state.\n\n- #328: `crew-step.py slices` writes the directory name of the goal record, not the slug, to run.goal and to the `Slice:` line of the copied charter. The readers do not change.\n- #329: `crew-orch.py merge` takes the existing plain `gh pr merge` path when GitHub gives an empty stack list for the bottom slice and no slice above has an open PR.\n- #331: the closing-keyword check ignores text inside code spans and fenced code blocks.\n\n#### Price of each further thing (all cut)\n\n- A repair of run.goal in slice records that already exist. Price: about 10 lines and a test. It buys nothing for a record that a person already repaired. Cut.\n- A plain merge of an upper slice in no GitHub stack after the slices below landed. Price: about 10 lines, plus a read of the PR base, because a plain merge into a branch that already merged loses the work. No run reported it. Cut: that merge still exits 10.\n- A read of GitHub's closingIssuesReferences instead of the body. Design §15.219 rejected it. Cut.\n- A rule in close-item that knows which slice is last. It is a second source for what the PR body says. Cut.\n\n#### Requirements\n\nEach requirement has an acceptance criterion (AC).\n\n##### R1 (#328)\n\nAfter `crew-step.py slices` on a goal record whose directory name differs from its goal_slug, run.goal of each slice record is the directory name. Each lookup of the goal record from a slice record finds it with no manual step.\n\nAC: a case in test-crew-step.py seeds a goal directory with a suffix and a slug without it. It runs `slices`. Then it runs a crew-step.py command on a slice record that uses the goal lookup, and that command finds the goal record. The case fails on the base commit.\n\n##### R2 (#328)\n\nA rerun of `slices` still says \"already done\" for a slice record of the same goal. It also says this for an older slice record whose run.goal holds the slug. It still says `FAIL exists` for a record of another goal.\n\nAC: checks in test-crew-step.py for the new value, the older value and another goal.\n\n##### R3 (#329)\n\n`merge` merges an item with `gh pr merge` and then finalizes it when all of these are true:\n\n- GitHub answers the stack read with an empty list.\n- The item stacks on no slice.\n- No slice above it has an open PR on record.\n\nThe merge uses the method of the repo and `--match-head-commit` on the checked head. Every check of `merge` before that still runs.\n\nAC: a case in test-crew-orch.sh has a stack of slices, an empty stack list and only the bottom PR open. It asserts the `gh pr merge` call, no `gh stack merge` call and exit 0. The case fails on the base commit.\n\n##### R4 (#329)\n\n`merge` still refuses with exit 10 and merges nothing in each of these cases:\n\n- A slice above has an open PR.\n- The item is an upper slice.\n- The stack read fails or is malformed.\n\nA stack marked to land together still exits 8.\n\nAC: a case with an empty list and an open PR above asserts exit 10 and no merge call. A case with an upper slice and an empty list does the same. The existing cases pass.\n\n##### R5 (#331)\n\n`close-item` closes the issue only when a closing keyword that references it is outside every inline code span and fenced code block of the merged PR body. Otherwise the issue stays open, with the existing `left open` line and no `gh issue` call.\n\nAC: cases in test-crew-orch.sh:\n\n- A body with the keyword only in an inline span leaves the issue open. This case fails on the base commit.\n- A body with the keyword only in a fence leaves the issue open.\n- A body with a quoted keyword and a real one closes the issue.\n\n##### R6 (docs)\n\nEach reference sentence that scout.md lists under \"Sentences that describe the changed behavior\" states the new behavior. docs/design.md §15 has one new finding, numbered 15.NNN, with the three causes, decisions and cuts.\n\nAC checklist:\n\n- [ ] Each listed sentence agrees with the code.\n- [ ] The finding exists.\n- [ ] No rule is in two files.\n\n#### Global constraints\n\n- Do not change the version in .claude-plugin/plugin.json or .claude-plugin/marketplace.json. Write the finding number as 15.NNN. The orchestrator sets both.\n- Prose, comments and messages follow ASD-STE100. Read skills/project-lead/references/writing-standard.md before an edit of a reference file.\n- Use the Python standard library only. Add no new dependency.\n- Commit no change of tests/fixtures/board-json.ts or tests/fixtures/board-text.ts that this work did not cause.\n- Commit the failing test before the fix.\n- Both suites of scout.md pass on the head of the branch.\n- The PR body holds `Closes #328`, `Closes #329` and `Closes #331`.\n\n#### Non-goals\n\n- A repair of run.goal in slice records that already exist.\n- A plain merge of an upper slice in no GitHub stack.\n- A read of GitHub's closingIssuesReferences.\n- A rule in close-item that knows which slice is last.\n- A change to how the goal slug or suffix is made.\n- A change to the delivered window's own merge path.\n- A change to the use of `gh stack` for a real stack.\n\n### Decisions\n\n#### Does close-item read closingIssuesReferences or the PR body?\n\n- Route: precedent\n- Answer: The PR body, with code spans and fenced blocks ignored.\n- Citation: docs/design.md §15.219, Cuts (2): GitHub fills closingIssuesReferences only for a PR into the default branch, so a stacked slice would read as partial.\n- Confidence: high\n- Timestamp: 2026-12-24T21:43:15Z\n\n#### Does merge also take an upper slice in no GitHub stack as a plain PR?\n\n- Route: preference\n- Answer: No: only the bottom slice, as #329 asks. Options: the bottom slice only, or also an upper slice when each slice below landed. The second costs about 10 lines and a read of the PR base.\n- Citation: charter.md names the bottom slice only. A plain merge into a branch that already merged loses the work, so the wider rule needs one more check. No run reported that case.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T21:43:15Z\n\n#### Does the fix repair run.goal in slice records that already exist?\n\n- Route: preference\n- Answer: No. A rerun of slices accepts an older record as the same goal and changes nothing in it. Options: leave older records, or rewrite run.goal on a rerun, for about 10 lines and a test.\n- Citation: Issue #328 and its comment: the older slice records that met the fault already have a workaround by hand.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T21:43:15Z\n\n#### Plan review: which findings does the run act on?\n\n- Route: precedent\n- Answer: 4 of 4 findings sent to the ICs\n- Citation: reviews/plan-review-r1.md\n- Confidence: high\n- Finding: F1 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\n- Finding: F2 suggestion (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\n- Finding: F3 blocking (reviewer: blocking, tag: edge-case) — sent to ic-p1-r1\n- Finding: F4 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-p1-r1\n- Timestamp: 2026-12-24T21:46:30Z\n\n#### Plan review: which part of finding F2 does the run decline?\n\n- Route: precedent\n- Answer: The run fixes the fence closer: only whitespace can follow it. It declines the end of an unclosed fence at the end of its quote or list container.\n- Citation: spec.md, Smallest design. In that rare case the issue stays open with a printed line and a notice, so the failure is safe. Container tracking costs more than it gives.\n- Confidence: high\n- Timestamp: 2026-12-24T21:46:30Z\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/resume-and-close.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 5
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": null,
+    "tier": "skip",
+    "tier_reason": "No new hunks since b726a92.",
+    "selected_reviewers": [],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "skipped",
+    "coverage": {
+      "reviewers_ran": [],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": null,
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": [
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 1481,
+        "end_line": 1483,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "No test covers a PR above that is MERGED; only CLOSED, open and unreadable states are tested.",
+        "evidence": "gh.get(\"state\") not in (\"MERGED\", \"CLOSED\")",
+        "suggested_fix": "Add a case where the PR above has state MERGED and the bottom slice merges with gh pr merge.",
+        "explanation": "Dropping MERGED from the accepted tuple would break the common case, where the upper slice merged first, and no test would fail.",
+        "needs_context": false,
+        "fingerprint": "6a3e9e928bb63809",
+        "severity": "nit",
+        "score": 90,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if not gh or gh.get(\"error\") or gh.get(\"state\") not in (\"MERGED\", \"CLOSED\"):",
+            "STEP=\"merge (#329): an empty stack list and a closed PR above merge the bottom slice with gh pr merge\"",
+            "set_pr_state 982 CLOSED",
+            "echo '[]' >\"$TMP/gh/stacks-981.json\""
+          ],
+          "rationale": "The #329 tests in test-crew-orch.sh cover an open PR above, one that was CLOSED and is open again, a failed read, a CLOSED PR above, and no PR above. No empty-stack case sets the PR above to MERGED, so dropping MERGED from the accepted states would not fail any test. This is a real but small coverage gap with a cheap fix.",
+          "score": 90,
+          "severity": "nit"
+        },
+        "span_text": "gh = rec.read()[\"items\"][upper[\"id\"]].get(\"github\") or {} if not gh or gh.get(\"error\") or gh.get(\"state\") not in (\"MERGED\", \"CLOSED\"): raise Code(10, f\"merge gh: PR {number} is in no stack on GitHub, and PR {upper['pr']['number']} \"",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 2174,
+        "end_line": 2196,
+        "category": "test",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "Several without_code branches have no test: a fence closed by a longer run, a backtick fence whose info string holds a backtick, and a span that stops at a blank line.",
+        "evidence": "elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)):",
+        "suggested_fix": "Add quoted cases for a four-backtick closer, a line like ```a`b followed by a real Closes line, and a backtick span broken by a blank line.",
+        "explanation": "These branches could regress and no test would fail, so the keyword check could close or leave open the wrong issue.",
+        "needs_context": false,
+        "fingerprint": "0e7fc0f4f7101c65",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)):",
+            "if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():",
+            "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)",
+            "quoted k7 36 836 left $'~~~\\n~~~example\\nCloses #36\\n~~~\\n'",
+            "quoted k2 31 831 left 'A span of two ticks: ``a ` Closes #31``.'"
+          ],
+          "rationale": "The new R5 cases (k1–k7) cover inline spans, fences, escaped backticks and a fence line with an info string. None of them uses a longer closing run, a backtick fence whose info string holds a backtick, or a span broken by a blank line. The gap is real, but it is only missing coverage for branches that look correct.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "FENCE_LINE = re.compile(r\"[ \\t>]*(?:(?:[-*+]|\\d+[.)])[ \\t]+)?(`{3,}|~{3,})(.*)\") # A run of backticks that no backslash escapes, up to a run of the same length in the same paragraph. CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL) def without_code(body: str) -> str: \"\"\"The body with each fenced code block and inline code span replaced by a NUL mark. The mark is not a space, so the text on two sides of code never joins into a match. \"\"\" out, fence = [], None for line in body.splitlines(): mark = FENCE_LINE.match(line) if fence: if mark and mark.group(1).startswith(fence) and not mark.group(2).strip(): fence = None out.append(\"\\0\") elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)): fence = mark.group(1) out.append(\"\\0\") else: out.append(line) return CODE_SPAN.sub(\"\\\\1\\0\", \"\\n\".join(out))",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          },
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/orchestrator/scripts/crew-orch.py",
+        "start_line": 2176,
+        "end_line": 2196,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "Each fenced line becomes a non-blank \"\\0\" line before CODE_SPAN runs, so an inline span can open before a fence and close after it, and it hides a real closing keyword between them.",
+        "evidence": "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)",
+        "suggested_fix": "Replace each fenced block with a blank line (or treat \"\\0\" lines as paragraph breaks in CODE_SPAN), or run CODE_SPAN on each non-fence segment separately.",
+        "explanation": "In CommonMark a fence interrupts a paragraph, but here the fence's lines become non-blank \"\\0\" lines, so a lone backtick before the fence can pair with one after it and hide a `Closes #n` outside code, leaving the issue open.",
+        "needs_context": false,
+        "fingerprint": "668f01ddd186e989",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "out.append(\"\\0\")",
+            "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL)",
+            "return CODE_SPAN.sub(\"\\\\1\\0\", \"\\n\".join(out))"
+          ],
+          "rationale": "The claim holds. `without_code` replaces every fenced line, blank ones included, with a non-blank \"\\0\" line. CODE_SPAN stops only at a real blank line (`\\n[ \\t]*\\n`), so a lone backtick in text right before a fence can pair with one after it and hide a real `Closes #n` between them, which CommonMark would not do. It needs a lone backtick on each side and no blank line between the text and the fence. When it happens the issue only stays open and a \"left open\" line is printed, so it is an unusual-path fault the person can fix by hand.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "CODE_SPAN = re.compile(r\"(?<![\\\\`])((?:\\\\\\\\)*)(`+)(?!`)(?:(?!\\n[ \\t]*\\n).)+?(?<!`)\\2(?!`)\", re.DOTALL) def without_code(body: str) -> str: \"\"\"The body with each fenced code block and inline code span replaced by a NUL mark. The mark is not a space, so the text on two sides of code never joins into a match. \"\"\" out, fence = [], None for line in body.splitlines(): mark = FENCE_LINE.match(line) if fence: if mark and mark.group(1).startswith(fence) and not mark.group(2).strip(): fence = None out.append(\"\\0\") elif mark and not (mark.group(1)[0] == \"`\" and \"`\" in mark.group(2)): fence = mark.group(1) out.append(\"\\0\") else: out.append(line) return CODE_SPAN.sub(\"\\\\1\\0\", \"\\n\".join(out))",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          },
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cost": {
+    "queries": [],
+    "total_cost_usd": 0,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 41,
+      "gather": 391,
+      "scope": 25,
+      "find_verify": 2,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

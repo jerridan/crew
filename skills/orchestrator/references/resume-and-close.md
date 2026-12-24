@@ -104,8 +104,9 @@ Do these steps in this order.
    background Bash command, as SKILL.md's "The wait" says. No scheduled job comes back after a restart, so a wait never lives
    only in a session.
 5. **The inbox.** Answer each open entry with `for: orchestrator` that is
-   yours, with `answer`, and send the answer with `send`. Name each open
-   entry for the principal in one message.
+   yours, with `answer`, and send the answer with `send`. For the watcher's
+   question about an unread word, act as SKILL.md's "Message discipline", rule
+   7, says. Name each open entry for the principal in one message.
 
 ## The close of an item
 

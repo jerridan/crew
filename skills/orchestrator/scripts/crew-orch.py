@@ -2214,10 +2214,10 @@ def without_code(body: str) -> str:
         if fence:
             if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
                 fence = None
-            out.append("\0")
+            out.append("\n\0\n")
         elif mark and not (mark.group(1)[0] == "`" and "`" in mark.group(2)):
             fence = mark.group(1)
-            out.append("\0")
+            out.append("\n\0\n")
         else:
             out.append(line)
     return CODE_SPAN.sub("\\1\0", "\n".join(out))

@@ -343,8 +343,9 @@ slice's one package, a `plan` step `simple`, and `run.goal` and `run.slice`.
 The copied charter ends with the line `Slice: <slice-id> of the goal record
 <goal-record-name>.`, where `<goal-record-name>` is the directory name of the
 goal record. That name can differ from the goal slug. A slice record is a
-simple-path record in every other way: one deliverable, one branch, one PR, its own watcher and its own window. A goal
-with one PR has one record and no slice record.
+simple-path record in every other way: one deliverable, one branch, one PR,
+its own watcher and its own window. A goal with one PR has one record and no
+slice record.
 
 **The one write into another record.** A session of a slice record writes
 only its own record, with one exception: the goal-state reconcile,

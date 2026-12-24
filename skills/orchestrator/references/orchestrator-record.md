@@ -112,6 +112,7 @@ display number `n` is `counters.item` after the add.
 | `watch` | the review and comment ids, authors and times that `wait` has seen: `{reviews, comments}`. It is the baseline of the next poll |
 | `slot_released` | `true` once the item gave back its slot. It makes the release happen once |
 | `stall` | the stopped session that `wait` sees: `{stop, since, woke}`. `stop` is `"gone"`, or the session id and the `statusUpdatedAt` of the session file. `since` is the epoch time of the first poll that saw it. `woke` is `true` once the `wake stalled` line went out. Only `wait` writes it, and `resume` removes it when it restarts the session. An item with no such key has no stop |
+| `new_slices` | a goal item only: the count of slice items that no `wait` has reported. `slices` adds to it, and `wait` removes it |
 | `words_sent` | `true` once the merge word and the rebase words went out |
 | `conflict_word` | `{head, at, delivery}` of the last rebase word that the `conflict` check of `merge` sent, or asked the orchestrator to send: the PR head it was for, the time, and the `<delivery>` of its line. Absent until the first one |
 | `merge_findings_answered` | `true` when `merge --when-green --findings-answered` queued the item. The queued merge keeps the flag. A failed queued merge and `finalize` clear it |
@@ -218,7 +219,8 @@ A closed entry stays in the list. An item can have more than one open entry.
 | `limit_pct` | an integer, 95 by default |
 
 `slots` can also hold `normal_max`: the value of `max` before a slow-down,
-which `wait` restores at the reset (2 when it is not set). These commands
+which `wait` restores at the return to `normal` (when it is not set, `wait`
+keeps `max`, and changes a `max` of 1 to 2). These commands
 write `pace`: `launch`, `finalize`, `resume` and `wait` write `slots.busy` as
 a recount of the working items. `SKILL.md`'s "Concurrency" owns the rule that
 decides which item is working. `merge` and `wait` call `finalize` ("The
@@ -228,7 +230,15 @@ changes, with one event. `wait` also writes `mode` and `slots.max` when the
 usage level changes. `pace set` is for a change that the orchestrator decides,
 such as the concurrency number.
 
-`pace set <json>` merges its object into `pace`. The record holds no usage
+`pace set <json>` merges its object into `pace`, with two rules for
+`normal_max`:
+
+- In a slow-down that holds `normal_max`, `slots.max` of the call goes to
+  `normal_max`. The current `slots.max` stays.
+- `"mode": "normal"` removes `normal_max`. `slots.max` of the call wins. With
+  none, the call restores the saved number.
+
+The record holds no usage
 figure. The account-wide plan figures live in `<record-root>/usage.json`, and
 `crew-usage.py` owns that file.
 
@@ -443,7 +453,7 @@ Each line is one command and what it does.
 | `board [--urls \| --json]` | prints the board as text, or as one JSON object with `--json` |
 | `show [<item>]` | prints the whole state, or one item, as JSON |
 | `close` | sets `closed_at`. See "Closing the record" |
-| `slices <item> <goal-record-dir>` | adds one slice item for each entry of the goal record's `run.slices`: id `<item>-<slice-id>`, title `<goal item title>: slice <slice-id>`, the goal item's `repo`, `group` and `ticket`, stage `queued`, and `slice`. It prints one line for each item, `<item-id> <record slug> stacks on <item-id>` or `<item-id> <record slug> stacks on the default branch`, with ` (already)` at the end for an item that a rerun kept, and adds the event `slices: <n> slice items` on the goal item. The first call that adds slice items releases the slot of the goal item, once. A rerun releases nothing. A rerun writes the new `slice.stacks_on` of an existing item when the goal record changed it, as after `slice add --below`, and refuses an item that already has a PR. Exit 2: an item id that does not match `[a-z0-9][a-z0-9_-]{0,31}`. Exit 1: a goal record that cannot be read or has no `run.slices`, or an item of that id that is not the slice item of that record. A refusal writes nothing |
+| `slices <item> <goal-record-dir>` | adds one slice item for each entry of the goal record's `run.slices`: id `<item>-<slice-id>`, title `<goal item title>: slice <slice-id>`, the goal item's `repo`, `group` and `ticket`, stage `queued`, and `slice`. It prints one line for each item, `<item-id> <record slug> stacks on <item-id>` or `<item-id> <record slug> stacks on the default branch`, with ` (already)` at the end for an item that a rerun kept, and adds the event `slices: <n> slice items` on the goal item. The first call that adds slice items releases the slot of the goal item, once. A rerun releases nothing. A call that adds items adds their count to `new_slices` of the goal item. A rerun writes the new `slice.stacks_on` of an existing item when the goal record changed it, as after `slice add --below`, and refuses an item that already has a PR. Exit 2: an item id that does not match `[a-z0-9][a-z0-9_-]{0,31}`. Exit 1: a goal record that cannot be read or has no `run.slices`, or an item of that id that is not the slice item of that record. A refusal writes nothing |
 | `merge`, `finalize`, `handoff clear`, `send`, `launch`, `close-item`, `digest`, `resume`, `wait` | each fixed sequence of the orchestrator, in one call. "The sequence commands" below gives each one |
 
 ## The sequence commands
@@ -746,10 +756,12 @@ output. It is for a test.
 
 Each poll: it runs `crew-usage.py check`, runs `refresh` on each item with a
 PR, runs a queued merge whose checks now pass (`merge <item> --when-green`),
-finalizes a PR that reads `MERGED` or `CLOSED`, reads the inbox, and, as its
-last step, reads the session of each item (below). It writes `pace.mode`,
-`pace.slots.max`, `events`, `github`, `watch`, `wait_seen_inbox` and `stall`
-itself. It wakes the orchestrator only for an event in the
+finalizes a PR that reads `MERGED` or `CLOSED` and reads the inbox. As its
+last two steps, it reads the session of each item (below), then reports and
+removes each `new_slices`. It writes `pace.mode`, `pace.slots.max`, `events`,
+`github`, `watch`, `wait_seen_inbox`, `stall` and `new_slices` itself. It
+treats the level `unknown` as `normal` (`usage.md`'s "The slow-down rule"). It
+wakes the orchestrator only for an event in the
 table. A red check, a conflict, a new comment and a new review with words
 on an implementer item (an item with a `launch`, not in `merge_queue`) are
 board events and wake nobody: the implementer handles them. They still wake
@@ -761,6 +773,7 @@ each event and exits 0:
 |---|---|
 | `wake usage -: level=<level> was=<old> <check tail>` | the level rises to `slowed` or `stopped`. At `slowed` it writes `slots.max` 1 |
 | `wake usage -: reset level=normal was=<old> <tail>` | the level returns to `normal`. It restores `slots.max` |
+| `wake slices <item>: <n> slice items` | `slices` added `<n>` slice items for this goal item since the last report |
 | `wake check <item>: failed <names>` | a check turned red |
 | `wake conflict <item>: ...` | the PR has a conflict |
 | `wake review <item>: approved` | `reviewDecision` turned `APPROVED`: a human approval, which no implementer reports |

@@ -140,13 +140,15 @@ defaults to 95. `check` reads no other copy of the limit. Its line carries
 | Level | Exit code | When |
 |---|---|---|
 | `normal` | 0 | below `slowed`, or with no plan limits or no figures |
-| `slowed` | 10 | the five-hour figure is at or above 80 and below the limit, or the seven-day figure is at or above 90 and its window has not reset |
+| `slowed` | 10 | the five-hour figure is at or above 80 and below the limit, or the seven-day figure is at or above 90 and its window has not reset, also after the five-hour window reset |
 | `stopped` | 20 | the five-hour figure is at or above the limit |
-| `unknown` | 30 | the stored five-hour window has reset and no reading came after it |
+| `unknown` | 30 | the stored five-hour window has reset and no reading came after it, and no seven-day figure of a current window is at or above 90 |
 
 The `unknown` line is `unknown last_five_hour=<pct>% window_reset=<UTC ISO>
 sampled=<UTC ISO> age=<age> source=<source>`. It has no `five_hour=` word,
-because that word names a current figure. Every `check` line carries `age=`.
+because that word names a current figure. A `slowed` line after a five-hour
+reset shows the old figure in the same words. Every `check` line carries
+`age=`.
 
 The two thresholds, 80 and 90, are fixed numbers. They do not move with
 `--limit` or `pace.limit_pct`. With a limit of 80 or less, the five-hour
@@ -218,8 +220,9 @@ writes no mode itself.
 
 `crew-usage.py watch --limit <pct>` stays for a person and for a project
 lead. It prints one line when the level changes, and one on a reset. It
-prints nothing otherwise. A level `unknown` shows as `five_hour=none (last
-reading <pct>%)`. Each line carries `sampled=<UTC ISO>`.
+prints nothing otherwise. A five-hour figure of a window that has reset shows
+as `five_hour=none (last reading <pct>%)`, at `unknown` and at `slowed`. Each
+line carries `sampled=<UTC ISO>`.
 
 ```
 usage level=<level> five_hour=<pct>% limit=<n>
@@ -238,7 +241,9 @@ in the background (`autonomy-contract.md`).
 
 The mode, the slot counts and the limit live in `pace` of the orchestrator
 record (`orchestrator-record.md`). There is no second copy. `wait` writes
-the mode and `slots.max` at each change of level. You write neither.
+the mode, and it owns the temporary `slots.max` of a slow-down. You write
+neither. You can change the configured maximum at any time, as the `pace set`
+rule of `orchestrator-record.md`'s "`pace`" says.
 
 - At `slowed`: start no new implementer, and dispatch no new subagent for a
   subagent item (`subagent-items.md`). `wait` has set `slots.max` to 1. Tell
@@ -253,15 +258,15 @@ the mode and `slots.max` at each change of level. You write neither.
   `pace.slots.normal_max`. The wake line says `reset level=normal`. Send the
   resume word to each paused implementer, up to the restored `slots.max`.
   A paused implementer starts again only on that word.
-- At `unknown`: treat it as `slowed`. `wait` sets the mode to `slowed` and
-  `slots.max` to 1, and its wake line says `level=unknown`. Do not treat it as
-  `stopped`: no figure shows that the limit is near, and a stop with no figure
-  would halt a run that has room. Do not treat it as `normal`: the account may
-  have burned usage that no session reported, and a wrong `normal` is the
-  failure that goes past the limit. The next reading in the new window sets
-  the level: a launched implementer sends one at its first response, so one
-  slot is enough to end `unknown`. The orchestrator itself never sets the
-  level.
+- At `unknown`: `wait` treats it as `normal`. The five-hour window of the
+  figure has ended, and the new window starts empty. `check` tries a fresh
+  reading at most every 5 minutes, and a launched implementer sends a figure
+  at its first response. So a real figure replaces `unknown` soon after crew
+  burns usage. One risk remains: use outside crew, while each fresh reading
+  fails, shows only when a current figure arrives. A seven-day figure at or
+  above 90 whose window has not reset gives `slowed`, not `unknown`. After a
+  slow-down, `wait` prints the reset line, so send the resume word as at the
+  reset. The orchestrator itself never sets the level.
 - With no plan limits: there is no meter and no slow-down. The level stays
   `normal`.
 

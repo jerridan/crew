@@ -10309,3 +10309,25 @@ Deliberately different:
     - **The rule.** `simple-path.md`'s "The idle nudge" owns it, worded for one IC. It is the old rule of the full path with one addition: the nudge tells the IC to finish any wait in the foreground. `full-path.md`'s "The idle nudge" and the `nudges_used` entries of `record-format.md` point at it.
     - **The second idle.** It is the same as on the full path. The project lead verifies the tree, commits any uncommitted work, and treats the package as `BLOCKED` with cause `capability`. "Fix rounds" of the path takes it: a fresh named IC on the simple path, a message to the same IC on the full path, and both count against the cap of two. One rule serves both paths, and the cap bounds the loop. It is a failure the project lead saw, so it fits the rule that a round runs only on such a failure.
     - **Cuts.** The timer that §15.190 asked for is not built: it needs a number that no run supports, and the nudge reaches the IC with no timer. Also cut: a watcher script on the IC, an orchestrator check for a stage that does not move, and a rule in `ic-contract.md`. The idle nudge needs none of them. The cause of the harness not waking an idle teammate stays unknown.
+
+§15.NNN. **`wait` wakes the orchestrator for a session that stopped with work left — 2026-12-24, `crew-orch.py`, jerridan/crew#338.** A project lead or an IC that stopped with work left stayed inactive for hours. No code read the status of an implementer session, so the principal was the one who noticed.
+    - **Measured** on Claude Code 2.1.358, 2026-12-24, from the session file of a throwaway session, sampled each 0.5 s.
+
+      | Case | `status` |
+      |---|---|
+      | A turn runs | `busy` |
+      | The turn ended, and a background Bash command runs | `shell`, then `busy` within 1 s of its end |
+      | The turn ended, and a named IC works in the foreground | `busy` until the IC reports |
+      | The turn ended while an unnamed background subagent works | `busy` for the whole 60 s of its work |
+      | The turn ended, and the IC ended its turn on its own background command (the stall of §15.222) | `shell` while the command runs, then `idle` for good. Nothing woke the IC or its project lead |
+      | A dialog waits for a person | `waiting`, with `waitingFor` |
+      | The turn ended, and only `crew-usage.py watch --until stopped` runs in the background | `shell` for as long as the watch runs |
+      | The process got `kill -9` | the file stayed with its last status (`shell`), 4 s later at least. The pid was dead |
+
+      A background Bash command is a direct child of the session pid, and its command line holds `shell-snapshots`. The watch process is a child of that shell.
+    - **Decision.** One more poll in `crew-orch.py wait` wakes with `wake stalled <item>: <reason>` when the session of an item stopped or is gone and the record names nothing that it waits for. The same stop must last one poll interval, so the design adds no new limit. `orchestrator-record.md`'s "`wait`" owns the conditions, the field and the board word. `skills/orchestrator/SKILL.md`'s "The wait" owns what the orchestrator does.
+    - **The usage watch.** Every project lead with a usage limit line holds that watch while ICs work, so `shell` alone hides the stall of §15.222. `wait` reads the processes under each background shell, not the text of the shell. A command such as `crew-usage.py watch ...; echo` counts while the watch runs, and `<long command> && crew-usage.py watch` does not count while the long command runs.
+    - **A pause with a failed park.** A project lead that the orchestrator paused, and that could not park, waits in place with no record of it. The orchestrator knows that it sent the pause, so it does nothing for that wake. No pause record is added.
+    - **Cuts.** A Stop hook in every session, for a run with no orchestrator (about 80 lines and 80 test lines, a loop risk, and no measure of the hook input that tells the two cases apart). A restart or a message by `wait` itself, with no orchestrator turn. A time limit for a session that hangs in `busy`, or for a background command that never ends: no run supports a number. A check of the orchestrator itself. An item selector for `resume`.
+    - **Not covered.** A run with no orchestrator. The delivered window. A session that hangs in `busy`. A background command that never ends. An orchestrator that stopped or runs no `wait`. A live session that stalls after its answer arrived, while its `run_state` still says `blocked`. A `gone` item that comes back and dies again between two polls, other than by `resume`.
+    - **Not measured.** A display mode with panes (`--teammate-mode tmux` or `iterm2`): an IC is then a process of its own, so the project lead can read `idle` while the IC works, and that can give a false signal. macOS. A session that hangs in `busy`. A permission prompt: only an `AskUserQuestion` dialog was measured.

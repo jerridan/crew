@@ -2197,13 +2197,39 @@ def close_stop_remove(rec: Record, item: dict, stop_processes: bool) -> None:
 CLOSING_KEYWORD = r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)"
 
 
+# A code fence, also after a quote mark or a list marker.
+FENCE_LINE = re.compile(r"[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)")
+# A run of backticks that no backslash escapes, up to a run of the same length in the same paragraph.
+CODE_SPAN = re.compile(r"(?<![\\`])((?:\\\\)*)(`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)\2(?!`)", re.DOTALL)
+
+
+def without_code(body: str) -> str:
+    """The body with each fenced code block and inline code span replaced by a NUL mark.
+
+    The mark is not a space, so the text on two sides of code never joins into a match.
+    """
+    out, fence = [], None
+    for line in body.splitlines():
+        mark = FENCE_LINE.match(line)
+        if fence:
+            if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
+                fence = None
+            out.append("\0")
+        elif mark and not (mark.group(1)[0] == "`" and "`" in mark.group(2)):
+            fence = mark.group(1)
+            out.append("\0")
+        else:
+            out.append(line)
+    return CODE_SPAN.sub("\\1\0", "\n".join(out))
+
+
 def closes_issue(body: str, issue_repo: str, number: str, pr_repo: str) -> bool:
-    """True when the body holds a GitHub closing keyword that references the issue."""
+    """True when the body holds, outside code, a GitHub closing keyword that references the issue."""
     forms = [rf"https://github\.com/{re.escape(issue_repo)}/issues/{number}", rf"{re.escape(issue_repo)}#{number}"]
     if pr_repo.lower() == issue_repo.lower():
         forms.append(rf"#{number}")
     pattern = rf"(?<![A-Za-z0-9_]){CLOSING_KEYWORD}:?\s+(?:{'|'.join(forms)})(?![0-9A-Za-z_])"
-    return re.search(pattern, body or "", re.IGNORECASE) is not None
+    return re.search(pattern, without_code(body or ""), re.IGNORECASE) is not None
 
 
 def close_ticket(rec: Record, item: dict) -> None:

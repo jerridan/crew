@@ -48,6 +48,25 @@ and the run that finishes second cannot say which are its own.
 cuts it from there and registers the stack (`crew-step.md`), so pass no
 `--start-point` for it.
 
+**A goal that stacks on the open PR of another goal starts from that PR's
+branch.** This is for a record that is no slice. Cut no branch unless
+`run.gh_stack.ok` is `true`: ask the principal as `plan-phase.md`'s "A stack
+needs `gh stack`" says. Fetch the other branch. Run `crew-step.py branch` with
+`--held --start-point <remote>/<branch>`. Then write `pr_base`:
+
+```
+crew-record.py <record-dir> deliverable <id> set pr_base '"<branch>"'
+```
+
+**When the other PR merged before the hand-over, move the branch to the
+default branch first.** Set `pr_base` to `null` with the same call. Fetch the
+default branch. Run `git rebase --onto <remote>/<default-branch> <base>` in
+`run.checkout`, where `<base>` is the deliverable's `base`. Write the new start,
+the sha of `<remote>/<default-branch>`, as `base` with `deliverable <id> set
+base`: the final diff reads it. Run the suite again. When a failed link left
+this PR open, run `gh pr edit <url> --base <default-branch>` and `git push
+--force-with-lease <remote> <branch>` before you run `hand-over` again.
+
 **Name the start point when the call fails for want of one.** With none, the
 held branch would start at the clone's `HEAD`, which is the other run's
 branch, so your draft PR would carry its unfinished commits.

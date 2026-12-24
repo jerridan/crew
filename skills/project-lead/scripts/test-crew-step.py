@@ -2298,6 +2298,8 @@ if args[:2] == ["pr", "create"]:
     done(text="Creating pull request\n" + url)
 if args[:2] == ["pr", "list"]:
     p = db["prs"].get(opt("--head"))
+    if p and p.get("isCrossRepository") and "isCrossRepository" in opt("--json"):
+        done(text=json.dumps([{"url": p["url"], "isCrossRepository": True}]))
     done(text=json.dumps([{"url": p["url"]}] if p and p["state"] == "OPEN" else []))
 if args[:2] == ["pr", "view"]:
     b, p = by_url(args[2])
@@ -2735,6 +2737,61 @@ def case_link_fails():
           rc == 0 and has(out, "ok pr: already open") and has(out, "ok link:") and len(creates(d)) == n_create
           and deliverable(s2, "d1").get("state") == "pr-opened"
           and state(goal)["run"].get("run_state") == "delivered")
+
+
+def case_stacked_goal():
+    """A record that is no slice, with pr_base set to the branch of another goal's open PR."""
+    def seed(name, others):
+        d, repo, bare, rec, bodyfile = seed_handover(name, orchestrator=False)
+        move_remote(repo, "lower", "src/lower.py", "y = 1\n")
+        g(repo, "rebase", "-q", "lower")
+        st = state(rec)
+        st["deliverables"][0]["pr_base"] = "lower"
+        write(os.path.join(rec, "state.json"), json.dumps(st, indent=2))
+        set_prs(d, others)
+        return d, repo, rec, bodyfile
+
+    def set_prs(d, others):
+        db = ghs(d)
+        db.update(next=db.get("next", 5), saved=None)
+        db["prs"].update(others)
+        write(os.path.join(d, "ghs.json"), json.dumps(db))
+
+    def hand(d, rec, bodyfile):
+        return stack_step("hand-over", rec, "deliverable-1", "--body", bodyfile, "--title", "T", d=d)
+
+    low = "https://github.com/o/r/pull/1"
+    lower = {"lower": {"number": 1, "url": low, "base": "main", "state": "OPEN"}}
+
+    d, repo, rec, bodyfile = seed("sg1", lower)
+    move_remote(repo, "main", "src/a.py", "x = 2\n")
+    rc, out, _ = hand(d, rec, bodyfile)
+    url = deliverable(rec).get("pr_url")
+    made = creates(d)
+    check("stacked goal: the PR opens on the branch of the other PR",
+          len(made) == 1 and "--base" in made[0] and made[0][made[0].index("--base") + 1] == "lower")
+    check("stacked goal: the conflict check uses that branch, not the default branch",
+          "ok conflict: none with origin/lower" in lines(out))
+    check("stacked goal: the two PRs are linked, the other PR first, and the deliverable is pr-opened",
+          rc == 0 and bool(url) and [low, url] in ghs(d)["links"] and deliverable(rec).get("state") == "pr-opened")
+
+    d, repo, rec, bodyfile = seed("sg2", {})
+    rc, out, _ = hand(d, rec, bodyfile)
+    dl = deliverable(rec)
+    check("stacked goal: no PR on the branch is FAIL link that names it, exit 1",
+          rc == 1 and any(x.startswith("FAIL link:") and "lower" in x for x in lines(out)) and ghs(d)["links"] == [])
+    check("stacked goal: a failed link records the PR URL and leaves the deliverable not pr-opened",
+          bool(dl.get("pr_url")) and dl.get("state") == "in-flight")
+    set_prs(d, lower)
+    rc, out, _ = hand(d, rec, bodyfile)
+    check("stacked goal: a rerun after the other PR opened links, finishes and creates no second PR",
+          rc == 0 and [low, dl.get("pr_url")] in ghs(d)["links"] and len(creates(d)) == 1
+          and deliverable(rec).get("state") == "pr-opened")
+
+    d, repo, rec, bodyfile = seed("sg3", {"lower": dict(lower["lower"], isCrossRepository=True)})
+    rc, out, _ = hand(d, rec, bodyfile)
+    check("stacked goal: a PR of a fork on the same branch name is not linked",
+          rc == 1 and has(out, "FAIL link:") and ghs(d)["links"] == [])
 
 
 def case_conflict_and_merged():
@@ -3363,6 +3420,7 @@ run_case("F1 three slices", case_three_slices)
 run_case("F2 the goal reconcile", case_reconcile_order)
 run_case("F4 a refactor slice below", case_refactor_below)
 run_case("F5 a failed link", case_link_fails)
+run_case("stacked goal", case_stacked_goal)
 run_case("restack: a conflict, and a merged slice below", case_conflict_and_merged)
 run_case("branch after the slice below merged", case_branch_after_merge)
 run_case("safe class: the classifier", case_safe_class_unit)

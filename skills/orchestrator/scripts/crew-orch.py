@@ -1028,8 +1028,8 @@ SKILLS_DIR = Path(__file__).resolve().parents[2]
 def sh(argv: list, timeout: int = 120, cwd=None):
     """Run a program. Return (returncode, stdout, stderr). A missing program is code 127."""
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=cwd,
-                              stdin=subprocess.DEVNULL)
+        proc = subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=timeout,
+                              cwd=cwd, stdin=subprocess.DEVNULL)
     except FileNotFoundError:
         return 127, "", f"{argv[0]} is not installed"
     except subprocess.TimeoutExpired:
@@ -2466,7 +2466,12 @@ def resume_item(rec: Record, item: dict, read_only: bool) -> str:
         started = json.loads(last_line(out, ""))
         merged = dict(launch)
         merged.update({k: started.get(k) for k in LAUNCH_KEYS if started.get(k) is not None})
-        rec.mutate(lambda st: st["items"][item_id].__setitem__("launch", merged))
+
+        def restarted(st):
+            st["items"][item_id]["launch"] = merged
+            st["items"][item_id].pop("stall", None)  # a new session: a new stop wakes again
+
+        rec.mutate(restarted)
     except ValueError:
         return f"{item_id} notice: launcher.py resume printed no JSON line"
     after = (f"resumed in {started.get('tab')}; tell it to arm its background tasks and watches again"
@@ -2760,7 +2765,141 @@ def poll_handoffs(rec: Record) -> list:
             for h in rec.read()["handoffs"]]
 
 
-def poll_once(rec: Record, token: str, sender=None) -> list:
+def readable_dir(path: Path) -> bool:
+    try:
+        os.listdir(path)
+    except OSError:
+        return False
+    return True
+
+
+def pid_alive(pid) -> bool:
+    """False only when no process has the pid. A file with no usable pid counts as alive."""
+    if not isinstance(pid, int) or pid <= 0:
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (OSError, OverflowError):
+        return True
+    return True
+
+
+def process_children():
+    """{ppid: [(pid, command)]} from one `ps` read, or None when `ps` fails."""
+    rc, out, _ = sh(["ps", "-axww", "-o", "pid=,ppid=,command="], timeout=30)
+    if rc != 0:
+        return None
+    table = {}
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            table.setdefault(int(parts[1]), []).append((int(parts[0]), parts[2]))
+    return table
+
+
+def is_usage_watch(command: str) -> bool:
+    """True for a `crew-usage.py watch` process, run directly or by an interpreter."""
+    words = command.split()
+    return any(os.path.basename(word) == "crew-usage.py" and words[i + 1:i + 2] == ["watch"]
+               for i, word in enumerate(words[:2]))
+
+
+def only_usage_watch(pid, table: dict) -> bool:
+    """True when the session has background Bash commands and each one now runs only the usage watch."""
+    shells = [child for child, command in table.get(pid, []) if "shell-snapshots" in command]
+    return bool(shells) and all(
+        table.get(shell) and all(is_usage_watch(command) for _, command in table[shell]) for shell in shells)
+
+
+def session_stop(launch: dict, sessions: list, blocked: bool, children):
+    """(stop, state word) for a stopped session, (None, None) for none, or None when unknown.
+
+    `children` returns the process table, or None when the read failed.
+    """
+    live = [d for d in sessions if pid_alive(d.get("pid"))]
+    matches = ([d for d in live if launch.get("session_id") and d.get("sessionId") == launch["session_id"]]
+               or [d for d in live if launch.get("session_name") and d.get("name") == launch["session_name"]])
+    if not matches:
+        return "gone", "gone"
+    if blocked:
+        return None, None
+    data = matches[0]
+    status = data.get("status")
+    stop = [data.get("sessionId"), data.get("statusUpdatedAt")]
+    if status == "idle":
+        return stop, "idle"
+    if status == "waiting":
+        return stop, f"waiting ({clean(data['waitingFor'])})" if data.get("waitingFor") else "waiting"
+    if status == "shell":
+        table = children()
+        if table is None:
+            return None
+        if only_usage_watch(data.get("pid"), table):
+            return stop, "idle (usage watch only)"
+    return None, None
+
+
+def poll_stalls(rec: Record, token: str, interval: float) -> list:
+    """Wake for a session that stopped with work left, after the same stop for one interval.
+
+    orchestrator-record.md "`wait`" owns the conditions.
+    """
+    directory = sessions_dir()
+    if not readable_dir(directory):
+        return []
+    state = rec.read()
+    runs = goal_runs(rec.name, state)
+    sessions = [d for d in session_files() if isinstance(d, dict)]
+    cache = []
+
+    def children():
+        if not cache:
+            cache.append(process_children())
+        return cache[0]
+
+    now = time.time_ns() / 1e9  # the clock of a stored stop, not the board time
+    changes, wakes = {}, []
+    for item_id, item in state["items"].items():
+        launch = item.get("launch") or {}
+        run = runs.get(item_id) or {}
+        old = item.get("stall")
+        stop, word = None, None
+        if (item_working(item, runs) and STAGES.index(item["stage"]) < STAGES.index("pr")
+                and (item.get("told") or item.get("slice")) and state["pace"]["mode"] != "stopped"
+                and run.get("run_state") not in ("delivered", "complete")
+                and (launch.get("session_id") or launch.get("session_name"))):
+            asked = any(e["item"] == item_id and e["state"] == "open" and e["kind"] in ("question", "decision")
+                        for e in state["inbox"])
+            seen = session_stop(launch, sessions, run.get("run_state") == "blocked" or asked, children)
+            if seen is None:
+                continue
+            stop, word = seen
+        if stop is None:
+            if old is not None:
+                changes[item_id] = None
+        elif not old or old.get("stop") != stop:
+            changes[item_id] = {"stop": stop, "since": now, "woke": False}
+        elif not old.get("woke") and now - old["since"] >= interval:
+            changes[item_id] = dict(old, woke=True)
+            name = launch.get("session_name") or launch.get("session_id")
+            wakes.append(f"wake stalled {item_id}: {word}, session {name}")
+
+    def change(st):
+        check_owner(st, token)
+        for item_id, value in changes.items():
+            if value is None:
+                st["items"][item_id].pop("stall", None)
+            else:
+                st["items"][item_id]["stall"] = value
+
+    if changes:
+        rec.mutate(change)
+    return wakes
+
+
+def poll_once(rec: Record, token: str, sender=None, interval: float = DEFAULT_INTERVAL) -> list:
     state = rec.read()
     check_owner(state, token)
     wakes = poll_usage(rec, token, state)
@@ -2768,6 +2907,8 @@ def poll_once(rec: Record, token: str, sender=None) -> list:
     wakes += poll_inbox(rec, token)
     wakes += poll_handoffs(rec)
     recount(rec, event=True)
+    # Last: no other write sits between the stored `woke` and the printed line.
+    wakes += poll_stalls(rec, token, interval)
     return wakes
 
 
@@ -2796,7 +2937,7 @@ def cmd_wait(rec: Record, args: list) -> None:
         while True:
             count += 1
             try:
-                wakes = poll_once(rec, token, sender)
+                wakes = poll_once(rec, token, sender, interval)
             except Superseded:
                 return
             if wakes:
@@ -2937,7 +3078,10 @@ def row_text(item: dict, runs: dict) -> str:
     sub = item.get("subagent")
     parts = ["subagent"] if sub is not None else []
     if sub is None and item.get("launch") and STAGES.index(item["stage"]) <= STAGES.index("pr"):
-        parts.append("working" if item_working(item, runs) else "waiting")
+        word = "waiting"
+        if item_working(item, runs):
+            word = "stalled" if (item.get("stall") or {}).get("woke") else "working"
+        parts.append(word)
     if item.get("waits_on") and not shows_merge(item) and item["stage"] != "closed":
         parts.append("after " + ", ".join(item["waits_on"]))
     if item["stage"] == "shipped" and not item.get("doing"):

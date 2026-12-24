@@ -149,8 +149,9 @@ Concurrency is per orchestrator, so no repo file sets it. When both give a
 number, the order of sources decides ("Standing instructions" below).
 
 The number is part of the plan. Write each change with `plan change` and its
-reason, so the number survives a slowed period. `pace.slots.max` holds the
-number, except while `usage.md`'s "The slow-down rule" lowers it.
+reason. Set it with `pace set '{"slots":{"max":<n>}}'`, also in a slow-down.
+`pace.slots.max` holds the number, except while `usage.md`'s "The slow-down
+rule" lowers it. The number then waits in `pace.slots.normal_max`.
 
 The number limits the items that are actively built. A PR that waits for a
 reviewer does not stop the queue, because a waiting item holds no slot.
@@ -469,6 +470,7 @@ goes to the board ("The board"). It wakes you only for a kind below.
 | Kind | You do |
 |---|---|
 | `usage` | act as `usage.md`'s "The slow-down rule" says. `wait` wrote the mode already |
+| `slices` | a goal item split. Launch each of its new slice items, as "Launch an implementer" says. Launch an upper slice only after the slice below opened its PR |
 | `check`, `conflict`, `comment`, `review` with words | `wait` wakes you for these only on a subagent item, and on an item in `merge_queue`. An implementer handles them on its own PR. For a subagent item, act as `subagent-items.md`'s "The PR" says. For a queued merge, read `digest <item>` and act as for a `merge-failed` line |
 | `review` with `approved` | a human approval arrived, the one that no implementer reports. Run `merge` ("The merge") |
 | `queue` | the PR left the merge queue and is still open. Put a notice in the inbox. A PR that entered the queue is a board event |

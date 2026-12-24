@@ -2195,17 +2195,12 @@ grep -q '^wake usage -: reset' "$TMP/out" || fail "no reset line: $(cat "$TMP/ou
 wjcheck 's["pace"]["mode"] == "normal" and s["pace"]["slots"]["max"] == 3'
 pass
 
-STEP="R5 (c2) an unknown level holds the mode at slowed, wakes with the word unknown, and a later reading restores it"
+STEP="R3 (#336) an unknown level after normal keeps the mode normal and the slot maximum, with no line"
 echo unknown >"$TMP/level"
-expect_exit 0 worch wait --interval 0.05 --polls 5
-grep -q '^wake usage -: level=unknown was=normal' "$TMP/out" || fail "bad unknown wake line: $(cat "$TMP/out")"
-wjcheck 's["pace"]["mode"] == "slowed" and s["pace"]["slots"]["max"] == 1'
 expect_exit 0 worch wait --interval 0.05 --polls 3
-[ ! -s "$TMP/out" ] || fail "a re-check of an unknown level printed: $(cat "$TMP/out")"
-echo normal >"$TMP/level"
-expect_exit 0 worch wait --interval 0.05 --polls 5
-grep -q '^wake usage -: reset' "$TMP/out" || fail "no reset line after unknown: $(cat "$TMP/out")"
+[ ! -s "$TMP/out" ] || fail "an unknown level printed: $(cat "$TMP/out")"
 wjcheck 's["pace"]["mode"] == "normal" and s["pace"]["slots"]["max"] == 3'
+echo normal >"$TMP/level"
 pass
 
 STEP="R5 (d) a queued merge goes through when its checks pass, with no exit and no line"
@@ -3199,6 +3194,156 @@ python3 "$ORCH_PY" --orch $RSO resume --read-only >"$TMP/out" 2>"$TMP/err" || fa
 grep -q '^sl1 rejoin: ' "$TMP/out" || fail "no rejoin: $(cat "$TMP/out")"
 ! grep -q 'send-goal' "$TMP/out" || fail "send-goal printed: $(cat "$TMP/out")"
 pass
+# ---------------------------------------------------------------- the split wake and the pace (#334, #336, #337)
+porch() {
+  CLAUDE_CODE_SESSION_ID=orchsess CREW_SESSIONS_DIR="$TMP/sessions" CREW_ORCH_LAUNCHER="$TMP/bin/slcstub" \
+    CREW_USAGE_CMD="${PUSAGE:-$TMP/bin/usagestub}" CREW_CONFIG="$TMP/slc-config.md" python3 "$ORCH_PY" --orch pc "$@"
+}
+pjcheck() {
+  porch show >"$TMP/pshow.json" || fail "show failed"
+  python3 - "$TMP/pshow.json" "$1" <<'PYP' || fail "check is false: $1"
+import json, sys
+s = json.load(open(sys.argv[1]))
+sys.exit(0 if eval(sys.argv[2]) else 1)
+PYP
+}
+# pwait [line]: run `wait`, and expect exactly this one line, or no output.
+pwait() {
+  expect_exit 0 porch wait --interval 0.05 --polls 3
+  if [ $# -eq 0 ]; then
+    [ ! -s "$TMP/out" ] || fail "wait printed: $(cat "$TMP/out")"
+  else
+    [ "$(cat "$TMP/out")" = "$1" ] || fail "wait printed '$(cat "$TMP/out")', expected '$1'"
+  fi
+}
+# level <level>: set the answer of the usage stub.
+level() { echo "$1" >"$TMP/level"; }
+# The words that the usage stub prints after the level.
+line_tail="five_hour=50% sampled=2026-11-24T10:00:00Z"
+level normal
+expect_exit 0 porch init
+expect_exit 0 porch pace set '{"slots": {"max": 3}}'
+expect_exit 0 porch item add pg --title "Goal P" --repo owner/sl
+expect_exit 0 porch item add ph --title "Goal H" --repo owner/sl
+
+STEP="R1 (#334) the next wait after a split prints one slices line, and a second wait prints none"
+goal_rec goal-p s1:- s2:s1
+expect_exit 0 porch slices pg "$CREW_RECORD_ROOT/goal-p"
+pwait "wake slices pg: 2 slice items"
+pwait
+pass
+
+STEP="R1 (#334) a rerun that adds nothing wakes nobody, and a rerun that adds one wakes with that count"
+expect_exit 0 porch slices pg "$CREW_RECORD_ROOT/goal-p"
+pwait
+goal_rec goal-p s1:- s2:s1 s3:s2
+expect_exit 0 porch slices pg "$CREW_RECORD_ROOT/goal-p"
+pwait "wake slices pg: 1 slice items"
+pass
+
+STEP="R1 (#334) two calls before a poll give one line that counts both"
+goal_rec goal-h s1:-
+expect_exit 0 porch slices ph "$CREW_RECORD_ROOT/goal-h"
+goal_rec goal-h s1:- s2:s1
+expect_exit 0 porch slices ph "$CREW_RECORD_ROOT/goal-h"
+pwait "wake slices ph: 2 slice items"
+pass
+
+STEP="R3 (#336) launch is not refused for the pace mode after an unknown level"
+expect_exit 0 porch item add pl --title "Launch pl" --repo owner/sl
+level unknown
+pwait
+pjcheck 's["pace"]["mode"] == "normal" and s["pace"]["slots"]["max"] == 3'
+expect_exit 0 porch launch pl --wait-seconds 1
+pass
+
+for from in slowed stopped; do
+  STEP="R4 (#336) unknown after $from returns to normal with one reset line, and a later normal prints none"
+  level "$from"
+  pwait "wake usage -: level=$from was=normal $line_tail"
+  level unknown
+  pwait "wake usage -: reset level=normal was=$from $line_tail"
+  pjcheck 's["pace"]["mode"] == "normal" and s["pace"]["slots"]["max"] == 3 and "normal_max" not in s["pace"]["slots"]'
+  level normal
+  pwait
+  pass
+
+  STEP="R5 (#336) guard: a $from figure straight after unknown still sets $from"
+  level unknown
+  pwait
+  level "$from"
+  pwait "wake usage -: level=$from was=normal $line_tail"
+  level normal
+  pwait "wake usage -: reset level=normal was=$from $line_tail"
+  pass
+done
+
+STEP="R6 (#337) guard: max alone is accepted, leaves busy, and survives a slow-down and the return"
+expect_exit 0 porch pace set '{"slots": {"busy": 1}}'
+expect_exit 0 porch pace set '{"slots": {"max": 4}}'
+pjcheck 's["pace"]["slots"] == {"busy": 1, "max": 4}'
+level slowed
+pwait "wake usage -: level=slowed was=normal $line_tail"
+level normal
+pwait "wake usage -: reset level=normal was=slowed $line_tail"
+pjcheck 's["pace"]["slots"]["max"] == 4'
+pass
+
+for from in slowed stopped; do
+  STEP="R6 (#337) max during a $from slow-down leaves slots.max, and is the maximum after the return"
+  level "$from"
+  pwait "wake usage -: level=$from was=normal $line_tail"
+  porch show >"$TMP/before.json" || fail "show failed"
+  before=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["pace"]["slots"]["max"])' "$TMP/before.json")
+  expect_exit 0 porch pace set '{"slots": {"max": 5}}'
+  pjcheck "s['pace']['slots']['max'] == $before and s['pace']['slots']['normal_max'] == 5"
+  level normal
+  pwait "wake usage -: reset level=normal was=$from $line_tail"
+  pjcheck 's["pace"]["slots"]["max"] == 5'
+  expect_exit 0 porch pace set '{"slots": {"max": 4}}'
+  pass
+done
+
+STEP="R6 (#337) a max of 1 during a slow-down is the maximum after the return"
+level slowed
+pwait "wake usage -: level=slowed was=normal $line_tail"
+expect_exit 0 porch pace set '{"slots": {"max": 1}}'
+level normal
+pwait "wake usage -: reset level=normal was=slowed $line_tail"
+pjcheck 's["pace"]["slots"]["max"] == 1'
+expect_exit 0 porch pace set '{"slots": {"max": 3}}'
+pass
+
+STEP="R7 (#337) pace set mode normal restores the saved number and leaves no normal_max"
+level slowed
+pwait "wake usage -: level=slowed was=normal $line_tail"
+level normal
+expect_exit 0 porch pace set '{"mode": "normal"}'
+pjcheck 's["pace"]["slots"]["max"] == 3 and "normal_max" not in s["pace"]["slots"]'
+pass
+
+STEP="R7 (#337) with mode normal and a max in one call, max wins and no normal_max stays"
+level slowed
+pwait "wake usage -: level=slowed was=normal $line_tail"
+level normal
+expect_exit 0 porch pace set '{"mode": "normal", "slots": {"max": 6}}'
+pjcheck 's["pace"]["slots"]["max"] == 6 and "normal_max" not in s["pace"]["slots"]'
+pass
+
+STEP="plan review F2: a pace set that lands during the usage check is not overwritten by the reset"
+level slowed
+pwait "wake usage -: level=slowed was=normal $line_tail"
+cat >"$TMP/bin/racestub" <<EOF
+#!/usr/bin/env bash
+python3 "$ORCH_PY" --orch pc pace set '{"mode": "normal", "slots": {"max": 1}}' || exit 1
+echo "normal $line_tail"
+EOF
+chmod +x "$TMP/bin/racestub"
+PUSAGE="$TMP/bin/racestub" pwait
+pjcheck 's["pace"]["mode"] == "normal" and s["pace"]["slots"]["max"] == 1 and "normal_max" not in s["pace"]["slots"]'
+rm -f "$TMP/level"
+pass
+
 # ---------------------------------------------------------------- issue 261: the live mergeable check of merge
 # Every conflicting PR is seeded as GitHub gives it: mergeStateStatus DIRTY
 # with mergeable CONFLICTING. The refresh of merge stores DIRTY, so the merge

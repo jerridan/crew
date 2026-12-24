@@ -942,6 +942,36 @@ def t_r9_watch_reset():
     check("R9 a higher seven-day figure moves seven_day_at", load().get("seven_day_at") == NOW + 200)
 
 
+def t_r5_seven_after_reset():
+    """A five-hour window that reset, with a current seven-day figure at or above 90 (issue 336)."""
+    seed(five=96, five_resets=NOW - 20, updated=NOW - 100, seven=90)
+    r = run(["check"], STUB_MODE="fail")
+    line = r.stdout.decode().strip()
+    check("336 check says slowed with exit 10 after a reset with a current seven-day figure of 90",
+          line.startswith("slowed ") and r.returncode == 10)
+    check("336 that check line does not show the old five-hour figure as current",
+          line.startswith("slowed ") and " five_hour=" not in line and "last_five_hour=96%" in line)
+
+    with open(NOWFILE, "w") as f:
+        f.write(str(NOW))
+    seed(five=96, first=(NOW - 3610, 96), seven=95)
+    p = start_watch(CREW_USAGE_NOW="@" + NOWFILE, STUB_MODE="fail")
+    time.sleep(1.0)
+    with open(NOWFILE, "w") as f:
+        f.write(str(R + 30))
+    time.sleep(1.5)
+    lines = stop(p)
+    check("336 the watch line in that state does not show the old five-hour figure as current",
+          len(lines) == 1 and "level=slowed" in lines[0]
+          and "five_hour=none (last reading 96%)" in lines[0])
+
+    check("336 guard: a seven-day figure of 89 after a reset stays unknown with exit 30",
+          level(five=96, five_resets=NOW - 20, updated=NOW - 100, seven=89) == ("unknown", 30))
+    check("336 guard: a seven-day figure of 95 whose window reset too stays unknown",
+          level(five=96, five_resets=NOW - 20, updated=NOW - 100, seven=95,
+                seven_resets=NOW - 5) == ("unknown", 30))
+
+
 def t_r8_wait():
     with open(NOWFILE, "w") as f:
         f.write(str(NOW))
@@ -985,7 +1015,7 @@ def main():
     base = after = None
     try:
         for fn in (t_r1_merge, t_r1_no_ratelimits, t_r1_flag_cleared, t_r1_fields,
-                   t_r1_idle_repeat, t_r1_concurrent, t_r2, t_r3, t_r4, t_r5, t_r6_line, t_r6, t_r7, t_r8_wait, t_r9_stale, t_r9_watch_reset):
+                   t_r1_idle_repeat, t_r1_concurrent, t_r2, t_r3, t_r4, t_r5, t_r6_line, t_r6, t_r7, t_r5_seven_after_reset, t_r8_wait, t_r9_stale, t_r9_watch_reset):
             try:
                 res = fn()
                 if fn is t_r2:

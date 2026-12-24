@@ -238,9 +238,8 @@ such as the concurrency number.
 - `"mode": "normal"` removes `normal_max`. `slots.max` of the call wins. With
   none, the call restores the saved number.
 
-The record holds no usage
-figure. The account-wide plan figures live in `<record-root>/usage.json`, and
-`crew-usage.py` owns that file.
+The record holds no usage figure. The account-wide plan figures live in
+`<record-root>/usage.json`, and `crew-usage.py` owns that file.
 
 ## The stages
 

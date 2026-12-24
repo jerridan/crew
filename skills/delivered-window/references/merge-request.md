@@ -5,7 +5,16 @@ word, a rebase word, a `conflict` line, a `dismissed` line or a set
 `run.window.rebase`. `SKILL.md`'s paths hold in this file.
 
 Only the principal can tell you to merge the PR, by an inbox line or a
-message. On a PR in no stack, run `gh pr merge <pr_url> --squash --delete-branch`, or the
+message.
+
+**Read the suite check first.** Read the `CI suite:` line of this record's
+`scout.md`, or of the goal record's when this one names no suite. When the
+line names a check, run `gh pr checks <pr_url>` and find that check for the
+current head. Merge only when it passed. When it is missing, skipped, failed or
+not finished, tell the principal which one it is, and merge nothing. In a
+stack, read the check of each PR that the merge takes.
+
+On a PR in no stack, run `gh pr merge <pr_url> --squash --delete-branch`, or the
 repo's own merge method, and write a `decision` entry. The watcher then
 reports the `merged` line, and `ship.md`'s "The deploy watch" says what it
 does. A `rebase` word runs "Rebase onto the base" below.
@@ -81,9 +90,9 @@ still open blocks every branch switch.
    `git add` it and run `git rebase --continue`. Then run the checks of
    `crew-step.md`'s "The checks" on the new head, with this record's
    `scout.md`. Run them also when the rebase applied with no conflict: a
-   clean rebase can break the suite too. A head that no suite ran is never
-   pushed. **Ask, and push nothing**, when a file needs a choice between the
-   two sides, when a file is binary or deleted on one side, or when a check
+   clean rebase can break the suite too. Without a `CI suite:` check, a head
+   that no suite ran is never pushed. **Ask, and push nothing**, when a file
+   needs a choice between the two sides, when a file is binary or deleted on one side, or when a check
    fails. Run `git rebase --abort`, or `git reset --keep
    <run.window.rebase.from>` after a finished rebase. Write
    `crew-record.py <record-dir> escalation add "rebase conflict"

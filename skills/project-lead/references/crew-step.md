@@ -28,7 +28,7 @@ names a question the script cannot answer. You answer it.
 
 Evidence follows the step lines. Each block opens with a line `--- <name>`.
 The markers are `--- log`, `--- stat`, `--- untracked`, `--- criterion`,
-`--- suite`, `--- red`, `--- pattern`, `--- compactions`,
+`--- tests`, `--- suite`, `--- red`, `--- pattern`, `--- compactions`,
 `--- deliverable branch`, `--- listeners`, `--- rebase`, `--- verify`, `--- results` and,
 with `verify --diff`, `--- diff`.
 
@@ -37,6 +37,11 @@ with `verify --diff`, `--- diff`.
 | 0 | every step passed |
 | 1 | a step failed |
 | 2 | a usage error: a missing argument, or a flag combination this file forbids |
+
+**Every criterion, test, suite and gate command runs through
+`bounded-run.py`**, in the same directory. It ends each process of the
+command, and its first lines say when and how. When it stopped the command,
+the `FAIL` line says `exit 124, stopped: <reason>`.
 
 A step that writes the record prints a `record` line. It carries one line per
 `crew-record.py` call, with the call's subcommand as the detail.
@@ -69,7 +74,7 @@ the work of its step passed.
 |---|---|
 | `launch-check` | the path of the base that passed |
 | `branch` | `<deliverable-id> <branch>` |
-| `verify` | `<package-id> pass` or `<package-id> fail`. Then `, no suite` when no suite ran, and then `, pattern <regex>: <n> hits` with `--pattern`, with `not run` in place of the count when no diff ran |
+| `verify` | `<package-id> pass` or `<package-id> fail`. Then `, suite in CI (<check>)` when the suite was left to CI, or `, no suite` when no suite ran, or nothing when the suite ran. Then `, pattern <regex>: <n> hits` with `--pattern`, with `not run` in place of the count when no diff ran |
 | `hand-over` | `<deliverable-id> <pr-url>`, or `<deliverable-id> local`. It writes no separate `cleanup` entry |
 | `cleanup` | `<deliverable-id>` |
 | `slices` | `<n> slice records`, in the goal record |
@@ -178,8 +183,9 @@ exist, cuts only the territories.
 
 ```
 crew-step.py verify <record-dir> <package-id> [--repo <path>]
-    [--criterion <cmd>] [--suite <cmd> | --no-suite] [--red <sha>]
-    [--pattern <regex>] [--ic-branch] [--diff]
+    [--criterion <cmd>] [--tests <cmd>]
+    [--suite <cmd> [--local-suite] | --no-suite] [--timeout <s>]
+    [--red <sha>] [--pattern <regex>] [--ic-branch] [--diff]
 ```
 
 Run it once per package, before you read the diff. It reads the package's
@@ -190,7 +196,10 @@ any failed, so one call gives the whole picture for one fix round.
 |---|---|
 | `--repo <path>` | The checkout of every check. The default is `run.checkout`. |
 | `--criterion <cmd>` | Runs the command at HEAD in the checkout. Prints its exit code and the last 40 lines of output. A non-zero exit fails. |
-| `--suite <cmd>` | The same, for the repo's suite. |
+| `--tests <cmd>` | The same, for the tests of the changed code, as `ic-contract.md`'s "Run your package's tests, never the suite" defines them. |
+| `--suite <cmd>` | The same, for the repo's suite, with no time limit. It does not run when `CI suite:` names a check ("Who runs the suite" below). |
+| `--local-suite` | Runs the `--suite` command also when `CI suite:` names a check. Without `--suite` the exit code is 2. |
+| `--timeout <s>` | The time limit in whole seconds of the criterion, of the red check and of `--tests`, each. The default is 600, and 0 means no limit. |
 | `--no-suite` | Prints `ok suite: no suite`. A call with no `--criterion` runs no command. |
 | `--red <sha>` | Runs the red-commit check. It needs `--criterion`, and without it the exit code is 2. |
 | `--pattern <regex>` | Greps every line of the diff from the deliverable's `base` to HEAD. |
@@ -205,7 +214,8 @@ any failed, so one call gives the whole picture for one fix round.
 | `file-set` | Lists the files of the diff against the file set. A file outside the set fails and the line names it. |
 | `ic-branch` | Runs with `--ic-branch` only. Fails when the worktree's current branch differs from the branch of the `worktrees.json` entry of the package's `ic_name`. It also prints every commit on `run.checkout`'s branch since the deliverable `base` under `--- deliverable branch`, and never fails on them. |
 | `criterion` | Runs with `--criterion`. Evidence under `--- criterion`. |
-| `suite` | Runs with `--suite` or `--no-suite`. Evidence under `--- suite`. |
+| `tests` | Runs with `--tests`. Evidence under `--- tests`. |
+| `suite` | Runs with `--suite` or `--no-suite`. Evidence under `--- suite`. `ok suite: CI runs it (<check>)` when CI runs the suite. |
 | `red` | Runs with `--red`. Evidence under `--- red`. |
 | `pattern` | Runs with `--pattern`. Prints the hit count and every hit under `--- pattern`. It never fails on a hit. |
 | `compactions` | Prints every `run.compactions` entry whose `agent` equals the package's `ic_name`. It prints each entry with `agent: null` as the project lead's own. It prints `ok compactions: none` when there are none. It never fails. |
@@ -214,9 +224,15 @@ any failed, so one call gives the whole picture for one fix round.
 checkout of every check above, the diff and the criterion included. A
 `--repo` that differs from that worktree is a usage error, exit 2.
 
+**Who runs the suite.** The call reads the `CI suite:` line of `scout.md`,
+from the same file as the `Suite:` line ("The checks" of `restack` names the
+order). When the line names a check, CI runs the suite, and the call does not.
+When the line is `none` or absent, `--suite` runs the suite here.
+
 **The red check.** It needs a clean tree first. It runs `switch --detach <sha>
 -q`, runs the criterion, and requires a non-zero exit. A criterion that exits
-0 at the red commit is `FAIL red`. It then runs `switch -q <branch>`, always,
+0 at the red commit is `FAIL red`. So is a criterion that a limit stopped
+there, because it proves nothing. It then runs `switch -q <branch>`, always,
 even when the criterion or an earlier step failed. It checks the tree again
 just before the detach, after the criterion and the suite ran at HEAD. A dirty
 tree at that point is `FAIL red: dirty tree before the switch`, and no switch
@@ -229,7 +245,8 @@ branch. In a repo that builds before it tests, put the build in
 appends its result to the package's `red_checks`: `failed` for a non-zero
 exit, `passed` for exit 0. It prints no extra line when the write passes. When
 the write fails, it prints `FAIL record: red result: ...` and exits 1. A check
-that ran no criterion appends nothing. `record-format.md` owns the field.
+that ran no criterion, or whose criterion a limit stopped, appends nothing.
+`record-format.md` owns the field.
 
 **The diff stays in a file.** The call prints no diff body. Read the patch
 file named on the `ok diff:` line when you need the diff, with `Read` and a
@@ -261,7 +278,7 @@ It runs these steps in order and stops at the first `FAIL`, except `orch`,
 
 | Step | What it does |
 |---|---|
-| `conflict` | Before the push, and skipped with `--local`. The base is the deliverable's `pr_base`, else the remote's default branch (`refs/remotes/<remote>/HEAD`, else `git ls-remote --symref <remote> HEAD`). It fetches the base, then runs `git merge-tree --write-tree --name-only <remote>/<base> <branch>`. `ok conflict: none with <remote>/<base>`. A conflict stops the call before the push and the PR: `FAIL conflict: <branch> conflicts with <remote>/<base> in <files>; rebase the branch onto <remote>/<base>, then run hand-over again`. Rebase the branch, run the suite again, then run `hand-over` again. A fetch or an `ls-remote` that fails is the push's failure: `FAIL push: git fetch ...`, with its escalation line ("A failed push or PR"). |
+| `conflict` | Before the push, and skipped with `--local`. The base is the deliverable's `pr_base`, else the remote's default branch (`refs/remotes/<remote>/HEAD`, else `git ls-remote --symref <remote> HEAD`). It fetches the base, then runs `git merge-tree --write-tree --name-only <remote>/<base> <branch>`. `ok conflict: none with <remote>/<base>`. A conflict stops the call before the push and the PR: `FAIL conflict: <branch> conflicts with <remote>/<base> in <files>; rebase the branch onto <remote>/<base>, then run hand-over again`. Rebase the branch, run the checks of "The checks" (under `restack`) on the new head, then run `hand-over` again. A fetch or an `ls-remote` that fails is the push's failure: `FAIL push: git fetch ...`, with its escalation line ("A failed push or PR"). |
 | `push` | `git push -u <remote> <branch>` in `run.checkout`. The remote is `origin`, or else the only remote. Two remotes and no `origin` is `FAIL push: no origin`. Skipped with `--local`. |
 | `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch> [--base <pr_base>]`. `--base` is there only when the deliverable holds a `pr_base`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |
 | `link` | Runs when the deliverable holds a `pr_base`. It first records `pr_url` (`ok record: deliverable <id> set pr_url`), then runs `gh stack link <lower-url> <url>`: `ok link: <url> on <lower-url>`. On a slice record, `<lower-url>` is the PR of the slice below. On any other record, it is the open PR on the `pr_base` branch. A PR of a fork does not count. `FAIL link: the slice below has no PR`, `FAIL link: no open PR on <pr_base>, or gh cannot tell` or `FAIL link: gh stack link <a> <b>: <error>` stops the call with the PR open and the deliverable not `pr-opened`. A rerun reuses the PR and tries the link again. |
@@ -409,7 +426,7 @@ steps in order and stops at the first `FAIL`:
 | `record` | Before the rebase, unless a restack that a kill stopped is in the record: `run.window.restack` gets `from`, `lower`, `remote` and `target`, and `null` in `resolved`, `verified` and `comment`. `ok record: run set window.restack from, lower, remote and target`. |
 | `rebase` | `gh stack rebase --downstack --no-trunk`, or `gh stack rebase --downstack` when the PR below merged. It moves this branch and the branches below it, never a branch above. `ok rebase: <branch> onto <target>, <head12>`, or `ok rebase: already on <target>`. |
 | `resolve` | Only on a conflict. "The resolution" below. One `ok resolve: <file> (<n> hunks)` line for each file it resolved, after the rebase completed. `<n>` counts the changed regions of both sides that it kept. |
-| `verify` | Only after a resolution. "The checks" below. `ok verify: <suite or gate> <command>` for each command that ran. `FAIL verify: ...` takes the report, with the output under `--- verify`. No `ok verify` line prints when no suite ran. |
+| `verify` | Only after a resolution. "The checks" below. `ok verify: <suite or gate> <command>` for each command that ran. `ok verify: CI runs the suite (<check>)` when CI runs it. `FAIL verify: ...` takes the report, with the output under `--- verify`. No `ok verify` line prints when the check failed because no `Suite:` command exists. |
 | `restack` | When the rebase did not complete: `gh stack rebase --abort`, then `FAIL restack: conflict, <branch> onto <target>; the rebase is aborted and every branch is as it was`, with the rebase output under `--- rebase`. A failed check prints `FAIL restack: conflict, <branch> onto <target>; the resolution failed its check, and every branch is as it was`. Then "The report" below. |
 | `record` | Writes the new head to `run.window.own.pushes`, before the push. After a resolution, the same call writes `run.window.restack.verified`. |
 | `push` | `git push --force-with-lease=<branch>:<the remote head before the rebase> <remote> <branch>`: only this branch. With no remote head, the lease is `<branch>:` with an empty value, which refuses the push when the remote branch exists. `ok push: <branch> to <remote>`, or `ok push: already done`. |
@@ -457,14 +474,18 @@ resolves, and a line end such as CRLF stays as it is.
 After a rebase that the resolution completed, and before the push:
 
 1. Each resolved file holds no marker-shaped line at the new head.
-2. The `Suite:` and `Gate:` commands run in `run.checkout`, in order. They
-   come from the first `scout.md` that names a `Suite:` command: the slice
-   record's, then the goal record's. The `Gate:` commands come from the same
-   file. A value that starts with `none` is no command. No `Setup:` line
+2. The `Suite:` and `Gate:` commands run in `run.checkout`, in order, each
+   through `bounded-run.py --timeout 0`. They come from the first `scout.md`
+   that has a `Suite:` command or a `CI suite:` check: the slice record's,
+   then the goal record's. The `Gate:` commands come from the same file. A
+   value that starts with `none` is no command and no check. No `Setup:` line
    runs.
-3. A resolution with no `Suite:` command in either file fails the check:
-   `FAIL verify: no Suite command in the scout.md of the slice record or the
-   goal record`. A resolution that no suite ran is never pushed.
+3. When `CI suite:` names a check, the `Suite:` command does not run. CI runs
+   the suite on the push.
+4. With no `CI suite:` check and no `Suite:` command in either file, the check
+   fails: `FAIL verify: no Suite command in the scout.md of the slice record
+   or the goal record`. Without a CI check, a resolution that no suite ran is
+   never pushed.
 
 A failed check puts this branch back with `git reset --keep`, and each
 branch below that moved with `git branch -f`. Then it takes the report.

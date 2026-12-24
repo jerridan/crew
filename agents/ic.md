@@ -38,7 +38,7 @@ yourself.
    - Write the minimal code that makes it pass.
    - Run it. Confirm it passes.
    - Run only the tests that the contract's "Run your package's tests, never
-     the suite" names.
+     the suite" names, and run each one as that section says.
    - Refactor if needed. Keep the test green.
    - Commit.
 4. Repeat step 3 until your acceptance criterion passes.

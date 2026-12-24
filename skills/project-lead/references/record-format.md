@@ -373,7 +373,9 @@ command, each gate command and the setup command, word for word. The plan
 phase writes it after its scouting, and on the investigation path the project
 lead session writes it. `plan-phase.md` owns its shape in "Scout", and the
 source of each answer in "Your own dispatches". The run phase reads the
-suite command from its `Suite:` line. An older record has none.
+suite command from its `Suite:` line, and the CI check that runs the suite from
+its `CI suite:` line. An older record has no `scout.md`, or one with no `CI
+suite:` line, which reads as `none`.
 
 ## `state.json`
 
@@ -418,7 +420,7 @@ Deliverables run sequentially, so at most one is ever
 | `ic_name` | the name of the agent assigned to this package. On the full path it cross-references `worktrees.json`, which maps this name to a worktree path; without it, nothing maps a package back to the worktree that must verify it. `simple-path.md`'s "Dispatch the IC" and `full-path.md`'s "Create the branch and the worktrees" write it; `SKILL.md`'s "Every dispatch is named" owns the naming rule itself. |
 | `round` | the `<round-id>` of the round that wrote this package, a key into `run.rounds`. The round holds the source and the reply, so the package holds neither. A change-request package carries this field too, when the message that raised it also raised an accepted finding — `crew:delivered-window`'s "A message that holds a finding" — and not otherwise. Absent on every other package, and that absence is what says the package belongs to no round. |
 | `pushed_at` | ISO-8601 UTC timestamp of this package's **publication**, `null` until it happens. A branch with a remote is published by a push that succeeded, and the project lead stamps this right after it — never before, and never after one that failed. A branch with no remote is published when the work commits, so `crew-record.py integrate --published` stamps it in the integration write and no push is ever owed. One push can carry several packages of one round, and it stamps each. |
-| `red_checks` | list of `failed` or `passed`, oldest first. `crew-step.py verify --red` appends one string each time it runs the criterion at the red commit, through `crew-record.py package <id> set red_checks`. `failed` is the correct result: the criterion failed at the red commit. `passed` means the criterion passed there, so the test proves nothing. A check that ran no criterion (a dirty tree, a failed switch to the red commit) appends nothing, and a later run never erases an earlier result. A package of an older record lacks the field. `crew-stats.py` counts the results, and an absent field adds nothing. |
+| `red_checks` | list of `failed` or `passed`, oldest first. `crew-step.py verify --red` appends one string each time it runs the criterion at the red commit, through `crew-record.py package <id> set red_checks`. `failed` is the correct result: the criterion failed at the red commit. `passed` means the criterion passed there, so the test proves nothing. A check that ran no criterion (a dirty tree, a failed switch to the red commit), or whose criterion a limit stopped, appends nothing, and a later run never erases an earlier result. A package of an older record lacks the field. `crew-stats.py` counts the results, and an absent field adds nothing. |
 | `plan_path` | always `plans/<id>.md`. The IC's plan, written before its report. |
 | `report_path` | always `reports/<id>.md`. Points into `reports/`. |
 
@@ -433,7 +435,7 @@ pending ──▶ in-flight ──▶ integrated   (terminal)
 ```
 
 - `pending → in-flight`: the project lead dispatches an IC for the package. Every package gets one, however small the change is.
-- `in-flight → integrated`: the project lead's verification passed (`simple-path.md`'s "Verify before you believe"), and the package's work is on the deliverable branch with the suite green there, or with the no-suite outcome `simple-path.md`'s "Verify before you believe" defines. On the full path that is its own merge and suite run; on the simple path the work is already on the branch, so it is the suite run alone. In the delivered window one write does it: `crew-record.py integrate <package-id>` marks the package (a review run adds `--review-head <sha>`, which writes `run.review_pending` in the same write), and the publication that follows is a timestamp on the package, not a state (`crew:delivered-window`).
+- `in-flight → integrated`: the project lead's verification passed (`simple-path.md`'s "Verify before you believe"), and the package's work is on the deliverable branch with the suite green there, or left to CI, or with the no-suite outcome `simple-path.md`'s "Verify before you believe" defines. On the full path that is its own merge and suite run; on the simple path the work is already on the branch, so it is the suite run alone. In the delivered window one write does it: `crew-record.py integrate <package-id>` marks the package (a review run adds `--review-head <sha>`, which writes `run.review_pending` in the same write), and the publication that follows is a timestamp on the package, not a state (`crew:delivered-window`).
 - `pending → abandoned` or `in-flight → abandoned`: a re-plan drops the
   package, or the fix-round breaker parks it.
 - `integrated` and `abandoned` are both terminal. Neither has an outgoing

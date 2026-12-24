@@ -236,6 +236,11 @@ file"). Choose its flags:
 - Pass `--criterion` with the acceptance criterion on a goal run, and
   `--suite` with the suite command of `scout.md`, or `--no-suite` when the
   repo has none (below).
+- Pass `--tests` with the tests of the changed code when the `CI suite:` line
+  of `scout.md` names a check. `ic-contract.md`'s "Run your package's tests,
+  never the suite" says which tests those are.
+- Pass `--local-suite` only when the principal asked for a local run of the
+  full suite, in the charter or in a message.
 - Pass `--red <sha>` with the sha the IC's report gives, on a goal run, when
   the package adds the test its criterion names. Put the build in
   `--criterion` in a repo that builds before it tests. Never pass `--red` for
@@ -250,7 +255,8 @@ declared file set, the brief and the interface contract. `band-rubric.md` says
 what a `BLOCKED` cause earns.
 
 **A code package takes two runs and one reading.** The call runs the
-acceptance criterion, then the repo's test suite. A review run runs neither:
+acceptance criterion, then the repo's test suite, or the tests of the changed
+code when CI runs the suite. A review run runs neither:
 see "A review run runs no test" below. Then read the diff itself, against the
 brief and against the interface contract. A green suite says the tests that
 exist pass, and nothing more: a defect you can name, or a `produces` signature
@@ -266,11 +272,17 @@ these, so you apply both yourself:
   own quality checklist.
 
 Read the diff against each checklist, item by item, and answer every item yes
-or no. Then run the suite, because a prose package can still break a test.
+or no. Pass the flags of the suite for it too, because a prose package can still
+break a test.
 
-**Run the suite the scout found, or take the no-suite outcome.** The suite
-command is the `Suite:` line of `scout.md`. A record with no `scout.md` is
-older: dispatch one `crew:scout` for the suite question first, named as
+**When `CI suite:` in `scout.md` names a check, CI runs the suite.** Run no
+full suite here or at "Integrate". Pass `--suite` all the same: `verify` reads
+the line and leaves the suite to CI. An absent line reads as `none`.
+
+**When it names none, run the suite the scout found, or take the no-suite
+outcome.** The suite command is the `Suite:` line of `scout.md`. A record with
+no `scout.md` is older: dispatch one `crew:scout` for the suite question first,
+named as
 `SKILL.md`'s "Every dispatch is named" says, and write its answer to
 `scout.md` as `plan-phase.md`'s "Scout" says. A repo whose `Suite:` line is
 `none` has no suite to run, and **the no-suite outcome** is what
@@ -292,7 +304,8 @@ holds for a goal run only.
 and on every path. Every other file points here rather than keep a second copy:
 
 - a dirty tree at the check above;
-- a failed acceptance criterion, or a failed suite run (a goal run only);
+- a failed acceptance criterion, a failed `--tests` run, or a failed suite run
+  (a goal run only);
 - an item answered no in either checklist of a prose package;
 - a file in the diff the file set never named;
 - a missing verification-tool output, when the brief named a tool
@@ -366,10 +379,12 @@ IC at that moment too (`SKILL.md`'s "Every dispatch is named").
 
 ## Integrate
 
-Nothing merges — the work is already on the deliverable branch. Run the suite
-on the branch head and read the output, or take the no-suite outcome "Verify
-before you believe" defines. A review run takes that outcome and runs no suite
-("A review run runs no test"). Then read the target repo's own
+Nothing merges — the work is already on the deliverable branch. When `CI
+suite:` names a check, run no suite here. Otherwise run the suite on the branch
+head with `scripts/bounded-run.py --timeout 0 '<suite command>'` and read the
+output, or take the no-suite outcome "Verify before you believe" defines.
+A review run takes that outcome and runs no suite ("A review run runs no
+test"). Then read the target repo's own
 instructions for which shared files must change together, edit them, and keep
 the values they require equal. Commit them, and mark the package `integrated`.
 

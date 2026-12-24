@@ -72,7 +72,8 @@ each id has one of the two. Use no timer.
 
 Four questions, answered from this repo before any spec exists. Does an
 analogous implementation exist? Do tests cover this surface? What runs the
-suite, and what other gates does CI run: types, lint, build? Which
+suite, which CI check runs it on a pull request into the default branch, and
+what other gates does CI run: types, lint, build? Which
 instruction files apply?
 
 Dispatch `crew:scout` subagents at `haiku`, one for each question. The
@@ -93,6 +94,7 @@ command word for word from the scout's answer:
 
 ## Suite and gates
 Suite: <the command that runs the suite, or none>
+CI suite: <the name of the CI check that runs the suite on a pull request into the default branch, or none>
 Gate: <one line for each other gate CI runs: the command>
 Setup: <the setup command, or none>
 
@@ -243,6 +245,8 @@ line. A parallel slice writes no `Lands together` line.
 - **Every package states an acceptance criterion that its own changes
   satisfy, a file set and a band**. A package that misses one is
   not dispatchable.
+- **A criterion leaves out the full suite when `CI suite:` names a check.**
+  It names the tests of the package.
 - **Only an upper slice of a stack writes `Consumes` and `Produces`**, as
   exact signatures, not descriptions. `Consumes` names what the slice below
   produces. Every other package leaves both lines out, and its

@@ -181,10 +181,23 @@ Run these tests, and no others:
 3. Your acceptance criterion. When it names the full suite, run every other
    part of it.
 
+**Run each test command through `bounded-run.py`**, your criterion and a
+single test included. The script is in the `scripts/` directory beside the
+`references/` directory of this file:
+
+```
+python3 <plugin>/skills/project-lead/scripts/bounded-run.py '<command>'
+```
+
+It ends every process that the command started, and it stops the command after
+600 seconds. A line that starts with `bounded-run: stopped:` means that the
+test did not finish: read it as a failure. Find the cause before you run that
+command again.
+
 Never run the full suite. It can take longer than one Bash call allows, and
-an IC that waits on it goes idle with no report. The project lead runs the
-full suite itself, in `crew-step.py verify` and again at "Integrate". A
-failure that your tests miss comes back to you as a fix round.
+an IC that waits on it goes idle with no report. CI or the project lead runs
+the full suite (`simple-path.md`'s "Verify before you believe"). A failure
+that your tests miss comes back to you as a fix round.
 
 This rule holds for a fix round, for a patch round and for a change-request
 package. A review run keeps its exception: run no test.
@@ -265,7 +278,7 @@ actual state, not the one that sounds best.
 
 | Status | Meaning | What the project lead does |
 |---|---|---|
-| `DONE` | You finished the package with no reservations. | Verifies your work against git, then runs your acceptance criterion and the suite itself. On a review run it runs neither (`simple-path.md`'s "Verify before you believe"). |
+| `DONE` | You finished the package with no reservations. | Verifies your work against git, then runs your acceptance criterion itself, and the suite when CI does not run it. On a review run it runs neither (`simple-path.md`'s "Verify before you believe"). |
 | `DONE_WITH_CONCERNS` | You finished, but you have doubts worth flagging. | Reads your concerns first. Resolves any correctness or scope concern before it verifies. Notes a plain observation and verifies. |
 | `NEEDS_CONTEXT` | You are missing information and the work is not complete. | Supplies the missing information and re-dispatches you. This differs from the Questions protocol above, which is for a question you can work around — use `NEEDS_CONTEXT` only when you cannot continue at all. |
 | `BLOCKED` | You cannot complete the package as assigned. Name the cause in your report: `capability` — the work is beyond you — or `environment` — a denied permission, a missing tool, an unreachable path. | For a capability block: counts it as a failure that earns a fix round, and after the second round fixes the package itself or hands over with the failure named. It never changes the band. For an environment block: fixes the environment or performs the blocked action itself — a bigger model hits the same wall. |

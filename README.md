@@ -531,7 +531,10 @@ Plan review: off
 ```
 
 The project lead checks every package itself. It runs the acceptance test and
-the suite, and a failure sends the package back, up to two times. Then it
+the suite, and a failure sends the package back, up to two times. When your CI
+runs the suite on a pull request, the project lead runs only the tests of the
+changed code, and CI runs the suite. For a full run on your machine, ask for a
+local run of the suite. Then the project lead
 hands over the PR, and crew runs no review of its own on it. Your repo's own
 review reads the PR. What your reviewers and CI post on the PR, and anything
 you send yourself, goes on the same PR as a patch round. A window session

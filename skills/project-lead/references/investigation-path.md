@@ -71,6 +71,8 @@ Write no `split.md` yet. For a fix, the plan phase writes one at
 **Write the reproduction first.** It is one test or one command that fails
 now and passes after the fix. The `Suite:` line of `scout.md` names the
 suite command, so run the symptom against it yourself and keep the failing output.
+Run the reproduction, and each test of a hypothesis, through
+`scripts/bounded-run.py '<command>'`, so that no process of it stays alive.
 That output is `diagnosis.md`'s `## Reproduction`, and it is this path's
 evidence that the symptom fails now.
 

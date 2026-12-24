@@ -1861,6 +1861,10 @@ STEP="R5 (#331) a fence line with text after the run closes no fence"
 quoted k7 36 836 left $'~~~\n~~~example\nCloses #36\n~~~\n'
 pass
 
+STEP="R5 (#331) a code span does not cross a fenced block"
+quoted k8 38 838 closed $'a lone ` tick\n```\nx\n```\nCloses #38\nand ` here'
+pass
+
 STEP="R4 an item with no PR removes with --delete-branch alone, and a closed PR with no flag"
 expect_exit 0 corch close-item c2 --continue
 grep -q "^remove $TMP/wt/c2 --delete-branch\$" "$TMP/launcher.log" || fail "bad remove call for c2: $(grep '^remove' "$TMP/launcher.log")"

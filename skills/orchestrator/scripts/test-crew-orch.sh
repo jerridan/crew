@@ -3127,6 +3127,7 @@ STEP="merge (#329): an empty stack list and no PR above merge the bottom slice w
 expect_exit 0 sorch merge gf-s1 --ready "ready 9839839: ok"
 grep -q '^pr merge 983 --repo owner/sl --rebase --match-head-commit 98398' "$TMP/gh/calls.log" || fail "no pr merge"
 ! grep -q '^stack merge' "$TMP/gh/calls.log" || fail "gh stack merge ran"
+expect_exit 0 sorch refresh
 sjcheck 's["items"]["gf-s1"]["merge"] == "merged"'
 pass
 

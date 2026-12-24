@@ -10384,6 +10384,7 @@ Deliberately different:
       - A merge by an orchestrator does not know the name of the suite check. `check_summary` in `crew-orch.py` counts a skipped check as a pass, so that merge can land a PR whose suite was skipped or missing.
       - A suite that hangs holds its step until the caller ends.
       - On macOS, an orphan can escape when it left the tree between two samples, and it cleared its environment or is a system binary with a hidden environment.
+      - On macOS, the clean-up needs a `ps` that starts. When the machine can start no process, the clean-up tries again and ends nothing until a `ps` starts.
       - The guard reads the pid and the start time from a process table, and signals a few milliseconds later. A pid that is reused in that gap gets the signal. A Linux pidfd closes the gap there, and macOS has no such handle.
       - A command typed into Bash gives no pid of its caller. When that shell dies while Python starts, the front does not see it. The time limit still ends the run, and with `--timeout 0` only the memory rule is left. `crew-step.py` passes its pid, so it has no such gap.
       - Nothing enforces the entry point for a command that a session types into Bash.

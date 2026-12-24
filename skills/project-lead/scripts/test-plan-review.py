@@ -633,7 +633,7 @@ lens = " ".join(lens.group(1).split()) if lens else ""
 check("the sent instructions hold the Grug lens with its three questions",
       all(q in lens for q in ("Is this needed now?", "Does a simpler thing do the job?", "What can be cut?")))
 check("the lens holds for the reviewer's own findings: the smallest fix, and blocking keeps its one meaning",
-      all(q in lens for q in ("Ask for the smallest fix", "`suggestion` at most", "stays `blocking`")))
+      all(q in lens for q in ("Ask for the smallest fix", "takes `suggestion` or `nit`", "stays `blocking`")))
 c = seed(machine="## Plan reviewer\ncodex machine-model low\n")
 go(c, "run", *PLANS)
 check("the machine file names the reviewer",

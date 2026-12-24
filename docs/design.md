@@ -68,7 +68,7 @@ those stops is the whole point. Section 14 lists every deliberate deviation.
 | **Project lead** | `/crew:project-lead <goal>` in your session | your session's | the run |
 | **Scout** | named agent, new `crew:scout` | haiku | one question |
 | **Advocate** | named agent, new `crew:council-advocate` | sonnet | one position |
-| **Plan reviewer** | a headless `codex exec` or `claude -p`, from the `Plan reviewer` setting (§15.185) | `gpt-6.1-terra` / medium by default | one round |
+| **Plan reviewer** | a headless `codex exec` or `claude -p`, from the `Plan reviewer` setting (§15.185) | `gpt-6.2-sol` / medium by default | one round |
 | **IC** | named agent, `crew:ic` | per band | a territory |
 | **Instruction IC** | named agent, `crew:ic-instructions` | per band | a territory |
 
@@ -10354,3 +10354,10 @@ Deliberately different:
     - **#329.** `merge` needed one GitHub stack for each item of a chain. A bottom slice with no PR above it is in no stack. Now an empty stack list lets the bottom slice merge alone, after a live read shows each PR above it merged or closed. The read is live because a closed PR can be open again.
     - **#331.** The closing-keyword check read the raw PR body, so a quoted `Closes #<n>` closed the issue. Now the check skips code spans and fenced blocks. It tracks no quote or list container, so an unclosed fence in one hides the rest of the body. That error leaves the issue open with no harm.
     - **Cuts.** A repair of `run.goal` in slice records that exist. A plain merge of an upper slice in no GitHub stack, because its base can be a branch that already merged. A read of `closingIssuesReferences` (§15.219). A rule in `close-item` that knows which slice is last. A rule for indented code blocks.
+
+§15.NNN. **The plan review runs on `gpt-6.2-sol` with a Grug lens by default — 2026-12-24, jerridan/crew#327.** The principal wants the plan reviewer to use a Grug lens, so that the plans are less overengineered, in every run and with no word from a person.
+    - **Decision.** The default line of `plan-review.md` names `codex gpt-6.2-sol medium`. `plan-reviewer.md` holds the lens, and `plan-review.py` sends that file whole to each reviewer, so no script changes. Questions 9 and 12 now point at the lens, and a case from either has the tag `scope`. The lens also holds for the reviewer's own findings: the smallest fix, and `suggestion` or `nit` for a case that is unlikely and cheap to recover from, unless it meets the meaning of `blocking`. That meaning does not change. The skeptical review keeps its default, `gpt-6.1-terra`.
+    - **Evidence.** Five runs of 2026-12-24 used `gpt-6.2-sol` with the lens in the charter. They gave 31 findings, and the reviewer labelled 19 `blocking`. The project leads lowered 17 of the 19: 9 `edge-case`, 6 `coverage`, 1 `design` and 1 `interface`. One finding of the 31 had the tag `scope`, as `suggestion`, and it was kept. Many lowered findings asked for more code for a rare case. One review used 73,453 to 92,267 Codex tokens.
+    - **The words and the lowered labels.** The lens gave no severity rule, and none of the 17 lowered findings has the tag `scope`. Nothing shows that the words of the lens cause the lowered labels. Its effect on severity is unknown.
+    - **Cuts.** A new meaning of `blocking` for a plan (about 10 lines). A setting to turn the lens off or to change its words (about 40 lines). A Codex price for each model (about 40 lines in `spend.py`). A replay of old reviews (about 75,000 Codex tokens for each review, with one sample for each plan).
+    - **Not measured.** No review without the lens exists to compare. The effect of the rule on the reviewer's own findings is not known.

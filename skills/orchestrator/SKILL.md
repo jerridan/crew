@@ -170,7 +170,7 @@ has its stage alone decide: a stage before `pr` works, and stage `pr` waits.
 The rule reads the record only. A session that died at stage `build` keeps its
 slot until you resume, relaunch or close the item.
 
-`pace.slots.busy` is the count of working items. You write no slot count:
+`pace.slots.busy` is the count of working items. You never write `busy`:
 `launch`, `finalize` (so `merge` and `wait`), `resume` and `wait` each write
 the recount (`orchestrator-record.md`'s "`pace`"). The `board` shows each
 launched item as working or waiting, and the working count against the max.

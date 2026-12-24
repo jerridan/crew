@@ -392,7 +392,7 @@ work, keep `crew-usage.py watch --limit <pct> --until stopped` running as a
 background Bash command. It costs no turn until it exits 20, and a turn spent
 waiting on an IC runs no `check`. At `slowed` (exit 10) go on: the
 orchestrator decides how many implementers work. At `unknown` (exit 30) go on
-as at `slowed`: `usage.md` says why.
+as at `normal`: `usage.md`'s "The slow-down rule" says why.
 
 At exit 20 (`stopped`), do this:
 

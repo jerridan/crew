@@ -280,7 +280,7 @@ def section(out, name):
     return body
 
 
-EVIDENCE = ("log", "stat", "untracked", "criterion", "suite", "red", "pattern", "compactions",
+EVIDENCE = ("log", "stat", "untracked", "criterion", "tests", "suite", "red", "pattern", "compactions",
             "deliverable branch", "listeners", "diff", "results")
 
 
@@ -962,6 +962,48 @@ rc, out, which = suite_calls()
 check("CI suite: verify runs the tests and leaves the suite to the CI check that scout.md names",
       rc == 0 and which == "A" and "ok tests: exit 0" in lines(out)
       and "ok suite: CI runs it (unit tests)" in lines(out))
+rc, out, which = suite_calls("--local-suite")
+check("CI suite: --local-suite runs the suite all the same", rc == 0 and which == "AB" and "ok suite: exit 0" in lines(out))
+write(os.path.join(rec, "scout.md"), "# Scout\n\nSuite: true\nCI suite: none\n")
+rc, out, which = suite_calls()
+check("CI suite: none runs the suite", rc == 0 and which == "AB" and "ok suite: exit 0" in lines(out))
+check("step log: the entry tells a suite in CI from a suite that ran",
+      [x["detail"] for x in entries_of(rec, "verify")] == ["p1 pass, suite in CI (unit tests)", "p1 pass", "p1 pass"])
+rc, out, _ = bounded_step("verify", rec, "p1", "--local-suite")
+check("--local-suite without --suite, and a --timeout that is no number, exit 2",
+      rc == 2 and bounded_step("verify", rec, "p1", "--timeout", "1m")[0] == 2)
+
+# A criterion that a limit stopped at the red commit proves nothing.
+d, repo, rec, base = seed_verify("vb3")
+red = commit(repo, "tests/test_a.py", "test\n", "red test")
+commit(repo, "src/a.py", "x = 1\n", "fix")
+where = case_dir("red")
+hang = 'test -f src/a.py || "%s" -c "%s" "%s"' % (PY, SLEEPER, where)
+rc, out, _ = bounded_step("verify", rec, "p1", "--criterion", hang, "--no-suite", "--red", red, "--timeout", "2")
+check("red: a criterion that the limit stopped is FAIL red, names the limit, and appends nothing",
+      rc == 1 and any(x.startswith("FAIL red:") and "time limit of 2 s" in x for x in lines(out))
+      and package(rec, "p1").get("red_checks") is None and g(repo, "branch", "--show-current") == DEL_BRANCH)
+sweep(where)
+rc, out, _ = bounded_step("verify", rec, "p1", "--criterion", "test -f src/a.py || exit 124", "--no-suite", "--red", red)
+check("red: a criterion that exits 124 by itself is an ordinary failure",
+      rc == 0 and has(out, "ok red: the criterion exits 124") and package(rec, "p1").get("red_checks") == ["failed"])
+
+# SIGKILL to crew-step.py during a suite, which has no time limit.
+where = case_dir("killed")
+caller = subprocess.Popen([PY, S, "verify", rec, "p1", "--suite", orphan_cmd(where, hold=True)],
+                          env=dict(STEP_ENV, STUB_LOG=T), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          preexec_fn=cpu_limit)
+end = time.monotonic() + 10
+while time.monotonic() < end and not os.path.isfile(os.path.join(where, "pid")):
+    time.sleep(0.05)
+caller.kill()
+caller.wait()
+end = time.monotonic() + 10
+while time.monotonic() < end and holders(where):
+    time.sleep(0.05)
+check("bound: SIGKILL to crew-step.py ends every process of the run",
+      os.path.isfile(os.path.join(where, "pid")) and not holders(where))
+sweep(where)
 
 # The full path: the IC worktree and run.checkout hold different commits.
 d, repo, _ = make_repo("v11", remote=False)
@@ -3311,6 +3353,20 @@ def case_restack_suite_source():
     check("restack no suite: no ok verify line when no suite ran",
           not any(x.startswith("ok verify") for x in lines(out)) and has(out, "FAIL verify:"))
     end_b("restack no suite", c, rc, out, ["README.md", "no Suite command"])
+    ran = os.path.join(T, "rs-ci-suite", "ran-")
+    scout = "# Scout\n\nSuite: touch %ssuite\nCI suite: %s\nGate: touch %sgate\n"
+    c = restack_seed("rs-ci-suite", UPPER, PATCH_SAFE, scout=scout % (ran, "unit tests", ran))
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack CI suite: a named check runs the gate and not the suite, then pushes",
+          rc == 0 and os.path.exists(ran + "gate") and not os.path.exists(ran + "suite")
+          and "ok verify: CI runs the suite (unit tests)" in lines(out)
+          and g(c["bare"], "rev-parse", c["b2"]) == g(c["repo"], "rev-parse", c["b2"]))
+    ran = os.path.join(T, "rs-ci-none", "ran-")
+    c = restack_seed("rs-ci-none", UPPER, PATCH_SAFE, scout=scout % (ran, "none", ran))
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    check("restack CI suite: none runs the suite and the gate",
+          rc == 0 and os.path.exists(ran + "gate") and os.path.exists(ran + "suite")
+          and not any("CI runs the suite" in x for x in lines(out)))
 
 
 def case_restack_latin1():

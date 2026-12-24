@@ -15,7 +15,8 @@ usage:
 detached. The watcher polls the PR (and, after the merge, the deploy) every
 `--poll` seconds, drops the events that need no model, queues the rest in
 `<record>/window/pending.jsonl`, and moves the PR cursor on. A word that `say`
-appends to the inbox moves there at the next poll or at the next `next` call.
+appends to the inbox moves there at the next `next` call, or at the next poll
+while intake is on or a session is live.
 `say` to a live session also prints its name and tab. When a live session
 leaves a word unread and writes no record for `--cap` seconds, the watcher asks
 the orchestrator to wake it. After the first

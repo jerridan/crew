@@ -1100,6 +1100,19 @@ ww done "$R" --session word-s1
 waitfor 20 "[ \"\$(nwin word)\" -ge 1 ]"
 chk 'R4: a word that the session did not read starts the next session' "$(nwin word) $(grep -c '"not read"' "$R/window/events-2.jsonl")" '1 1'
 
+# A kill after the append to pending.jsonl leaves inbox_offset unmoved. A claimed
+# session with no watcher process, so no tick reads the inbox first.
+mkrec moved
+R="$RECS/moved"
+ww claim "$R" --session moved-s1
+held='{"at":"2026-01-01T00:00:01Z","source":"inbox","line":"held word","from":"orch"}'
+printf '%s\n' "$held" 'corrupt line' '{"at":"2026-01-01T00:00:02Z","source":"inbox","line":"later word","from":"orch"}' > "$R/window/inbox.jsonl"
+printf '%s\n' "$held" > "$R/window/pending.jsonl"
+ww next "$R" --session moved-s1
+got=$(printf '%s\n' "$out" | grep -o 'held word\|corrupt line\|later word' | paste -sd '|')
+ww next "$R" --session moved-s1
+chk 'R4: next skips a word that pending.jsonl holds and an unreadable inbox line' "$got / $out" 'held word|later word / '
+
 # R6: the watcher notices an unread word.
 cat > "$T/unread-orch.sh" <<'STUB'
 #!/bin/bash

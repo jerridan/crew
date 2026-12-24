@@ -118,8 +118,8 @@ also runs on the principal's word for an item that stops early: write
    started for the item, such as a server, a container, a watcher or a local
    stack. A delivered item gets the word by `say`, and the watcher closes its
    own window tab at the ship word (`crew:delivered-window`'s "The word that
-   the work shipped"). For a live item, the command prints `send-to:` and
-   `told:`. Send the text of the `told:` file with one `SendMessage` to that
+   the work shipped"). For a live item, and for a delivered item with a live
+   window session, the command prints `send-to:` and `told:`. Send the text of the `told:` file with one `SendMessage` to that
    name. The word carries the `Orchestrator:` line and your current session
    name, as `rename.md` says, so an implementer that missed a
    rename answers to the current name. The implementer answers with what it

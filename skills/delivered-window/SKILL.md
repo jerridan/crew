@@ -109,6 +109,11 @@ ship word arrive this way, and a restack line from the window of the slice
 below ("A restack line"). A message sent by `SendMessage` to your session
 name works while you live.
 
+**A wake message** by `SendMessage` says that a word waits in your record.
+Run `next` at once, as step 4 of "Start a window session" says, and act on
+what it prints. When it prints nothing, you already have the word: do not act
+on it again.
+
 **The kinds of line** are `ready`, `review`, `review-comment`, `comment`,
 `check`, `push`, `conflict`, `dismissed`, `merged`, `queued`, `dequeued` and
 `closed`, and the deploy lines. A `conflict` line says that the PR conflicts

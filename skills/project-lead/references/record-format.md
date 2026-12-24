@@ -817,17 +817,18 @@ session reads.
 | File | Holds |
 |---|---|
 | `watcher.log` | the watcher's stdout and stderr |
-| `watcher.json` | the watcher's own state: `heartbeat_at`, `first_event_at`, `last_event_at` (epoch seconds), `inbox_offset`, `ready_consumed`, `merged_seen`, `closed_seen`, `deploy_done`, `launch_fails`, `next_launch_at` and `launch_signaled` (the watcher asked the orchestrator about three or more failed launches in a row of this window session) |
+| `watcher.json` | the watcher's own state: `heartbeat_at`, `first_event_at`, `last_event_at` (epoch seconds), `inbox_offset`, `ready_consumed`, `merged_seen`, `closed_seen`, `deploy_done`, `launch_fails`, `next_launch_at`, `launch_signaled` (the watcher asked the orchestrator about three or more failed launches in a row of this window session) and `asked_words`, the `pending.jsonl` lines of the unread words that the watcher already reported |
 | `prompt-<n>.md` | the first prompt of window session `<n>` |
 | `stop-now` | a flag file that asks the watcher to exit |
-| `.lock` | the lock of the watcher's own files |
+| `.lock` | the lock of the watcher's own files, `watcher.json` included |
 | `pending.jsonl` | the events that wait for a session |
-| `inbox.jsonl` | the words that `window-watch.py say` appended |
+| `inbox.jsonl` | the words that `window-watch.py say` appended. The watcher and `window-watch.py next` move each new one to `pending.jsonl`, and `inbox_offset` marks how far they read |
 | `events-<n>.jsonl` | the events of window session `<n>` |
 
 Each line of `pending.jsonl`, of an event file and of the inbox is one JSON
 object: `{"at": <ISO-8601 UTC>, "source": "pr" | "deploy" | "inbox", "line":
-"<the pr-watch.sh line or the inbox text>", "from": <name or null>}`.
+"<the pr-watch.sh line or the inbox text>", "from": <name or null>}`. A line
+from the inbox keeps the `at` of its `say`.
 `crew-record.py run set` writes each `run.window` field.
 
 ## `worktrees.json`

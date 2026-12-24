@@ -553,6 +553,59 @@ chk 'stale: the orchestrator gets one ask line that names the item and the tab' 
   "$(grep -c '^--orch orchS ask itS .*tmux:%' "$STUB_DIR/orch.log") $(wc -l < "$STUB_DIR/orch.log" | tr -d ' ')" '1 1'
 unset CREW_WINDOW_ORCH
 
+# ---- a window session that does not start is signalled to the orchestrator
+cat > "$T/orch-sig.sh" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$STUB_DIR/orch-sig-$2.log"
+[ -e "$STUB_DIR/orch-fail-$2" ] && exit 1
+exit 0
+STUB
+chmod +x "$T/orch-sig.sh"
+export CREW_WINDOW_ORCH="$T/orch-sig.sh"
+asks() { nlines "$STUB_DIR/orch-sig-$1.log"; }
+fails_of() { grep -c " launch of $1-w[0-9]* failed (" "$RECS/$1/window/watcher.log"; }
+mksig() { # record orchestrator-name|'' : a record whose launches fail
+  mkrec "$1"
+  [ -n "$2" ] && rec "$RECS/$1" run set orchestrator "{\"name\":\"$2\",\"item\":\"it-$1\"}" > /dev/null
+  : > "$STUB_DIR/launch-fail-$1"
+  ww start "$RECS/$1" --poll 1 --quiet 2 --cap 5
+  emit "$1" "review 911 jo $TS COMMENTED launch me"
+}
+mksig sg orchA
+mksig sgf orchF
+: > "$STUB_DIR/orch-fail-orchF"
+mksig sgn ''
+waitfor 20 "[ \"\$(asks orchA)\" -ge 1 ]"
+chk 'the first signal comes at the third failed launch' \
+  "$(grep -c '^--orch orchA ask it-sg .*sg-w1.* 3 times.*tmux opened no window.*/sg/window/watcher.log.*goes on' "$STUB_DIR/orch-sig-orchA.log")" 1
+waitfor 20 "[ \"\$(asks orchF)\" -ge 2 ]"
+chk 'a failed send is sent again at the next failed launch' "$([ "$(asks orchF)" -ge 2 ] && echo yes)" yes
+rm -f "$STUB_DIR/orch-fail-orchF"
+waitfor 20 "[ \"\$(fails_of sg)\" -ge 5 ] && [ \"\$(fails_of sgf)\" -ge 6 ]"
+chk 'five failed launches send exactly one signal' "$(asks orchA)" 1
+sent=$(asks orchF)
+waitfor 12 "[ \"\$(fails_of sgf)\" -ge 7 ]"
+chk 'after the send succeeds, no more signal is sent' "$(asks orchF)" "$sent"
+chk 'with no orchestrator the watcher sends nothing and retries go on' \
+  "$([ "$(fails_of sgn)" -ge 4 ] && echo yes) $(ls "$STUB_DIR"/orch-sig-*.log | wc -l | tr -d ' ')" 'yes 2'
+# A success resets the count and the signal: the next session signals on its own third failure.
+rm -f "$STUB_DIR/launch-fail-sg"
+waitfor 20 "[ \"\$(sj sg window.session.status)\" = '\"live\"' ]"
+ww done "$RECS/sg" --session sg-w1
+: > "$STUB_DIR/launch-fail-sg"
+emit sg "review 912 jo $TS COMMENTED launch me again"
+waitfor 20 "[ \"\$(asks orchA)\" -ge 2 ]"
+chk 'a later window session signals on its own third failure' \
+  "$(tail -1 "$STUB_DIR/orch-sig-orchA.log" | grep -c 'sg-w2.* 3 times')" 1
+rm -f "$STUB_DIR"/launch-fail-sg "$STUB_DIR"/launch-fail-sgf "$STUB_DIR"/launch-fail-sgn
+# A send that cannot run stops no retry and loses no count.
+export CREW_WINDOW_ORCH="$T/no-such-orch"
+mksig sgx orchX
+waitfor 20 "[ \"\$(fails_of sgx)\" -ge 4 ]"
+chk 'a send that cannot run stops no retry' "$([ "$(fails_of sgx)" -ge 4 ] && echo yes)" yes
+rm -f "$STUB_DIR/launch-fail-sgx"
+unset CREW_WINDOW_ORCH
+
 # ---- item 1: the merge sets up the deploy poll from the winning Deploy section
 printf '# Repo\n\n## Deploy\n\nnone\n' > "$T/d-none.md"
 printf '# Machine\n\n## Deploy\n\nmanual\n' > "$T/d-manual.md"

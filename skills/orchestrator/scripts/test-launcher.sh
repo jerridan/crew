@@ -215,6 +215,9 @@ STUB
 # for `get`). hc files: hc-ls (the `ls --json` output), hc-get-<address>.json
 # (the `get` output; a missing file is not_found), hc-screen (the `read`
 # output after the enter of /exit), hc-screen-before (that output before it).
+# `hc run` writes its args, NUL-separated, to hc-run-args and prints t9
+# (hc-run-slow: after 3 seconds; hc-run-fail: an error; hc-run-noaddr: no
+# address). `hc kill` exits 3 with no hc-get file (hc-kill-fail: an error).
 cat > "$T/bin/herdr-app" <<'STUB'
 #!/bin/bash
 D=$STUB_DIR
@@ -262,6 +265,13 @@ line=''
 for a in "$@"; do line="$line$a|"; done
 printf '%s\n' "$line" >> "$D/hc.log"
 case "$1" in
+  run) printf '%s\0' "$@" > "$D/hc-run-args"
+    [ -e "$D/hc-run-slow" ] && sleep 3
+    [ -e "$D/hc-run-fail" ] && { echo '{"error":{"kind":"spawn_failed","message":"no pty"}}' >&2; exit 1; }
+    [ -e "$D/hc-run-noaddr" ] && { echo '{}'; exit 0; }
+    echo '{"address":"t9","state":"live"}' ;;
+  kill) [ -e "$D/hc-kill-fail" ] && { echo '{"error":{"kind":"internal","message":"kill refused"}}' >&2; exit 1; }
+    [ -e "$D/hc-get-$2.json" ] || { echo '{"error":{"kind":"not_found","message":"no terminal"}}' >&2; exit 3; } ;;
   ls) [ -e "$D/hc-ls-fail" ] && { echo '{"error":{"kind":"internal","message":"core busy"}}'; exit 1; }
     cat "$D/hc-ls" 2>/dev/null || echo '{"hidden_finished":0,"terminals":[]}' ;;
   keys) [ -e "$D/hc-keys-fail" ] && { echo '{"error":{"kind":"internal","message":"keys refused"}}'; exit 1; }
@@ -3653,6 +3663,154 @@ check 'crew-orch resume restarts an item with the stored root: the real launcher
   $([ "$rc" = 0 ] && grep -sq '^rl-tmux [a-z-]*: resumed in' "$T/out" && root_in "$(cat "$STUB_DIR/tmux-cmd")" "$RR"; echo $?)
 for w in rl-tmux rl-iterm rl-herdr; do
   git -C "$CO" worktree remove --force "$CO/.claude/worktrees/$w" > /dev/null 2>&1
+done
+
+# -- Herdr with hc alone: no herdr-app --------------------------------------
+# NOAPP: the stubs without herdr-app, python3 and the system.
+mkdir -p "$T/bin3"
+for f in "$T/bin/"*; do case "$(basename "$f")" in herdr-app) ;; *) ln -sf "$f" "$T/bin3/$(basename "$f")" ;; esac; done
+NOAPP="$T/bin3:$(dirname "$(command -v python3)"):/usr/bin:/bin"
+# caller <labels>: the hc get record of the caller terminal t5.
+caller() { echo "{\"address\":\"t5\",\"pid\":1,\"state\":\"live\",\"labels\":$1}" > "$STUB_DIR/hc-get-t5.json"; }
+# hc_argv <worktree> <name> [<space id>]: check the args of `hc run`, and print the command.
+hc_argv() {
+  python3 - "$STUB_DIR/hc-run-args" "$@" <<'PY'
+import sys
+a = open(sys.argv[1]).read().split("\0")[:-1]
+want = ["run", "--bg", "--json", "--no-parent", "--no-notify", "--cwd", sys.argv[2]]
+if len(sys.argv) > 4:
+    want += ["--label", "herdr.space=" + sys.argv[4]]
+want += ["--", "/bin/sh", "-c"]
+assert a[:-1] == want, a
+assert "--name" not in a[: a.index("--")], a
+assert "--name %s " % sys.argv[3] in a[-1], a
+print(a[-1])
+PY
+}
+hc_fields() { [ "$(field terminal)" = '"herdr"' ] && [ "$(field tab)" = '"herdr:t9"' ] && [ "$(field tab_group)" = null ]; }
+
+# R1: HC_TERMINAL_ID selects herdr, after each other rule.
+reset_stub
+HC_TERMINAL_ID=t5 TERM_PROGRAM=ghostty run find nobody
+check 'HC_TERMINAL_ID alone, with TERM_PROGRAM=ghostty, picks herdr' $([ "$rc" = 0 ] && grep -sq '^ls|' "$STUB_DIR/hc.log"; echo $?)
+reset_stub
+TMUX=/tmp/t,1,0 HC_TERMINAL_ID=t5 run find nobody
+check 'with TMUX and HC_TERMINAL_ID set, the launcher picks tmux' $([ "$rc" = 0 ] && [ ! -e "$STUB_DIR/hc.log" ]; echo $?)
+reset_stub
+TERM_PROGRAM=ghostty run find nobody
+check 'with TERM_PROGRAM=ghostty and no variable of a supported terminal, the exit is 4' $([ "$rc" = 4 ]; echo $?)
+
+# R2 and R3: start, with the space label of the caller.
+reset_stub; caller '{"herdr.space":"spaOwn"}'
+PATH="$NOAPP" HC_TERMINAL_ID=t5 run start --name hc-1 --principal p --checkout "$CO" --model sonnet
+HCWT="$CO/.claude/worktrees/hc-1"
+check 'hc-only start exits 0 with terminal herdr, tab herdr:t9 and tab_group null, and no stderr' \
+  $([ "$rc" = 0 ] && hc_fields && [ ! -s "$T/err" ]; echo $?)
+cmd=$(hc_argv "$HCWT" hc-1 spaOwn); r=$?
+check 'hc-only start runs hc run with no parent, the folder, the space label, no --name and sh -c <command>' $r
+sid=$(field session_id | tr -d '"')
+sh -c "$cmd"
+expect_args=$(printf '%s\n' "$HCWT" --name hc-1 --session-id "$sid" --model sonnet --settings '{"remoteControlAtStartup": false}')
+check 'the hc run command, run, starts claude in the worktree with the same arguments as on tmux' \
+  $([ "$(head -n 9 "$STUB_DIR/claude-args")" = "$expect_args" ]; echo $?)
+
+reset_stub; caller '{"herdr.space":"spaOwn"}'
+PATH="$NOAPP" HC_TERMINAL_ID=t5 run resume --name hc-1 --worktree "$HCWT" --session-id sid-hc
+check 'hc-only resume opens one terminal with the resume command and the label' \
+  $([ "$rc" = 0 ] && hc_fields && hc_argv "$HCWT" hc-1 spaOwn | grep -q -- '--resume sid-hc '; echo $?)
+
+reset_stub; caller '{"herdr.space":"spaOwn"}'
+PATH="$NOAPP" HC_TERMINAL_ID=t5 run window --name rec-w7 --cwd "$WINDIR" --prompt-file "$T/win-prompt.md" --group grp --terminal herdr
+check 'hc-only window with the --group and --terminal of crew-step.py exits 0 with one stderr line for --group' \
+  $([ "$rc" = 0 ] && hc_fields && [ "$(lines "$T/err")" = 1 ] && grep -sqF -- '--group' "$T/err"; echo $?)
+check 'hc-only window runs the window command in the cwd' \
+  $(hc_argv "$WINDIR" rec-w7 spaOwn | grep -qF "\$(cat $T/win-prompt.md)"; echo $?)
+
+# R3: no label, no failure.
+nolabel() { # label name: the last start succeeded with no --label
+  check "hc-only start $1 succeeds with no space label" \
+    $([ "$rc" = 0 ] && hc_argv "$CO/.claude/worktrees/$2" "$2" > /dev/null; echo $?)
+}
+reset_stub
+PATH="$NOAPP" run start --name hc-2 --terminal herdr --principal p --checkout "$CO"
+nolabel 'with no HC_TERMINAL_ID' hc-2
+reset_stub; caller '{}'
+PATH="$NOAPP" HC_TERMINAL_ID=t5 run start --name hc-3 --principal p --checkout "$CO"
+nolabel 'from a terminal with no label' hc-3
+reset_stub
+PATH="$NOAPP" HC_TERMINAL_ID=t5 run start --name hc-4 --principal p --checkout "$CO"
+nolabel 'from a terminal that hc does not know' hc-4
+reset_stub; : > "$STUB_DIR/hc-get-fail-t5"
+PATH="$NOAPP" HC_TERMINAL_ID=t5 run start --name hc-5 --principal p --checkout "$CO"
+nolabel 'when the lookup of the caller fails' hc-5
+reset_stub
+PATH="$NOAPP" run start --name hc-6 --terminal herdr --group grp --group-color '#112233' --principal p --checkout "$CO"
+check 'hc-only start ignores --group and --group-color, each with one stderr line' \
+  $([ "$rc" = 0 ] && [ "$(lines "$T/err")" = 2 ] && [ "$(grep -c -- '--group ' "$T/err")" = 1 ] && [ "$(grep -c -- '--group-color' "$T/err")" = 1 ]; echo $?)
+
+# R4: the name never stops a start.
+reset_stub
+LONG=hc-abcdefghijklmnopqrstuvwxyz-0123456789
+PATH="$NOAPP" run start --name "$LONG" --terminal herdr --principal p --checkout "$CO"
+check 'hc-only start with a 40-character name succeeds and passes no name to hc' \
+  $([ ${#LONG} = 40 ] && [ "$rc" = 0 ] && hc_argv "$CO/.claude/worktrees/$LONG" "$LONG" > /dev/null; echo $?)
+
+# R5: failure.
+runfail() { # label name: exit 6, one line with the worktree and find
+  check "hc-only start when $1 exits 6 with one line that names the kept worktree and find" \
+    $([ "$rc" = 6 ] && [ "$(lines "$T/err")" = 1 ] && grep -sqF "$CO/.claude/worktrees/$2" "$T/err" && grep -sqF "find $2 " "$T/err" && [ -d "$CO/.claude/worktrees/$2" ]; echo $?)
+}
+reset_stub; : > "$STUB_DIR/hc-run-fail"
+PATH="$NOAPP" run start --name hc-7 --terminal herdr --principal p --checkout "$CO"
+runfail 'hc run fails' hc-7
+check 'the line of a failed hc run keeps the core error' $(grep -sq 'no pty' "$T/err"; echo $?)
+reset_stub; : > "$STUB_DIR/hc-run-slow"
+PATH="$NOAPP" herdr_stop start --name hc-8 --terminal herdr --principal p --checkout "$CO"
+runfail 'hc run times out' hc-8
+reset_stub; : > "$STUB_DIR/hc-run-noaddr"
+PATH="$NOAPP" run start --name hc-9 --terminal herdr --principal p --checkout "$CO"
+runfail 'hc run prints no address' hc-9
+reset_stub
+PATH="$NOHERDR" run start --name hc-10 --terminal herdr --principal p --checkout "$CO"
+check 'with neither herdr-app nor hc the exit is 4 and the line names hc' $([ "$rc" = 4 ] && grep -sqw hc "$T/err"; echo $?)
+
+# R6: find and stop.
+hc_term() { # one live terminal t3 with a claude of --name hc-a, session sid-a
+  reset_stub
+  echo '{"address":"t3","pid":900041,"state":"live","labels":{}}' > "$STUB_DIR/hc-get-t3.json"
+  echo '{"hidden_finished":0,"terminals":[{"address":"t3","state":"live"}]}' > "$STUB_DIR/hc-ls"
+  echo '900041 1 ttys921 claude --name hc-a --session-id sid-a' > "$STUB_DIR/ps-extra"
+  : > "$STUB_DIR/hc-entered"; : > "$STUB_DIR/confirm-ends"
+}
+no_key_no_kill() { ! grep -sqE '^(keys|kill|send)\|' "$STUB_DIR/hc.log"; }
+hc_term
+PATH="$NOAPP" run find hc-a --terminal herdr
+check 'hc-only find sees the session' $([ "$rc" = 0 ] && grep -sqx 'herdr:t3 name' "$T/out"; echo $?)
+hc_term
+PATH="$NOAPP" herdr_stop stop herdr:t3 --name hc-a
+r=1; [ "$rc" = 0 ] && [ "$(grep -v -E '^(get|read)\|' "$STUB_DIR/hc.log" | tr '\n' ' ')" = 'keys|t3|esc| keys|t3|ctrl+u| keys|t3|/|e|x|i|t| keys|t3|enter| kill|t3| ' ] && r=0
+check 'hc-only stop sends the same keys, then ends that one terminal with hc kill' $r
+hc_term; : > "$STUB_DIR/hc-exit-gone"; : > "$STUB_DIR/ps-extra"
+PATH="$NOAPP" herdr_stop stop herdr:t3
+check 'hc-only stop of a terminal that ended at /exit is no failure' $([ "$rc" = 0 ] && [ ! -s "$T/err" ] && grep -sqx 'kill|t3|' "$STUB_DIR/hc.log"; echo $?)
+hc_term
+PATH="$NOAPP" herdr_stop stop herdr:t3 --name other
+check 'hc-only stop --name on a terminal that holds another session sends no key and kills nothing' $([ "$rc" = 0 ] && no_key_no_kill; echo $?)
+hc_term
+PATH="$NOAPP" herdr_stop stop herdr:t3 --session-id other
+check 'hc-only stop --session-id on a terminal that holds another session sends no key and kills nothing' $([ "$rc" = 0 ] && no_key_no_kill; echo $?)
+hc_term; : > "$STUB_DIR/hc-kill-fail"
+PATH="$NOAPP" herdr_stop stop herdr:t3
+check 'hc-only stop when hc kill of a live terminal fails exits 6 and names the handle' $([ "$rc" = 6 ] && grep -sqF 'herdr:t3' "$T/err"; echo $?)
+
+# R7: groups and focus.
+reset_stub
+PATH="$NOAPP" run groups --terminal herdr
+check 'hc-only groups prints no group and one stderr line, and exits 0' $([ "$rc" = 0 ] && [ ! -s "$T/out" ] && [ "$(lines "$T/err")" = 1 ]; echo $?)
+PATH="$NOAPP" run focus herdr:t3
+check 'hc-only focus exits 4 and names herdr-app' $([ "$rc" = 4 ] && grep -sq 'herdr-app' "$T/err"; echo $?)
+for n in hc-1 hc-2 hc-3 hc-4 hc-5 hc-6 hc-7 hc-8 hc-9 "$LONG"; do
+  git -C "$CO" worktree remove --force "$CO/.claude/worktrees/$n" > /dev/null 2>&1
 done
 
 # -- what launcher.py never does -------------------------------------------

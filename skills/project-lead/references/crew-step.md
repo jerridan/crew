@@ -200,7 +200,7 @@ any failed, so one call gives the whole picture for one fix round.
 | `--suite <cmd>` | The same, for the repo's suite, with no time limit. It does not run when `CI suite:` names a check ("Who runs the suite" below). |
 | `--local-suite` | Runs the `--suite` command also when `CI suite:` names a check. Without `--suite` the exit code is 2. |
 | `--timeout <s>` | The time limit in whole seconds of the criterion, of the red check and of `--tests`, each. The default is 600, and 0 means no limit. |
-| `--no-suite` | Prints `ok suite: no suite`. A call with no `--criterion` runs no command. |
+| `--no-suite` | Prints `ok suite: no suite`. With no `--criterion` and no `--tests`, the call runs no command. |
 | `--red <sha>` | Runs the red-commit check. It needs `--criterion`, and without it the exit code is 2. |
 | `--pattern <regex>` | Greps every line of the diff from the deliverable's `base` to HEAD. |
 | `--ic-branch` | Puts every check in the IC's worktree and checks its branch. |

@@ -197,8 +197,8 @@ any failed, so one call gives the whole picture for one fix round.
 | `--repo <path>` | The checkout of every check. The default is `run.checkout`. |
 | `--criterion <cmd>` | Runs the command at HEAD in the checkout. Prints its exit code and the last 40 lines of output. A non-zero exit fails. |
 | `--tests <cmd>` | The same, for the tests of the changed code, as `ic-contract.md`'s "Run your package's tests, never the suite" defines them. |
-| `--suite <cmd>` | The same, for the repo's suite, with no time limit. It does not run when `CI suite:` names a check ("Who runs the suite" below). |
-| `--local-suite` | Runs the `--suite` command also when `CI suite:` names a check. Without `--suite` the exit code is 2. |
+| `--suite <cmd>` | The same, for the repo's suite, with no time limit. It does not run when the `CI suite:` line of `scout.md` names a check. `restack`'s "The checks" says which `scout.md` the call reads. |
+| `--local-suite` | Runs the `--suite` command with the memory rule off, also when `CI suite:` names a check. Without `--suite` the exit code is 2. |
 | `--timeout <s>` | The time limit in whole seconds of the criterion, of the red check and of `--tests`, each. The default is 600, and 0 means no limit. |
 | `--no-suite` | Prints `ok suite: no suite`. With no `--criterion` and no `--tests`, the call runs no command. |
 | `--red <sha>` | Runs the red-commit check. It needs `--criterion`, and without it the exit code is 2. |
@@ -223,11 +223,6 @@ any failed, so one call gives the whole picture for one fix round.
 **`--ic-branch` and `--repo`.** With `--ic-branch`, the IC's worktree is the
 checkout of every check above, the diff and the criterion included. A
 `--repo` that differs from that worktree is a usage error, exit 2.
-
-**Who runs the suite.** The call reads the `CI suite:` line of `scout.md`,
-from the same file as the `Suite:` line ("The checks" of `restack` names the
-order). When the line names a check, CI runs the suite, and the call does not.
-When the line is `none` or absent, `--suite` runs the suite here.
 
 **The red check.** It needs a clean tree first. It runs `switch --detach <sha>
 -q`, runs the criterion, and requires a non-zero exit. A criterion that exits

@@ -6,10 +6,6 @@ usage: bounded-run.py [--timeout <s>] [--no-memory-rule] <command>
 The command is one string, and /bin/sh runs it. Its output and its exit code
 are the output and the exit code of this script.
 
---timeout <s>      The time limit in seconds. The default is 600, the longest
-                   that one Bash call can last. 0 means no limit.
---no-memory-rule   For a full run that a person asked for.
-
 Every process of the run ends when the command ends, when the time limit
 passes, when the caller of this script goes away, or at the memory rule: the run
 holds more memory than the machine has left. A tree that doubles needs its own
@@ -28,13 +24,10 @@ then ends the run.
 On Linux the guard is a subreaper: each orphan becomes its child, so it finds
 every process of the run. macOS has no subreaper. There, a process belongs to
 the run when it descends from the guard, when an earlier sample held it, or
-when its environment holds the marker of the run. An orphan escapes when it
-left the tree between two samples, and it cleared its environment or is a
-system binary whose environment macOS hides.
-
-Python 3 standard library only.
+when its environment holds the marker of the run.
 """
 
+import argparse
 import collections
 import ctypes
 import os
@@ -47,7 +40,6 @@ import time
 import uuid
 
 LINUX = sys.platform.startswith("linux")
-DEFAULT_TIMEOUT = 600  # The longest that one Bash call can last.
 STOPPED = 124  # The code of GNU `timeout`.
 SAMPLE = 1.0  # Seconds between two samples. The memory of a runaway grew by about 0.2 GB in that time.
 PR_SET_CHILD_SUBREAPER = 36
@@ -66,8 +58,8 @@ def linux_table():
         try:
             with open("/proc/%s/stat" % name, "rb") as handle:
                 fields = handle.read().rsplit(b")", 1)[1].split()
-        except (FileNotFoundError, ProcessLookupError):
-            continue  # The process ended during the scan.
+        except OSError:
+            continue  # The process ended during the scan, or it is of another user and hidden.
         table[int(name)] = Proc(int(fields[1]), fields[19], int(fields[21]) * page, fields[0] in b"ZX", False)
     return table
 
@@ -292,22 +284,14 @@ def start_guard(command, timeout, memory_rule):
 
 
 def main(argv):
-    timeout, memory_rule = DEFAULT_TIMEOUT, True
-    args = list(argv)
-    while len(args) > 1:
-        if args[0] == "--no-memory-rule":
-            memory_rule = False
-            del args[0]
-        elif args[0] == "--timeout" and args[1].isdigit():
-            timeout = int(args[1])
-            del args[:2]
-        else:
-            break
-    if len(args) != 1 or args[0].startswith("--"):
-        sys.stderr.write(__doc__)
-        return 2
+    parser = argparse.ArgumentParser(description="Run one test command, and end every process that it started.")
+    parser.add_argument("--timeout", type=int, default=600, metavar="<s>",
+                        help="the time limit in seconds, 0 for none; the default, 600, is the longest that one Bash call can last")
+    parser.add_argument("--no-memory-rule", action="store_true", help="for a full run that a person asked for")
+    parser.add_argument("command")
+    args = parser.parse_args(argv)
     parent = os.getppid()
-    _life, result = start_guard(args[0], timeout, memory_rule)
+    _life, result = start_guard(args.command, args.timeout, not args.no_memory_rule)
     while not select.select([result], [], [], SAMPLE)[0]:
         if os.getppid() != parent:
             return STOPPED  # The end of this process closes the life pipe.

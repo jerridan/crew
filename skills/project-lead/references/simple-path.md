@@ -305,7 +305,7 @@ and on every path. Every other file points here rather than keep a second copy:
 
 - a dirty tree at the check above;
 - a failed acceptance criterion, a failed `--tests` run, or a failed suite run
-  (a goal run only);
+  (a goal run only), but not a stop by a limit (below);
 - an item answered no in either checklist of a prose package;
 - a file in the diff the file set never named;
 - a missing verification-tool output, when the brief named a tool
@@ -319,6 +319,14 @@ and on every path. Every other file points here rather than keep a second copy:
   findings");
 - a commit outside the IC's own branch or worktree, which only the full path
   can produce (`full-path.md`'s "Verify before you believe" runs that check).
+
+**A stop by a limit is not a failed test.** A line that says `stopped:` says
+nothing about the test, and takes no fix round by itself. Read the reason and
+the diff. When the diff causes the stop, such as a test that starts itself
+again, that is a defect you can name. Otherwise remove the cause, for example
+with a longer `--timeout` or more free memory, and run `verify` again. When it
+stops again with no cause in the diff, report a problem of the machine or of
+the limit, and spend no fix round.
 
 **When every check passes, shut down the IC**, as `SKILL.md`'s "Every dispatch
 is named" says. This holds for the simple path and the delivered window only.
@@ -382,11 +390,12 @@ IC at that moment too (`SKILL.md`'s "Every dispatch is named").
 Nothing merges — the work is already on the deliverable branch. When `CI
 suite:` names a check, run no suite here. Otherwise run the suite on the branch
 head with `scripts/bounded-run.py --timeout 0 '<suite command>'` and read the
-output, or take the no-suite outcome "Verify before you believe" defines.
-A review run takes that outcome and runs no suite ("A review run runs no
-test"). Then read the target repo's own
-instructions for which shared files must change together, edit them, and keep
-the values they require equal. Commit them, and mark the package `integrated`.
+output, or take the no-suite outcome "Verify before you believe" defines. Add
+`--no-memory-rule` when the principal asked for a local run of the full suite.
+A review run takes the no-suite outcome ("A review run runs no test"). Then
+read the target repo's own instructions for which shared files must change
+together, edit them, and keep the values they require equal. Commit them, and
+mark the package `integrated`.
 
 **Write back every preference answer the principal approved for recording.**
 Each becomes one rule in this repo's own instruction files. Commit them here,

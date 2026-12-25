@@ -47,8 +47,6 @@ PR_SET_CHILD_SUBREAPER = 36
 Proc = collections.namedtuple("Proc", "ppid start rss zombie marked")
 
 
-# --- what the machine says --------------------------------------------------
-
 def linux_table():
     page = os.sysconf("SC_PAGE_SIZE")
     table = {}
@@ -105,8 +103,6 @@ def available(limit):
     return sum(pages) * int(re.search(r"page size of (\d+)", text).group(1))
 
 
-# --- the rules ----------------------------------------------------------------
-
 def members(table, root, known):
     """The (pid, start time) of each live process of the run, never the root or pid 1.
 
@@ -139,8 +135,6 @@ def memory_stop(rss, first, left):
         return "the run held %d MB and the machine had %d MB left" % (held >> 20, left >> 20)
     return None
 
-
-# --- the guard ------------------------------------------------------------------
 
 class Guard:
     def __init__(self, command, timeout, memory_rule, life):
@@ -255,8 +249,6 @@ class Guard:
         code = os.waitstatus_to_exitcode(self.status)
         return 128 - code if code < 0 else code, text
 
-
-# --- the front --------------------------------------------------------------------
 
 def start_guard(command, timeout, memory_rule):
     """Start the guard outside the process tree of the front. Return (the life pipe, the result pipe)."""

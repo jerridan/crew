@@ -1,0 +1,2079 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 347,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Hand over a PR that stacks on the PR of another goal",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/347"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "045661b4322260b539ec5a4592c415a7c32ddf1f",
+    "head": "17c10d57e5b253fe8abcc43c33a157b46ac8a42e",
+    "started_at": "2026-12-25T00:04:33.959Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Hand over a PR that stacks on the PR of another goal\n\n## Summary\n\nA project lead can now hand over a goal that builds on the open PR of another goal with one call. The PR opens on the branch of the other PR, the conflict check reads that branch, and the two PRs are linked into a stack. Before, only a slice of a larger goal could do this, and the project lead of a separate goal opened its PR by hand. A goal that stacks on nothing behaves as before.\n\n**Ticket:** https://github.com/jerridan/crew/issues/326\n**Type:** New feature\n\nCloses #326\n\n## Choices to check\n\n- **How does a goal that is no slice name the PR it stacks on?** Options: the project lead writes the existing `pr_base` field with the existing record call; or a new `branch --stacks-on <branch>` flag cuts the branch and writes the field. Chosen: the existing call, because it needs no new flag. The flag costs about 60 lines with its test and saves one call. Rule to record: none.\n- **Cut: a `--stacks-on` flag.** Cost to add: about 30 lines and 30 lines of test.\n- **Cut: an automatic restack of a goal that is no slice.** The existing section \"Rebase onto the base\" does this work. Cost to add: about 40 lines, tests and a record field.\n- **Cut: `crew-orch.py merge` treats two stacked goals as a stack.** The issue has it as a note only. Cost to add: about 60 lines, tests and a new item field.\n\n## What stays by hand\n\n- The orchestrator sends the restack word after the lower PR moves or merges.\n- The orchestrator merges the two PRs one at a time, the lower PR first.\n\n## Size\n\nThe plan estimated about 110 changed lines in 7 files. The build has 131 changed lines (115 added, 16 deleted) in 7 files.\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.NNN, new in this PR. `skills/project-lead/references/crew-step.md` owns the `link` step. `skills/project-lead/references/simple-path.md` \"Create the branch\" owns the start of such a goal. `skills/project-lead/references/record-format.md` owns the `pr_base` field. `skills/delivered-window/references/merge-request.md` owns the merge and the rebase.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/crew-step.py`: `link` finds the lower PR on the `pr_base` branch when the record is no slice. `open_pr` skips a PR of a fork.\n- `skills/project-lead/scripts/test-crew-step.py`: one new case with 7 checks. No existing line is removed.\n- `skills/project-lead/references/simple-path.md`: how to start such a goal, and what to do when the other PR merged first.\n- `skills/project-lead/references/crew-step.md`: both ways to find the lower PR, and the new `FAIL link` text.\n- `skills/project-lead/references/record-format.md`: the new writer of `pr_base`, and a new consumer of `run.gh_stack`.\n- `skills/delivered-window/references/merge-request.md`: a goal that is no slice takes \"Rebase onto the base\", and does not merge while the PR below is open.\n- `docs/design.md`: the finding, the decision and the cuts.\n\n### Constraints that applied\n\n- One owner for each rule: each other file points to the owner.\n- Python standard library only, and no new flag, record field or command.\n- The version bump is not in this PR yet. The orchestrator gives the version and the finding number when this PR is next to merge.\n\n### How this was verified\n\n- `python3 skills/project-lead/scripts/test-crew-step.py`: 571 of 571 checks pass on the head, rebased onto `main` at 045661b.\n- `python3 skills/project-lead/scripts/test-crew-record.py`: 1342 of 1342 checks pass on the same head.\n- At the commit that adds only the tests, 3 of the 7 new checks fail: the link, the failed link and the rerun. The base and conflict checks pass there, because that code already read `pr_base`.\n- The fork check fails when the fork filter is removed.\n- The project lead read the whole diff against the spec.\n- The plan review ran on Codex before the code: 3 findings, 1 blocking. All three were accepted. The blocking one was narrowed to PRs of a fork.\n\n### Known gaps\n\n- The tests use a stub of `gh`. No run made a real stack of two goals on GitHub with this change.\n- Two open PRs of one branch with different bases are not told apart. Crew opens one PR for each branch.\n\n### spec.md\n\n<details>\n<summary>spec.md of the run</summary>\n\n#### Spec: hand over a PR that stacks on the PR of another item\n\n##### Intent\n\nAn orchestrator can order two goals so that the second builds on the first, and `crew-step.py hand-over` opens, checks and links that second PR with no manual step.\n\n##### Smallest design\n\n`hand-over` already uses the deliverable's `pr_base` for the conflict check and for `gh pr create --base`, on any record. Only the link step needs a slice record.\n\nSo the project lead records the other PR's branch in `pr_base`, after `crew-step.py branch`, with the existing call:\n\n`crew-record.py <record-dir> deliverable <id> set pr_base '\"<branch>\"'`\n\nOn a record that is no slice, the link step finds the open PR on that branch on GitHub.\n\nThe branch starts from the other branch with the existing flags `--held --start-point <remote>/<branch>`.\n\nNo new flag, field or command.\n\nSize: about 10 changed lines in `crew-step.py`, about 70 in its test, about 30 in the references and `docs/design.md`; 7 files.\n\n##### Prices of further things\n\n| Thing | Size | What it buys | Decision |\n|---|---|---|---|\n| `branch --stacks-on <branch>` flag that cuts and writes `pr_base` | about 30 lines plus 30 of test, no new state | Saves one record call at the start of the run | cut |\n| `restack` on a record that is no slice | about 40 lines plus tests, and a record field for the other PR | An automatic restack. Today the existing \"Rebase onto the base\" section does this work from the PR's own base | cut |\n| `crew-orch.py merge` sees two stacked items as a stack | about 60 lines plus tests, and a new item field (shared state) | No restack word by hand | cut. The issue has it as a note only |\n\n##### Requirements\n\n###### R1. The PR opens on the other branch\n\nOn a record that is no slice, with `pr_base` set to the branch of another goal's open PR, `hand-over` opens the PR with `--base <that branch>`.\n\nAcceptance: a seeded check in `test-crew-step.py` reads the base of the created PR.\n\n###### R2. The conflict check uses that branch\n\nAcceptance: the seeded case also moves the default branch so that it conflicts with this goal's branch. The call still passes and prints `ok conflict: none with origin/<that branch>`.\n\n###### R3. The link step links the two PRs\n\nThe link step links the two PRs, the other PR first, with no slice record and no goal link in the record. The deliverable goes to `pr-opened`.\n\nAcceptance: the seeded case finds the pair [other URL, own URL] in the links of the stub `gh`, exit 0, state `pr-opened`. This check fails on `main` today with `FAIL link: the slice below has no PR`.\n\n###### R4. No PR on that branch is a failed link\n\nThis applies when no open PR is on that branch, or `gh` cannot tell. The call prints a `FAIL link` line that names the branch, and exits 1. It keeps this PR open with its URL recorded, and leaves the deliverable not `pr-opened`. A rerun after the other PR is open links and finishes, and creates no second PR.\n\nAcceptance: a seeded check of both calls.\n\n###### R5. Other records behave as today\n\nA record with no `pr_base`, and a slice record, behave as today, messages included.\n\nAcceptance: every existing check in `test-crew-step.py` passes with no edit to an existing expectation. `git diff main -- skills/project-lead/scripts/test-crew-step.py` removes no line.\n\n###### R6. The references tell a project lead how to run such a goal\n\nAcceptance, a checklist:\n\n- (a) `simple-path.md` \"Create the branch\" says this for a goal that stacks on the open PR of another goal. The project lead fetches that branch, runs `crew-step.py branch` with `--held --start-point <remote>/<branch>`, then writes `pr_base` with the record call. If the other PR merged before the hand-over, `pr_base` goes to `null`, and the branch is rebased onto the default branch before the hand-over.\n- (b) The `link` row of `crew-step.md` gives both ways to find the lower PR, and the new FAIL text.\n- (c) The two `pr_base` places in `record-format.md` name the new writer and no longer say \"a slice record only\".\n- (d) `merge-request.md` sends only a slice record with a `pr_base` to \"A restack line\", in both places that say so. A deliverable with a `pr_base` on no slice record takes \"Rebase onto the base\".\n- (d, continued) The stack definition in `merge-request.md` covers such a record. `merge-request.md` merges nothing on such a record while the PR below is not merged, because `gh stack merge` would merge the other goal's PR too.\n- (e) `docs/design.md` §15 has one new finding, number 15.NNN, with the decision and the cuts.\n\n##### Global constraints\n\n- Do not change the version in `.claude-plugin/plugin.json` or `.claude-plugin/marketplace.json`: the orchestrator owns it. Write the finding number as 15.NNN.\n- Python standard library only. No new flag, record field or command.\n- Prose follows `skills/project-lead/references/writing-standard.md`, and its checklist \"Before you open the PR\" passes. A rule has one owner; other files point to it.\n- Item `test-bounds` (#322) also changes `crew-step.py`: keep the diff small, and expect a rebase.\n- Commit messages are one line. The PR body has `Closes #326`, says what was cut, and says what stays by hand on the merge side.\n\n##### Non-goals\n\n- The three cut things.\n- A stack of more than the two PRs' own link.\n- Any change to the README: no user-visible flag changes.\n\n</details>\n\n### decisions.md\n\n<details>\n<summary>decisions.md of the run</summary>\n\n##### How does a goal that is no slice name the PR it stacks on?\n- Route: preference\n- Answer: The project lead writes pr_base with the existing `deliverable <id> set pr_base` call after `crew-step.py branch --held --start-point`. Options: that call, or a new `branch --stacks-on <branch>` flag that cuts the branch and writes the field.\n- Citation: charter.md asks for the smallest design and permits cuts. crew-record.py:293-296 already accepts the field on any deliverable. The flag costs about 60 lines with its test and saves one call.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-24T23:34:36Z\n\n##### Plan review: which findings does the run act on?\n- Route: precedent\n- Answer: 3 of 3 findings sent to the ICs\n- Citation: reviews/plan-review-r1.md\n- Confidence: high\n- Finding: F1 blocking (reviewer: blocking, tag: interface) — sent to ic-p1-r1, narrowed: open_pr skips a PR from a fork, because the repo is public and a fork PR with the same branch name could enter the stack. Declined part: a check for two PRs of one branch with different bases, because crew opens one PR for each branch\n- Finding: F2 suggestion (reviewer: suggestion, tag: edge-case) — sent to ic-p1-r1, in short form\n- Finding: F3 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-p1-r1, as one sentence\n- Timestamp: 2026-12-24T23:38:31Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/merge-request.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 3
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes the logic of crew-step.py's link step and open_pr, which now skips fork PRs and resolves the lower PR differently for records that are not slices, and the docs describe new run behavior.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/crew-step.py: link() branch on run_state.get('goal')",
+        "skills/project-lead/scripts/crew-step.py: open_pr() isCrossRepository filter, which other callers use too",
+        "skills/project-lead/scripts/test-crew-step.py: case_stacked_goal and the gh stub change",
+        "skills/project-lead/references/simple-path.md: new manual rebase --onto and force-with-lease instructions",
+        "skills/delivered-window/references/merge-request.md: stack-merge rules for a record that is no slice"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "link() now takes the lower PR from open_pr(pr_base) when the run has no goal. open_pr now requests isCrossRepository and drops fork PRs. dl['pr_base'] is read directly, so check it can't be None here. A record with no goal and a null pr_base needs checking too. Check that run_state.get('goal') is the right slice test."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "New case_stacked_goal and a gh stub change for isCrossRepository. It covers the success, missing-PR, rerun and fork cases."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "New procedure for stacking on another goal's PR. It includes a rebase --onto and a force push, so check the commands."
+        },
+        {
+          "file": "skills/delivered-window/references/merge-request.md",
+          "note": "Rules for a record that is no slice. It must not merge while the PR below is unmerged. One line looks badly wrapped."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "pr_base is now documented for records that are not slices, and the writer/consumer index is updated."
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "The link row now documents the new lower-URL source and the new FAIL message."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design entry with the placeholder number §15.NNN."
+        }
+      ],
+      "summary": "The change lets a hand-over stack on another goal's open PR when the record is no slice. The project lead sets pr_base by hand. The link step then finds the open PR on that branch through gh and skips fork PRs. The change also adds docs, a simple-path procedure and tests."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes the logic of crew-step.py's link step and open_pr, which now skips fork PRs and resolves the lower PR differently for records that are not slices, and the docs describe new run behavior.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1292,
+            "end_line": 1298,
+            "category": "convention",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The change edits a file under `skills/`, but the PR does not bump `version` in `.claude-plugin/plugin.json` or `.claude-plugin/marketplace.json`.",
+            "evidence": "    if run_state.get(\"goal\"):",
+            "suggested_fix": "Bump `version` in both manifests to the same value before the merge.",
+            "explanation": "CLAUDE.md says that a change to what the plugin loads (`skills/`) bumps `version` in both manifests, in the same change.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6374,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15540,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015660000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 437,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 15049,
+              "webSearchRequests": 0,
+              "costUSD": 0.1309056,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 146,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.13247160000000002
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1080,
+            "end_line": 1094,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The new fork filter in open_pr also applies to the hand-over's rerun lookup of its own PR. When the run pushes to a fork and its PR is cross-repository, a rerun no longer finds that PR and tries to create a second one.",
+            "evidence": "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "suggested_fix": "Apply the cross-repository filter only in link(), for example with an `own_repo_only` parameter, and keep the old behaviour for the reuse lookup at line 1204.",
+            "explanation": "The filter is meant only for finding the lower PR on pr_base, but the line-1204 caller (`url = open_pr(checkout, branch)`) now drops the run's own fork PR, so the `already open` reuse fails and `gh pr create` errors.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1292,
+            "end_line": 1298,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "link() decides that a record is a slice from `run.goal` alone, but goal_of() needs both `goal` and `slice`. A record with `goal` set and no `slice` takes the slice branch and fails with a misleading message.",
+            "evidence": "if run_state.get(\"goal\"):\n        below = below_of(rec, run_state)",
+            "suggested_fix": "Use `if goal_of(rec, run_state):` or check both `goal` and `slice`.",
+            "explanation": "The test for a slice record is not the same as goal_of's, so a partial record gets 'the slice below has no PR' and never tries the pr_base lookup.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 25490,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15534,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015649,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 2039,
+              "cacheReadInputTokens": 57663,
+              "cacheCreationInputTokens": 19838,
+              "webSearchRequests": 0,
+              "costUSD": 0.21104060000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 940,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2126055
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/crew-step.md",
+            "start_line": 266,
+            "end_line": 266,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The pr row says an open PR on the branch is reused, but open_pr now skips a PR of a fork, so a fork's PR is not reused.",
+            "evidence": "An open PR on the branch is reused, with the detail `already open <url>`",
+            "suggested_fix": "Add 'A PR of a fork does not count.' to the pr row.",
+            "explanation": "The open_pr change applies to every caller, the pr step too, and only the link row names the fork rule.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7696,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15530,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015645000000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 627,
+              "cacheReadInputTokens": 8738,
+              "cacheCreationInputTokens": 15039,
+              "webSearchRequests": 0,
+              "costUSD": 0.1346076,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 186,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1361721
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/delivered-window/references/merge-request.md",
+            "start_line": 13,
+            "end_line": 21,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The stack definition covers only the upper record that has a pr_base, so the lower goal's own record is not seen as in a stack.",
+            "evidence": "A record that is no slice is in a stack when its\ndeliverable has a `pr_base`",
+            "suggested_fix": "Say what the lower goal's window does when another goal's PR stacks on its branch, or state that the orchestrator orders it.",
+            "explanation": "The lower goal's record has no pr_base and no run.slices entry, so its window merges through plain gh pr merge and can orphan the upper PR, which the slice rule (another slice stacks on it) guards against.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8693,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 26174,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0026279000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1012,
+              "cacheReadInputTokens": 43947,
+              "cacheCreationInputTokens": 26814,
+              "webSearchRequests": 0,
+              "costUSD": 0.1217787,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 540,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1244066
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7088,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15538,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015658000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 354,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 15047,
+              "webSearchRequests": 0,
+              "costUSD": 0.1292684,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 112,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1308342
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/test-crew-step.py",
+            "start_line": 2790,
+            "end_line": 2794,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The fork filter in open_pr also changes the `pr` step's reuse of an open PR, but the only test of the filter goes through the link step.",
+            "evidence": "check(\"stacked goal: a PR of a fork on the same branch name is not linked\",",
+            "suggested_fix": "Add a check that a hand-over rerun ignores a cross-repository PR on its own branch, and one for a slice record.",
+            "explanation": "A fork PR on the goal's own branch name would no longer be reused at the pr step. No test covers that observable path, and it also affects slice records.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/project-lead/scripts/crew-step.py",
+            "start_line": 1296,
+            "end_line": 1300,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The branch where gh cannot list PRs (nonzero exit or bad JSON) in the new link path has no test.",
+            "evidence": "lower_url = open_pr(checkout, dl[\"pr_base\"])",
+            "explanation": "The new FAIL text says \"or gh cannot tell\", but only the no-PR and fork cases are tested. The gh-error case is not.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 7735,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 15524,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0015644,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 952,
+              "cacheReadInputTokens": 9797,
+              "cacheCreationInputTokens": 15037,
+              "webSearchRequests": 0,
+              "costUSD": 0.0706517,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 446,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.07221609999999999
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1292,
+          "end_line": 1298,
+          "category": "convention",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The change edits a file under `skills/`, but the PR does not bump `version` in `.claude-plugin/plugin.json` or `.claude-plugin/marketplace.json`.",
+          "evidence": "    if run_state.get(\"goal\"):",
+          "suggested_fix": "Bump `version` in both manifests to the same value before the merge.",
+          "explanation": "CLAUDE.md says that a change to what the plugin loads (`skills/`) bumps `version` in both manifests, in the same change.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    if run_state.get(\"goal\"):"
+          ],
+          "rationale": "The PR doesn't bump the version, and CLAUDE.md says a change to `skills/` should. But the description says the orchestrator owns the bump and will give the version when the PR is next to merge. So the omission is deliberate and handled outside this change.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the",
+            "manifests — bumps `version` in both `.claude-plugin/plugin.json` and",
+            "    if run_state.get(\"goal\"):"
+          ],
+          "rationale": "The PR does change `skills/` and does not bump the version, which CLAUDE.md requires. The PR description already says this on purpose: the orchestrator sets the version when the PR is next to merge, so the finding only repeats the description and is a process point.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A change to what the plugin loads — `agents/`, `skills/`, `hooks/`, or the",
+            "manifests — bumps `version` in both `.claude-plugin/plugin.json` and",
+            "    if run_state.get(\"goal\"):"
+          ],
+          "rationale": "The PR does change `skills/` and does not bump the version, which CLAUDE.md requires. The PR description already says this on purpose: the orchestrator sets the version when the PR is next to merge, so the finding only repeats the description and is a process point.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/crew-step.md",
+          "start_line": 266,
+          "end_line": 266,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The pr row says an open PR on the branch is reused, but open_pr now skips a PR of a fork, so a fork's PR is not reused.",
+          "evidence": "An open PR on the branch is reused, with the detail `already open <url>`",
+          "suggested_fix": "Add 'A PR of a fork does not count.' to the pr row.",
+          "explanation": "The open_pr change applies to every caller, the pr step too, and only the link row names the fork rule.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "url = open_pr(checkout, branch)",
+            "An open PR on the branch is reused, with the detail `already open <url>`"
+          ],
+          "rationale": "The `pr` step calls `open_pr`, which now skips cross-repository PRs. The `pr` row still says any open PR on the branch is reused, and only the `link` row names the fork rule. This is a small doc imprecision.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "url = open_pr(checkout, branch)",
+            "An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR."
+          ],
+          "rationale": "This change made `open_pr` skip cross-repository PRs, and the `pr` step's reuse check calls `open_pr`, so a fork's PR is no longer reused. The `pr` row still says any open PR on the branch is reused, and only the `link` row mentions the fork rule. The gap is small, since a fork's PR is arguably not \"the branch's\" PR anyway, and the fix is one sentence.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "url = open_pr(checkout, branch)",
+            "An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR."
+          ],
+          "rationale": "This change made `open_pr` skip cross-repository PRs, and the `pr` step's reuse check calls `open_pr`, so a fork's PR is no longer reused. The `pr` row still says any open PR on the branch is reused, and only the `link` row mentions the fork rule. The gap is small, since a fork's PR is arguably not \"the branch's\" PR anyway, and the fix is one sentence.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/delivered-window/references/merge-request.md",
+          "start_line": 13,
+          "end_line": 21,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The stack definition covers only the upper record that has a pr_base, so the lower goal's own record is not seen as in a stack.",
+          "evidence": "A record that is no slice is in a stack when its\ndeliverable has a `pr_base`",
+          "suggested_fix": "Say what the lower goal's window does when another goal's PR stacks on its branch, or state that the orchestrator orders it.",
+          "explanation": "The lower goal's record has no pr_base and no run.slices entry, so its window merges through plain gh pr merge and can orphan the upper PR, which the slice rule (another slice stacks on it) guards against.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A record that is no slice is in a stack when its\ndeliverable has a `pr_base`",
+            "On a PR in no stack, run `gh pr merge <pr_url> --squash --delete-branch`"
+          ],
+          "rationale": "The stack definition covers only the upper record. The lower goal's record still merges through plain gh pr merge with --delete-branch. The description says the orchestrator orders the merges by hand, so the gap is known and minor.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A record that is no slice is in a stack when its\ndeliverable has a `pr_base`: the PR below is the one on that branch, and it is\nanother goal's.",
+            "On a PR in no stack, run `gh pr merge <pr_url> --squash --delete-branch`, or the",
+            "Merge nothing on such a record while the PR below is not\nmerged, because `gh stack merge` would merge that PR too."
+          ],
+          "rationale": "The literal claim holds: the lower goal's record does not count as in a stack, so its window uses plain `gh pr merge`. But this matches the design, which says the orchestrator merges the lower PR first, one at a time. The \"orphan\" consequence is not shown, because \"Rebase onto the base\" handles the upper PR afterwards.",
+          "score": 50,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A record that is no slice is in a stack when its\ndeliverable has a `pr_base`: the PR below is the one on that branch, and it is\nanother goal's.",
+            "On a PR in no stack, run `gh pr merge <pr_url> --squash --delete-branch`, or the",
+            "Merge nothing on such a record while the PR below is not\nmerged, because `gh stack merge` would merge that PR too."
+          ],
+          "rationale": "The literal claim holds: the lower goal's record does not count as in a stack, so its window uses plain `gh pr merge`. But this matches the design, which says the orchestrator merges the lower PR first, one at a time. The \"orphan\" consequence is not shown, because \"Rebase onto the base\" handles the upper PR afterwards.",
+          "score": 50,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "start_line": 2790,
+          "end_line": 2794,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The fork filter in open_pr also changes the `pr` step's reuse of an open PR, but the only test of the filter goes through the link step.",
+          "evidence": "check(\"stacked goal: a PR of a fork on the same branch name is not linked\",",
+          "suggested_fix": "Add a check that a hand-over rerun ignores a cross-repository PR on its own branch, and one for a slice record.",
+          "explanation": "A fork PR on the goal's own branch name would no longer be reused at the pr step. No test covers that observable path, and it also affects slice records.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "check(\"stacked goal: a PR of a fork on the same branch name is not linked\","
+          ],
+          "rationale": "open_pr is shared, so the fork filter also affects the pr step's reuse of an open PR. The only fork test checks the link outcome, so a pr-step reuse regression would go unnoticed. This is a minor coverage gap.",
+          "score": 60,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "url = open_pr(checkout, branch)",
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "lower_url = open_pr(checkout, dl[\"pr_base\"])",
+            "check(\"stacked goal: a PR of a fork on the same branch name is not linked\","
+          ],
+          "rationale": "The fork filter in `open_pr` also changes how the `pr` step reuses an open PR on the goal's own branch (`url = open_pr(checkout, branch)`). The only fork test (sg3) puts the fork PR on `lower`, so it covers just the link path. The untested change makes reuse safer and only matters in a rare case, so a missing test here is minor.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "url = open_pr(checkout, branch)",
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "lower_url = open_pr(checkout, dl[\"pr_base\"])",
+            "check(\"stacked goal: a PR of a fork on the same branch name is not linked\","
+          ],
+          "rationale": "The fork filter in `open_pr` also changes how the `pr` step reuses an open PR on the goal's own branch (`url = open_pr(checkout, branch)`). The only fork test (sg3) puts the fork PR on `lower`, so it covers just the link path. The untested change makes reuse safer and only matters in a rare case, so a missing test here is minor.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1296,
+          "end_line": 1300,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The branch where gh cannot list PRs (nonzero exit or bad JSON) in the new link path has no test.",
+          "evidence": "lower_url = open_pr(checkout, dl[\"pr_base\"])",
+          "explanation": "The new FAIL text says \"or gh cannot tell\", but only the no-PR and fork cases are tested. The gh-error case is not.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "missing = \"no open PR on %s, or gh cannot tell\" % dl[\"pr_base\"]"
+          ],
+          "rationale": "The tests cover the no-PR case (line 2781) and the fork case (line 2791). No test makes gh fail or return bad JSON. That error path is existing `open_pr` code that returns None, and it shares the same `not lower_url` branch as the no-PR test, so the gap is minor.",
+          "score": 80,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "lower_url = open_pr(checkout, dl[\"pr_base\"])",
+            "missing = \"no open PR on %s, or gh cannot tell\" % dl[\"pr_base\"]",
+            "d, repo, rec, bodyfile = seed(\"sg2\", {})",
+            "done(text=json.dumps([{\"url\": p[\"url\"]}] if p and p[\"state\"] == \"OPEN\" else []))"
+          ],
+          "rationale": "The claim is true. The new stacked-goal test covers three cases: a lower PR, no PR and a fork PR. The stub's `pr list` has no way to fail, so the gh-error path through `link` is never run. But `open_pr` returns None for a gh error just as it does for \"no PR\", so this goes down the same tested `if not lower_url` branch. The error handling inside `open_pr` was already there before this change, so the missing test adds little.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "lower_url = open_pr(checkout, dl[\"pr_base\"])",
+            "missing = \"no open PR on %s, or gh cannot tell\" % dl[\"pr_base\"]",
+            "d, repo, rec, bodyfile = seed(\"sg2\", {})",
+            "done(text=json.dumps([{\"url\": p[\"url\"]}] if p and p[\"state\"] == \"OPEN\" else []))"
+          ],
+          "rationale": "The claim is true. The new stacked-goal test covers three cases: a lower PR, no PR and a fork PR. The stub's `pr list` has no way to fail, so the gh-error path through `link` is never run. But `open_pr` returns None for a gh error just as it does for \"no PR\", so this goes down the same tested `if not lower_url` branch. The error handling inside `open_pr` was already there before this change, so the missing test adds little.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1080,
+          "end_line": 1094,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The new fork filter in open_pr also applies to the hand-over's rerun lookup of its own PR. When the run pushes to a fork and its PR is cross-repository, a rerun no longer finds that PR and tries to create a second one.",
+          "evidence": "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+          "suggested_fix": "Apply the cross-repository filter only in link(), for example with an `own_repo_only` parameter, and keep the old behaviour for the reuse lookup at line 1204.",
+          "explanation": "The filter is meant only for finding the lower PR on pr_base, but the line-1204 caller (`url = open_pr(checkout, branch)`) now drops the run's own fork PR, so the `already open` reuse fails and `gh pr create` errors.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "url = open_pr(checkout, branch)"
+          ],
+          "rationale": "open_pr is shared by the rerun lookup of the run's own PR and the new lower-PR lookup. The cross-repository filter now hides the run's own PR when origin is a fork, so a rerun creates a second PR. This is an unusual setup.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "# A rerun after a failed deliver write finds the PR it opened.\n            url = open_pr(checkout, branch)",
+            "pushed = git(checkout, \"push\", \"-u\", remote, branch)"
+          ],
+          "rationale": "The shared `open_pr` helper now drops every cross-repository PR, and the hand-over's rerun lookup also calls it. So if origin is a fork and the run's own PR is on the parent repo, a rerun misses that PR and `gh pr create` fails with a FAIL pr line. This path needs a fork setup plus a rerun after a failed deliver write, which is rare, and the user sees the failure when it happens.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "# A rerun after a failed deliver write finds the PR it opened.\n            url = open_pr(checkout, branch)",
+            "pushed = git(checkout, \"push\", \"-u\", remote, branch)"
+          ],
+          "rationale": "The shared `open_pr` helper now drops every cross-repository PR, and the hand-over's rerun lookup also calls it. So if origin is a fork and the run's own PR is on the parent repo, a rerun misses that PR and `gh pr create` fails with a FAIL pr line. This path needs a fork setup plus a rerun after a failed deliver write, which is rare, and the user sees the failure when it happens.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "start_line": 1292,
+          "end_line": 1298,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "link() decides that a record is a slice from `run.goal` alone, but goal_of() needs both `goal` and `slice`. A record with `goal` set and no `slice` takes the slice branch and fails with a misleading message.",
+          "evidence": "if run_state.get(\"goal\"):\n        below = below_of(rec, run_state)",
+          "suggested_fix": "Use `if goal_of(rec, run_state):` or check both `goal` and `slice`.",
+          "explanation": "The test for a slice record is not the same as goal_of's, so a partial record gets 'the slice below has no PR' and never tries the pr_base lookup.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if run_state.get(\"goal\"):\n        below = below_of(rec, run_state)",
+            "if not goal or not sid:\n        return None"
+          ],
+          "rationale": "link() branches on `goal` alone, while goal_of() needs both `goal` and `slice`. A record with `goal` and no `slice` gets 'the slice below has no PR' and never tries the pr_base lookup. Slice records always carry both fields, so this only happens on a malformed record.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if run_state.get(\"goal\"):\n        below = below_of(rec, run_state)",
+            "goal, sid = run_state.get(\"goal\"), run_state.get(\"slice\")\n    if not goal or not sid:\n        return None",
+            "sets = [(\"goal\", name), (\"slice\", sid)]"
+          ],
+          "rationale": "The claim holds. `link` treats a record as a slice when `run.goal` is set, but `goal_of` needs both `goal` and `slice`, so a record with only `goal` would get \"the slice below has no PR\" and never try the `pr_base` lookup. In practice the slice set-up writes `goal` and `slice` together, so only a partly written record can reach this path, and using `goal_of` would be a cheap fix.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if run_state.get(\"goal\"):\n        below = below_of(rec, run_state)",
+            "goal, sid = run_state.get(\"goal\"), run_state.get(\"slice\")\n    if not goal or not sid:\n        return None",
+            "sets = [(\"goal\", name), (\"slice\", sid)]"
+          ],
+          "rationale": "The claim holds. `link` treats a record as a slice when `run.goal` is set, but `goal_of` needs both `goal` and `slice`, so a record with only `goal` would get \"the slice below has no PR\" and never try the `pr_base` lookup. In practice the slice set-up writes `goal` and `slice` together, so only a partly written record can reach this path, and using `goal_of` would be a cheap fix.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 1080,
+        "end_line": 1094,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The new fork filter in open_pr also applies to the hand-over's rerun lookup of its own PR. When the run pushes to a fork and its PR is cross-repository, a rerun no longer finds that PR and tries to create a second one.",
+        "evidence": "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+        "suggested_fix": "Apply the cross-repository filter only in link(), for example with an `own_repo_only` parameter, and keep the old behaviour for the reuse lookup at line 1204.",
+        "explanation": "The filter is meant only for finding the lower PR on pr_base, but the line-1204 caller (`url = open_pr(checkout, branch)`) now drops the run's own fork PR, so the `already open` reuse fails and `gh pr create` errors.",
+        "needs_context": true,
+        "fingerprint": "29bd56716fb0adaa",
+        "severity": "suggestion",
+        "score": 80,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "# A rerun after a failed deliver write finds the PR it opened.\n            url = open_pr(checkout, branch)",
+            "pushed = git(checkout, \"push\", \"-u\", remote, branch)"
+          ],
+          "rationale": "The shared `open_pr` helper now drops every cross-repository PR, and the hand-over's rerun lookup also calls it. So if origin is a fork and the run's own PR is on the parent repo, a rerun misses that PR and `gh pr create` fails with a FAIL pr line. This path needs a fork setup plus a rerun after a failed deliver write, which is rare, and the user sees the failure when it happens.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "span_text": "def open_pr(checkout, branch): \"\"\"The URL of an open PR on the branch, or None when there is none or gh cannot say. A PR of a fork can have the same branch name, so it is skipped. \"\"\" listed = run([\"gh\", \"pr\", \"list\", \"--head\", branch, \"--state\", \"open\", \"--json\", \"url,isCrossRepository\"], cwd=checkout) if listed.returncode != 0: return None try: found = json.loads(listed.stdout or \"[]\") except ValueError: return None urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")] return urls[0] if urls else None",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/references/crew-step.md",
+        "start_line": 266,
+        "end_line": 266,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The pr row says an open PR on the branch is reused, but open_pr now skips a PR of a fork, so a fork's PR is not reused.",
+        "evidence": "An open PR on the branch is reused, with the detail `already open <url>`",
+        "suggested_fix": "Add 'A PR of a fork does not count.' to the pr row.",
+        "explanation": "The open_pr change applies to every caller, the pr step too, and only the link row names the fork rule.",
+        "needs_context": true,
+        "fingerprint": "bfebfeac863bcd94",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "url = open_pr(checkout, branch)",
+            "An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR."
+          ],
+          "rationale": "This change made `open_pr` skip cross-repository PRs, and the `pr` step's reuse check calls `open_pr`, so a fork's PR is no longer reused. The `pr` row still says any open PR on the branch is reused, and only the `link` row mentions the fork rule. The gap is small, since a fork's PR is arguably not \"the branch's\" PR anyway, and the fix is one sentence.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "| `pr` | `gh pr create [--draft] --title <t> --body-file <file> --head <branch> [--base <pr_base>]`. `--base` is there only when the deliverable holds a `pr_base`. `--draft` is there only when `charter.md` holds the line `PR: draft`. It reads the URL from the output. An open PR on the branch is reused, with the detail `already open <url>`, so a rerun after a failed `deliver` write opens no second PR. Skipped with `--local`. |",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/test-crew-step.py",
+        "start_line": 2790,
+        "end_line": 2794,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The fork filter in open_pr also changes the `pr` step's reuse of an open PR, but the only test of the filter goes through the link step.",
+        "evidence": "check(\"stacked goal: a PR of a fork on the same branch name is not linked\",",
+        "suggested_fix": "Add a check that a hand-over rerun ignores a cross-repository PR on its own branch, and one for a slice record.",
+        "explanation": "A fork PR on the goal's own branch name would no longer be reused at the pr step. No test covers that observable path, and it also affects slice records.",
+        "needs_context": true,
+        "fingerprint": "df611881397044cb",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "url = open_pr(checkout, branch)",
+            "urls = [item.get(\"url\") for item in found if isinstance(item, dict) and item.get(\"url\") and not item.get(\"isCrossRepository\")]",
+            "lower_url = open_pr(checkout, dl[\"pr_base\"])",
+            "check(\"stacked goal: a PR of a fork on the same branch name is not linked\","
+          ],
+          "rationale": "The fork filter in `open_pr` also changes how the `pr` step reuses an open PR on the goal's own branch (`url = open_pr(checkout, branch)`). The only fork test (sg3) puts the fork PR on `lower`, so it covers just the link path. The untested change makes reuse safer and only matters in a rare case, so a missing test here is minor.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "d, repo, rec, bodyfile = seed(\"sg3\", {\"lower\": dict(lower[\"lower\"], isCrossRepository=True)}) rc, out, _ = hand(d, rec, bodyfile) check(\"stacked goal: a PR of a fork on the same branch name is not linked\", rc == 1 and has(out, \"FAIL link:\") and ghs(d)[\"links\"] == [])",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/crew-step.py",
+        "start_line": 1292,
+        "end_line": 1298,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "link() decides that a record is a slice from `run.goal` alone, but goal_of() needs both `goal` and `slice`. A record with `goal` set and no `slice` takes the slice branch and fails with a misleading message.",
+        "evidence": "if run_state.get(\"goal\"):\n        below = below_of(rec, run_state)",
+        "suggested_fix": "Use `if goal_of(rec, run_state):` or check both `goal` and `slice`.",
+        "explanation": "The test for a slice record is not the same as goal_of's, so a partial record gets 'the slice below has no PR' and never tries the pr_base lookup.",
+        "needs_context": false,
+        "fingerprint": "e356fb22fbf0a104",
+        "severity": "nit",
+        "score": 80,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "if run_state.get(\"goal\"):\n        below = below_of(rec, run_state)",
+            "goal, sid = run_state.get(\"goal\"), run_state.get(\"slice\")\n    if not goal or not sid:\n        return None",
+            "sets = [(\"goal\", name), (\"slice\", sid)]"
+          ],
+          "rationale": "The claim holds. `link` treats a record as a slice when `run.goal` is set, but `goal_of` needs both `goal` and `slice`, so a record with only `goal` would get \"the slice below has no PR\" and never try the `pr_base` lookup. In practice the slice set-up writes `goal` and `slice` together, so only a partly written record can reach this path, and using `goal_of` would be a cheap fix.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "span_text": "if run_state.get(\"goal\"): below = below_of(rec, run_state) lower_url = ((below or (None, None, None, None))[2] or {}).get(\"pr_url\") missing = \"the slice below has no PR\" else: lower_url = open_pr(checkout, dl[\"pr_base\"]) missing = \"no open PR on %s, or gh cannot tell\" % dl[\"pr_base\"]",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "github": {
+      "review_id": 6502243771,
+      "review_url": "https://github.com/jerridan/crew/pull/347#pullrequestreview-6502243771",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "29bd56716fb0adaa",
+          "comment_id": 5051159315
+        },
+        {
+          "fingerprint": "bfebfeac863bcd94",
+          "comment_id": 5051159321
+        },
+        {
+          "fingerprint": "df611881397044cb",
+          "comment_id": 5051159325
+        },
+        {
+          "fingerprint": "e356fb22fbf0a104",
+          "comment_id": 5051159327
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 159789598318
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6834,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10964,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011084,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1013,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 10477,
+            "webSearchRequests": 0,
+            "costUSD": 0.0521682,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0532766
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6374,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15540,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015660000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 437,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 15049,
+            "webSearchRequests": 0,
+            "costUSD": 0.1309056,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 146,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.13247160000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7088,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15538,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015658000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 354,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 15047,
+            "webSearchRequests": 0,
+            "costUSD": 0.1292684,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 112,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1308342
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7696,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15530,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015645000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 627,
+            "cacheReadInputTokens": 8738,
+            "cacheCreationInputTokens": 15039,
+            "webSearchRequests": 0,
+            "costUSD": 0.1346076,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 186,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1361721
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8693,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 26174,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0026279000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1012,
+            "cacheReadInputTokens": 43947,
+            "cacheCreationInputTokens": 26814,
+            "webSearchRequests": 0,
+            "costUSD": 0.1217787,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 540,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1244066
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4838,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14570,
+            "outputTokens": 375,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016445,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 350,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 547,
+            "cacheReadInputTokens": 22813,
+            "cacheCreationInputTokens": 14418,
+            "webSearchRequests": 0,
+            "costUSD": 0.0654313,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 106,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06707579999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7735,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15524,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015644,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 952,
+            "cacheReadInputTokens": 9797,
+            "cacheCreationInputTokens": 15037,
+            "webSearchRequests": 0,
+            "costUSD": 0.0706517,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 446,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.07221609999999999
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5951,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19606,
+            "outputTokens": 290,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021056,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 268,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 813,
+            "cacheReadInputTokens": 52007,
+            "cacheCreationInputTokens": 20049,
+            "webSearchRequests": 0,
+            "costUSD": 0.0935387,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 15,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09564430000000002
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6765,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12092,
+            "outputTokens": 282,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013502000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 263,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 868,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 11601,
+            "webSearchRequests": 0,
+            "costUSD": 0.0555247,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 355,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.056874900000000006
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4598,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18197,
+            "outputTokens": 300,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019697000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 275,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 574,
+            "cacheReadInputTokens": 26440,
+            "cacheCreationInputTokens": 18411,
+            "webSearchRequests": 0,
+            "costUSD": 0.082036,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 55,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0840057
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5870,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 710,
+            "cacheReadInputTokens": 41242,
+            "cacheCreationInputTokens": 15355,
+            "webSearchRequests": 0,
+            "costUSD": 0.0726562,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 67,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-haiku-5-5": {
+            "inputTokens": 14437,
+            "outputTokens": 370,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016287,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 345,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0742849
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 25490,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15534,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0015649,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 2039,
+            "cacheReadInputTokens": 57663,
+            "cacheCreationInputTokens": 19838,
+            "webSearchRequests": 0,
+            "costUSD": 0.21104060000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 940,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2126055
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12963,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14574,
+            "outputTokens": 336,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016254000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 311,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 698,
+            "cacheReadInputTokens": 41498,
+            "cacheCreationInputTokens": 14883,
+            "webSearchRequests": 0,
+            "costUSD": 0.1413476,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 118,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.142973
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12923,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19606,
+            "outputTokens": 282,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021016,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 259,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 816,
+            "cacheReadInputTokens": 27845,
+            "cacheCreationInputTokens": 19940,
+            "webSearchRequests": 0,
+            "costUSD": 0.181425,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 195,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1835266
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6507,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15228,
+            "outputTokens": 277,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016613,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 254,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 878,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 14737,
+            "webSearchRequests": 0,
+            "costUSD": 0.0681687,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 286,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06983
+      },
+      {
+        "role": "verifier",
+        "verification": 6,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5006,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14611,
+            "outputTokens": 327,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016246000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 307,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 559,
+            "cacheReadInputTokens": 22854,
+            "cacheCreationInputTokens": 15129,
+            "webSearchRequests": 0,
+            "costUSD": 0.0683994,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.070024
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 14712,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18211,
+            "outputTokens": 278,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019601,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 255,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 932,
+            "cacheReadInputTokens": 26450,
+            "cacheCreationInputTokens": 19224,
+            "webSearchRequests": 0,
+            "costUSD": 0.177738,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 332,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.17969809999999997
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 19521,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12092,
+            "outputTokens": 228,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013232,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 207,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1892,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 11597,
+            "webSearchRequests": 0,
+            "costUSD": 0.1314974,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 1047,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.13282059999999998
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16809,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14437,
+            "outputTokens": 343,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016152,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 321,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1082,
+            "cacheReadInputTokens": 41969,
+            "cacheCreationInputTokens": 18101,
+            "webSearchRequests": 0,
+            "costUSD": 0.1748658,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 195,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.176481
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 19728,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15230,
+            "outputTokens": 337,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016915,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 313,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1489,
+            "cacheReadInputTokens": 23469,
+            "cacheCreationInputTokens": 15793,
+            "webSearchRequests": 0,
+            "costUSD": 0.1608338,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 875,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1625253
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 6,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 20186,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 14627,
+            "outputTokens": 382,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0016537,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 360,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1316,
+            "cacheReadInputTokens": 64164,
+            "cacheCreationInputTokens": 18058,
+            "webSearchRequests": 0,
+            "costUSD": 0.1836488,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 323,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18530249999999998
+      }
+    ],
+    "total_cost_usd": 2.5430494,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 51,
+      "gather": 381,
+      "triage": 7723,
+      "find_verify": 57804,
+      "merge": 13
+    },
+    "errors": []
+  }
+}

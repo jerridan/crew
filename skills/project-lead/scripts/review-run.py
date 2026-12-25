@@ -487,6 +487,30 @@ def listed(ctx):
                for line in r.stdout.splitlines())
 
 
+def tree_at(ctx):
+    """What holds the review path: `ours`, `other` or `plain`.
+
+    `ours` is a linked worktree of the repo, at its own top level. `other` is
+    never removed: a symlink, a file or a repo of its own. `plain` is any other
+    directory. Git run there answers for the repo around it, so a git command
+    that passes there proves nothing.
+    """
+    wt = str(ctx.wt)
+    if os.path.islink(wt) or not os.path.isdir(wt):
+        return "other"
+
+    def ask(where, what):
+        r = git("-C", where, "rev-parse", what)
+        return os.path.realpath(os.path.join(where, r.stdout.rstrip("\n"))) if r.returncode == 0 else None
+
+    here, git_dir, common = os.path.realpath(wt), ask(wt, "--git-dir"), ask(wt, "--git-common-dir")
+    if ask(wt, "--show-toplevel") == here:
+        ours = git_dir != common and common == ask(ctx.repo, "--git-common-dir") and listed(ctx)
+        return "ours" if ours else "other"
+    # A bare repo has no top level, and git passes over a damaged .git directory.
+    return "other" if git_dir == here or os.path.isdir(os.path.join(wt, ".git")) else "plain"
+
+
 def prepare_worktree(ctx):
     run = ctx.run
     wt = ctx.wt
@@ -503,12 +527,16 @@ def prepare_worktree(ctx):
         argv += [pr["head_ref"]] if pr.get("head_ref") else []
     if git("-C", ctx.repo, *argv).returncode:
         ctx.event("notice", "`git fetch origin` failed: the commits may be missing locally")
-    exists = wt.exists()
-    if exists and git("-C", str(wt), "rev-parse", "--git-dir").returncode != 0:
+    exists = os.path.lexists(wt)
+    found = tree_at(ctx) if exists else None
+    if exists and found != "ours":
         if not owned:
-            raise Stop(ESCALATE, ["ESCALATE: %s exists and is no git tree, and this record did not cut it. Another run "
-                                  "may hold it. Nothing was removed." % wt])
-        git("-C", ctx.repo, "worktree", "remove", "--force", str(wt))
+            raise Stop(ESCALATE, ["ESCALATE: %s exists and is no worktree of %s, and this record did not cut it. "
+                                  "Another run may hold it. Nothing was removed." % (wt, ctx.repo)])
+        if found == "other":
+            raise Stop(ESCALATE, ["ESCALATE: %s is a symlink, a file or another repo, and not the review worktree of "
+                                  "this record. Nothing was removed." % wt])
+        # No `worktree remove --force` here: git can resolve the path to another tree.
         shutil.rmtree(wt, ignore_errors=True)
         git("-C", ctx.repo, "worktree", "prune")
         ctx.event("fallback", "the worktree path was broken, so it was removed and is cut again: %s" % wt)

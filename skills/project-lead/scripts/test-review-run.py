@@ -672,6 +672,94 @@ check("review r1: a path that another tree holds escalates with the path, and no
       rc == 10 and "ESCALATE:" in c.out and c.wt in c.out and git(c.wt, "rev-parse", "HEAD") == C0
       and not launches(c))
 
+# A path that is not this record's own worktree. Git run in a plain directory
+# answers for the repo around it, so each case holds an edit in that repo.
+
+
+def seed_edit(**kw):
+    c = seed(**kw)
+    with open(os.path.join(c.repo, "a.txt"), "a") as f:
+        f.write("EDIT\n")
+    os.makedirs(os.path.dirname(c.wt), exist_ok=True)
+    c.before = repo_facts(c)
+    return c
+
+
+def repo_facts(c):
+    return (rd(os.path.join(c.repo, "a.txt")), git(c.repo, "branch", "--show-current"), git(c.repo, "rev-parse", "HEAD"),
+            git(c.repo, "reflog"))
+
+
+def put_plain(c):
+    os.makedirs(c.wt)
+    open(os.path.join(c.wt, "left"), "w").write("x")
+
+
+def own_tree(c, head):
+    return git(c.wt, "rev-parse", "--show-toplevel") == os.path.realpath(c.wt) and git(c.wt, "rev-parse", "HEAD") == head
+
+
+c = seed_edit()
+put_plain(c)
+rc = go(c)
+check("a plain directory in round 1: escalates, removes nothing and launches nothing",
+      rc == 10 and "ESCALATE:" in c.out and c.wt in c.out and rd(os.path.join(c.wt, "left")) == "x" and not launches(c))
+check("a plain directory in round 1: the edit, the branch and HEAD of the repo stay", repo_facts(c) == c.before)
+
+c = seed_edit()
+os.makedirs(c.wt)
+rc = go(c)
+check("an empty directory in round 1: escalates, and the repo stays",
+      rc == 10 and "ESCALATE:" in c.out and os.path.isdir(c.wt) and repo_facts(c) == c.before)
+
+c = seed_edit(rounds=1)
+add_worktree(c, C0)
+shutil.rmtree(c.wt)
+put_plain(c)
+rc = go(c)
+check("a plain directory in a later round: the edit, the branch and HEAD of the repo stay", repo_facts(c) == c.before)
+check("a plain directory in a later round: the tree is cut again as a real worktree",
+      rc == 0 and own_tree(c, C1) and not os.path.exists(os.path.join(c.wt, "left")))
+
+c = seed_edit(rounds=1)
+os.symlink(c.repo, c.wt)
+rc = go(c)
+check("a symlink to the main checkout in a later round: escalates, and the link and the repo stay",
+      rc == 10 and "ESCALATE:" in c.out and os.path.islink(c.wt) and repo_facts(c) == c.before)
+
+c = seed_edit(rounds=1)
+other = os.path.join(c.dir, "other-tree")
+git(c.repo, "worktree", "add", "--detach", other, C0)
+open(os.path.join(other, "a.txt"), "w").write("OTHER EDIT\n")
+os.symlink(other, c.wt)
+rc = go(c)
+check("a symlink to another worktree in a later round: escalates, and that worktree stays",
+      rc == 10 and "ESCALATE:" in c.out and os.path.islink(c.wt) and git(other, "rev-parse", "HEAD") == C0
+      and rd(os.path.join(other, "a.txt")) == "OTHER EDIT\n" and repo_facts(c) == c.before)
+
+c = seed_edit(rounds=1)
+os.symlink(os.path.join(c.dir, "gone"), c.wt)
+rc = go(c)
+check("a dangling symlink in a later round: escalates, and nothing is cut through it",
+      rc == 10 and "ESCALATE:" in c.out and os.path.islink(c.wt) and not os.path.exists(os.path.join(c.dir, "gone")))
+
+for kind, extra in (("a separate repo", []), ("a bare repo", ["--bare"])):
+    c = seed_edit(rounds=1)
+    sh("git", "clone", "-q", "--no-local", *extra, ORIGIN, c.wt, env=GIT_ENV)
+    work = os.path.join(c.wt, "work")
+    open(work, "w").write("WORK\n")
+    head = git(c.wt, "rev-parse", "HEAD")
+    rc = go(c)
+    check(kind + " at the path in a later round: escalates, and that repo stays",
+          rc == 10 and "ESCALATE:" in c.out and rd(work) == "WORK\n" and git(c.wt, "rev-parse", "HEAD") == head
+          and repo_facts(c) == c.before)
+
+c = seed_edit(rounds=1)
+open(c.wt, "w").write("FILE\n")
+rc = go(c)
+check("a file at the path in a later round: escalates, and the file stays",
+      rc == 10 and "ESCALATE:" in c.out and rd(c.wt) == "FILE\n" and repo_facts(c) == c.before)
+
 # a cross-repository head is fetched as pull/<n>/head
 c = seed(pending={"head": CX, "round": 1})
 st = state_of(c)

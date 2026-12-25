@@ -3601,6 +3601,108 @@ run_case("restack: the reruns of the report", case_report_reruns)
 run_case("restack: put_back", case_put_back)
 
 
+# --- a recorded path that is a plain directory inside the repo ---------------
+# Git run in such a directory answers for the repo around it.
+
+def make_plain(path):
+    shutil.rmtree(path, ignore_errors=True)
+    write(os.path.join(path, "left.txt"), "x\n")
+
+
+def repo_facts(repo):
+    return (raw(os.path.join(repo, "README")), g(repo, "branch", "--show-current"), g(repo, "rev-parse", "HEAD"),
+            g(repo, "reflog"), g(repo, "for-each-ref"))
+
+
+def refused(label, rc, out, repo, before):
+    fails = [x for x in lines(out) if x.startswith("FAIL")]
+    check(label + ": exit 1 and one FAIL work-tree line", rc == 1 and len(fails) == 1
+          and fails[0].startswith("FAIL work-tree: "))
+    check(label + ": the edit, the branch, HEAD and the refs of the repo stay", repo_facts(repo) == before)
+
+
+def in_repo_base(repo):
+    return os.path.join(repo, ".claude", "worktrees", "crew", SLUG)
+
+
+def case_plain_branch():
+    for label, target in (("held", "deliverable-1"), ("territory", "alpha")):
+        d, repo, _ = make_repo("pl-" + label)
+        rec = make_record(d, repo, packages=PKGS, run={"worktree_base": in_repo_base(repo)})
+        rc, _, _ = step("branch", rec, "deliverable-1", "--held", *TERR)
+        path = os.path.join(in_repo_base(repo), "worktrees", target)
+        check("plain directory, %s: the seed cut the worktree inside the repo" % label,
+              rc == 0 and g(path, "rev-parse", "--show-toplevel") == path)
+        make_plain(path)
+        write(os.path.join(repo, "README"), "EDIT\n")
+        before = repo_facts(repo)
+        rc, out, _ = step("branch", rec, "deliverable-1", "--held", *TERR)
+        refused("plain directory, %s, branch" % label, rc, out, repo, before)
+
+
+def case_plain_repo():
+    d, repo, _ = make_repo("pl-repo")
+    path = os.path.join(repo, ".claude", "worktrees", "item")
+    make_plain(path)
+    write(os.path.join(repo, "README"), "EDIT\n")
+    before = repo_facts(repo)
+    rec = make_record(d, path)
+    rc, out, _ = step("branch", rec, "deliverable-1")
+    refused("plain directory at run.repo, branch", rc, out, repo, before)
+    check("plain directory at run.repo, branch: no record write", deliverable(rec) is None)
+
+    d, repo, _ = make_repo("pl-restore")
+    g(repo, "branch", "other")
+    path = os.path.join(repo, ".claude", "worktrees", "item")
+    make_plain(path)
+    before = repo_facts(repo)
+    rec = make_record(d, path, deliverables=[
+        {"id": "deliverable-1", "branch": DEL_BRANCH, "base": g(repo, "rev-parse", "HEAD"), "state": "in-flight",
+         "pr_url": None, "checkout_branch": "other", "checkout_restored": None}])
+    rc, out, _ = step("cleanup", rec, "deliverable-1")
+    check("plain directory at run.repo, cleanup: FAIL restore, and the repo keeps its branch",
+          rc == 1 and has(out, "FAIL restore: ") and repo_facts(repo) == before)
+
+
+def case_plain_verify():
+    for label in ("run.checkout", "--repo", "--ic-branch"):
+        d, repo, rec, base = seed_verify("pl-verify" + label.strip("-"), ic_name="ic-alpha-r1")
+        red = commit(repo, "tests/test_a.py", "test\n", "red test")
+        commit(repo, "src/a.py", "x = 1\n", "fix")
+        path = os.path.join(in_repo_base(repo), "worktrees", "alpha")
+        make_plain(path)
+        args = ["--criterion", "test -f src/a.py", "--no-suite", "--red", red]
+        if label == "run.checkout":
+            rec_call(rec, "run", "set", "checkout", json.dumps(path))
+        elif label == "--repo":
+            args += ["--repo", path]
+        else:
+            write(os.path.join(rec, "worktrees.json"), json.dumps({"ic-alpha-r1": {
+                "worktree": path, "branch": DEL_BRANCH, "session_ids": [SESSION], "orphaned": False}}))
+            args += ["--ic-branch"]
+        # The repo is clean, so only the check of the path can stop the red switch.
+        before = repo_facts(repo)
+        rc, out, _ = step("verify", rec, "p1", *args)
+        refused("plain directory at %s, verify --red" % label, rc, out, repo, before)
+
+
+def case_plain_restack():
+    c = restack_seed("rs-plain", UPPER, PATCH_SAFE)
+    path = os.path.join(in_repo_base(c["repo"]), "worktrees", "d1")
+    make_plain(path)
+    rec_call(c["s2"], "run", "set", "checkout", json.dumps(path))
+    before = repo_facts(c["repo"])
+    rc, out, _ = stack_step("restack", c["s2"], "d1", d=c["d"])
+    refused("plain directory at run.checkout, restack", rc, out, c["repo"], before)
+    check("plain directory at run.checkout, restack: every branch and the remote stay", heads_of(c) == c["heads"])
+
+
+run_case("plain directory: branch", case_plain_branch)
+run_case("plain directory: run.repo", case_plain_repo)
+run_case("plain directory: verify", case_plain_verify)
+run_case("plain directory: restack", case_plain_restack)
+
+
 # --- greps of the script: R17, R19, R20 ------------------------------------
 
 text = (raw(SRC) or b"").decode()

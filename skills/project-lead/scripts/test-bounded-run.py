@@ -48,8 +48,6 @@ def finish():
     sys.exit(0 if passed == total else 1)
 
 
-# --- the rules, on written tables ---------------------------------------------
-
 spec = importlib.util.spec_from_file_location("bounded_run", SRC)
 br = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(br)
@@ -79,8 +77,6 @@ check("memory rule: a fall that another program caused goes on", br.memory_stop(
 if passed != total:
     finish()
 
-
-# --- seeds -----------------------------------------------------------------------
 
 SLEEPER = "import time; time.sleep(15)"
 # orphan.py <case dir> [hold]: start a sleeper in its own session and exit. With hold, it keeps the output pipe.
@@ -169,8 +165,6 @@ sys.exit(m.main(sys.argv[1:]))
 """ % (SRC, lines))
 
 
-# --- the end of the run ----------------------------------------------------------
-
 bystander_dir = case_dir("bystander")
 bystander = subprocess.Popen([PY, "-c", "import time; time.sleep(120)", bystander_dir], start_new_session=True)
 
@@ -195,8 +189,6 @@ check("the time limit stops the run: exit 124, and one line names the limit",
       rc == 124 and len([x for x in err.splitlines() if "stopped: the time limit of 1 s passed" in x]) == 1)
 check("a tree that keeps starting processes is gone after the limit", sweep(where) and len(os.listdir(where)) > 1)
 
-# --- the caller ------------------------------------------------------------------
-
 where = case_dir("front")
 front = subprocess.Popen([PY, SRC, "--timeout", "0", orphan(where) + "; " + sleeper(where)], preexec_fn=cpu_limit,
                          stdin=subprocess.DEVNULL, start_new_session=True)
@@ -205,8 +197,6 @@ front.kill()
 front.wait()
 check("SIGKILL to the front ends the orphan, the command and the guard", up and wait_for(lambda: not holders(where)))
 sweep(where)
-
-# --- the memory rule ----------------------------------------------------------------
 
 # The first reading says 100 MB, and each later one says 0.
 FALL = """figures = [100 << 20]
@@ -227,8 +217,6 @@ def fails_once(*args):
 m.%s = fails_once""" % (broken, broken)))
     check("one failed reading of %s does not stop a run" % broken, rc == 5 and not err)
 
-# --- a process that refuses the signal ----------------------------------------------
-
 where = case_dir("refused")
 # The command leaves the output pipe, so that call() returns while the command is alive.
 rc, out, err, _ = call("--timeout", "1", "exec >/dev/null 2>&1; " + sleeper(where), script=patched("""def kill(pid, sig):
@@ -236,8 +224,6 @@ rc, out, err, _ = call("--timeout", "1", "exec >/dev/null 2>&1; " + sleeper(wher
 m.os.kill = kill"""))
 check("a process that refuses the signal does not hold the clean-up", rc == 124 and "processes refused the signal" in err)
 sweep(where)
-
-# --- the macOS way, with the ps of this machine ----------------------------------------
 
 if br.LINUX:
     where = case_dir("mac")

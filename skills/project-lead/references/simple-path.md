@@ -392,10 +392,9 @@ suite:` names a check, run no suite here. Otherwise run the suite on the branch
 head with `scripts/bounded-run.py --timeout 0 '<suite command>'` and read the
 output, or take the no-suite outcome "Verify before you believe" defines. Add
 `--no-memory-rule` when the principal asked for a local run of the full suite.
-A review run takes the no-suite outcome ("A review run runs no test"). Then
-read the target repo's own instructions for which shared files must change
-together, edit them, and keep the values they require equal. Commit them, and
-mark the package `integrated`.
+A review run takes the no-suite outcome. Then read the target repo's own
+instructions for which shared files must change together, edit them, and keep
+the values they require equal. Commit them, and mark the package `integrated`.
 
 **Write back every preference answer the principal approved for recording.**
 Each becomes one rule in this repo's own instruction files. Commit them here,

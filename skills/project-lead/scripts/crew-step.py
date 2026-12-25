@@ -259,6 +259,20 @@ def registered(repo):
     return found
 
 
+def own_tree(path):
+    """True when the path is the top level of its own work tree, the main one or a linked one.
+
+    In a plain directory inside a repo, git answers for the repo around it, and
+    `git worktree list` can still name a directory that was deleted and made again.
+    """
+    top = git(path, "rev-parse", "--show-toplevel")
+    return top.returncode == 0 and real(top.stdout.rstrip("\n")) == real(path)
+
+
+NOT_OWN_TREE = ("%s is not the top level of its own work tree, so git there can act on the repo around it. "
+                "Nothing was changed in it")
+
+
 def branch_exists(repo, name):
     return git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/" + name).returncode == 0
 
@@ -655,6 +669,9 @@ def cmd_branch(argv):
     if current_r.returncode != 0:
         out.fail("held", err(current_r))
         return out.finish()
+    if not own_tree(repo):
+        out.fail("work-tree", NOT_OWN_TREE % repo)
+        return out.finish()
     current = current_r.stdout.strip()
 
     # Held: the record says so, the flag says so, or another run's branch is out.
@@ -717,6 +734,12 @@ def cmd_branch(argv):
         out.fail("exists", "not in the record: " + "; ".join(conflicts))
         return out.finish()
     out.ok("exists", "nothing outside the record")
+    listed = registered(repo)
+    names = ([did] if held else []) + [tslug for tslug, _ in territories]
+    for path in [os.path.join(worktree_base, "worktrees", n) for n in names]:
+        if real(path) in listed and not own_tree(path):
+            out.fail("work-tree", NOT_OWN_TREE % path)
+            return out.finish()
 
     def add_deliverable(base, checkout_branch):
         if dl:
@@ -915,6 +938,10 @@ def cmd_verify(argv):
             write_step()
             return out.finish()
         repo = entry["worktree"]
+    if not own_tree(repo):
+        out.fail("work-tree", NOT_OWN_TREE % repo)
+        write_step()
+        return out.finish()
 
     # clean-tree
     status = git(repo, "status", "--porcelain", "-z", "--untracked-files=all")
@@ -1445,6 +1472,9 @@ def restore_step(out, rec, repo, did, then=None):
     if not target:
         out.ok("restore", "no checkout_branch")
         return True, False
+    if not own_tree(repo):
+        out.fail("restore", NOT_OWN_TREE % repo)
+        return False, False
     take = bool(then) and not out.failed
 
     def restore(label, value):
@@ -2034,6 +2064,9 @@ def cmd_restack(argv):
     branch = dl.get("branch")
     out = Out()
 
+    if not own_tree(checkout):
+        out.fail("work-tree", NOT_OWN_TREE % checkout)
+        return out.finish()
     current = git(checkout, "branch", "--show-current").stdout.strip()
     if current != branch:
         out.fail("branch", "%s is not checked out in %s: get the branch back first" % (branch, checkout))

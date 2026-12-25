@@ -88,8 +88,11 @@ own figure, so `crew-stats.py` counts no slice twice.
 The write takes `state.json.lock`, the lock `crew-record.py` takes, reads
 `state.json` again, and changes only the fields above.
 
-Prices are USD per million tokens at Anthropic list price, by model family.
-Cache writes are priced by TTL. Update the table when prices change.
+Prices are USD per million tokens at Anthropic list price, by model family,
+or by version when a version has its own price. Haiku 5.5 has two prices by
+the prompt length of the request: the higher price when the input, the cache
+writes and the cache reads together are over 100,000 tokens. Cache writes are
+priced by TTL. Update the table when prices change.
 """
 
 from __future__ import annotations
@@ -106,14 +109,22 @@ import urllib.parse
 from pathlib import Path
 
 PRICE = {  # input, 5m cache write, 1h cache write, cache read, output
-    "fable": (10, 12.5, 20, 0.25, 50),
     # A version gets its own row when its price differs from its family's.
     # `family()` takes the first match, so it goes above the family row.
+    "fable-5-2": (8, 10, 16, 0.2, 40),
+    "fable": (10, 12.5, 20, 0.25, 50),
+    "opus-5-6": (4, 5, 8, 0.2, 20),
     "opus-5-5": (4, 5, 8, 0.2, 20),
     "opus": (5, 6.25, 10, 0.5, 25),
+    "sonnet-5-6": (2, 2.5, 4, 0.1, 10),
+    "sonnet-5-5": (2, 2.5, 4, 0.1, 10),
     "sonnet": (2, 2.5, 4, 0.2, 10),
+    "haiku-5-5": (0.1, 0.125, 0.2, 0.01, 0.5),
     "haiku": (1, 1.25, 2, 0.1, 5),
 }
+# The price of a request whose prompt is over the limit, by row.
+LONG_PROMPT = 100_000
+LONG_PRICE = {"haiku-5-5": (0.5, 0.625, 1, 0.05, 2.5)}
 
 # The roles of a priced transcript, in report order, with their labels.
 ROLES = {
@@ -521,7 +532,10 @@ def price_files(paths, since: float = 0.0, until: float | None = None) -> dict:
 
 
 def usd_of(rec) -> float:
+    """The dollars of one request. Its prompt is the input, the cache writes and the cache reads."""
     p = PRICE[rec[0]]
+    if sum(rec[1:5]) > LONG_PROMPT:
+        p = LONG_PRICE.get(rec[0], p)
     return (rec[1] * p[0] + rec[2] * p[1] + rec[3] * p[2] + rec[4] * p[3] + rec[5] * p[4]) / 1e6
 
 
@@ -623,11 +637,11 @@ def start_time(record: Path, state: dict) -> float:
 
 def report(totals: dict) -> tuple[float, int]:
     """Print one row per model family, and return the dollars and the tokens."""
-    print(f"{'model':8} {'msgs':>5} {'input':>9} {'w5m':>10} {'w1h':>10} {'read':>12} {'output':>8} {'usd':>8}")
+    print(f"{'model':10} {'msgs':>5} {'input':>9} {'w5m':>10} {'w1h':>10} {'read':>12} {'output':>8} {'usd':>8}")
     grand = 0.0
     total_tokens = 0
     for fam, t in sorted(totals.items(), key=lambda kv: -kv[1]["usd"]):
-        print(f"{fam:8} {t['messages']:5d} {t['input']:9d} {t['cache_write_5m']:10d} {t['cache_write_1h']:10d} {t['cache_read']:12d} {t['output']:8d} {t['usd']:8.2f}")
+        print(f"{fam:10} {t['messages']:5d} {t['input']:9d} {t['cache_write_5m']:10d} {t['cache_write_1h']:10d} {t['cache_read']:12d} {t['output']:8d} {t['usd']:8.2f}")
         grand += t["usd"]
         total_tokens += t["input"] + t["cache_write_5m"] + t["cache_write_1h"] + t["cache_read"] + t["output"]
     print(f"total ${grand:.2f}  tokens {total_tokens}")

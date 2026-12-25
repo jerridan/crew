@@ -83,14 +83,16 @@ string** you expand into `charter.md`: the goal, and one falsifiable acceptance
 criterion. In the goal or at launch, a principal who asks to keep the PR a
 draft gets the line `PR: draft` in `charter.md`. One who asks for the
 go-ahead gate gets `Gate: on`, and one who asks to skip it gets `Gate: off`.
-A goal that names a GitHub issue the work resolves, as `#<n>`, `issue <n>` or an issue URL, gets one line
-`Issue: <owner>/<repo>#<n>` per issue. Take `<owner>/<repo>` from the URL,
-or else from `gh repo view --json nameWithOwner` in `run.repo`. A goal that
-carries a `Usage limit: <pct>` line gets that line in `charter.md` unchanged
-(`autonomy-contract.md`, "The usage limit line"). A principal who names the
-plan reviewer in the goal or at launch gets the line `Plan reviewer: <runner>
-<model> [<effort>]` (`plan-review.md`'s "The reviewer"). Add each line to a
-charter from disk the same way.
+A goal that names a GitHub issue the work resolves, as `#<n>`, `issue <n>` or
+an issue URL, gets one line `Issue: <owner>/<repo>#<n>` per issue. Take
+`<owner>/<repo>` from the URL, or else from
+`gh repo view --json nameWithOwner` in `run.repo`. A goal that carries a
+`Usage limit: <pct>` line gets that line in `charter.md` unchanged
+(`autonomy-contract.md`, "The usage limit line"). A goal that carries a
+`Stacks on: <PR URL> <branch>` line gets that line in `charter.md` unchanged.
+A principal who names the plan reviewer in the goal or at launch gets the line
+`Plan reviewer: <runner> <model> [<effort>]` (`plan-review.md`'s "The
+reviewer"). Add each line to a charter from disk the same way.
 
 **Pick the path before you judge the criterion**, because the
 two paths need different things of it. The test is what the goal names. A
@@ -136,8 +138,13 @@ crew-record.py <record-dir> init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID" 
 - Add `run set orchestrator` when the goal carries an `Orchestrator:` line
   (`orchestrator-report.md`).
 
-Then, on the change path, dispatch the plan phase ("The plan phase"). On the
-investigation path, read `investigation-path.md`.
+Then, on the change path, dispatch the plan phase ("The plan phase"). With a
+`Stacks on:` line in `charter.md`, first put the lower code in `run.repo`, so
+that the plan phase reads the code that the goal builds on. Fetch the branch of
+that line. Run `git switch --detach <remote>/<branch>` in `run.repo`. When
+another run holds that checkout, or git refuses the switch, ask the principal.
+`simple-path.md`'s "Create the branch" owns the start of the run's branch. On
+the investigation path, read `investigation-path.md`.
 
 ## Standing instructions
 

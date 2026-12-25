@@ -657,7 +657,9 @@ and why, read [`docs/design.md`](docs/design.md). It is the spec, and it
 records what every run so far found.
 
 Claude Code can keep a crew install record for a directory that you deleted.
-To remove those records, run this from a checkout of this repo:
+To remove those records, run this from a checkout of this repo. Before you run
+it, mount each drive that holds a checkout, or the command removes the records
+of that drive.
 
 ```
 python3 skills/orchestrator/scripts/prune-installs.py

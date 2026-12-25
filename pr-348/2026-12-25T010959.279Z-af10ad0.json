@@ -1,0 +1,928 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 348,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Bound each local test run of crew and leave the full suite to CI",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/348"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "4ffc0e415ed982349bbab1f526d299503ac96cd7",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-348/2026-12-25T001516.696Z-4ffc0e4.json",
+      "open": [],
+      "dismissed": [
+        "081543cde8c70767",
+        "0aab697cb7c0d098",
+        "3356c05f71f6cbcf",
+        "ceb9e73726a04da9",
+        "eaa4cfd4420b7626"
+      ],
+      "fetch_failed": false
+    },
+    "base": "7867f34b9b4600b3623a2b9cb330a19f5a909aec",
+    "head": "af10ad07e48baa58a30d46c03729f034a66bb4c8",
+    "started_at": "2026-12-25T01:09:59.279Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Bound each local test run of crew and leave the full suite to CI\n\n## Summary\n\nEach test command that crew starts now runs through one small script. The script ends every process that the command started, also a process that left the process tree, when the command ends, when a time limit passes, or when the step that started it goes away. It also stops a run that holds more memory than the machine has left. In a repo whose CI runs the test suite, crew now runs only the tests of the changed code on your machine and leaves the full suite to CI. This was necessary because one test that started itself again without end took a laptop down two times.\n\n**Ticket:** https://github.com/jerridan/crew/issues/322\n**Type:** Bug fix\n\nCloses jerridan/crew#322\n\n## Choices to check\n\n- **Can two full suites run at the same time on one machine?** Options: no lock, or one lock file for the machine (about 40 lines with its test). Chosen: no lock. This cuts the second half of item 4 of the \"Done when\" list. Overlapping suites did not cause the case, and the memory rule bounds each suite and becomes tighter as the other one grows. Left open: two suites can overlap, only in repos whose CI does not run the suite. Rule to record: none.\n- **What stops a run that uses too much of the machine?** Options: a rule on the memory left, a fixed percent of the machine, or a limit on the number of processes (about 20 lines). Chosen: stop the run when it holds more memory than the machine has left. A tree that doubles needs its own size again, so past that point the next doubling does not fit. No evidence sets a percent or a process count. Left open: a runaway of many tiny processes runs until the time limit, and in a full suite until the memory rule or the end of the step. The rule can also stop a heavy test on a machine that is almost full. Rule to record: none.\n- **Which time limit does a test run get?** Options: 600 seconds for a criterion and for the tests of the changed code and no limit for a full suite, or one limit for all. Chosen: the first. 600 seconds is the longest that one Bash call can last, and the suite of this repo can take longer. Left open: a full suite that hangs holds its step until the step ends. Rule to record: none.\n- **Does the PR wait for the CI suite before it is ready?** Options: no wait, or a wait (about 80 lines). Chosen: no wait. The watcher already wakes a session on a failed check. Left open: a PR is ready before CI has a suite result. Rule to record: none.\n- **Who checks that the named suite check passed before the merge?** Options: the instruction for a merge by a window session, or also a change in the orchestrator's merge command. Chosen: the instruction only. Left open: a merge by an orchestrator counts a skipped check as a pass and does not know the name of the suite check. Rule to record: none.\n\n**Size.** The spec estimated about 650 changed lines in about 16 files. The build has 1027 changed lines (949 added, 78 deleted) in 16 files. About 440 of them are tests.\n\n**Plan review.** Ran in two rounds with 11 findings: 5 blocking, 3 suggestion and 3 not posted, and 8 went to the implementer. Reviewer: codex gpt-6.2-sol.\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.NNN (new) holds the case, the decision, the evidence and the cuts. §15.205 gives the 600 seconds. `skills/project-lead/references/crew-step.md` owns the command line, `ic-contract.md` owns how an IC runs a test, `simple-path.md` owns who runs the suite, and `plan-phase.md` owns the shape of `scout.md`. The first lines of `bounded-run.py` own its mechanism.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/bounded-run.py`: new. Runs one command, bounds it, and ends every process of it.\n- `skills/project-lead/scripts/test-bounded-run.py`: new. Its seeded test, 25 checks.\n- `skills/project-lead/scripts/crew-step.py`: runs each criterion, test, suite and gate command through `bounded-run.py`. `verify` gets `--tests`, `--local-suite` and `--timeout`. `verify` and `restack` read the `CI suite:` line of `scout.md`. A criterion that a limit stopped at the red commit is `FAIL red`.\n- `skills/project-lead/scripts/test-crew-step.py`: the seeded tests of these changes.\n- `skills/project-lead/references/crew-step.md`, `simple-path.md`, `ic-contract.md`, `plan-phase.md`, `plan-reviewer.md`, `record-format.md`, `investigation-path.md`: the flags, the `CI suite:` line, who runs the suite, and how a test runs.\n- `skills/delivered-window/references/merge-request.md`: a merge word waits for the named suite check to pass. A rebase leaves the suite to CI when CI runs it.\n- `agents/ic.md`, `agents/scout.md`, `README.md`: the sentences that say who runs the suite, and the scout's question about the CI check.\n- `docs/design.md`: the finding 15.NNN.\n\n### Constraints that applied\n\n- The plugin version is unchanged, and the finding has the number 15.NNN. The orchestrator sets both before the merge. Until then, the rule that a change to `skills/` bumps the version is not satisfied.\n- Python 3 standard library only.\n- No number without evidence: the finding gives the source of 600 seconds, of the one-second sample and of the exit code 124.\n- Each test is bounded: a fixed number of processes that end by themselves in 15 seconds, a CPU limit, a call limit and a sweep of what is left. No test uses real memory pressure.\n\n### How this was verified\n\n- `crew-step.py verify` before the rebase onto `main`: the criterion exits 0 (`test-crew-step.py` 573 of 573, `test-bounded-run.py` 25 of 25), the full suite exits 0, and the criterion fails at the first commit (561 of 564).\n- After the rebase, the full suite exits 0 at 4ffc0e4, run through the new script itself with `--timeout 0`: 17 test files in about 22 minutes. The rebase conflict was the end of `docs/design.md`, and both sides stayed.\n- The project lead read the whole diff against the spec.\n\n### Known gaps\n\n- Nothing ran on macOS, where the case happened, and nothing ran on Python 3.9. The macOS way of finding an orphan ran on Linux with a stub `ps`. The real `ps -E` and `vm_stat` ran in no test.\n- macOS has no subreaper. An orphan can escape when it left the process tree between two samples, and it cleared its environment or is a system binary whose environment macOS hides. The clean-up there also needs a `ps` that can start.\n- Nothing enforces the script for a test command that a session types into Bash. The contract tells the IC to use it.\n- Finding 15.NNN lists the smaller gaps.\n\n---\n\n<details>\n<summary>The spec</summary>\n\n### Spec: bound the local test runs of a crew run (jerridan/crew#322)\n\n#### Intent\n\nThe principal's words: a person must be able to leave crew at work on a laptop and not lose the machine.\n\n#### The smallest design\n\nThis design would have prevented the case. Estimate: about 650 changed lines in about 16 files. About half is tests.\n\n1. One new script, `skills/project-lead/scripts/bounded-run.py`, is the one entry point for each test command that crew starts. It ends every process that the command started when the command ends, when a time limit passes, or when its caller goes away. It stops a run whose memory passes the memory rule.\n2. `crew-step.py` runs each criterion, test, suite and gate command through the entry point. ICs do the same.\n3. `scout.md` gets a `CI suite:` line. When the line names a check, crew runs only the tests of the changed code, and CI runs the suite.\n\nThe memory rule is in the smallest design for this reason. In the case, about 200 processes held 20 GB within minutes. Thus a runaway can fill a laptop inside any useful time limit, and the clean-up at the end of a run alone comes too late.\n\n#### Price of each further thing\n\n| Thing | Size | New shared state | What it buys | Decision |\n|---|---|---|---|---|\n| A machine-wide lock, so that two full-suite runs do not overlap (Done-when item 4, second half) | ~40 lines with test | One new lock file for the machine | Two sessions in repos with no CI suite do not run their suites at the same time | CUT |\n| A limit on the number of processes (part of item 2) | ~20 lines | | Stops a runaway of tiny processes sooner | CUT: no evidence sets the number |\n| A \"fixed share of the machine\" as a number (item 2) | | | | Replaced by the memory rule, which needs no number |\n| A wait for the CI result before the PR is ready (item 3) | ~80 lines | | | CUT: the watcher already reads `gh pr checks` after the hand-over and wakes a window session on a failed check, and the merge needs green CI |\n\n#### What each cut leaves open\n\n- Two full suites can overlap on one machine, only in repos where CI does not run the suite. The memory rule still bounds each suite alone. The rule uses the memory that is left, so it becomes tighter as other runs grow.\n- A runaway of many small processes runs until the time limit. For a suite, it runs until the memory rule stops it or the caller ends. Until then, it can use up process ids and CPU.\n- A full suite has no time limit. No measurement sets one, and the suite of this repo takes more than 600 s. A suite that hangs holds its step until the caller ends.\n- A PR opens ready before CI has a suite result.\n- macOS has no subreaper. An orphan can escape when it left the process tree between two samples AND it cleared its environment. It can also escape when it left the tree between two samples and is a macOS system binary, whose environment macOS can hide. This machine is Linux, so no macOS run proves the macOS path. The PR says so.\n- The entry point does not bound a test command that a session types into Bash without it. The contract tells the IC, and nothing enforces it.\n- A workflow that runs only on PRs into the default branch gives an upper slice of a stack no suite result until its PR base changes.\n- A process that starts through a daemon outside the run (docker, systemd) is not a process of the run.\n\n#### Requirements\n\n##### R1: End of the run\n\nWhen the command ends, the entry point ends every process that the command started, directly or not, before it returns. This includes a process that left its process group and session and whose parent exited. The entry point returns the exit code and the output of the command. When it ended processes, it names their count. This alone does not fail the run. An orphan that holds the output pipe open must not make the entry point hang.\n\nAcceptance criterion: a seeded test. A command starts a child that calls `setsid` and whose parent exits. The command exits 0. After `crew-step.py verify --criterion` returns, no process that the command started is alive. The test fails on the code before the change.\n\n##### R2: Time limit\n\nThe entry point is `bounded-run.py --timeout <s>`. The default is 600: 600 s is the longest that one Bash call can last (design §15.205). At the limit, everything ends as in R1, the exit code is not 0, and one line says that the time limit stopped the run. `crew-step.py verify` takes `--timeout <s>` for the criterion, the red check and `--tests`. A full suite and a restack check run with no time limit, so `--timeout 0` means no limit.\n\nAcceptance criterion: the seeded command of R1, but it does not exit, with a short limit. `verify` fails and names the limit, and no process is alive.\n\n##### R3: The caller goes away\n\nWhen the process that called the entry point ends for any cause, SIGKILL included, every process of the run ends.\n\nAcceptance criterion: a seeded test sends SIGKILL to the caller (`crew-step.py`) during a run. Within a bounded wait, no process is alive.\n\n##### R4: Memory rule\n\nWhile the command runs, the entry point samples once a second the resident memory of the processes of the run and the memory that the machine has available. When the run holds more than the machine has left, the entry point stops it as in R2 and reports both figures.\n\nThe reason needs no number. A tree that doubles needs its own size again. Past that point, the next doubling does not fit.\n\nThe evidence for one second: 20 GB within minutes in the case is in the order of 0.1-0.2 GB per second, and one `ps` sample takes 6 ms on this machine.\n\nResident memory counts shared pages more than once. Thus the rule can stop a run early, never late for that reason. On macOS, compressed memory leaves the resident figure, and the available figure falls with it.\n\nAcceptance criterion: a seeded test gives the rule the two figures as a test input, never through real memory pressure. It shows a stop that names both figures, and no stop when the run holds less.\n\n##### R5: Safety of the kill\n\nThe entry point ends only processes of this run. It checks the pid and the start time together before each signal, so it never signals a reused pid.\n\nAcceptance criterion: a seeded test. An unrelated process that the test started before the run is alive after it. A recorded pid with a different start time gets no signal.\n\n##### R6: A stopped criterion proves nothing\n\nWhen a limit stopped the criterion at the red commit, the red check is `FAIL red`, and nothing is appended to `red_checks`.\n\nAcceptance criterion: a seeded test.\n\n##### R7: `CI suite:`\n\nThe \"Suite and gates\" section of `scout.md` gains this line:\n\n```\nCI suite: <the name of the CI check that runs the suite on a pull request into the default branch, or none>\n```\n\nAn absent line reads as `none`. `verify` and `restack` read it from the same `scout.md` as the `Suite:` line: the slice record first, then the goal record. When the line names a check, the plan phase writes the acceptance criterion of a package without the full suite.\n\nAcceptance criterion: a checklist. `plan-phase.md` \"Scout\" and `agents/scout.md` ask for the line.\n\n##### R8: `verify` in a repo whose CI runs the suite\n\n`verify` gets a new flag, `--tests <cmd>`: the tests of the changed code, as \"Run your package's tests, never the suite\" in `ic-contract.md` defines them.\n\n- With a named CI check, the `--suite <cmd>` command does not run. The line is `ok suite: CI runs it (<check>)`.\n- With a named CI check, `--local-suite` with `--suite` runs the suite all the same. The project lead passes it only when the principal asks for a local full run, in the charter or in a message.\n- With `none`, `--suite` runs as today.\n\nThe `verify` step entry tells the three cases apart.\n\nAcceptance criterion: a seeded test with a record whose `scout.md` names a CI check. `verify --tests A --suite B` runs A and not B. With `--local-suite`, B runs. With `none`, B runs. The first case fails before the change.\n\n##### R9: Restack and the hand rebase of a window\n\nWith a named CI check, the checks after a resolution run the `Gate:` commands and not the suite, and print `ok verify: CI runs the suite (<check>)`. With `none`, they run as today: a resolution that no suite ran is never pushed.\n\nAcceptance criterion: a seeded restack test for both cases.\n\n##### R10: The instructions say the same\n\n- \"Verify before you believe\" and \"Integrate\" in `simple-path.md`: no local suite when `CI suite:` names a check. Otherwise the suite runs, at \"Integrate\" through the entry point with `--timeout 0`.\n- `investigation-path.md`: the project lead runs a reproduction through the entry point.\n- `ic-contract.md`: the IC runs each test through the entry point. It states who runs the suite.\n- Each rule stays in the one file that owns it (`CLAUDE.md` \"Authority\"). Other files point at it.\n- The sentence of `README.md` that says the project lead runs the suite is true after the change.\n\nAcceptance criterion: a checklist. The files pass \"Before you open the PR\" in `writing-standard.md`. A grep for `suite` in `skills/`, `agents/` and `README.md` finds no passage that contradicts R7-R9.\n\n##### R11: The finding\n\n`docs/design.md` §15 gets a finding numbered 15.NNN. It holds the case, the decision, the evidence for 600 s and for one second, the memory rule, each cut and what each cut leaves open.\n\nAcceptance criterion: a checklist. The finding holds each of these items.\n\n#### Global Constraints\n\n- Use the Python 3 standard library only, with python3 3.9 or newer. Support macOS and Linux.\n- Each script has a seeded test beside it, `test-<script>`.\n- Each test is itself bounded. Every process that it seeds ends by itself within a short time. It starts a fixed small number of them, uses no real memory pressure, and signals only processes that it started. Other sessions run on this machine.\n- All of the design holds with no `Gates` section and no other rule in the machine file or the repo file.\n- Set no limit without evidence: a number names its evidence, or a rule takes its place.\n- Leave the plugin version as it is, and write the finding number as 15.NNN. The orchestrator sets both.\n- Follow `skills/project-lead/references/writing-standard.md` for each instruction file. Write all prose in ASD-STE100.\n- Do not edit `docs/implementation-plan.md`, `docs/stage-2-run/` or `docs/tickets.md`.\n- The PR body holds `Closes #322` and lists each cut under `## Choices to check`.\n\n#### Non-goals\n\n- The cuts above.\n- Enforcement by a hook.\n- A review run, which runs no test.\n- The frozen full path (`full-path.md`).\n- The kill code of `launcher.py`, `crew-usage.py` and `plan-review.py`.\n- CI for this repo.\n- A new setting in the machine file or the repo file.\n\n</details>\n\n<details>\n<summary>The decisions</summary>\n\n#### Does the smallest-design trigger need an ask?  \nRoute: precedent  \nAnswer: No. Build the smallest design. The larger design adds a machine-wide lock file, which is shared state, so trigger 7 would apply. The charter already answers it.  \nCitation: charter.md: 'The outcome list can be cut: name the smallest design that would have prevented the case in the issue, and say what you cut and what that leaves open.'  \nConfidence: high  \nTimestamp: 2026-12-24T22:38:52Z  \n  \n#### Do two local full-suite runs take a machine-wide lock?  \nRoute: preference  \nAnswer: No lock. Options: no lock, or one lock file for the machine (about 40 lines with its test).  \nCitation: Overlapping suites did not cause the case. The memory rule bounds each run and tightens as other runs grow. Left open: two suites can overlap, only in repos whose CI does not run the suite.  \nConfidence: medium  \nReversible: yes, decided on recommendation  \nTimestamp: 2026-12-24T22:38:52Z  \n  \n#### What stops a run that uses too much of the machine?  \nRoute: preference  \nAnswer: A rule: stop the run when it holds more memory than the machine has left. Options: this rule, a fixed percent of the machine, or a limit on the number of processes.  \nCitation: No evidence sets a percent or a process count. A tree that doubles needs its own size again, so past this point the next doubling does not fit. Left open: a runaway of many small processes runs until the time limit.  \nConfidence: medium  \nReversible: yes, decided on recommendation  \nTimestamp: 2026-12-24T22:38:52Z  \n  \n#### Which time limit does a test run get?  \nRoute: preference  \nAnswer: 600 seconds for a criterion and the tests of the changed code, with --timeout to change it, and no limit for a full suite. Options: this, or one limit for every command.  \nCitation: docs/design.md §15.205: 600 seconds is the limit of one Bash call, and the full suite of this repo takes longer. No measurement sets a suite limit. Left open: a suite that hangs holds its step until the caller ends.  \nConfidence: medium  \nReversible: yes, decided on recommendation  \nTimestamp: 2026-12-24T22:38:52Z  \n  \n#### Does the PR wait for the CI suite result before it is ready?  \nRoute: preference  \nAnswer: No. The PR opens ready, and the watcher reads CI after the hand-over. Options: this, or wait for CI before ready (about 80 lines).  \nCitation: pr-watch.sh:386-389 already wakes a window session on a failed check, and the merge needs green CI. Left open: a PR is ready before CI has a suite result.  \nConfidence: medium  \nReversible: yes, decided on recommendation  \nTimestamp: 2026-12-24T22:38:52Z  \n  \n#### Plan review: which findings does the run act on?  \nRoute: precedent  \nAnswer: 1 of 1 findings sent to the ICs  \nCitation: reviews/p",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": true
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/ic.md",
+        "hunks": 1
+      },
+      {
+        "path": "agents/scout.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/merge-request.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 11
+      },
+      {
+        "path": "skills/project-lead/references/ic-contract.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/investigation-path.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-phase.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/plan-reviewer.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/project-lead/scripts/bounded-run.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 14
+      },
+      {
+        "path": "skills/project-lead/scripts/test-bounded-run.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 5
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Adds a new process-killing script (bounded-run.py) with signals, memory rules and subreaper logic, and changes crew-step.py's command execution, CI-suite gating and merge/restack logic.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "security",
+        "test",
+        "docs",
+        "performance",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/bounded-run.py: Guard.end_all, Guard.watch, members(), start_guard fork/pipe logic, main() caller check",
+        "skills/project-lead/scripts/crew-step.py: shell() and callers (timeout args, exit 124 handling), red_check stopped handling",
+        "skills/project-lead/scripts/crew-step.py: scout_commands return-type change (path -> ci_suite) and all its callers",
+        "skills/project-lead/scripts/crew-step.py: restack_checks with CI suite and verify's ci_suite/--local-suite logic",
+        "skills/delivered-window/references/merge-request.md: merge gated on CI check; skipped/missing handling",
+        "skills/project-lead/scripts/test-bounded-run.py: tests that send SIGKILL, may be flaky or affect other processes"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/bounded-run.py",
+          "note": "new script: double-fork guard, subreaper, SIGKILL loop, memory rule, macOS ps parsing; high-risk process control"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "shell() now runs through bounded-run.py; new --tests/--timeout/--local-suite flags; scout_commands now returns the CI check, not a path; restack checks skip the suite under CI"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-bounded-run.py",
+          "note": "new test with real processes and signals"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "new cases for bounds, CI suite, red stop, restack CI suite"
+        },
+        {
+          "file": "skills/delivered-window/references/merge-request.md",
+          "note": "behavioral instruction: merge only when the named CI check passed"
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "documents new flags, evidence markers and CI suite rules; must match the script"
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "agent instructions for --tests, --local-suite and CI-run suite"
+        },
+        {
+          "file": "skills/project-lead/references/ic-contract.md",
+          "note": "IC must run tests through bounded-run.py"
+        },
+        {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "note": "scout.md gains a CI suite: line"
+        },
+        {
+          "file": "agents/scout.md",
+          "note": "new scout question about the CI check name"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "design record for the change; docs only"
+        },
+        {
+          "file": "README.md",
+          "note": "doc text; its sentence flow looks broken at 'Then the project lead'"
+        },
+        {
+          "file": "agents/ic.md",
+          "note": "small wording change"
+        },
+        {
+          "file": "skills/project-lead/references/investigation-path.md",
+          "note": "instruction to use bounded-run.py"
+        },
+        {
+          "file": "skills/project-lead/references/plan-reviewer.md",
+          "note": "wording"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "docs of CI suite and red_checks"
+        }
+      ],
+      "summary": "Adds bounded-run.py, a guard that runs each test command and kills every process it started. It stops a run at a time limit, when the caller goes away, or when memory runs low. crew-step.py now runs all criterion, test, suite and gate commands through it. A new `CI suite:` line in scout.md lets CI run the full suite, so verify runs only the tests of the changed code and restack skips the suite. A merge waits for that check to pass. Docs, agent instructions and tests are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Adds a new process-killing script (bounded-run.py) with signals, memory rules and subreaper logic, and changes crew-step.py's command execution, CI-suite gating and merge/restack logic.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2570,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10185,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010315,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 9694,
+              "webSearchRequests": 0,
+              "costUSD": 0.0803856,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0814171
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 8386,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10189,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010294000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 591,
+              "cacheReadInputTokens": 27808,
+              "cacheCreationInputTokens": 10659,
+              "webSearchRequests": 0,
+              "costUSD": 0.1026696,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 86,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.103699
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7449,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10183,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010288,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 393,
+              "cacheReadInputTokens": 46247,
+              "cacheCreationInputTokens": 11915,
+              "webSearchRequests": 0,
+              "costUSD": 0.11245339999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 84,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11348219999999998
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4916,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 40327,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0040432,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 462,
+              "cacheReadInputTokens": 107454,
+              "cacheCreationInputTokens": 42626,
+              "webSearchRequests": 0,
+              "costUSD": 0.1858814,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 149,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1899246
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 3905,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10191,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010296,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 267,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 9700,
+              "webSearchRequests": 0,
+              "costUSD": 0.0847524,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.08578200000000001
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 1511,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10181,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010286000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 9797,
+              "cacheCreationInputTokens": 9694,
+              "webSearchRequests": 0,
+              "costUSD": 0.0402897,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.041318299999999995
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6502739385,
+      "review_url": "https://github.com/jerridan/crew/pull/348#pullrequestreview-6502739385",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 159817327824
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9878,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 37632,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0037752,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1419,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 37145,
+            "webSearchRequests": 0,
+            "costUSD": 0.1629002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1666754
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2570,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10185,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010315,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 9694,
+            "webSearchRequests": 0,
+            "costUSD": 0.0803856,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0814171
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 3905,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10191,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010296,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 267,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 9700,
+            "webSearchRequests": 0,
+            "costUSD": 0.0847524,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08578200000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1511,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10181,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010286000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 9797,
+            "cacheCreationInputTokens": 9694,
+            "webSearchRequests": 0,
+            "costUSD": 0.0402897,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.041318299999999995
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4916,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 40327,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0040432,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 462,
+            "cacheReadInputTokens": 107454,
+            "cacheCreationInputTokens": 42626,
+            "webSearchRequests": 0,
+            "costUSD": 0.1858814,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 149,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1899246
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7449,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10183,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010288,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 393,
+            "cacheReadInputTokens": 46247,
+            "cacheCreationInputTokens": 11915,
+            "webSearchRequests": 0,
+            "costUSD": 0.11245339999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 84,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11348219999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 8386,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10189,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010294000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 591,
+            "cacheReadInputTokens": 27808,
+            "cacheCreationInputTokens": 10659,
+            "webSearchRequests": 0,
+            "costUSD": 0.1026696,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 86,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.103699
+      }
+    ],
+    "total_cost_usd": 0.7822986,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 41,
+      "gather": 557,
+      "scope": 18,
+      "triage": 11299,
+      "find_verify": 9379,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

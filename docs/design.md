@@ -10372,7 +10372,7 @@ Deliberately different:
     - **Cuts.** A `--stacks-on` flag of `branch`, a `restack` on a record that is no slice, and a stack of two items in `crew-orch.py merge`. So no event starts the rebase after the lower PR moves or merges, and nothing orders the two merges: a conflict, a rebase word or a merge word does.
     - **Declined.** A check for two open PRs of one branch with different bases.
 
-§15.NNN. **Each test command of crew runs through one script that ends all of its processes, and CI runs the full suite where it can — 2026-12-24, `bounded-run.py`, `crew-step.py`, jerridan/crew#322.** A person must be able to leave crew at work on a laptop and not lose the machine.
+§15.231. **Each test command of crew runs through one script that ends all of its processes, and CI runs the full suite where it can — 2026-12-24, `bounded-run.py`, `crew-step.py`, jerridan/crew#322.** A person must be able to leave crew at work on a laptop and not lose the machine.
     - **The case.** One test started itself again without end, on macOS. About 200 processes held 20 GB within minutes. They left the process tree of the session, so no check of its children saw them. `crew-step.py` ran each test command with no time limit.
     - **Decision.** `bounded-run.py` is the one entry point for a test command, and its first lines own the mechanism. A `CI suite:` line in `scout.md` names the CI check that runs the suite, and then crew runs only the tests of the changed code. The merge word of the principal waits for that check (`merge-request.md`). A stop by a limit is not a failed test (`simple-path.md`).
     - **Two processes.** The harness can send SIGKILL to the whole tree of a Bash call. The guard that ends the run is outside that tree.

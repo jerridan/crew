@@ -12,7 +12,10 @@ from a fixture and logs each call. It runs `spend.py <record> <checkout>
 The exit code is 0 only when N equals M.
 """
 
+import contextlib
 import fcntl
+import importlib.util
+import io
 import json
 import os
 import shutil
@@ -41,6 +44,7 @@ WIN1 = "99999999-9999-4999-8999-999999999999"
 WIN2 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 CODEX_LEAD = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 RES_LEAD = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+PRICE_LEAD = "e1e1e1e1-e1e1-41e1-81e1-e1e1e1e1e1e1"
 PLAN_LEAD = "f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0"
 PLAN_MATE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 SL_LEAD = "d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1"
@@ -88,6 +92,27 @@ def subagent(sid, name, model, output, meta):
     if meta is not None:
         with open(path[:-len(".jsonl")] + ".meta.json", "w") as f:
             json.dump(meta, f)
+
+
+def load_spend():
+    spec = importlib.util.spec_from_file_location("spend", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def request(model, msg_id, inp, w5, w1h, read, output):
+    usage = {"input_tokens": inp, "output_tokens": output, "cache_read_input_tokens": read,
+             "cache_creation_input_tokens": w5 + w1h,
+             "cache_creation": {"ephemeral_5m_input_tokens": w5, "ephemeral_1h_input_tokens": w1h}}
+    return {"type": "assistant", "uuid": msg_id, "message": {"id": msg_id, "model": model, "usage": usage}}
+
+
+def unrounded(module, name, requests):
+    """The dollars of the requests in one transcript, before any rounding, over all rows."""
+    path = os.path.join(T, "price", name + ".jsonl")
+    write_lines(path, requests)
+    return sum(t["usd"] for t in module.price_files([path]).values())
 
 
 def waiter(sid):
@@ -503,6 +528,63 @@ try:
     state = read_state(lk)
     check("a change made under the lock survives the write",
           state["run"].get("other") == 1 and "transcript" in state["run"].get("spend", {}))
+    # --- the price of each model version ---------------------------------------
+    sp = load_spend()
+
+    def priced(label, requests, usd):
+        check(label, abs(unrounded(sp, "p%d" % total, requests) - usd) < 1e-12)
+
+    counts = (1000, 2000, 3000, 4000, 5000)
+    for label, model, usd in (
+            ("Opus 5.6", "claude-opus-5-6", 0.1388),
+            ("Sonnet 5.6", "claude-sonnet-5-6", 0.0694),
+            ("Sonnet 5.5", "claude-sonnet-5-5", 0.0694),
+            ("Haiku 5.5, short prompt", "claude-haiku-5-5", 0.00349),
+            ("Fable 5.2", "claude-fable-5-2", 0.2768)):
+        priced("price: " + label, [request(model, "m-price", *counts)], usd)
+    priced("price: Haiku 5.5, long prompt",
+           [request("claude-haiku-5-5", "m-price", 100000, 2000, 3000, 4000, 5000)], 0.06695)
+    priced("price: a Haiku 5.5 prompt of exactly 100,000 takes the lower price",
+           [request("claude-haiku-5-5", "m-price", 40000, 10000, 20000, 30000, 5000)], 0.01205)
+    priced("price: each part of the Haiku 5.5 prompt counts to the limit",
+           [request("claude-haiku-5-5", "m-price", 60000, 1, 1, 39999, 5000)], 0.044501575)
+    priced("price: the Haiku 5.5 limit holds for one request, not for a sum",
+           [request("claude-haiku-5-5", "m-price-%d" % n, 30000, 10000, 10000, 10000, 5000) for n in (1, 2)],
+           0.0177)
+    for label, model, usd in (
+            ("Opus 5.5", "claude-opus-5-5", 0.1388),
+            ("Opus 5", "claude-opus-5", 0.1745),
+            ("Sonnet 5", "claude-sonnet-5", 0.0698),
+            ("Haiku 4.5", "claude-haiku-4-5-20251001", 0.0349),
+            ("Fable 5.1", "claude-fable-5-1", 0.346)):
+        priced("price: " + label + " keeps its price", [request(model, "m-price", *counts)], usd)
+
+    write_lines(os.path.join(PROJ, PRICE_LEAD + ".jsonl"),
+                [request("claude-haiku-5-5", "m-price-long", 200000, 2000, 3000, 4000, 50000)])
+    write_lines(os.path.join(PROJ, PRICE_LEAD, "subagents", "agent-pic.jsonl"),
+                [request("claude-haiku-5-5", "m-price-short", 50000, 2000, 3000, 4000, 50000)])
+    with open(os.path.join(PROJ, PRICE_LEAD, "subagents", "agent-pic.meta.json"), "w") as f:
+        json.dump({"name": "ic-p1-r1", "customAgentType": "crew:ic"}, f)
+    pl = record("prices", {"session_ids": [PRICE_LEAD]})
+    r = spend(pl, "--write")
+    stored = read_state(pl)["run"]["spend"]["transcript"]
+    total_usd = stored["usd_list_price"]
+    row = stored["by_model"].get("haiku-5-5", {})
+    check("price: both Haiku 5.5 prices are in one haiku-5-5 row",
+          r.returncode == 0 and list(stored["by_model"]) == ["haiku-5-5"] and row.get("messages") == 2
+          and abs(row.get("usd", 0) - 0.26) < 1e-9)
+    check("price: the role dollars sum to the total",
+          set(stored["by_role"]) == {"project_lead", "ic"}
+          and abs(sum(v["usd"] for v in stored["by_role"].values()) - total_usd) <= 0.01)
+    check("price: the session dollars sum to the total",
+          abs(sum(v["usd"] for v in stored["by_session"].values()) - total_usd) <= 0.01)
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        sp.report({"sonnet-5-5": {"messages": 1, "input": 1, "cache_write_5m": 1, "cache_write_1h": 1,
+                                  "cache_read": 1, "output": 1, "usd": 1.0}})
+    table = out.getvalue().splitlines()
+    check("price: a 10-character row name keeps the table in line", len(table[0]) == len(table[1]))
 except Exception as e:  # a crash counts as one failed check
     check("crashed: %r" % (e,), False)
 finally:

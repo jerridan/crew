@@ -86,7 +86,8 @@ with `told`.
   a judgment, a design choice or more work than the item said, commit what is
   done and return `larger`.
 - The return: one final line. `ready <sha>: <PR URL>, ...` is a ready line, as
-  `orchestrator-report.md`'s "The ready line" defines it. `done: <outcome>` is for work
+  the first paragraph of `orchestrator-report.md`'s "The ready line" defines it. The
+  rest of that section is for a project lead only. `done: <outcome>` is for work
   with no PR. `larger: <what it found>` stops the subagent.
 
 ## Before the ready line

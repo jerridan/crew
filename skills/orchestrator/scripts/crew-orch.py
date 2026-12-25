@@ -1767,7 +1767,11 @@ def settle(rec: Record, item_id: str, sender) -> list:
                 print(f"rebase-word: {nxt['id']}")
 
         def sent(st):
-            st["items"][item_id]["words_sent"] = True
+            it = st["items"][item_id]
+            it["words_sent"] = True
+            # The stored state is from before `gh pr merge`; `wait` decides its held events by it.
+            if it.get("github"):
+                it["github"]["state"] = "MERGED"
 
         rec.mutate(sent)
     return actions
@@ -1959,6 +1963,8 @@ def cmd_launch(rec: Record, args: list) -> None:
         raise Fail(f"launcher.py start printed no JSON line: {last_line(out, '(nothing)')}")
     print(last_line(out, ""))
 
+    goal_path = []
+
     def change(st):
         it = get_item(st, item["id"])
         it["launch"] = {k: started.get(k) for k in LAUNCH_KEYS}
@@ -1966,7 +1972,7 @@ def cmd_launch(rec: Record, args: list) -> None:
             it["extras"] = extras
         st["pace"]["slots"]["busy"] = count_working(st, goal_runs(rec.name, st))
         if goal is not None:
-            append_told(rec, st, item["id"], goal)
+            goal_path.append(rec.dir / append_told(rec, st, item["id"], goal))
 
     rec.mutate(change)
     session = started.get("session_name") or name
@@ -1974,12 +1980,14 @@ def cmd_launch(rec: Record, args: list) -> None:
     while True:
         if any(isinstance(d, dict) and d.get("name") == session for d in session_files()):
             print(f"goal-ready: {session}")
-            return
+            break
         if time.monotonic() >= deadline:
             print(f"goal-wait: no session named {session} after {wait_seconds:g}s; "
                   f"the tab {started.get('tab')} can wait on the trust dialog")
-            return
+            break
         time.sleep(min(0.5, max(0.05, deadline - time.monotonic())))
+    for path in goal_path:
+        print(f"told: {path}")
 
 
 def cmd_slices(rec: Record, args: list) -> None:
@@ -2704,6 +2712,7 @@ def quiet(call, *args):
 
 def poll_prs(rec: Record, token: str, sender=None) -> list:
     wakes = []
+    held = []  # routine events of a queued implementer item: (item id, PR number, kind, text)
     state = rec.read()
     check_owner(state, token)
     for item in sorted(state["items"].values(), key=lambda i: i["n"]):
@@ -2767,17 +2776,22 @@ def poll_prs(rec: Record, token: str, sender=None) -> list:
                                "comments": [{k: r[k] for k in ("id", "author", "at")} for r in comments]}
             # An implementer item has a project lead or a window session that handles its own
             # PR. Its check, conflict, comment and review events are routine: the board shows
-            # them and nobody wakes. A subagent item, and an item in merge_queue, still wake.
-            if it.get("launch") and not it.get("subagent") and item_id not in st["merge_queue"]:
+            # them and nobody wakes. A subagent item still wakes. An item in merge_queue waits
+            # for the end of the poll: its queued merge can still go through.
+            found["held"] = []
+            if it.get("launch") and not it.get("subagent"):
                 kept = []
                 for kind, text in found["wakes"]:
-                    if kind in ROUTINE_FOR_IMPLEMENTER and text != "approved":
-                        add_event(st, item_id, f"{kind}: {text}")
-                    else:
+                    if kind not in ROUTINE_FOR_IMPLEMENTER or text == "approved":
                         kept.append((kind, text))
+                    elif item_id in st["merge_queue"]:
+                        found["held"].append((item_id, number, kind, text))
+                    else:
+                        add_event(st, item_id, f"{kind}: {text}")
                 found["wakes"] = kept
 
         rec.mutate(change)
+        held += found.get("held", [])
         wakes += [f"wake {kind} {item_id}: {text}" for kind, text in found["wakes"]]
         if found["merged"] or found["closed"]:
             check_owner(rec.read(), token)
@@ -2788,7 +2802,27 @@ def poll_prs(rec: Record, token: str, sender=None) -> list:
             if found["closed"]:
                 wakes.append(f"wake closed {item_id}: PR #{number} closed with no merge; its slot is released")
     wakes += run_queued_merges(rec, token, sender)
+    if held:
+        wakes += settle_held(rec, token, held)
     return wakes
+
+
+def settle_held(rec: Record, token: str, held: list) -> list:
+    """Make the held events of each merged PR board events. Return a wake line for each other one."""
+    def change(st):
+        check_owner(st, token)
+        wakes = []
+        for item_id, number, kind, text in held:
+            item = st["items"].get(item_id) or {}
+            merged = (item_id not in st["merge_queue"] and (item.get("pr") or {}).get("number") == number
+                      and (item.get("github") or {}).get("state") == "MERGED")
+            if merged:
+                add_event(st, item_id, f"{kind}: {text}")
+            else:
+                wakes.append(f"wake {kind} {item_id}: {text}")
+        return wakes
+
+    return rec.mutate(change)
 
 
 def run_queued_merges(rec: Record, token: str, sender=None) -> list:

@@ -1552,6 +1552,8 @@ ljcheck 's["items"]["l1"]["launch"]["session_name"] == "l1" and s["items"]["l1"]
 ljcheck 's["pace"]["slots"]["busy"] == 1'
 [ "$(cat "$LD/told/l1-1.md")" = "the goal of l1" ] || fail "the goal is not the first told entry"
 grep -q '^goal-ready: l1$' "$TMP/out" || fail "no goal-ready line: $(cat "$TMP/out")"
+told=$(sed -n 's/^told: //p' "$TMP/out")
+cmp -s "$told" "$TMP/goal.md" || fail "no told line, or its file differs from the goal file: $(cat "$TMP/out")"
 pass
 
 STEP="R3 the principal override wins, and a session that never shows prints goal-wait"
@@ -1559,8 +1561,23 @@ touch "$TMP/no-session"
 expect_exit 0 lorch launch l2 --principal boss-y --wait-seconds 1
 grep -q -- '--principal boss-y' "$TMP/launcher.log" || fail "the override was not used"
 grep -q '^goal-wait: ' "$TMP/out" || fail "no goal-wait line: $(cat "$TMP/out")"
+! grep -q '^told:' "$TMP/out" || fail "a told line with no goal file: $(cat "$TMP/out")"
 rm -f "$TMP/no-session"
 ljcheck 's["pace"]["slots"]["busy"] == 2'
+pass
+
+STEP="#333 R1 launch prints the told line of the goal on goal-wait too"
+wlorch() { python3 "$ORCH_PY" --orch lrw "$@"; }
+cp "$TMP/launcher.log" "$TMP/launcher.keep" # a later step counts the start calls
+expect_exit 0 wlorch init
+expect_exit 0 wlorch item add w1 --title "Wait goal" --repo owner/lr
+touch "$TMP/no-session"
+expect_exit 0 wlorch launch w1 --goal-file "$TMP/goal.md" --wait-seconds 1
+rm -f "$TMP/no-session"
+mv "$TMP/launcher.keep" "$TMP/launcher.log"
+grep -q '^goal-wait: ' "$TMP/out" || fail "no goal-wait line: $(cat "$TMP/out")"
+told=$(sed -n 's/^told: //p' "$TMP/out")
+cmp -s "$told" "$TMP/goal.md" || fail "no told line, or its file differs from the goal file: $(cat "$TMP/out")"
 pass
 
 STEP="R3 launch with exit 10 of the launcher fails with its line, prints no goal-wait and writes nothing"

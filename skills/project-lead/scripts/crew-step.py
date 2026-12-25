@@ -1077,10 +1077,11 @@ def escalation_line(out, run_state):
         out.line("escalation: %s" % found[-1]["answer"])
 
 
-def open_pr(checkout, branch):
+def open_pr(checkout, branch, skip_forks=False):
     """The URL of an open PR on the branch, or None when there is none or gh cannot say.
 
-    A PR of a fork can have the same branch name, so it is skipped.
+    A PR of a fork can have the same branch name. `skip_forks` skips it. It is
+    off by default, because the PR of a run that pushes to a fork is such a PR.
     """
     listed = run(["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url,isCrossRepository"],
                  cwd=checkout)
@@ -1090,7 +1091,8 @@ def open_pr(checkout, branch):
         found = json.loads(listed.stdout or "[]")
     except ValueError:
         return None
-    urls = [item.get("url") for item in found if isinstance(item, dict) and item.get("url") and not item.get("isCrossRepository")]
+    urls = [item.get("url") for item in found if isinstance(item, dict) and item.get("url")
+            and not (skip_forks and item.get("isCrossRepository"))]
     return urls[0] if urls else None
 
 
@@ -1289,12 +1291,12 @@ def link(out, rec, run_state, dl, url, checkout):
     if dl.get("pr_url") != url and not record_step(
             out, rec, "deliverable %s set pr_url" % did, ["deliverable", did, "set", "pr_url", json.dumps(url)]):
         return False
-    if run_state.get("goal"):
+    if goal_of(rec, run_state):
         below = below_of(rec, run_state)
         lower_url = ((below or (None, None, None, None))[2] or {}).get("pr_url")
         missing = "the slice below has no PR"
     else:
-        lower_url = open_pr(checkout, dl["pr_base"])
+        lower_url = open_pr(checkout, dl["pr_base"], skip_forks=True)
         missing = "no open PR on %s, or gh cannot tell" % dl["pr_base"]
     if not lower_url:
         out.fail("link", missing)

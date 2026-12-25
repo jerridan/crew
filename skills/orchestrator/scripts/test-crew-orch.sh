@@ -2461,6 +2461,78 @@ expect_exit 0 forch wait --interval 0.05 --polls 3
 grep -q '^wake check i2: ' "$TMP/out" || fail "no wake for an item in merge_queue: $(cat "$TMP/out")"
 pass
 
+# ---------------------------------------------------------------- a queued merge wakes nobody (#333)
+qorch() { python3 "$ORCH_PY" --orch qmg "$@"; }
+QD="$CREW_RECORD_ROOT/orchestrators/qmg"
+qjcheck() {
+  qorch show >"$TMP/qshow.json" || fail "show failed"
+  python3 - "$TMP/qshow.json" "$1" <<'PYQ' || fail "check is false: $1"
+import json, sys
+s = json.load(open(sys.argv[1]))
+sys.exit(0 if eval(sys.argv[2]) else 1)
+PYQ
+}
+qwait() { expect_exit 0 qorch wait --from boss --interval 0.05 --polls 3; }
+REVIEW='d["reviews"] = [{"id": "q1", "author": {"login": "bot"}, "state": "COMMENTED", "createdAt": "2026-11-24T11:00:00Z", "body": "Nit."}]'
+GREEN='d["statusCheckRollup"][0].update(status="COMPLETED", conclusion="SUCCESS")'
+expect_exit 0 qorch init
+n=971
+for i in a b c s h; do
+  expect_exit 0 qorch item add $i --title "Queued $i" --repo owner/qm
+  expect_exit 0 qorch item $i pr $n
+  seed_pr $n "$n$n$n$n$n$n$n$n$n$n$n$n$n" PENDING
+  n=$((n + 1))
+done
+for i in a b c h; do expect_exit 0 qorch item $i set launch "{\"session_name\": \"sess-$i\", \"worktree\": \"/x/$i\"}"; done
+expect_exit 0 qorch item s set subagent '{"name": "sub-s", "model": "sonnet"}'
+# a is delivered, with no window session: its merge word goes by say, so no handoff stays.
+mkdir -p "$CREW_RECORD_ROOT/goal-qmg-a"
+echo '{"run": {"run_state": "delivered", "orchestrator": {"name": "qmg", "item": "a"}}}' >"$CREW_RECORD_ROOT/goal-qmg-a/state.json"
+n=971
+for i in a b c s h; do
+  if [ $i = c ]; then answered=; else answered=--findings-answered; fi
+  expect_exit 0 qorch merge $i --ready "ready $n$n$n: ok" --when-green $answered
+  n=$((n + 1))
+done
+qjcheck 's["merge_queue"] == ["a", "b", "c", "s", "h"]'
+expect_exit 0 qorch refresh
+qwait
+
+STEP="R4 (#333) a review seen in the poll that merges the queued PR wakes nobody and is a board event"
+flip_pr 971 "$GREEN; $REVIEW"
+qwait
+[ ! -s "$TMP/out" ] || fail "a merged PR woke the orchestrator: $(cat "$TMP/out")"
+grep -q 'pr merge 971 ' "$TMP/gh/calls.log" || fail "no merge for 971"
+qjcheck '"a" not in s["merge_queue"] and len([e for e in s["events"] if e["item"] == "a" and e["text"].startswith("review:")]) == 1'
+pass
+
+STEP="R4 (#333) the same review with pending checks still wakes"
+flip_pr 972 "$REVIEW"
+qwait
+grep -q '^wake review b: bot ' "$TMP/out" || fail "no wake for a queued item: $(cat "$TMP/out")"
+pass
+
+STEP="R4 (#333) the same review with a refused merge still wakes, with both lines"
+flip_pr 973 "$GREEN; $REVIEW"
+qwait
+grep -q '^wake review c: bot ' "$TMP/out" || fail "no review wake: $(cat "$TMP/out")"
+grep -q '^wake merge-failed c: ' "$TMP/out" || fail "no merge-failed wake: $(cat "$TMP/out")"
+pass
+
+STEP="R4 (#333) a merged subagent item still wakes"
+flip_pr 974 "$GREEN; $REVIEW"
+qwait
+grep -q '^wake review s: bot ' "$TMP/out" || fail "no wake for a subagent item: $(cat "$TMP/out")"
+pass
+
+STEP="R4 (#333) a merged live item still wakes for its handoff, with the review on the board"
+flip_pr 975 "$GREEN; $REVIEW"
+qwait
+grep -q '^wake send h: send-to sess-h told ' "$TMP/out" || fail "no send wake: $(cat "$TMP/out")"
+! grep -q '^wake review h: ' "$TMP/out" || fail "a merged PR woke: $(cat "$TMP/out")"
+qjcheck 'any(e["item"] == "h" and e["text"].startswith("review:") for e in s["events"])'
+pass
+
 # ---------------------------------------------------------------- resume of a shipped item (p4)
 sorch() { python3 "$ORCH_PY" --orch shp "$@"; }
 SD="$CREW_RECORD_ROOT/orchestrators/shp"

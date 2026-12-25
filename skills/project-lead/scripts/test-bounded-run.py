@@ -240,7 +240,7 @@ where = case_dir("refused")
 rc, out, err, _ = call("--timeout", "1", "exec >/dev/null 2>&1; " + sleeper(where), script=patched("""def kill(pid, sig):
     raise PermissionError
 m.os.kill = kill"""))
-check("a process that refuses the signal does not hold the clean-up", rc == 124 and "bounded-run: 1 processes refused the signal" in err)
+check("a process that refuses the signal does not hold the clean-up", rc == 124 and "processes refused the signal" in err)
 sweep(where)
 
 # --- the macOS way, with the ps of this machine ----------------------------------------

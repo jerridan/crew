@@ -175,7 +175,7 @@ def step_args(name, detail):
     return args
 
 
-def shell(cmd, cwd, timeout):
+def shell(cmd, cwd, timeout, *flags):
     """Run a criterion, test, suite or gate command through bounded-run.py.
 
     Return its exit code, its output, and why bounded-run.py stopped it, or
@@ -183,8 +183,8 @@ def shell(cmd, cwd, timeout):
     process that escaped can hold a pipe open.
     """
     with tempfile.TemporaryFile() as handle:
-        code = subprocess.run([sys.executable, BOUNDED, "--timeout", str(timeout), "--caller", str(os.getpid()), cmd],
-                              cwd=cwd, stdout=handle, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run([sys.executable, BOUNDED, "--timeout", str(timeout), *flags, cmd], cwd=cwd,
+                              stdout=handle, stderr=subprocess.STDOUT).returncode
         handle.seek(0)
         text = handle.read().decode("utf-8", "replace")
     said = [line for line in text.splitlines() if line.startswith(STOPPED)]
@@ -983,7 +983,8 @@ def cmd_verify(argv):
         if flag not in opts:
             out.ok(step, "not given")
             continue
-        code, text, stopped = shell(opts[flag], repo, limit)
+        code, text, stopped = shell(opts[flag], repo, limit,
+                                    *["--no-memory-rule"] if step == "suite" and opts.get("--local-suite") else [])
         evidence[step] = tail(text)
         (out.ok if code == 0 else out.fail)(step, exit_detail(code, stopped))
 
@@ -1091,7 +1092,7 @@ def red_check(out, repo, sha, criterion, timeout, clean, file_set, evidence):
     elif back.returncode != 0:
         out.fail("red", "switch back to %s failed: %s%s" % (branch or old_head, err(back), note))
     elif stopped:
-        out.fail("red", "the criterion did not end at %s: %s%s" % (sha, stopped, note))
+        out.fail("red", "the criterion did not finish at %s, stopped: %s%s" % (sha, stopped, note))
     elif code == 0:
         out.fail("red", "the criterion passes at %s%s" % (sha, note))
     else:
@@ -1876,7 +1877,8 @@ def restack_checks(out, rec, run_state, checkout, head, files):
         if code != 0:
             out.fail("verify", "%s %s: %s" % (kind, cmd, exit_detail(code, stopped)))
             out.add("verify", tail(output))
-            return "the %s `%s` failed after the resolution of %s" % (kind, cmd, ", ".join(sorted(files))), output
+            return "the %s `%s` %s after the resolution of %s" % (
+                kind, cmd, "did not finish (%s)" % stopped if stopped else "failed", ", ".join(sorted(files))), output
         out.ok("verify", "%s %s" % (kind, cmd))
     if ci_suite:
         out.ok("verify", "CI runs the suite (%s)" % ci_suite)

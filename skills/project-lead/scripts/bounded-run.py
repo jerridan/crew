@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
 """Run one test command, and end every process that it started.
 
-usage: bounded-run.py [--timeout <s>] [--caller <pid>] <command>
+usage: bounded-run.py [--timeout <s>] [--no-memory-rule] <command>
 
 The command is one string, and /bin/sh runs it. Its output and its exit code
 are the output and the exit code of this script.
 
---timeout <s>    The time limit in seconds. The default is 600, the longest that
-                 one Bash call can last. 0 means no limit.
---caller <pid>   The pid of a script that starts this one as its direct child.
-                 The command does not start when that script is already gone.
+--timeout <s>      The time limit in seconds. The default is 600, the longest
+                   that one Bash call can last. 0 means no limit.
+--no-memory-rule   For a full run that a person asked for.
 
 Every process of the run ends when the command ends, when the time limit
-passes, when the caller of this script goes away, or when the run holds more
-memory than the machine has left. A tree that doubles needs its own size again,
-so past that point the next doubling does not fit.
+passes, when the caller of this script goes away, or at the memory rule: the run
+holds more memory than the machine has left. A tree that doubles needs its own
+size again, so past that point the next doubling does not fit.
 
 A run that this script stopped exits 124, with a line on stderr that starts
 with `bounded-run: stopped:`. A process that the command left behind does not
@@ -73,34 +72,42 @@ def linux_table():
     return table
 
 
-def mac_table(marker):
-    ps = subprocess.Popen(["ps", "-axEww", "-o", "pid=,ppid=,rss=,stat=,lstart=,command="],
-                          env=dict(os.environ, LC_ALL="C"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    listed = ps.communicate()[0]
+def output(args, limit):
+    """The (pid, output) of one command. A TimeoutExpired when it takes more than `limit` seconds."""
+    child = subprocess.Popen(args, env=dict(os.environ, LC_ALL="C"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        return child.pid, child.communicate(timeout=limit)[0]
+    except subprocess.TimeoutExpired:
+        child.kill()  # Guard.reap() collects it. A wait here could hang too.
+        raise
+
+
+def mac_table(marker, limit):
+    ps, listed = output(["ps", "-axEww", "-o", "pid=,ppid=,rss=,stat=,lstart=,command="], limit)
     table = {}
     for line in listed.splitlines():
         fields = line.split(None, 9)
         # The ps is a child of the guard, and it is not of the run.
-        if len(fields) >= 9 and int(fields[0]) != ps.pid:
+        if len(fields) >= 9 and int(fields[0]) != ps:
             table[int(fields[0])] = Proc(int(fields[1]), b" ".join(fields[4:9]), int(fields[2]) * 1024,
                                          fields[3].startswith(b"Z"), marker.encode() in fields[-1])
     return table
 
 
-def read_table(marker):
-    """Each process of the machine, by pid. An OSError or a SubprocessError when it cannot be read."""
-    table = linux_table() if LINUX else mac_table(marker)
+def read_table(marker, limit):
+    """Each process of the machine, by pid."""
+    table = linux_table() if LINUX else mac_table(marker, limit)
     if os.getpid() not in table:
         raise OSError("the process table does not hold this process")
     return table
 
 
-def available():
+def available(limit):
     """The memory in bytes that the machine has left."""
     if LINUX:
         with open("/proc/meminfo") as handle:
             return int(re.search(r"^MemAvailable:\s+(\d+) kB", handle.read(), re.M).group(1)) * 1024
-    text = subprocess.run(["vm_stat"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, text=True).stdout
+    text = output(["vm_stat"], limit)[1].decode()
     pages = [int(re.search(r"^Pages %s:\s+(\d+)" % kind, text, re.M).group(1))
              for kind in ("free", "inactive", "speculative")]
     return sum(pages) * int(re.search(r"page size of (\d+)", text).group(1))
@@ -128,8 +135,14 @@ def members(table, root, known):
     return {(pid, table[pid].start) for pid in seen if pid != root and pid in table and not table[pid].zombie}
 
 
-def memory_stop(held, left):
-    """The reason to stop a run that holds more memory than the machine has left, else None."""
+def memory_stop(rss, first, left):
+    """The reason to stop a run that holds more memory than the machine has left, else None.
+
+    The run holds the smaller of two figures. The sum of the resident memory
+    counts a shared page once for each process. The fall of the available memory
+    since the first reading also counts what other programs took.
+    """
+    held = min(rss, first - left)
     if held > left:
         return "the run held %d MB and the machine had %d MB left" % (held >> 20, left >> 20)
     return None
@@ -138,8 +151,10 @@ def memory_stop(held, left):
 # --- the guard ------------------------------------------------------------------
 
 class Guard:
-    def __init__(self, command, timeout, life):
-        self.command, self.timeout, self.life = command, timeout, life
+    def __init__(self, command, timeout, memory_rule, life):
+        self.command, self.timeout, self.memory_rule, self.life = command, timeout, memory_rule, life
+        self.limit = SAMPLE  # The time limit of one reading.
+        self.first = None  # The first reading of the available memory.
         self.marker = "CREW_BOUNDED_RUN_" + uuid.uuid4().hex
         self.known = set()
         self.status = None  # The wait status of the command, once it ended.
@@ -158,14 +173,28 @@ class Guard:
         except ChildProcessError:
             self.no_child = True
 
-    def sample(self):
-        """Read the members of the run. Return the reason to stop, or None."""
+    def read(self, reader, *args):
+        """One reading of the machine, or None. After a reading that was too late, the next ones get twice the time."""
         try:
-            table = read_table(self.marker)
-            self.known = members(table, os.getpid(), self.known)
-            return memory_stop(sum(table[pid].rss for pid, _ in self.known), available())
-        except (OSError, subprocess.SubprocessError, AttributeError, ValueError) as exc:
-            return "the memory of the run cannot be read (%s)" % exc
+            return reader(*args, self.limit)
+        except subprocess.TimeoutExpired:
+            self.limit *= 2
+        except (OSError, AttributeError, LookupError, ValueError):
+            pass
+        return None
+
+    def sample(self):
+        """Read the members of the run. Return the reason to stop, or None. A failed reading stops nothing."""
+        table = self.read(read_table, self.marker)
+        if table is None:
+            return None
+        self.known = members(table, os.getpid(), self.known)
+        left = self.read(available) if self.memory_rule else None
+        if left is None:
+            return None
+        if self.first is None:
+            self.first = left
+        return memory_stop(sum(table[pid].rss for pid, _ in self.known), self.first, left)
 
     def watch(self):
         """Run the command. Return the reason that stopped it, or None when it ended by itself."""
@@ -186,12 +215,12 @@ class Guard:
                 why = self.sample()
                 if why:
                     return why
-                due = now + SAMPLE
+                due = time.monotonic() + SAMPLE
             if select.select([self.life], [], [], 0.05)[0]:
                 return "the caller went away"
 
     def end_all(self):
-        """End every process of the run. Return (how many got a signal, the pids that refused it).
+        """End every process of the run. Return (how many got a signal, how many refused it).
 
         It ends only when no process is left: a loop that gives up leaves a
         runaway with nothing to stop it.
@@ -200,12 +229,12 @@ class Guard:
         while True:
             self.reap()
             if LINUX and self.no_child:
-                return len(ended), []  # Every process of the run descends from the guard.
-            try:
-                self.known = members(read_table(self.marker), os.getpid(), self.known)
-            except (OSError, subprocess.SubprocessError, ValueError):
+                return len(ended), 0  # Every process of the run descends from the guard.
+            table = self.read(read_table, self.marker)
+            if table is None:  # That is not an empty table.
                 time.sleep(0.01)
-                continue  # A table that cannot be read is not an empty table.
+                continue
+            self.known = members(table, os.getpid(), self.known)
             refused = set()
             for pid, start in self.known:
                 try:
@@ -216,7 +245,7 @@ class Guard:
                 except PermissionError:
                     refused.add((pid, start))
             if self.known == refused and (refused or not LINUX):
-                return len(ended), sorted(pid for pid, _ in refused)
+                return len(ended), len(refused)
             time.sleep(0.01)
 
     def run(self):
@@ -226,19 +255,18 @@ class Guard:
             why = self.watch()
         finally:
             ended, refused = self.end_all()
-        if refused:
-            why = "%s; these processes refused the signal and are alive: %s" % (
-                why or "the command ended", ", ".join(map(str, refused)))
+        text = "bounded-run: %d processes refused the signal\n" % refused if refused else ""
         if why:
-            return STOPPED, "bounded-run: stopped: %s; ended %d processes\n" % (why, ended)
+            return STOPPED, "bounded-run: stopped: %s; ended %d processes\n%s" % (why, ended, text)
+        if ended:
+            text += "bounded-run: ended %d processes that the command left\n" % ended
         code = os.waitstatus_to_exitcode(self.status)
-        return (128 - code if code < 0 else code,
-                "bounded-run: ended %d processes that the command left\n" % ended if ended else "")
+        return 128 - code if code < 0 else code, text
 
 
 # --- the front --------------------------------------------------------------------
 
-def start_guard(command, timeout):
+def start_guard(command, timeout, memory_rule):
     """Start the guard outside the process tree of the front. Return (the life pipe, the result pipe)."""
     life_read, life_write = os.pipe()
     result_read, result_write = os.pipe()
@@ -253,7 +281,7 @@ def start_guard(command, timeout):
         if os.fork() == 0:
             os.close(life_write)
             os.close(result_read)
-            code, text = Guard(command, timeout, life_read).run()
+            code, text = Guard(command, timeout, memory_rule, life_read).run()
             os.write(result_write, ("%d\n%s" % (code, text)).encode())
     except BrokenPipeError:
         pass  # The front is gone, and nobody reads the result.
@@ -264,22 +292,22 @@ def start_guard(command, timeout):
 
 
 def main(argv):
-    timeout, caller = DEFAULT_TIMEOUT, None
+    timeout, memory_rule = DEFAULT_TIMEOUT, True
     args = list(argv)
-    while len(args) > 1 and args[0] in ("--timeout", "--caller") and args[1].isdigit():
-        if args[0] == "--timeout":
+    while len(args) > 1:
+        if args[0] == "--no-memory-rule":
+            memory_rule = False
+            del args[0]
+        elif args[0] == "--timeout" and args[1].isdigit():
             timeout = int(args[1])
+            del args[:2]
         else:
-            caller = int(args[1])
-        del args[:2]
+            break
     if len(args) != 1 or args[0].startswith("--"):
         sys.stderr.write(__doc__)
         return 2
     parent = os.getppid()
-    if caller is not None and parent != caller:
-        sys.stderr.write("bounded-run: stopped: the caller %d is gone; the command did not start\n" % caller)
-        return STOPPED
-    _life, result = start_guard(args[0], timeout)
+    _life, result = start_guard(args[0], timeout, memory_rule)
     while not select.select([result], [], [], SAMPLE)[0]:
         if os.getppid() != parent:
             return STOPPED  # The end of this process closes the life pipe.

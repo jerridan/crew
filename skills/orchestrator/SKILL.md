@@ -459,6 +459,11 @@ The plan phase sets the mark, for the reasons that `plan-phase.md`'s "Choose
 the shape" gives. `orchestrator-record.md`'s "`merge`"
 owns the checks. Never run `gh pr merge` on an upper PR alone.
 
+**An item with a `Stacks on:` line merges after the PR below, on its own.**
+`merge` does not see this stack. After the PR below merged, send the item the
+word `rebase`. Its window moves the PR to the default branch. Run `merge` only
+after its new ready line.
+
 A ready line that reports the head as unreviewed approves nothing. Put a
 notice in the inbox, and do not merge that PR on the line alone.
 

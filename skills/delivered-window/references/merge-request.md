@@ -69,12 +69,12 @@ still open blocks every branch switch.
    `run.window.rebase` with `crew-record.py <record-dir> run set
    window.rebase '{"from": "<local head>", "remote": "<remote head or
    null>", "base": "<base>", "at": "<now>"}'`.
-5. **Rebase** with `git rebase <remote>/<base>`. On a record that is no slice,
-   with a `Stacks on:` line in `charter.md`, run `git rebase --onto
+5. **Rebase** with `git rebase <remote>/<base>`. When the branch is already
+   on the base, rebase and push nothing: go to step 8. On a record that is no
+   slice, with a `Stacks on:` line in `charter.md`, run `git rebase --onto
    <remote>/<base> <deliverable base>` instead, where `<deliverable base>` is
    the deliverable's `base` field. The PR below can be squashed or rebased, and
-   a plain rebase would then replay its commits too. When the branch is already
-   on the base, push nothing: go to step 8.
+   a plain rebase would then replay its commits too.
 6. **Resolve each conflict with both sides kept, then check every new
    head.** When the rebase stopped on a conflict, edit each conflicted file
    so that the change of the base and the change of this PR both stay, then

@@ -37,6 +37,8 @@ export GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
 export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 unset ENABLE_CLAUDEAI_MCP_SERVERS CREW_LAUNCHER_CLAUDE TMUX TMUX_PANE TERM_PROGRAM ITERM_SESSION_ID __CFBundleIdentifier HC_TERMINAL_ID
+# remove runs prune-installs.py, which must reach no real registry.
+unset CLAUDE_CONFIG_DIR
 
 # tmux stub. It logs each call as one line, args joined by `|`, and each
 # CLAUDECODE or CLAUDE_CODE_* variable it gets to tmux-env. Files under
@@ -2306,6 +2308,58 @@ for p in "$T/plain" "$T/nothing-here" "$CO"; do
 done
 run remove "$RM" --force
 check 'remove has no --force flag: exit 2' $([ "$rc" = 2 ] && [ -d "$RM" ]; echo $?)
+
+# -- remove and the install records -------------------------------------------
+# remove runs prune-installs.py for the removed path. The claude of these
+# cases is its own stub: it logs its working directory, then does what
+# $STUB_DIR/prune-mode says.
+mkdir -p "$T/prune-bin" "$T/prune-cc/plugins"
+cat > "$T/prune-bin/claude" <<'STUB'
+#!/bin/bash
+pwd -P >> "$STUB_DIR/prune-calls"
+case $(cat "$STUB_DIR/prune-mode" 2>/dev/null) in
+  fail) exit 1 ;;
+  hang) exec sleep 60 ;;
+esac
+exit 0
+STUB
+chmod +x "$T/prune-bin/claude"
+# prune_case <name> <mode>: a worktree with a project record.
+prune_case() {
+  reset_stub
+  rm_wt "$1"
+  printf '{"version": 2, "plugins": {"crew@crew": [{"scope": "project", "projectPath": "%s"}]}}' "$RM" > "$T/prune-cc/plugins/installed_plugins.json"
+  printf '%s' "$2" > "$STUB_DIR/prune-mode"
+}
+prune_run() { CLAUDE_CONFIG_DIR="$T/prune-cc" PATH="$T/prune-bin:$PATH" run remove "$@"; }
+
+prune_case rm-rec ok
+prune_run "$RM"
+r=1; [ "$rc" = 0 ] && [ "$(cat "$STUB_DIR/prune-calls")" = "$RM" ] && [ ! -e "$RM" ] && [ "$(lines "$T/out")" = 1 ] \
+  && rjson 'o["removed"] is True' && grep -sqF "removed the project record of $RM" "$T/err" && grep -sqF '1 removed' "$T/err" && r=0
+check 'remove runs prune-installs.py for the removed path; stdout stays the one JSON line and its lines go to stderr' $r
+prune_case rm-recfail fail
+prune_run "$RM"
+r=1; [ "$rc" = 0 ] && [ ! -e "$RM" ] && [ "$(lines "$T/out")" = 1 ] && grep -sqF 'failed to remove' "$T/err" && r=0
+check 'remove exits 0 when the uninstall of the record fails' $r
+prune_case rm-rechang hang
+t0=$(now_ms)
+CLAUDE_CONFIG_DIR="$T/prune-cc" PATH="$T/prune-bin:$PATH" python3 - "$here" "$RM" > "$T/out" 2> "$T/err" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import launcher
+launcher.PRUNE_WAIT = 1
+sys.exit(launcher.main(["remove", sys.argv[2]]))
+PY
+rc=$?
+t1=$(now_ms)
+r=1; [ "$rc" = 0 ] && [ ! -e "$RM" ] && [ "$(lines "$T/out")" = 1 ] && [ $((t1 - t0)) -lt 30000 ] && grep -sqF 'did not end' "$T/err" && r=0
+check 'remove exits 0 and leaves no made directory when the uninstall hangs' $r
+prune_case rm-recref ok
+echo n > "$RM/new.txt"
+prune_run "$RM"
+r=1; [ "$rc" = 9 ] && [ ! -e "$STUB_DIR/prune-calls" ] && r=0
+check 'a refused remove runs no uninstall' $r
 
 # -- no Claude Code variable reaches tmux ----------------------------------
 # A tmux server that the launcher starts passes its environment to every

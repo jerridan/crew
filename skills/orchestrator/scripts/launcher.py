@@ -52,6 +52,13 @@ NO_CLAUDE = 10
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELPER = os.path.join(HERE, "iterm2-tabs.py")
+PRUNE = os.path.join(HERE, "prune-installs.py")
+# remove gives each uninstall of prune-installs.py this many seconds. One path
+# has at most two records, project and local, so the limit of the whole script,
+# two of these and 30 seconds, ends it only after its own limit failed. That
+# matters: the kill of the whole script would leave the directory it made. The
+# 90 seconds stay well under the 300 that crew-orch.py gives remove.
+PRUNE_WAIT = 30
 HELPER_TIMEOUT = 120
 # The helper stops itself this many seconds before the launcher kills it.
 HELPER_MARGIN = 20
@@ -2613,6 +2620,19 @@ def delete_branches(a, worktree, top, branch, made, result, git_step):
             )
 
 
+def prune_installs(worktree):
+    """Remove the plugin install records of the removed worktree.
+
+    A failure changes nothing for remove. The lines go to stderr, because
+    stdout holds the one JSON line of remove. With no record to handle, the
+    script prints only its total line, and remove prints nothing.
+    """
+    cmd = [sys.executable, PRUNE, "--timeout", str(PRUNE_WAIT), "--", worktree]
+    rc, out, err = run(cmd, timeout=2 * PRUNE_WAIT + 30)
+    if rc != 0 or len(out.splitlines()) > 1:
+        sys.stderr.write(out + err)
+
+
 def remove(a):
     path = os.path.abspath(os.path.expanduser(a.worktree))
     worktree, main_tree, gitdir = linked_worktree(path)
@@ -2752,6 +2772,7 @@ def remove(a):
             print("launcher: cannot read when git made the worktree (%s); no goal record counts" % e, file=sys.stderr)
     git_step("worktree", "remove", worktree)
     result["removed"] = True
+    prune_installs(worktree)
     if a.delete_branch:
         delete_branches(a, worktree, main_tree, branch, made, result, git_step)
     print(json.dumps(result))

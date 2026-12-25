@@ -262,6 +262,8 @@ The goal message carries:
 - the line `Orchestrator: <record name>, item <id>`
   (`skills/project-lead/references/orchestrator-report.md`);
 - the line `Usage limit: <pct>` (`usage.md`'s "The limit");
+- when the item builds on the open PR of another item, the line `Stacks on: <PR
+  URL> <branch>`, which names the PR below and its branch;
 - the rules for the run, below.
 
 The rules for the run:

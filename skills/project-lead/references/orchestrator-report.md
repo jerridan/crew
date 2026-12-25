@@ -84,7 +84,9 @@ Each ready line is one line.
 
 The line of the hand-over also names the path of `closing-report.md`
 (`simple-path.md`'s "End the run"), and a `FAIL orch` line of the hand-over
-call, when there is one. Send no other report at the hand-over.
+call, when there is one. It names each item of the PR body's `## Choices to
+check` in a few words, or says that there is none. Send no other report at the
+hand-over.
 
 ## The slice list
 

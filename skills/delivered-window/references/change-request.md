@@ -34,6 +34,9 @@ reviewer of its own. In order:
    worktree the first time, cuts the worktree again at the same path from the
    existing branch — no `-b` — and registers it. On a `run.kind: review` run,
    skip the above: `run.checkout` is the review worktree. Run these inside it.
+   First, `git -C <run.checkout> rev-parse --show-toplevel` must print
+   `<run.checkout>`. When it does not, change nothing and escalate, because git
+   would move the repo around the path.
    `<head>` is the head this round reviews: the `Head:` line of the round's
    reply file, or `run.watch.head`. Stay on `crew/pr-<n>` only when `git -C
    <run.checkout> branch --show-current` prints it **and** `git -C

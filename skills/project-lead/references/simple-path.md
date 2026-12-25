@@ -441,7 +441,9 @@ last one in `delivered-window/SKILL.md`, in the `skills/` directory that holds
 this skill. Print it with `sed -n '/^## The hand-over$/,$p' <absolute path>`.
 Its `<window-watch>` is `window-watch.py` in `scripts/` beside that file.
 Write `handover.md` first, and make
-every other record write of the hand-over before the call. Then run `crew-step.py
+every other record write of the hand-over before the call. With
+`run.orchestrator` set, also write the closing report below to
+`<record-dir>/closing-report.md` before the call. Then run `crew-step.py
 hand-over` with `--body` and `--title`, or with `--local`
 for a branch that no PR carries (`crew-step.md` owns the command line and the
 steps). The PR opens ready for review. With the line `PR: draft` in
@@ -480,9 +482,19 @@ closing report, and list in it every item of the PR body's `## Choices to
 check`. The report also carries the
 plan review line, and the reviewer's refactor recommendations under the
 heading `Refactor recommendations`: `plan-review.md`'s "The hand-over" gives
-both. When the call wrote a `FAIL orch` line, name it in the report: write nothing
-to the record after the call. Send the report to the principal the way the goal arrived
-(`autonomy-contract.md`). A pane is not a report when nobody is watching it.
+both.
+
+**Where the report goes.**
+
+- With no `run.orchestrator`, send it after the call, to the principal the way
+  the goal arrived (`autonomy-contract.md`). A pane is not a report when nobody
+  is watching it. When the call wrote a `FAIL orch` line, name it in the
+  report: write nothing to the record after the call.
+- With `run.orchestrator` set, the report is `closing-report.md`, written
+  before the call. Its spend figure is that of the `spend.py` run before the
+  PR opens. It says that `spend.transcript` of `state.json` holds the final
+  figure. Send no report: "The hand-over" sends the ready line, which names
+  the file.
 
 **The report ends the work. No review follows it.** End your turn as
 `crew:delivered-window`'s "The hand-over" says.

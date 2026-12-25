@@ -634,7 +634,8 @@ file of `$CLAUDE_CODE_SESSION_ID`. It stores the start output in `launch`,
 writes `pace.slots.busy` (the recount), and records `--goal-file` as the first
 `told` entry. Then it waits up to `--wait-seconds` (60 by default) for a
 session file that names the implementer. It prints the launcher line, then
-`goal-ready: <session name>` or `goal-wait: <reason>`. On iTerm2,
+`goal-ready: <session name>` or `goal-wait: <reason>`. With `--goal-file`, it
+then prints `told: <path>`, the stored copy of the goal. On iTerm2,
 `goal-wait` means that a `claude` process runs in the tab and has not
 registered, for example while the trust dialog waits. On tmux and Herdr, the
 launcher does not check for the process, so `goal-wait` says only that no
@@ -777,7 +778,9 @@ wakes the orchestrator only for an event in the
 table. A red check, a conflict, a new comment and a new review with words
 on an implementer item (an item with a `launch`, not in `merge_queue`) are
 board events and wake nobody: the implementer handles them. They still wake
-for a subagent item and for an item in `merge_queue`. A PR that enters the
+for a subagent item, and for an item that is still in `merge_queue` after the
+poll. When a queued merge of an implementer item goes through in that poll,
+they are board events too. A PR that enters the
 merge queue is a board event for every item. On a wake it prints one line for
 each event and exits 0:
 

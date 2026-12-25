@@ -78,14 +78,15 @@ with `told`.
 - The brief: the goal, the outcome, and context marked as context, under the
   manager rule (`SKILL.md`'s "The manager rule"). It names the ticket for the
   `Closes #<n>` line, and gives these rules: open the PR ready, not as a
-  draft; never merge; reply in each review thread and resolve it, as
-  `SKILL.md`'s "The goal message" says; leave each value that you own as a
+  draft; never merge; reply in each review thread and resolve it (copy the
+  "Review threads" rule of `skills/project-lead/references/orchestrator-report.md`'s
+  "The rules for the run" into the brief); leave each value that you own as a
   placeholder; start no `claude` process. For work that changes a repo, it
   also gives the rules of "Before the ready line", below. When the work needs
   a judgment, a design choice or more work than the item said, commit what is
   done and return `larger`.
 - The return: one final line. `ready <sha>: <PR URL>, ...` is a ready line, as
-  `SKILL.md`'s "The goal message" defines it. `done: <outcome>` is for work
+  `orchestrator-report.md`'s "The ready line" defines it. `done: <outcome>` is for work
   with no PR. `larger: <what it found>` stops the subagent.
 
 ## Before the ready line

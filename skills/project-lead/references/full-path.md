@@ -319,8 +319,8 @@ the record's evidence of what the hand-over shipped.
 
 ## Open the PR
 
-`simple-path.md`'s "End the run" owns this, unchanged: write the body file,
-run `crew-step.py hand-over`, send the report. One deliverable is one branch
+`simple-path.md`'s "End the run" owns this, unchanged: the body file, the
+`crew-step.py hand-over` call and the closing report. One deliverable is one branch
 and one PR however many packages it took.
 
 A deliverable that cannot open a PR ends in `work-complete`. "End the run" owns
@@ -341,11 +341,8 @@ Commit them to that IC's branch, or surface them. The call removes only
 worktrees this run created, proven by `worktrees.json` — a path pattern is not
 ownership.
 
-The work ends here, and your closing report says so. It lists every item
-of the PR body's `## Choices to check`, as `simple-path.md`'s "End the run"
-says.
-Send it to the principal the way the goal arrived (`autonomy-contract.md`).
-A pane is not a report when nobody is watching it. Then end your turn at the skill `crew:delivered-window`'s "The hand-over",
+The work ends here. `simple-path.md`'s "End the run" owns the closing report
+and where it goes. Then end your turn at the skill `crew:delivered-window`'s "The hand-over",
 which "End the run" invoked. A window session owns the rest on every path. A
 change request there is one package on the simple path's loop, and a
 review's findings are a patch round on it. Neither is a new split.

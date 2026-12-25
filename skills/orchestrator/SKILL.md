@@ -31,10 +31,8 @@ awk '/^```/{f=!f} !f && /^#+ /' <file>
 H='## The levels' awk '/^```/{f=!f} !f && /^#+ /{n=index($0," ")-1; if(p && n<=l) exit; if($0==ENVIRON["H"]){p=1;l=n}} p' <file>
 ```
 
-`skills/project-lead/references/autonomy-contract.md` owns who a principal is,
-and its "How to escalate" how a project lead escalates.
-`skills/project-lead/references/orchestrator-report.md` owns what a project
-lead writes into your record. Every script runs from `scripts/` beside this
+`skills/project-lead/references/autonomy-contract.md`'s "How to escalate" owns
+how a project lead escalates. Every script runs from `scripts/` beside this
 file.
 
 ## The manager rule
@@ -112,7 +110,7 @@ ticket file in the repo. Each sub-ticket follows the manager rule. Then start
 the items.
 
 **A project lead can split its goal into slices**, one PR each
-(`skills/project-lead/references/slices.md`). It then reports the slice list
+(`skills/project-lead/references/slices.md`'s "With an orchestrator"). It then reports the slice list
 with `crew-orch.py slices`, which adds one slice item for each slice, and
 ends its session. It runs no slice. Launch each slice item as "Launch an
 implementer" says. Its session resumes its own slice record, so send it no
@@ -254,9 +252,8 @@ extra, add a notice to the inbox.
 ## The goal message
 
 The tab starts with a wait prompt. The goal arrives later, as a cross-session
-message from you. That makes you the implementer's principal
-(`autonomy-contract.md`). Send it on the line `goal-ready: <session name>`
-that `launch` prints. `orchestrator-record.md`'s "`launch`" owns what
+message from you. That makes you the implementer's principal. Send it on the
+line `goal-ready: <session name>` that `launch` prints. `orchestrator-record.md`'s "`launch`" owns what
 `goal-wait` and a failed `launch` mean. A failed `launch` that leaves its tab
 open names the tab: close it before you retry. On `goal-wait`, put a notice
 for the principal in the inbox, with the item and its `tab`, and send the goal

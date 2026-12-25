@@ -25,6 +25,7 @@ One directory per goal, outside the target repo:
 ├── state.json.lock   the lock that crew-record.py and the SessionEnd hook take around each write
 ├── reports/          one report per package, written by its IC
 ├── plans/            one plan per package, written by its IC
+├── closing-report.md the closing report of a run with an orchestrator
 ├── diffs/            one diff per deliverable, written by the project lead
 ├── evidence/         investigation path only: one file per evidence dispatch
 ├── review-worktrees/ one checkout per deliverable for a review run's skeptical reviews, removed at ship (here when `run.worktree_base` is this directory)
@@ -662,9 +663,11 @@ writes in this order. The
 `spend.transcript.measured_at` lands after `completed_at`. `crew-stats.py`
 prefers a stored `spend.transcript` over recomputing one, so a run priced in
 this order keeps its own tail — the turns that answered the last question and
-wrote the closing summary. The figure written at the hand-over is what the
-closing report states; the one written at `ship` adds the delivered window, and
-it is the one that stands.
+wrote the closing summary. A closing report that the project lead sends after
+the hand-over call states the figure written at the hand-over.
+`closing-report.md` is written before the call, so it states the figure before
+the PR and points at `spend.transcript`. The figure written at `ship` adds the
+delivered window, and it is the one that stands.
 
 ### Spend
 
@@ -807,6 +810,12 @@ An older run on the full path, with two packages in different states. A run of t
   ]
 }
 ```
+
+## `closing-report.md`
+
+The closing report of a run with `run.orchestrator`, written before the
+hand-over call. A run with no orchestrator sends the report and writes no
+file. `simple-path.md`'s "End the run" owns its content.
 
 ## `handover.md` and `window/`
 

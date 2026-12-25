@@ -86,7 +86,7 @@ directory is in `skills/project-lead/references/`.
 | `reviewer-blocks/` | each block of a headless review, in its own file |
 | `resume.md` | what `--resume` reopens, re-enters and re-runs |
 | `park.md` | the park: when a project lead parks, the waiter and the wake |
-| `orchestrator-report.md` | what a project lead that an orchestrator started writes into the orchestrator record |
+| `orchestrator-report.md` | what a project lead that an orchestrator started writes into the orchestrator record, and the rules of such a run |
 | `writing-standard.md` | how an instruction file and a README are written |
 | `skills/delivered-window/SKILL.md` | the delivered window on every path: every event after the hand-over |
 | `skills/delivered-window/references/pr-watch.md` | the poll and the cursor of the watcher |

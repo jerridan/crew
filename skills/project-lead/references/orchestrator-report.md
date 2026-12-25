@@ -1,7 +1,7 @@
 # Orchestrator report
 
 This file owns what a project lead writes and calls when its goal carries an
-`Orchestrator:` line. `SKILL.md`'s "Take the goal" sends you here, and you read
+`Orchestrator:` line, and the rules of such a run. `SKILL.md`'s "Take the goal" sends you here, and you read
 it in the turn you take such a goal. `resume.md` sends a resumed run here when
 `run.orchestrator` is set.
 
@@ -47,6 +47,45 @@ a word to go on with no review. The answer arrives as a message, and the orchest
 records it with `answer`. If no session is addressable, the failed-send rule
 of `autonomy-contract.md` holds.
 
+## The rules for the run
+
+These rules hold for each run with `run.orchestrator`, in its project lead
+session and in each window session. A rule that the goal or `charter.md`
+states holds over the rule here.
+
+- **Who merges.** The orchestrator merges. The project lead does not merge.
+- **How to report.** Send each question, escalation and report to the
+  orchestrator with `SendMessage`, never to the tab.
+- **A stop.** On a pause or stop message of the orchestrator, commit and start
+  no new step. Then wait for its next message, or for the reset that
+  `skills/orchestrator/references/usage.md` names. `park.md` covers this wait:
+  read its table before you wait in place.
+- **A GitHub event.** Send one line when an approval, a review or a merge
+  queue event needs the orchestrator.
+- **A refused action.** When a permission check refuses an action, send one
+  line that names the action and the item. Go on with the work that does not
+  need it.
+- **Review threads.** Reply in each review thread with your fix or your
+  decline, then resolve that thread. The command is in
+  `skills/review/references/github-review.md`'s "The resolve command".
+- **Interfaces.** Report to the orchestrator an interface that another item
+  depends on. Ask the orchestrator, not the other part, for an interface that
+  is not merged.
+- **Shared values.** The goal names each value that the orchestrator owns.
+  Leave it as a placeholder.
+
+### The ready line
+
+Send one line that names the current head sha and the latest answer to each
+finding outside a review thread, for example `ready <sha>: fixed ...,
+declined ...`. Send it at the hand-over, once the PR is open. Send it at the
+end of each round on PR comments or CI, and when the orchestrator asks for it.
+Each ready line is one line.
+
+The line of the hand-over also names the path of `closing-report.md`
+(`simple-path.md`'s "End the run"), and a `FAIL orch` line of the hand-over
+call, when there is one. Send no other report at the hand-over.
+
 ## The slice list
 
 A goal record with shape `slices` reports its slice list once, and runs no
@@ -74,11 +113,6 @@ command (`skills/orchestrator/SKILL.md`'s "Message discipline", rule 7). For
 a live window session, the orchestrator also sends a wake message by
 `SendMessage`. A window session sends its question by `SendMessage`, as above, and the answer
 comes by `say`.
-
-## A pause or stop message
-
-A pause or stop message from the orchestrator is a wait that `park.md`
-covers. Read its table before you wait in place.
 
 ## A park
 
@@ -111,5 +145,6 @@ not change.
 
 A failed `crew-orch.py` call never stops the run, and you write nothing to the
 record for it. Name it in the closing report (`simple-path.md`'s "End the
-run"). A window session names it in its next message to the principal. Then
+run"), or, for a call of the hand-over, in the ready line. A window session
+names it in its next message to the principal. Then
 go on. A record with no `run.orchestrator` behaves as before.

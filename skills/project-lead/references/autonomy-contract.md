@@ -39,7 +39,9 @@ can change the value (`orchestrator-report.md`'s "A new orchestrator name").
 
 **Everything you send the principal goes by that route**, not escalations
 alone. The closing report is another: a principal that never learns the PR
-opened has to poll the record for it. So is every answer in the delivered
+opened has to poll the record for it. Under an orchestrator, the report is a
+file of the record and the ready line names it (`simple-path.md`'s "End the
+run"). So is every answer in the delivered
 window (`crew:delivered-window`), where the question arrived by the same
 route.
 

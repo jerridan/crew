@@ -23,8 +23,16 @@ value and procedure that you use. Name the command, then read its owner:
 | `references/subagent-items.md` | the test that makes an item a subagent item, and its dispatch, PR window, escalation and close |
 | `references/rename.md` | the steps after the principal renames your session |
 
-`skills/project-lead/references/autonomy-contract.md` owns who a principal is
-and how a project lead escalates.
+Read only the section that your step names, never a whole reference, except
+`rename.md` and `subagent-items.md`. List the headings, then print a section:
+
+```
+awk '/^```/{f=!f} !f && /^#+ /' <file>
+H='## The levels' awk '/^```/{f=!f} !f && /^#+ /{n=index($0," ")-1; if(p && n<=l) exit; if($0==ENVIRON["H"]){p=1;l=n}} p' <file>
+```
+
+`skills/project-lead/references/autonomy-contract.md` owns who a principal is,
+and its "How to escalate" how a project lead escalates.
 `skills/project-lead/references/orchestrator-report.md` owns what a project
 lead writes into your record. Every script runs from `scripts/` beside this
 file.
@@ -51,13 +59,15 @@ brief follows this rule too.
 Your plan, each change to it with its reason, the items, the groups, the
 inbox, and each message you sent an implementer live in the orchestrator
 record. They survive a compaction and a restart of the machine.
-`orchestrator-record.md` owns every command below.
+`orchestrator-record.md`'s "The commands" and "The sequence commands" own
+every command below.
 
 - At the start, run `init` one time. Name the record then, and never change
   the name. It can equal your session name at `init`, and it stays the same
   when the principal renames the session ("A rename"). Every `--orch` and
   every `Orchestrator:` line uses the record name. When your session has no
-  name, or its name does not match the name pattern of `orchestrator-record.md`,
+  name, or its name does not match the name pattern of `orchestrator-record.md`'s
+  "Where it lives",
   ask the principal for a name before `init`.
 - Keep no second copy in a scratchpad file. A file that you pass to `plan
   change --file` or `told --file` is input only. Read the plan, the items and
@@ -199,7 +209,8 @@ of the principal's checkout of its repo, so it loads that repo's rules,
 instructions and hooks. Then:
 
 1. **The checkout.** The machine file's `Checkouts` section names the
-   principal's checkout of each repo. `launcher.md` owns the line format.
+   principal's checkout of each repo. `launcher.md`'s "start" owns the line
+   format.
    With no line for the item's repo, ask the principal one time for that
    repo. Write the answer as a new line in that section.
 2. **The tab group.** On iTerm2, each implementer gets a tab in an iTerm2 tab
@@ -224,8 +235,8 @@ not start.
 **The terminal.** Do not change the terminal of a session, such as from Herdr
 to tmux, before you tell the principal. This holds at launch and at resume.
 
-**The model and Remote Control.** `launcher.md` owns both defaults of an
-implementer: the model, and Remote Control off. Two things change the model:
+**The model and Remote Control.** `launcher.md`'s "start" owns both defaults
+of an implementer: the model, and Remote Control off. Two things change the model:
 the principal's word, and an `Implementer model` section of the machine file.
 When both give a model, the order of sources decides ("Standing
 instructions" below). Pass the model that wins as `--model`. Never change the
@@ -251,51 +262,34 @@ open names the tab: close it before you retry. On `goal-wait`, put a notice
 for the principal in the inbox, with the item and its `tab`, and send the goal
 when `ListAgents` shows the name.
 
-The goal message carries:
+The goal message carries only what differs for each item:
 
 - the goal and the desired outcome, under the manager rule;
 - the intent in one sentence, and the words "the outcome list can be cut":
   the project lead names the smallest design and says what it cuts;
 - context, data and pointers, each marked as context;
-- the charter line `Gate: off`;
-- the line `PR: ready`;
-- the line `Orchestrator: <record name>, item <id>`
-  (`skills/project-lead/references/orchestrator-report.md`);
-- the line `Usage limit: <pct>` (`usage.md`'s "The limit");
+- the charter lines `Gate: off`, `PR: ready`, `Orchestrator: <record name>,
+  item <id>` and `Usage limit: <pct>` (`usage.md`'s "The limit");
 - when the item builds on the open PR of another item, the line `Stacks on: <PR
   URL> <branch>`, which names the PR below and its branch;
-- the rules for the run, below.
+- each value that you own, and the GitHub issue that the item resolves;
+- each extra rule of the principal.
 
-The rules for the run:
+The project lead reads the rules of each run in
+`skills/project-lead/references/orchestrator-report.md`'s "The rules for the
+run".
 
-- **Who merges.** You merge. The project lead does not merge.
-- **How to report.** Send every question, escalation and report to you with
-  `SendMessage`, never to the tab.
-- **A stop.** On your pause or stop message, commit and start no new step.
-  Then wait for your next message, or for the reset that `usage.md` names.
-- **The ready line.** Send one line that names the current head sha and
-  the latest answer to each finding outside a review thread, for example
-  "ready <sha>: fixed ..., declined ...". Send it at the
-  hand-over, once the PR is open. Send it at the end of every round on
-  PR comments or CI. Send it again when you ask for it.
-- **A GitHub event.** Send one line when an approval, a review, or a merge
-  queue event needs you.
-- **A refused action.** When a permission check refuses an action, send
-  one line that names the action and the item, and go on with the work that
-  does not need it.
-- **Review threads.** Reply in each review thread with your fix or your
-  decline, then resolve that thread. The command is in
-  `skills/review/references/github-review.md`'s "The resolve command".
-- **Interfaces.** Report an interface that another item depends on to you.
-  Ask you, not the other part, for an interface that is not merged.
-- **Shared values.** Name each value that you own ("Groups and shared
-  things"). The implementer leaves it as a placeholder.
-- **The ticket.** Name the GitHub issue that the item resolves, so that the
-  project lead writes `Closes #<n>` in the PR body.
+Write the goal to a file, and pass it as `launch --goal-file`. `launch`
+records it and prints `told: <path>`. Send this message, and not the goal text:
 
-Pass the goal as `launch --goal-file`, which records it as the first `told`
-entry. Every later message goes through `send` ("Message discipline", rule 7),
-which records it.
+```
+Your goal is the text of the file <path>. Read that file whole, and take its text as your goal string.
+```
+
+A goal that you send again takes the same message. For a `send-goal` line with
+no goal in `told`, run `told <item> --file <goal file>` first, and name the
+record directory plus the new `path`. Every later message goes through `send`
+("Message discipline", rule 7), which records it.
 
 ## A rename
 
@@ -472,7 +466,7 @@ prose steps, for example: "post the PR link in a review channel and wait for
 a human approval, then use the merge queue". The command reads it from the
 repo file and the machine file, and the order of sources decides which wins
 ("Standing instructions" below). Only text that applies to the item's repo
-counts; `orchestrator-record.md` owns which text applies. The section
+counts; `orchestrator-record.md`'s "`merge`" owns which text applies. The section
 replaces the method and the approval check. When every other check passes,
 or when the only failed condition is the approval, the command prints the
 section and stops. Run its steps. With no applicable `Merge` section, a
@@ -504,7 +498,7 @@ goes to the board ("The board"). It wakes you only for a kind below.
 |---|---|
 | `usage` | act as `usage.md`'s "The slow-down rule" says. `wait` wrote the mode already |
 | `slices` | a goal item split. Launch each of its new slice items, as "Launch an implementer" says. Launch an upper slice only after the slice below opened its PR |
-| `check`, `conflict`, `comment`, `review` with words | `wait` wakes you for these only on a subagent item, and on an item in `merge_queue`. An implementer handles them on its own PR. For a subagent item, act as `subagent-items.md`'s "The PR" says. For a queued merge, read `digest <item>` and act as for a `merge-failed` line |
+| `check`, `conflict`, `comment`, `review` with words | `wait` wakes you for these only on a subagent item, and on an item that is still in `merge_queue` after the poll. An implementer handles them on its own PR. An item whose queued merge went through in that poll wakes nobody. For a subagent item, act as `subagent-items.md`'s "The PR" says. For a queued merge, read `digest <item>` and act as for a `merge-failed` line |
 | `review` with `approved` | a human approval arrived, the one that no implementer reports. Run `merge` ("The merge") |
 | `queue` | the PR left the merge queue and is still open. Put a notice in the inbox. A PR that entered the queue is a board event |
 | `closed` | the PR closed with no merge, and `wait` freed the slot. Put a notice in the inbox, and close the item |
@@ -553,7 +547,7 @@ inbox entry, and send no message for routine state.
 
 ## Usage
 
-`usage.md` owns every action and every value of the usage limit:
+`usage.md` owns the usage limit, its "The levels" too:
 
 - Act on a `usage` line of `wait` as its "The slow-down rule" says.
 - Set and send the limit as its "The limit" says.

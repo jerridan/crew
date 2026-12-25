@@ -115,7 +115,7 @@ still open blocks every branch switch.
    a `decision` entry that names the base, the new head and each resolved
    file. Tell the principal in one line that the run rebased the PR, with the
    resolved files. Under an orchestrator, send it a new ready line for the new
-   head, in the form that its goal message names.
+   head, in the form of `orchestrator-report.md`'s "The ready line".
 
 **The answer.** A word from the principal while a `rebase conflict`
 escalation has no answer is its answer. Write it with `crew-record.py

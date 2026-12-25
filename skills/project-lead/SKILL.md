@@ -60,8 +60,14 @@ envelope's `from-name` for the record step below. `autonomy-contract.md` owns
 how you reach it, and its "How to escalate" owns what you check before any
 ask.
 
+**A goal can name a file that holds its text.** A message that says "Your goal
+is the text of the file <path>" is not that path. Read the file now, and take
+its text as the goal string for each step below. Expand it, and never copy the
+file to `charter.md`. The sender stays your principal.
+
 **A goal with an `Orchestrator:` line** has its own reporting rules:
-`references/orchestrator-report.md` says what to write and call.
+`references/orchestrator-report.md` says what to write and call, and holds the
+rules of the run.
 
 **Then look for a live run on the same ticket**, unless the argument is
 `--resume`. A ticket id is any token in the goal that matches `[A-Z]+-[0-9]+`.

@@ -603,6 +603,7 @@ to see every judgment call with its citation.
 ├── state.json      package states, the log of steps that ran, spend, escalations
 ├── decisions.md    every judgment call, with its citation
 ├── handover.md     what a window session must know that no other file holds
+├── closing-report.md  the closing report, when an orchestrator started the run
 ├── window/         the watcher's log, its queue of events and its inbox
 ├── reports/        one report per package
 ├── plans/          one plan per package

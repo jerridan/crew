@@ -40,6 +40,8 @@ name. In order:
 1. **Read the record.** Read `charter.md`, `state.json`, `handover.md`, the
    last entries of `decisions.md` that the work needs, and the event file.
    Nothing else is a source of fact. "The hand-over" owns `handover.md`.
+   With `run.orchestrator` set, also read "The rules for the run" of
+   `<project-lead-dir>/references/orchestrator-report.md`.
 2. **Sort the events** by "Sort what reaches you". Each line of the event file
    is one event, with the shape in "What the watcher sends you". Then read
    the files that "What to read for your events" names for them, and no
@@ -318,7 +320,9 @@ project lead's turn. No project lead session waits for a PR event.
    draft`, and starts the watcher as its last step (`crew-step.md` owns the
    call). Write nothing to the record after this call. On a review run, the
    post runs instead, as `/crew:review` says.
-3. Under an orchestrator, send it the ready line that its goal message names.
+3. Under an orchestrator, send it the ready line and nothing else, in the form
+   of `<project-lead-dir>/references/orchestrator-report.md`'s "The ready
+   line".
 4. Print the `say` command for a person, and end the turn:
    `python3 <window-watch> say <record-dir> --from person "<words>"`. Start no watch of your own and no recurring job. The orchestrator
    closes the tab at the close of the item, or the principal does.

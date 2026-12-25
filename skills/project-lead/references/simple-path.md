@@ -293,8 +293,8 @@ outcome for every file that needs it. Never invent a command, and never read a m
 suite as a pass.
 
 **A review run runs no test.** On a review run (`run.kind: review`) the
-worktree has no installed dependencies. Pass `--no-suite` and no `--criterion`
-or `--red`, so the call runs no test, the acceptance criterion included. The
+worktree has no installed dependencies. Pass `--no-suite` and no `--criterion`,
+`--tests` or `--red`, so the call runs no test, the acceptance criterion included. The
 check passes on the diff reading, the pattern grep of "A fix or patch package
 is checked against the pattern", and the criterion read as text. The PR's CI
 runs the test on the push. Every rule here that runs a criterion or a suite

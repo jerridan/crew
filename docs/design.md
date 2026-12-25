@@ -10408,3 +10408,4 @@ Deliberately different:
     - **Limits.** A directory on a drive that is not mounted counts as removed. A kill of the script leaves the made directory.
     - **Evidence,** Claude Code 2.1.358 on Linux. The uninstall removed the record in an empty directory with mode 0555. Eight removals in series beside eight session starts removed each stale record and kept each new one, in 1.7 s.
     - **Not measured.** macOS, the interactive start of a session, and more than one trial of the concurrency test.
+    - **A fault the check of this change closes.** In a plain directory at a worktree path, git answers for the repo around it. In a scratch repo, a review ran `switch --discard-changes` there and dropped an uncommitted edit. The path must now be the top level of its own work tree. The fault is older than this change, and the short-lived directory of `prune-installs.py` made it easier to hit.

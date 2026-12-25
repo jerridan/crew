@@ -187,9 +187,12 @@ fix round of a review run.
 ```
 git -C <run.repo> worktree remove --force <review-worktree>
 git -C <run.repo> worktree prune
+python3 <project-lead-dir>/../orchestrator/scripts/prune-installs.py <review-worktree>
 ```
 
-Ignore a removal that fails because the path is already gone.
+Ignore a removal that fails because the path is already gone. The last
+command removes the plugin install records of the removed path. Its failure
+is not a reason to stop.
 
 **A direct review run checks for unpushed commits first**, then removes its
 worktree at "The end" of `skills/review/SKILL.md`. An assist fix round commits
@@ -205,13 +208,15 @@ the branch exists and the check exits with any status but 0, keep the branch
 and the worktree, and tell the principal the path and the branch. Exit 1
 means the branch holds commits the PR does not. Exit 128 means
 `origin/<headRefName>` is gone. Remove the tree and delete the branch only
-when the check exits 0. Ignore the failure of the last command when the
-branch does not exist:
+when the check exits 0. Ignore the failure of the `branch -D` command when
+the branch does not exist. The last command removes the plugin install
+records of the removed path. Its failure is not a reason to stop.
 
 ```
 git -C <run.repo> worktree remove --force <run.checkout>
 git -C <run.repo> worktree prune
 git -C <run.repo> branch -D crew/pr-<n>
+python3 <project-lead-dir>/../orchestrator/scripts/prune-installs.py <run.checkout>
 ```
 
 ### Reviewer instructions

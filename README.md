@@ -656,6 +656,16 @@ Open an issue on this repo for a bug or a question. To learn how crew works
 and why, read [`docs/design.md`](docs/design.md). It is the spec, and it
 records what every run so far found.
 
+Claude Code can keep a crew install record for a directory that you deleted.
+To remove those records, run this from a checkout of this repo:
+
+```
+python3 skills/orchestrator/scripts/prune-installs.py
+```
+
+It keeps your user-scope install, the records of directories that exist, and
+the records of other plugins.
+
 ## Credit
 
 Crew's process is adapted from the `superpowers` plugin: spec, plan, critique,

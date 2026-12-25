@@ -805,7 +805,12 @@ worktree, so `remove` refuses while it runs.
 4. With a dead lock owner, it tests the pid again. When a process has the
    pid now, it refuses with exit 9 and unlocks nothing. Otherwise it runs
    `git worktree unlock <path>`.
-5. It runs `git worktree remove <path>`, with no force.
+5. It runs `git worktree remove <path>`, with no force. Then it runs
+   `prune-installs.py <path>`, which removes the `crew@crew` install records
+   of that path. The lines of the script go to stderr when it has a record to
+   handle or it fails. A failure or a hang of the script does not change the
+   exit code of `remove`. Each uninstall has a limit of 30 seconds, and the
+   script has a limit of 90 seconds.
 6. With `--delete-branch`, it deletes the branches of the item that it can
    prove are kept: "The branches", below.
 

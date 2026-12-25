@@ -43,8 +43,9 @@ reads them at run time and keeps no copy.
 
 Exit status, and the line that starts the output:
   0   PASSED, or SKIPPED after `skip`
-  10  `ESCALATE:`        the review worktree path belongs to another run, or
-                         the worktree cannot be cut or moved
+  10  `ESCALATE:`        the review worktree path belongs to another run or
+                         holds something else, or the worktree cannot be cut
+                         or moved
   12  `CANNOT VERIFY:`   the report holds a `Cannot verify` line: judge it,
                          then run `record`
   13  `REFUSED:`         the run is not a review run, no review is pending, an

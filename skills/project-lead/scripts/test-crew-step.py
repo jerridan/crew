@@ -2793,6 +2793,15 @@ def case_stacked_goal():
     check("stacked goal: a PR of a fork on the same branch name is not linked",
           rc == 1 and has(out, "FAIL link:") and ghs(d)["links"] == [])
 
+    d, repo, rec, bodyfile = seed("sg4", {})
+    hand(d, rec, bodyfile)
+    own = deliverable(rec).get("pr_url")
+    head = deliverable(rec).get("branch")
+    set_prs(d, dict(lower, **{head: dict(ghs(d)["prs"][head], isCrossRepository=True)}))
+    rc, out, _ = hand(d, rec, bodyfile)
+    check("stacked goal: a rerun reuses its own cross-repository PR and creates no second PR",
+          rc == 0 and ("ok pr: already open %s" % own) in lines(out) and len(creates(d)) == 1)
+
 
 def case_conflict_and_merged():
     d, repo, bare, goal = seed_goal("sl-cfl", "goal-cfl", [("s1", None, "a.txt"), ("s2", "s1", "b.txt")])

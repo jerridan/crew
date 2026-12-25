@@ -1,0 +1,924 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 349,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Make an orchestrator run cost fewer tokens",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/349"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "d9eebd44c9d62e9c13e71b3863c6ad9cb7710b22",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-349/2026-12-25T015103.404Z-d9eebd4.json",
+      "open": [],
+      "dismissed": [
+        "63d07c916163187b"
+      ],
+      "fetch_failed": false
+    },
+    "base": "7867f34b9b4600b3623a2b9cb330a19f5a909aec",
+    "head": "51a9190be4fe1aac8cbdb4cacea51b1d3996aca2",
+    "started_at": "2026-12-25T02:07:49.066Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Make an orchestrator run cost fewer tokens\n\n## Summary\n\nAn orchestrator session can run for days, and routine text filled most of its context. This PR makes five small changes. The orchestrator sends the path of a goal and not its text. The rules that every run shares have one owner, so no goal repeats them. A project lead sends one ready line at the hand-over, and its full report goes to a file. A review of a PR that merged in the same poll wakes nobody. The orchestrator reads one section of a reference at a time.\n\n**Ticket:** https://github.com/jerridan/crew/issues/333\n**Type:** Refactor\n\nCloses jerridan/crew#333\n\n## Choices to check\n\n- **Five items of the issue, not the whole list.** These five remove the largest costs that the measured run showed, each with a small change. The whole list is more than three times the size and adds shared state. The table \"What is cut, and its price\" below gives each cut with its reason.\n- **The closing report goes to a file of the record, `closing-report.md`, when an orchestrator started the run.** The ready line names the path and each choice to check. The other options were a PR comment, or a message as before. The run writes the file before the hand-over call, so its spend figure is the one from before the PR.\n\n## Figures\n\nAll figures are UTF-8 bytes, except the wakes. The base is 045661b. The input is one real orchestrator run of 10 items. \"Measured\" means that both sides were measured. \"Count\" means that the after figure applies the new rule to the input of that run.\n\n| Change | What | Before | After | How | Kind |\n|---|---|---|---|---|---|\n| 1. The goal by path | the text of 11 goal messages | 45,114 | 1,860 | the `SendMessage` calls of the transcript that start with `Goal:`; after: 11 short messages with a real path | count |\n| 2. One owner of the run rules | the rules text in one goal message | 2,561 | 890 | `sed -n '/^Rules for the run:/,/^In these rules/p' <goal file> \\| wc -c`; after: the four rules that the new section does not hold | count |\n| 2. One owner of the run rules | `skills/orchestrator/SKILL.md` | 32,231 | 31,628 | `git show <commit>:skills/orchestrator/SKILL.md \\| wc -c` at 045661b and at the branch before its rebase | measured |\n| 3. Only the ready line | 7 hand-over messages | 12,263 | at most 4,540 | the 7 hand-over messages of the transcript; after: the first line of each plus the path of the report (1,531), and the whole text of the choices in those messages (3,009), which the new line gives in fewer words | count |\n| 4. No wake for a merged PR | `wake` lines of one fixture poll | 1 | 0 | the first `R4 (#333)` test at its red commit and on the branch; the real run had 6 such wakes | measured |\n| 5. One section at a time | reference reads | 119,514 | 53,309, plus 1,367 of heading lists | `wc -c` of the files the run read, against the sections that the same steps name | count |\n\nAfter the rebase onto 0.1.201, `SKILL.md` goes from 32,630 on `main` to 32,027 on the branch: the same 603 bytes.\n\nNo run with these changes exists yet, so this PR claims no total saving.\n\n**The model.** The cost of an orchestrator also depends on its model. This PR does not change the model, and claims nothing about the quality of a cheaper one.\n\n**Size.** The plan estimated about 200 changed lines in about 14 files. The branch has 381 changed lines (287 added, 94 deleted) in 16 files.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.NNN, the finding of this PR. The orchestrator sets the number and the plugin version when the PR is next to merge.\n- `skills/project-lead/references/orchestrator-report.md` owns the rules for the run and the ready line.\n- `skills/project-lead/references/simple-path.md`, \"End the run\", owns the closing report and where it goes.\n- `skills/orchestrator/references/orchestrator-record.md` owns `launch` and `wait`.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-orch.py`: `launch --goal-file` prints `told: <path>` after `goal-ready:` or `goal-wait:`. `poll_prs` holds the routine events of a queued implementer item until the queued merges ran, and `settle_held` makes them board events when the PR merged. `settle` stores `github.state` as `MERGED` when the merge words went out.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: tests of the `told:` line, and five tests of the held events.\n- `skills/orchestrator/SKILL.md`: two commands that list the headings of a reference and print one section, a section name at each pointer, a shorter goal message, and the message that names the goal file.\n- `skills/orchestrator/references/orchestrator-record.md`: the `told:` line of `launch`, and the held events of `wait`.\n- `skills/orchestrator/references/subagent-items.md`: the pointers to the moved rules.\n- `skills/project-lead/SKILL.md`: a goal message can name the file that holds the goal.\n- `skills/project-lead/references/orchestrator-report.md`: the new sections \"The rules for the run\" and \"The ready line\".\n- `skills/project-lead/references/simple-path.md`, `full-path.md`, `autonomy-contract.md`: the closing report is a file under an orchestrator.\n- `skills/project-lead/references/record-format.md`, `README.md`: the new record file `closing-report.md`.\n- `skills/delivered-window/SKILL.md`, `references/merge-request.md`: the pointers to the ready line.\n- `CLAUDE.md`: the row of `orchestrator-report.md`.\n- `docs/design.md`: the finding.\n\n### Constraints that applied\n\n- A rule lives in one file: the run rules moved out of the goal message, and every old pointer names the new place.\n- `skills/orchestrator/SKILL.md` stays over its 500-line target, at 569 lines. Each launch and each merge needs its text, so a split brings the same text back into context.\n- The version stays at the value of `main`, and the finding number is a placeholder. The orchestrator owns both.\n- `crew-orch.py` uses only the Python 3 standard library. Every earlier output line of `launch` stays.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh` passes on the head 51a9190. The first `R4 (#333)` test fails at its red commit, with `a merged PR woke the orchestrator: wake review a`.\n- Each other `test-*` script of `skills/orchestrator/scripts/`, `skills/delivered-window/scripts/`, `skills/project-lead/scripts/` and `hooks/` exits 0 on d9eebd4. The one commit after it changes only markdown. `claude plugin test` gives 76 pass and 0 fail.\n- A live probe: a session started from this checkout, with a temporary record root, got only the short message with the path. It wrote a new `charter.md` with the goal and the `Gate:`, `PR:`, `Orchestrator:` and `Usage limit:` lines, and its record names the sender as the principal. The probe used jerridan/crew and not the fixture repo, because the fixture repo showed the trust dialog.\n- A script compared each section that the two `awk` commands print with the file, on all six references: 66 sections, 0 differences.\n- Checklists for the moved rules, the items of the closing report, each pointer of `skills/orchestrator/SKILL.md`, and each check, wake and record write of the base. No row is empty.\n- A plan review before the code: 7 findings, all acted on.\n\n### Known gaps\n\n- No orchestrator run with these changes exists yet, so the total saving is not known.\n- The number of heading lists that an orchestrator prints in a run is not known.\n- A run whose goal or charter carries its own rules keeps them: they hold over the new section.\n\n---\n\n## Spec\n\n### Intent\n\nAn orchestrator run costs clearly fewer tokens, with no loss of a check, a wake or a record.\n\n### Smallest design\n\nFive changes. They are about 200 changed lines, tests and prose included, in about 14 files. They add no new command, option, setting or service.\n\n1. The goal goes by path.\n2. The generic rules for the run live in orchestrator-report.md.\n3. At the hand-over an orchestrator gets only the ready line.\n4. No wake for an event of a PR that merged in the same poll.\n5. The orchestrator reads one section of a reference, not the whole file.\n\n### What is cut, and its price\n\n| Item | Size to add | What it buys | Why cut |\n|---|---|---|---|\n| Split SKILL.md into a core and references (launch, merge, close) | ~350 moved lines | A shorter SKILL.md | Each launch and each merge needs the text, so it comes back into context. If change 2 does not take SKILL.md under 500 lines, the PR body says why. |\n| `show --inbox` and `show --item` | ~40 lines | Shorter reads of the record | `show <item>` exists. `board` lists the inbox. The measured run never printed the whole record in its work. |\n| Shorter output of `resume` and of the SessionStart hook | ~40 lines | A shorter start | The output is under 1 KB for 10 items. |\n| Archive or `record rotate` | ~150 lines and shared state | A smaller record | It saves no context, because the orchestrator does not read the whole record. |\n| Shorter `kept-process` lines in `close-item` | ~10 lines | A shorter close | The orchestrator judges from the command whose process it is. A cut can lose a check. |\n| Brief-check answer to a file | ~30 lines | 6 answers of 2 to 3 KB | The orchestrator reads the deviations to decide. |\n| Ship word by the watcher for a repo with no deploy signal | ~60 lines | Fewer turns at a ship | It changes when an item ships. The intent does not need it. |\n| Silent rejoin after a compaction | ~20 lines | Fewer turns after a compaction | The measured run had no compaction, so no figure exists. |\n| Housekeeping subagent | ~80 lines and a new agent role | Routine work out of the context | No measurement supports it. |\n| An `Orchestrator model` setting | ~40 lines | A choice of model | The charter says that a note is enough. The PR body carries the note in one sentence and claims no quality result. |\n\n### Requirements\n\n#### R1 The goal by path\n\n- `launch` with `--goal-file` prints the path of the stored goal file, in the same `told:` form that `send` prints. It does this when the goal is ready to send, and also on `goal-wait`.\n- `launch` without `--goal-file` prints no `told:` line.\n- The orchestrator sends one short message. The message names this file and says that the text of the file is the goal. The orchestrator does not write the goal text again.\n- The same rule holds for a goal that is sent again, and for the `send-goal` line of a resume.\n- The project lead treats the text of the named file as the goal string, so the project lead expands it into charter.md. The project lead never takes the file as a finished charter.\n- The sender stays the principal.\n\nAcceptance:\n\n- A test in test-crew-orch.sh fails when `launch --goal-file` prints no `told:` line, in the ready case or in the wait case.\n- The same test fails when the content of the named path differs from the goal file.\n- The same test fails when `launch` without `--goal-file` prints a `told:` line.\n- Live probe: start one session from this checkout, with a temporary record root and the fixture repo crew-fixture-string-kit. The probe fails unless the session gets the short message and writes a charter.md that holds the goal, the `Orchestrator:` line and the `Usage limit:` line. Then stop the session. Close only what the probe started.\n\nFigure: characters of the 11 goals sent (45,097), against the 11 short messages for the same items.\n\n#### R2 One owner of the rules for the run\n\n- orchestrator-report.md holds each generic rule that \"The goal message\" in the orchestrator SKILL.md lists at the base: who merges, how to report, a stop, the ready line, a GitHub event, a refused action, review threads, interfaces.\n- The goal message carries only what differs for each item: the goal, the outcome, the intent, the context, the charter lines, the shared values, the ticket, and each extra rule of the principal.\n- SKILL.md points at the owner.\n- Each pointer to the old place points at the new place: subagent-items.md, resume-and-close.md, the delivered-window SKILL.md and merge-request.md.\n- A subagent item still gets its rules.\n- A window session still finds the rule for the ready line.\n- A run whose charter already carries the rules works as before.\n\nAcceptance:\n\n- A checklist has one row for each rule, with its place at the base and its new place. No row is empty.\n- A grep finds no pointer to a rule at its old place.\n\nFigure: bytes of SKILL.md at the base and on the branch. Also bytes of the rules text in one goal message (the `tokens` goal), before and after.\n\n#### R3 Only the ready line at the hand-over\n\n- With `run.orchestrator` set, the project lead sends the orchestrator the ready line and not the closing report.\n- The closing report, with all its present content, goes to a file in the record. The project lead writes this file before the hand-over call, because nothing is written to the record after that call.\n- The ready line names the path of that file and each choice to check. It also names a `FAIL orch` line of the call, when there is one.\n- A run with no orchestrator sends its report as at the base.\n- simple-path.md and \"The hand-over\" of the delivered-window skill give one instruction.\n- A later ready line stays one line. It still names each declined blocking finding with its reason.\n- record-format.md and \"The record\" in README.md name the new file.\n\nAcceptance:\n\n- A checklist shows a place in the file for each item of the closing report at the base.\n- A review of simple-path.md and of \"The hand-over\" fails when the two give different instructions.\n\nFigure: characters of the 7 hand-over messages (12,255), against the 7 ready lines in the new form for the same PRs.\n\n#### R4 No wake for a merged PR\n\n- A queued merge of an implementer item can go through in a poll. Then a check, conflict, comment or review event of that item, seen in the same poll, is a board event and wakes nobody. This rule already holds for an implementer item outside the queue.\n- These still wake: an event of an item that is still in the queue after the poll; each event of a subagent item; an approval; `merge-failed`; `send`; `closed`; `queue`; each event of another item in the same poll.\n- A handoff still wakes.\n- The event stays in the record.\n- orchestrator-record.md, \"wait\", and the wake table of SKILL.md state the rule.\n\nAcceptance, as tests in test-crew-orch.sh:\n\n- A new review and green checks in one poll give a merge, no output line and one board event. This test fails at the base.\n- The same review with pending checks still wakes.\n- The same review with a refused merge still wakes, with both lines.\n- A merged subagent item still wakes.\n\nFigure: `wake` lines printed for the same fixture poll at the base and on the branch. Also the count of such wakes in the measured run: 6.\n\n#### R5 One section at a time\n\n- SKILL.md tells the orchestrator to read only the section of a reference that the step in hand names, and never a whole reference.\n- SKILL.md gives one command that lists the headings, and one command that prints a section by its heading.\n- This is one short rule, in the place that lists the references.\n- The commands work on each reference. They also work for a heading that holds backticks, brackets or angle brackets.\n- A fenced block can hold lines that start with `#`. A section must not end early at such a line with no sign to the reader.\n- Each pointer in SKILL.md to a reference names a section, or a file that is short enough to be one procedure (rename.md, subagent-items.md).\n- The resume procedure still reads \"The resume\" whole.\n\nAcceptance:\n\n- Run both commands on each of the six references. The check fails when a printed section differs from the file.\n- A checklist covers each pointer in SKILL.md.\n\nFigure: bytes of the reference reads of the measured run, against the bytes of the sections that the same steps name. The steps are: launch, send, merge, digest, close-item, wait, the slow-down rule, the levels, the limit, the close of an item, and the subagent item test.\n\n#### R6 The figures\n\n- For each of changes 1 to 5, the PR body gives one before figure and one after figure, from the same input, with the command or the count.\n- The base is commit 045661b.\n- Each after figure is smaller than its before figure.\n- The PR body says which figures are measured, and which are a count made with the new rule on old input.\n- The PR body gives no total saving that nobody measured.\n- The PR holds counts only. It holds no text of a message, a goal or a transcript.\n\nAcceptance: a checklist of the five changes against these six points.\n\n#### R7 Nothing lost\n\nAcceptance:\n\n- Each `test-*` script that passes at the base passes on the branch.\n- A checklist compares each check, each wake kind and each record write at the base with the branch. It fails when one that needs to stay is gone.\n\n#### R8 The finding\n\ndocs/design.md §15 gets one finding, numbered 15.NNN, with the decision, the measurements, the cuts and what was not measured.\n\nAcceptance: a checklist finds each of the four parts in the finding.\n\n### Global constraints\n\n- The rules of CLAUDE.md, .claude/rules/readme.md and skills/project-lead/references/writing-standard.md hold. A rule lives in one file.\n- Leave `version` in both manifests as it is. Write the finding number as 15.NNN. The orchestrator gives both values.\n- crew-orch.py uses only the Python 3 standard library, and runs on Python 3.9 or newer.\n- Keep each present output line of `launch`, because other tools read them.\n- Do not change which model the orchestrator uses.\n- A test touches no real record in ~/.claude/crew. A test closes only a terminal that it started.\n- Write `Closes jerridan/crew#333` on its own line in the PR body. The PR opens ready. Crew does not merge it.\n- docs/tickets.md, docs/implementation-plan.md and docs/stage-2-run/ are frozen.\n\n### Non-goals\n\n- Each row of the cut table.\n- A change of the `Review bot findings` rule.\n- A change in what `merge` checks.\n- A change of the text of `send` for a short word.\n\n## Decisions\n\n### Does the smallest-design ask (trigger 7) go to the principal?\nRoute: precedent\nAnswer: No. The charter already picks the small design.\nCitation: charter.md: \"Choose the few that give the most for the least\" and \"The outcome list can be cut: name the smallest design, and say what you cut and why\". The whole list is more than three times the lines of the small design and adds shared state, so the trigger would fire without this answer.\nConfidence: high\nChecked: charter: answers it. Standing instructions and sibling records: not needed.\nTimestamp: 2026-12-25T00:09:05Z\n\n### Which items of the issue does the run build?\nRoute: preference\nAnswer: Five: the goal by path, one owner of the rules for the run, only the ready line at the hand-over, no wake for a PR that merged in the same poll, and one section of a reference at a time. Options: these five, or the whole list of the issue.\nCitation: scout.md \"Measurements\": these cover the largest measured costs that one small change removes. spec.md \"What is cut, and its price\" gives the rest with a reason for each.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-25T00:09:05Z\n\n### Where does the closing report go under an orchestrator?\nRoute: preference\nAnswer: In a file of the record, written before the hand-over call; the ready line names its path. Options: a file in the record, a PR comment, or a message as today.\nCitation: The issue asks for the report in the record with its path in the ready line. simple-path.md \"End the run\" and delivered-window \"The hand-over\" step 3 disagree at the base, and nothing may be written to the record after the hand-over call.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-25T00:09:05Z\n\n### Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 7 of 7 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 blocking (reviewer: blocking, tag: design) — sent to ic-orch-tokens-r1\nFinding: F2 blocking (reviewer: blocking, tag: interface) — sent to ic-orch-tokens-r1\nFinding: F3 suggestion (re",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/delivered-window/references/merge-request.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 9
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/subagent-items.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes logic in crew-orch.py (launch output, wait/poll event holding, finalize state) and rewrites the orchestrator/project-lead protocol that agents execute, so behavior and interfaces change.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "convention",
+        "other"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-orch.py: poll_prs held-event logic and settle_held",
+        "skills/orchestrator/scripts/crew-orch.py: settle() sent() writing github.state=MERGED",
+        "skills/orchestrator/scripts/crew-orch.py: cmd_launch goal_path and told line output (loop return→break)",
+        "skills/orchestrator/SKILL.md: goal message by path and awk section reads",
+        "skills/project-lead/references/orchestrator-report.md: moved rules and ready line",
+        "skills/project-lead/references/simple-path.md: closing-report.md written before hand-over",
+        "skills/orchestrator/scripts/test-crew-orch.sh: new #333 tests"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "Logic: launch prints told path; queued implementer events held until the end of the poll; merge stores MERGED state. Check the held events against the mutate/return flow and check_owner."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "New tests for the told line and the queued-merge wake behavior."
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "Goal sent by file path; rules moved out; awk section-read instructions; wake table changed."
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "Now owns the run rules and the ready line; the pause/stop section was removed and merged into the rules."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Closing report becomes a file under an orchestrator; the hand-over sends only the ready line."
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "New instruction to read a goal file named by path."
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "Reads the run rules and sends only the ready line."
+        },
+        {
+          "file": "skills/delivered-window/references/merge-request.md",
+          "note": "Reference redirect."
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "Documents the told line and the held events."
+        },
+        {
+          "file": "skills/orchestrator/references/subagent-items.md",
+          "note": "Reference redirects and the review-thread rule copy."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Documents closing-report.md and the spend figure timing."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Defers to simple-path for the closing report."
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "Short pointer on the report under an orchestrator."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design entry."
+        },
+        {
+          "file": "README.md",
+          "note": "Adds closing-report.md to the record tree."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Table description tweak."
+        }
+      ],
+      "summary": "Reduces orchestrator token cost: the goal is sent as a file path, the run rules move into orchestrator-report.md, and the closing report becomes a record file with only a ready line sent. In crew-orch.py, `launch` prints a `told:` path, `wait` holds routine events of queued items until the poll's merges settle, and `finalize` stores the MERGED state. Docs and tests are updated to match."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes logic in crew-orch.py (launch output, wait/poll event holding, finalize state) and rewrites the orchestrator/project-lead protocol that agents execute, so behavior and interfaces change.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5156,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11692,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011802,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 347,
+              "cacheReadInputTokens": 8828,
+              "cacheCreationInputTokens": 11201,
+              "webSearchRequests": 0,
+              "costUSD": 0.0983216,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 119,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0995018
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 20313,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11674,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011779000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1484,
+              "cacheReadInputTokens": 77521,
+              "cacheCreationInputTokens": 20955,
+              "webSearchRequests": 0,
+              "costUSD": 0.2128562,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 696,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.2140341
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9136,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11670,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.001178,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 625,
+              "cacheReadInputTokens": 28655,
+              "cacheCreationInputTokens": 11696,
+              "webSearchRequests": 0,
+              "costUSD": 0.111815,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 211,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.112993
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8074,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 37392,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0037502000000000004,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 844,
+              "cacheReadInputTokens": 9130,
+              "cacheCreationInputTokens": 36905,
+              "webSearchRequests": 0,
+              "costUSD": 0.156977,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 631,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16072720000000001
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2913,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11678,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0011787999999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 74,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 11187,
+              "webSearchRequests": 0,
+              "costUSD": 0.09278840000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0939672
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 2025,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 11680,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.001179,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 179,
+              "cacheReadInputTokens": 9797,
+              "cacheCreationInputTokens": 11193,
+              "webSearchRequests": 0,
+              "costUSD": 0.047545699999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.048724699999999996
+        }
+      }
+    ],
+    "verifications": [],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6503140252,
+      "review_url": "https://github.com/jerridan/crew/pull/349#pullrequestreview-6503140252",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 159841576922
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8705,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19560,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019675,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1350,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 19073,
+            "webSearchRequests": 0,
+            "costUSD": 0.08992220000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0918897
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2913,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11678,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011787999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 74,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 11187,
+            "webSearchRequests": 0,
+            "costUSD": 0.09278840000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0939672
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5156,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11692,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011802,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 347,
+            "cacheReadInputTokens": 8828,
+            "cacheCreationInputTokens": 11201,
+            "webSearchRequests": 0,
+            "costUSD": 0.0983216,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 119,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0995018
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2025,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11680,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001179,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 179,
+            "cacheReadInputTokens": 9797,
+            "cacheCreationInputTokens": 11193,
+            "webSearchRequests": 0,
+            "costUSD": 0.047545699999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.048724699999999996
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8074,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 37392,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0037502000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 844,
+            "cacheReadInputTokens": 9130,
+            "cacheCreationInputTokens": 36905,
+            "webSearchRequests": 0,
+            "costUSD": 0.156977,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 631,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16072720000000001
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9136,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11670,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001178,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 625,
+            "cacheReadInputTokens": 28655,
+            "cacheCreationInputTokens": 11696,
+            "webSearchRequests": 0,
+            "costUSD": 0.111815,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 211,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.112993
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 20313,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 11674,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0011779000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1484,
+            "cacheReadInputTokens": 77521,
+            "cacheCreationInputTokens": 20955,
+            "webSearchRequests": 0,
+            "costUSD": 0.2128562,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 696,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.2140341
+      }
+    ],
+    "total_cost_usd": 0.8218377,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 34,
+      "gather": 576,
+      "scope": 18,
+      "triage": 9501,
+      "find_verify": 21377,
+      "merge": 1
+    },
+    "errors": []
+  }
+}

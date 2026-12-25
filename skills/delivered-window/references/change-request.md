@@ -73,7 +73,8 @@ change request" says. Then run `<project-lead-dir>/scripts/crew-step.py
 restack <record-dir> <deliverable-id>`, then `cleanup` (`crew-step.md` owns
 both). `restack` rebases this PR onto the branch below, or onto the default
 branch after the PR below merged, and pushes. It takes no round and no gate.
-A `rebase` word on an upper PR of a stack runs this section too.
+On a slice record, a `rebase` word on an upper PR of a stack runs this section
+too.
 
 A conflict has one of two ends. `restack` decides which, and writes the
 record and the PR comment of each end itself. You never end a conflict with

@@ -13,16 +13,19 @@ does. A `rebase` word runs "Rebase onto the base" below.
 **A PR of a stack merges through `gh stack merge`**, never through `gh pr
 merge` alone on an upper PR. A slice record is in a stack when its
 deliverable has a `pr_base`, or when another slice stacks on its slice in the
-goal record's `run.slices`. A record that is no slice is in a stack when its
-deliverable has a `pr_base`: the PR below is the one on that branch, and it is
-another goal's. Merge nothing on such a record while the PR below is not
-merged, because `gh stack merge` would merge that PR too. Read the stack
-number with `gh api 'repos/<owner>/<repo>/stacks?pull_request=<n>'`, then run
-`gh stack merge <stack number> --yes --<method>` in `run.checkout`. Pass the stack number,
+goal record's `run.slices`. Read the stack number with `gh api
+'repos/<owner>/<repo>/stacks?pull_request=<n>'`, then run `gh stack merge
+<stack number> --yes --<method>` in `run.checkout`. Pass the stack number,
 never the PR number: `gh stack merge` reads a bare number as a stack number
 first. It merges the whole stack, bottom first, in one operation, so take
 the word only for the top PR of the stack. For a lower PR, answer that the
 stack merges from its top PR, and merge nothing.
+
+**A record that is no slice is in a stack when its deliverable has a
+`pr_base`.** The PR below is the one on that branch, and it is another goal's.
+Merge nothing while that PR is not merged. After it merged, run "Rebase onto
+the base" first. The record is then in no stack, so merge as for a PR in no
+stack.
 
 ## Rebase onto the base
 
@@ -43,11 +46,15 @@ session.** It means that a kill stopped an earlier rebase. A rebase that is
 still open blocks every branch switch.
 
 1. **End an open rebase, then get the branch back.** When `run.window.rebase`
-   is set and a rebase is in progress in `run.checkout`, run `git rebase
-   --abort` there first. Then get the branch back, as `change-request.md`'s
-   "A change request" says. The base is the PR's `baseRefName` (`gh pr view
-   <pr_url> --json baseRefName`). The remote is `origin`, or else the only
-   remote.
+   is set and a rebase is in progress in `run.checkout`, run
+   `git rebase --abort` there first. Then get the branch back, as
+   `change-request.md`'s "A change request" says. On a record that is no
+   slice, with a `pr_base`, read the state of the PR below with
+   `gh pr view <pr_base> --json state`. When it is `MERGED`, run
+   `gh pr edit <pr_url> --base <default-branch>`, then `crew-record.py
+   <record-dir> deliverable <id> set pr_base null`. The base is the PR's
+   `baseRefName` (`gh pr view <pr_url> --json baseRefName`). The remote is
+   `origin`, or else the only remote.
 2. **Recover a stopped rebase.** When `run.window.rebase` is set and the
    local head is not the remote head, run `git reset --keep
    <run.window.rebase.from>`. Keep its `remote` as the lease below.
@@ -62,7 +69,11 @@ still open blocks every branch switch.
    `run.window.rebase` with `crew-record.py <record-dir> run set
    window.rebase '{"from": "<local head>", "remote": "<remote head or
    null>", "base": "<base>", "at": "<now>"}'`.
-5. **Rebase** with `git rebase <remote>/<base>`. When the branch is already
+5. **Rebase** with `git rebase <remote>/<base>`. On a record that is no slice,
+   with a `Stacks on:` line in `charter.md`, run `git rebase --onto
+   <remote>/<base> <deliverable base>` instead, where `<deliverable base>` is
+   the deliverable's `base` field. The PR below can be squashed or rebased, and
+   a plain rebase would then replay its commits too. When the branch is already
    on the base, push nothing: go to step 8.
 6. **Resolve each conflict with both sides kept, then check every new
    head.** When the rebase stopped on a conflict, edit each conflicted file
@@ -89,11 +100,13 @@ still open blocks every branch switch.
    reset --keep <run.window.rebase.from>`, then this section again from
    step 3. After the push, run `<project-lead-dir>/scripts/crew-step.py
    cleanup` (`crew-step.md`).
-8. **Close it.** Set `run.window.rebase` to `null`. Write a `decision` entry
-   that names the base, the new head and each resolved file. Tell the
-   principal in one line that the run rebased the PR, with the resolved
-   files. Under an orchestrator, send it a new ready line for the new head,
-   in the form that its goal message names.
+8. **Close it.** On a record that is no slice, with a `Stacks on:` line, first
+   write the sha of `<remote>/<base>` as the deliverable's `base`: the next
+   rebase and the final diff read it. Set `run.window.rebase` to `null`. Write
+   a `decision` entry that names the base, the new head and each resolved
+   file. Tell the principal in one line that the run rebased the PR, with the
+   resolved files. Under an orchestrator, send it a new ready line for the new
+   head, in the form that its goal message names.
 
 **The answer.** A word from the principal while a `rebase conflict`
 escalation has no answer is its answer. Write it with `crew-record.py

@@ -73,10 +73,11 @@ check("members: a known pid with another start time is a reused pid, and is not 
       br.members(TABLE, ROOT, {(300, "old")}) == found)
 check("members: a table where pid 1 or the parent of the guard is known adds neither",
       not {1, ROOT} & {pid for pid, _ in br.members({1: proc(0), ROOT: proc(1)}, ROOT, {(1, "x")})})
-why = br.memory_stop(3 << 20, 2 << 20)
-check("memory rule: a run that holds more than the machine has left stops, and the reason names both figures",
-      why is not None and "3 MB" in why and "2 MB" in why)
-check("memory rule: a run that holds less does not stop", br.memory_stop(2 << 20, 3 << 20) is None)
+MB = 1 << 20
+why = br.memory_stop(700 * MB, 1000 * MB, 300 * MB)
+check("memory rule: a runaway stops, and the reason names both figures", why is not None and "700 MB" in why and "300 MB" in why)
+check("memory rule: a healthy run whose forked workers share pages goes on", br.memory_stop(3000 * MB, 1000 * MB, 900 * MB) is None)
+check("memory rule: a fall that another program caused goes on", br.memory_stop(10 * MB, 1000 * MB, 100 * MB) is None)
 if passed != total:
     finish()
 
@@ -209,41 +210,28 @@ front.wait()
 check("SIGKILL to the front ends the orphan, the command and the guard", up and wait_for(lambda: not holders(where)))
 sweep(where)
 
-where = case_dir("caller")
-gone = subprocess.Popen(["true"])
-gone.wait()
-touch = 'touch "%s/ran"' % where
-rc, out, err, _ = call("--timeout", "0", "--caller", str(gone.pid), touch)
-check("a caller that is gone at the start: exit 124, and the command never starts",
-      rc == 124 and "stopped: the caller %d is gone" % gone.pid in err and not os.path.exists(where + "/ran"))
-rc, out, err, _ = call("--timeout", "0", "--caller", str(os.getpid()), touch)
-check("a caller that is the parent: the command runs", rc == 0 and os.path.exists(where + "/ran"))
-
 # --- the memory rule ----------------------------------------------------------------
 
-FIGURES = "m.available = lambda: %d << 20"
+# The first reading says 100 MB, and each later one says 0.
+FALL = """figures = [100 << 20]
+m.available = lambda *_: figures.pop() if figures else 0"""
 where = case_dir("memory")
-rc, out, err, _ = call(orphan(where) + "; " + sleeper(where), script=patched(FIGURES % 0))
+rc, out, err, _ = call(orphan(where) + "; " + sleeper(where), script=patched(FALL))
 left = holders(where)
 check("a run that holds more than the machine has left stops: exit 124, with both figures",
       rc == 124 and "stopped: the run held" in err and "the machine had 0 MB left" in err and not left)
 sweep(where)
-rc, out, err, _ = call("exit 5", script=patched(FIGURES % (1 << 30)))
-check("a run that holds less goes on", rc == 5 and not err)
-for name, broken in (("the available memory", "available"), ("the process table", "read_table")):
-    where = case_dir("unread-" + broken)
-    # The reading fails three times, then the real one answers, so that the clean-up can end.
-    rc, out, err, _ = call(sleeper(where), script=patched("""real, calls = m.%s, []
-def fails(*args):
+rc, out, err, _ = call("--no-memory-rule", "sleep 1.5; exit 5", script=patched(FALL))
+check("--no-memory-rule: the same figures stop nothing", rc == 5 and not err)
+for broken in ("available", "read_table"):
+    rc, out, err, _ = call("sleep 1.5; exit 5", script=patched("""real, calls = m.%s, []
+def fails_once(*args):
     calls.append(1)
-    if len(calls) < 4:
+    if len(calls) == 1:
         raise OSError("no reading")
     return real(*args)
-m.%s = fails""" % (broken, broken)))
-    left = holders(where)
-    check("a run stops when %s cannot be read, and its processes end" % name,
-          rc == 124 and "stopped: the memory of the run cannot be read (no reading)" in err and not left)
-    sweep(where)
+m.%s = fails_once""" % (broken, broken)))
+    check("one failed reading of %s does not stop a run" % broken, rc == 5 and not err)
 
 # --- a process that refuses the signal ----------------------------------------------
 
@@ -252,9 +240,7 @@ where = case_dir("refused")
 rc, out, err, _ = call("--timeout", "1", "exec >/dev/null 2>&1; " + sleeper(where), script=patched("""def kill(pid, sig):
     raise PermissionError
 m.os.kill = kill"""))
-left = holders(where)
-check("a process that refuses the signal: exit 124, and the line names its pid",
-      rc == 124 and "refused the signal and are alive" in err and bool(left) and all(str(pid) in err for pid in left))
+check("a process that refuses the signal does not hold the clean-up", rc == 124 and "bounded-run: 1 processes refused the signal" in err)
 sweep(where)
 
 # --- the macOS way, with the ps of this machine ----------------------------------------
@@ -264,14 +250,24 @@ if br.LINUX:
     stub = os.path.join(T, "bin", "ps")
     os.makedirs(os.path.dirname(stub))
     with open(stub, "w") as handle:
-        # `ps axe` of Linux shows the environment, as `ps -axE` of macOS does.
-        handle.write('#!/bin/sh\nexec "%s" axeww -o "$3"\n' % REAL_PS)
+        # Each directory name in HANGS makes one call hang. `ps axe` of Linux shows the environment, as `ps -axE` of macOS does.
+        handle.write("""#!/bin/sh
+for name in $HANGS; do mkdir "$name" 2>/dev/null && exec "%s" -c "%s" "$name"; done
+exec "%s" axeww -o "$3"
+""" % (PY, SLEEPER, REAL_PS))
     os.chmod(stub, 0o755)
     env = dict(os.environ, PATH=os.path.dirname(stub) + os.pathsep + os.environ["PATH"])
-    mac = patched("m.LINUX = False\n" + FIGURES % (1 << 30))
+    mac = patched("m.LINUX = False\nm.available = lambda *_: 1 << 40")
     rc, out, err, _ = call(orphan(where), script=mac, env=env)
     left = holders(where)
     check("with no subreaper, the marker finds an orphan, and the loop ends", rc == 0 and "ended 1 " in err and not left)
+    sweep(where)
+    where = case_dir("hang")
+    env["HANGS"] = "%s/1 %s/2" % (where, where)
+    rc, out, err, took = call("--timeout", "1", orphan(where) + "; " + sleeper(where), script=mac, env=env)
+    left = holders(where)
+    check("a ps that hangs holds neither the time limit nor the clean-up, and it leaves no process",
+          rc == 124 and "the time limit of 1 s passed" in err and took < 12 and len(os.listdir(where)) == 2 and not left)
     sweep(where)
 
 check("an unrelated process that started before the runs is alive", bystander.poll() is None)

@@ -949,12 +949,21 @@ ran = case_dir("ci-suite")
 
 
 def suite_calls(*extra):
-    """verify with a tests command A and a suite command B. Return (exit code, output, which of them ran)."""
+    """verify with a tests command A and a suite command B. Return (exit code, output, which of them ran).
+
+    B writes the arguments of its parent, the guard.
+    """
     for name in ("A", "B"):
         if os.path.exists(os.path.join(ran, name)):
             os.remove(os.path.join(ran, name))
-    rc, out, _ = bounded_step("verify", rec, "p1", "--tests", "touch %s/A" % ran, "--suite", "touch %s/B" % ran, *extra)
+    rc, out, _ = bounded_step("verify", rec, "p1", "--tests", "touch %s/A" % ran,
+                              "--suite", '"%s" -ww -o args= -p $PPID > %s/B' % (REAL_PS, ran), *extra)
     return rc, out, "".join(n for n in ("A", "B") if os.path.exists(os.path.join(ran, n)))
+
+
+def memory_rule_off():
+    with open(os.path.join(ran, "B")) as f:
+        return "--no-memory-rule" in f.read()
 
 
 write(os.path.join(rec, "scout.md"), "# Scout\n\nSuite: true\nCI suite: unit tests\n")
@@ -963,12 +972,16 @@ check("CI suite: verify runs the tests and leaves the suite to the CI check that
       rc == 0 and which == "A" and "ok tests: exit 0" in lines(out)
       and "ok suite: CI runs it (unit tests)" in lines(out))
 rc, out, which = suite_calls("--local-suite")
-check("CI suite: --local-suite runs the suite all the same", rc == 0 and which == "AB" and "ok suite: exit 0" in lines(out))
+check("CI suite: --local-suite runs the suite all the same, with the memory rule off",
+      rc == 0 and which == "AB" and "ok suite: exit 0" in lines(out) and memory_rule_off())
 write(os.path.join(rec, "scout.md"), "# Scout\n\nSuite: true\nCI suite: none\n")
 rc, out, which = suite_calls()
-check("CI suite: none runs the suite", rc == 0 and which == "AB" and "ok suite: exit 0" in lines(out))
+check("CI suite: none runs the suite, with the memory rule on",
+      rc == 0 and which == "AB" and "ok suite: exit 0" in lines(out) and not memory_rule_off())
+rc, out, which = suite_calls("--local-suite")
+check("CI suite: none with --local-suite turns the memory rule off", rc == 0 and which == "AB" and memory_rule_off())
 check("step log: the entry tells a suite in CI from a suite that ran",
-      [x["detail"] for x in entries_of(rec, "verify")] == ["p1 pass, suite in CI (unit tests)", "p1 pass", "p1 pass"])
+      [x["detail"] for x in entries_of(rec, "verify")] == ["p1 pass, suite in CI (unit tests)"] + ["p1 pass"] * 3)
 rc, out, _ = bounded_step("verify", rec, "p1", "--local-suite")
 check("--local-suite without --suite, and a --timeout that is no number, exit 2",
       rc == 2 and bounded_step("verify", rec, "p1", "--timeout", "1m")[0] == 2)

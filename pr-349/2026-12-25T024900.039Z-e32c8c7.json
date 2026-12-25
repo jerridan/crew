@@ -1,0 +1,1372 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 349,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Make an orchestrator run cost fewer tokens",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/349"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "51a9190be4fe1aac8cbdb4cacea51b1d3996aca2",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-349/2026-12-25T020749.066Z-51a9190.json",
+      "open": [],
+      "dismissed": [
+        "63d07c916163187b"
+      ],
+      "fetch_failed": false
+    },
+    "base": "15bd5f5bd79ca83bf613072acb745c7d8acf8dc2",
+    "head": "e32c8c7f5391d97be7c4a4620d393f6666b63029",
+    "started_at": "2026-12-25T02:49:00.039Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Make an orchestrator run cost fewer tokens\n\n## Summary\n\nAn orchestrator session can run for days, and routine text filled most of its context. This PR makes five small changes. The orchestrator sends the path of a goal and not its text. The rules that every run shares have one owner, so no goal repeats them. A project lead sends one ready line at the hand-over, and its full report goes to a file. A review of a PR that merged in the same poll wakes nobody. The orchestrator reads one section of a reference at a time.\n\n**Ticket:** https://github.com/jerridan/crew/issues/333\n**Type:** Refactor\n\nCloses jerridan/crew#333\n\n## Choices to check\n\n- **Five items of the issue, not the whole list.** These five remove the largest costs that the measured run showed, each with a small change. The whole list is more than three times the size and adds shared state. The table \"What is cut, and its price\" below gives each cut with its reason.\n- **The closing report goes to a file of the record, `closing-report.md`, when an orchestrator started the run.** The ready line names the path and each choice to check. The other options were a PR comment, or a message as before. The run writes the file before the hand-over call, so its spend figure is the one from before the PR.\n\n## Figures\n\nAll figures are UTF-8 bytes, except the wakes. The base is 045661b. The input is one real orchestrator run of 10 items. \"Measured\" means that both sides were measured. \"Count\" means that the after figure applies the new rule to the input of that run.\n\n| Change | What | Before | After | How | Kind |\n|---|---|---|---|---|---|\n| 1. The goal by path | the text of 11 goal messages | 45,114 | 1,860 | the `SendMessage` calls of the transcript that start with `Goal:`; after: 11 short messages with a real path | count |\n| 2. One owner of the run rules | the rules text in one goal message | 2,561 | 890 | `sed -n '/^Rules for the run:/,/^In these rules/p' <goal file> \\| wc -c`; after: the four rules that the new section does not hold | count |\n| 2. One owner of the run rules | `skills/orchestrator/SKILL.md` | 32,231 | 31,628 | `git show <commit>:skills/orchestrator/SKILL.md \\| wc -c` at 045661b and at the branch before its rebase | measured |\n| 3. Only the ready line | 7 hand-over messages | 12,263 | at most 4,540 | the 7 hand-over messages of the transcript; after: the first line of each plus the path of the report (1,531), and the whole text of the choices in those messages (3,009), which the new line gives in fewer words | count |\n| 4. No wake for a merged PR | `wake` lines of one fixture poll | 1 | 0 | the first `R4 (#333)` test at its red commit and on the branch; the real run had 6 such wakes | measured |\n| 5. One section at a time | reference reads | 119,514 | 53,309, plus 1,367 of heading lists | `wc -c` of the files the run read, against the sections that the same steps name | count |\n\nAfter the rebase onto 0.1.201, `SKILL.md` goes from 32,630 on `main` to 32,027 on the branch: the same 603 bytes.\n\nNo run with these changes exists yet, so this PR claims no total saving.\n\n**The model.** The cost of an orchestrator also depends on its model. This PR does not change the model, and claims nothing about the quality of a cheaper one.\n\n**Size.** The plan estimated about 200 changed lines in about 14 files. The branch has 381 changed lines (287 added, 94 deleted) in 16 files.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.232, the finding of this PR.\n- `skills/project-lead/references/orchestrator-report.md` owns the rules for the run and the ready line.\n- `skills/project-lead/references/simple-path.md`, \"End the run\", owns the closing report and where it goes.\n- `skills/orchestrator/references/orchestrator-record.md` owns `launch` and `wait`.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/crew-orch.py`: `launch --goal-file` prints `told: <path>` after `goal-ready:` or `goal-wait:`. `poll_prs` holds the routine events of a queued implementer item until the queued merges ran, and `settle_held` makes them board events when the PR merged. `settle` stores `github.state` as `MERGED` when the merge words went out.\n- `skills/orchestrator/scripts/test-crew-orch.sh`: tests of the `told:` line, and five tests of the held events.\n- `skills/orchestrator/SKILL.md`: two commands that list the headings of a reference and print one section, a section name at each pointer, a shorter goal message, and the message that names the goal file.\n- `skills/orchestrator/references/orchestrator-record.md`: the `told:` line of `launch`, and the held events of `wait`.\n- `skills/orchestrator/references/subagent-items.md`: the pointers to the moved rules.\n- `skills/project-lead/SKILL.md`: a goal message can name the file that holds the goal.\n- `skills/project-lead/references/orchestrator-report.md`: the new sections \"The rules for the run\" and \"The ready line\".\n- `skills/project-lead/references/simple-path.md`, `full-path.md`, `autonomy-contract.md`: the closing report is a file under an orchestrator.\n- `skills/project-lead/references/record-format.md`, `README.md`: the new record file `closing-report.md`.\n- `skills/delivered-window/SKILL.md`, `references/merge-request.md`: the pointers to the ready line.\n- `CLAUDE.md`: the row of `orchestrator-report.md`.\n- `docs/design.md`: the finding.\n\n### Constraints that applied\n\n- A rule lives in one file: the run rules moved out of the goal message, and every old pointer names the new place.\n- `skills/orchestrator/SKILL.md` stays over its 500-line target, at 569 lines. Each launch and each merge needs its text, so a split brings the same text back into context.\n- The orchestrator owns the plugin version and the finding number. It gave 0.1.203 and 15.232.\n- `crew-orch.py` uses only the Python 3 standard library. Every earlier output line of `launch` stays.\n\n### How this was verified\n\n- `bash skills/orchestrator/scripts/test-crew-orch.sh` passes on the head e32c8c7, after the rebase onto 0.1.202. The first `R4 (#333)` test fails at its red commit, with `a merged PR woke the orchestrator: wake review a`.\n- Each other `test-*` script of `skills/orchestrator/scripts/`, `skills/delivered-window/scripts/`, `skills/project-lead/scripts/` and `hooks/` exits 0 on e32c8c7, and so does `claude plugin test`.\n- A live probe: a session started from this checkout, with a temporary record root, got only the short message with the path. It wrote a new `charter.md` with the goal and the `Gate:`, `PR:`, `Orchestrator:` and `Usage limit:` lines, and its record names the sender as the principal. The probe used jerridan/crew and not the fixture repo, because the fixture repo showed the trust dialog.\n- A script compared each section that the two `awk` commands print with the file, on all six references: 66 sections, 0 differences.\n- Checklists for the moved rules, the items of the closing report, each pointer of `skills/orchestrator/SKILL.md`, and each check, wake and record write of the base. No row is empty.\n- A plan review before the code: 7 findings, all acted on.\n\n### Known gaps\n\n- No orchestrator run with these changes exists yet, so the total saving is not known.\n- The number of heading lists that an orchestrator prints in a run is not known.\n- A run whose goal or charter carries its own rules keeps them: they hold over the new section.\n\n---\n\n## Spec\n\n### Intent\n\nAn orchestrator run costs clearly fewer tokens, with no loss of a check, a wake or a record.\n\n### Smallest design\n\nFive changes. They are about 200 changed lines, tests and prose included, in about 14 files. They add no new command, option, setting or service.\n\n1. The goal goes by path.\n2. The generic rules for the run live in orchestrator-report.md.\n3. At the hand-over an orchestrator gets only the ready line.\n4. No wake for an event of a PR that merged in the same poll.\n5. The orchestrator reads one section of a reference, not the whole file.\n\n### What is cut, and its price\n\n| Item | Size to add | What it buys | Why cut |\n|---|---|---|---|\n| Split SKILL.md into a core and references (launch, merge, close) | ~350 moved lines | A shorter SKILL.md | Each launch and each merge needs the text, so it comes back into context. If change 2 does not take SKILL.md under 500 lines, the PR body says why. |\n| `show --inbox` and `show --item` | ~40 lines | Shorter reads of the record | `show <item>` exists. `board` lists the inbox. The measured run never printed the whole record in its work. |\n| Shorter output of `resume` and of the SessionStart hook | ~40 lines | A shorter start | The output is under 1 KB for 10 items. |\n| Archive or `record rotate` | ~150 lines and shared state | A smaller record | It saves no context, because the orchestrator does not read the whole record. |\n| Shorter `kept-process` lines in `close-item` | ~10 lines | A shorter close | The orchestrator judges from the command whose process it is. A cut can lose a check. |\n| Brief-check answer to a file | ~30 lines | 6 answers of 2 to 3 KB | The orchestrator reads the deviations to decide. |\n| Ship word by the watcher for a repo with no deploy signal | ~60 lines | Fewer turns at a ship | It changes when an item ships. The intent does not need it. |\n| Silent rejoin after a compaction | ~20 lines | Fewer turns after a compaction | The measured run had no compaction, so no figure exists. |\n| Housekeeping subagent | ~80 lines and a new agent role | Routine work out of the context | No measurement supports it. |\n| An `Orchestrator model` setting | ~40 lines | A choice of model | The charter says that a note is enough. The PR body carries the note in one sentence and claims no quality result. |\n\n### Requirements\n\n#### R1 The goal by path\n\n- `launch` with `--goal-file` prints the path of the stored goal file, in the same `told:` form that `send` prints. It does this when the goal is ready to send, and also on `goal-wait`.\n- `launch` without `--goal-file` prints no `told:` line.\n- The orchestrator sends one short message. The message names this file and says that the text of the file is the goal. The orchestrator does not write the goal text again.\n- The same rule holds for a goal that is sent again, and for the `send-goal` line of a resume.\n- The project lead treats the text of the named file as the goal string, so the project lead expands it into charter.md. The project lead never takes the file as a finished charter.\n- The sender stays the principal.\n\nAcceptance:\n\n- A test in test-crew-orch.sh fails when `launch --goal-file` prints no `told:` line, in the ready case or in the wait case.\n- The same test fails when the content of the named path differs from the goal file.\n- The same test fails when `launch` without `--goal-file` prints a `told:` line.\n- Live probe: start one session from this checkout, with a temporary record root and the fixture repo crew-fixture-string-kit. The probe fails unless the session gets the short message and writes a charter.md that holds the goal, the `Orchestrator:` line and the `Usage limit:` line. Then stop the session. Close only what the probe started.\n\nFigure: characters of the 11 goals sent (45,097), against the 11 short messages for the same items.\n\n#### R2 One owner of the rules for the run\n\n- orchestrator-report.md holds each generic rule that \"The goal message\" in the orchestrator SKILL.md lists at the base: who merges, how to report, a stop, the ready line, a GitHub event, a refused action, review threads, interfaces.\n- The goal message carries only what differs for each item: the goal, the outcome, the intent, the context, the charter lines, the shared values, the ticket, and each extra rule of the principal.\n- SKILL.md points at the owner.\n- Each pointer to the old place points at the new place: subagent-items.md, resume-and-close.md, the delivered-window SKILL.md and merge-request.md.\n- A subagent item still gets its rules.\n- A window session still finds the rule for the ready line.\n- A run whose charter already carries the rules works as before.\n\nAcceptance:\n\n- A checklist has one row for each rule, with its place at the base and its new place. No row is empty.\n- A grep finds no pointer to a rule at its old place.\n\nFigure: bytes of SKILL.md at the base and on the branch. Also bytes of the rules text in one goal message (the `tokens` goal), before and after.\n\n#### R3 Only the ready line at the hand-over\n\n- With `run.orchestrator` set, the project lead sends the orchestrator the ready line and not the closing report.\n- The closing report, with all its present content, goes to a file in the record. The project lead writes this file before the hand-over call, because nothing is written to the record after that call.\n- The ready line names the path of that file and each choice to check. It also names a `FAIL orch` line of the call, when there is one.\n- A run with no orchestrator sends its report as at the base.\n- simple-path.md and \"The hand-over\" of the delivered-window skill give one instruction.\n- A later ready line stays one line. It still names each declined blocking finding with its reason.\n- record-format.md and \"The record\" in README.md name the new file.\n\nAcceptance:\n\n- A checklist shows a place in the file for each item of the closing report at the base.\n- A review of simple-path.md and of \"The hand-over\" fails when the two give different instructions.\n\nFigure: characters of the 7 hand-over messages (12,255), against the 7 ready lines in the new form for the same PRs.\n\n#### R4 No wake for a merged PR\n\n- A queued merge of an implementer item can go through in a poll. Then a check, conflict, comment or review event of that item, seen in the same poll, is a board event and wakes nobody. This rule already holds for an implementer item outside the queue.\n- These still wake: an event of an item that is still in the queue after the poll; each event of a subagent item; an approval; `merge-failed`; `send`; `closed`; `queue`; each event of another item in the same poll.\n- A handoff still wakes.\n- The event stays in the record.\n- orchestrator-record.md, \"wait\", and the wake table of SKILL.md state the rule.\n\nAcceptance, as tests in test-crew-orch.sh:\n\n- A new review and green checks in one poll give a merge, no output line and one board event. This test fails at the base.\n- The same review with pending checks still wakes.\n- The same review with a refused merge still wakes, with both lines.\n- A merged subagent item still wakes.\n\nFigure: `wake` lines printed for the same fixture poll at the base and on the branch. Also the count of such wakes in the measured run: 6.\n\n#### R5 One section at a time\n\n- SKILL.md tells the orchestrator to read only the section of a reference that the step in hand names, and never a whole reference.\n- SKILL.md gives one command that lists the headings, and one command that prints a section by its heading.\n- This is one short rule, in the place that lists the references.\n- The commands work on each reference. They also work for a heading that holds backticks, brackets or angle brackets.\n- A fenced block can hold lines that start with `#`. A section must not end early at such a line with no sign to the reader.\n- Each pointer in SKILL.md to a reference names a section, or a file that is short enough to be one procedure (rename.md, subagent-items.md).\n- The resume procedure still reads \"The resume\" whole.\n\nAcceptance:\n\n- Run both commands on each of the six references. The check fails when a printed section differs from the file.\n- A checklist covers each pointer in SKILL.md.\n\nFigure: bytes of the reference reads of the measured run, against the bytes of the sections that the same steps name. The steps are: launch, send, merge, digest, close-item, wait, the slow-down rule, the levels, the limit, the close of an item, and the subagent item test.\n\n#### R6 The figures\n\n- For each of changes 1 to 5, the PR body gives one before figure and one after figure, from the same input, with the command or the count.\n- The base is commit 045661b.\n- Each after figure is smaller than its before figure.\n- The PR body says which figures are measured, and which are a count made with the new rule on old input.\n- The PR body gives no total saving that nobody measured.\n- The PR holds counts only. It holds no text of a message, a goal or a transcript.\n\nAcceptance: a checklist of the five changes against these six points.\n\n#### R7 Nothing lost\n\nAcceptance:\n\n- Each `test-*` script that passes at the base passes on the branch.\n- A checklist compares each check, each wake kind and each record write at the base with the branch. It fails when one that needs to stay is gone.\n\n#### R8 The finding\n\ndocs/design.md §15 gets one finding, numbered 15.NNN, with the decision, the measurements, the cuts and what was not measured.\n\nAcceptance: a checklist finds each of the four parts in the finding.\n\n### Global constraints\n\n- The rules of CLAUDE.md, .claude/rules/readme.md and skills/project-lead/references/writing-standard.md hold. A rule lives in one file.\n- Leave `version` in both manifests as it is. Write the finding number as 15.NNN. The orchestrator gives both values.\n- crew-orch.py uses only the Python 3 standard library, and runs on Python 3.9 or newer.\n- Keep each present output line of `launch`, because other tools read them.\n- Do not change which model the orchestrator uses.\n- A test touches no real record in ~/.claude/crew. A test closes only a terminal that it started.\n- Write `Closes jerridan/crew#333` on its own line in the PR body. The PR opens ready. Crew does not merge it.\n- docs/tickets.md, docs/implementation-plan.md and docs/stage-2-run/ are frozen.\n\n### Non-goals\n\n- Each row of the cut table.\n- A change of the `Review bot findings` rule.\n- A change in what `merge` checks.\n- A change of the text of `send` for a short word.\n\n## Decisions\n\n### Does the smallest-design ask (trigger 7) go to the principal?\nRoute: precedent\nAnswer: No. The charter already picks the small design.\nCitation: charter.md: \"Choose the few that give the most for the least\" and \"The outcome list can be cut: name the smallest design, and say what you cut and why\". The whole list is more than three times the lines of the small design and adds shared state, so the trigger would fire without this answer.\nConfidence: high\nChecked: charter: answers it. Standing instructions and sibling records: not needed.\nTimestamp: 2026-12-25T00:09:05Z\n\n### Which items of the issue does the run build?\nRoute: preference\nAnswer: Five: the goal by path, one owner of the rules for the run, only the ready line at the hand-over, no wake for a PR that merged in the same poll, and one section of a reference at a time. Options: these five, or the whole list of the issue.\nCitation: scout.md \"Measurements\": these cover the largest measured costs that one small change removes. spec.md \"What is cut, and its price\" gives the rest with a reason for each.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-25T00:09:05Z\n\n### Where does the closing report go under an orchestrator?\nRoute: preference\nAnswer: In a file of the record, written before the hand-over call; the ready line names its path. Options: a file in the record, a PR comment, or a message as today.\nCitation: The issue asks for the report in the record with its path in the ready line. simple-path.md \"End the run\" and delivered-window \"The hand-over\" step 3 disagree at the base, and nothing may be written to the record after the hand-over call.\nConfidence: high\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-25T00:09:05Z\n\n### Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 7 of 7 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 blocking (reviewer: blocking, tag: design) — sent to ic-orch-tokens-r1\nFinding: F2 blocking (reviewer: blocking, tag: interface) — sent to ic-orch-tokens-r1\nFinding: F3 suggestion (reviewer: blocking, tag: coverage) — sent to ic-orch-tokens-r1\nFinding: F4 blocking (reviewer: blocking, tag: coverage) — sent to ic-or",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/SKILL.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/delivered-window/references/merge-request.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 9
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/subagent-items.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/crew-orch.py",
+        "hunks": 7
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-crew-orch.sh",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/full-path.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/simple-path.md",
+        "hunks": 2
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes orchestrator logic in crew-orch.py (poll_prs held events, MERGED state in settle, launch told line) and rewrites the protocol instructions that agents follow, so behavior changes.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs",
+        "convention",
+        "performance"
+      ],
+      "hotspots": [
+        "skills/orchestrator/scripts/crew-orch.py: poll_prs held-event logic and settle_held",
+        "skills/orchestrator/scripts/crew-orch.py: settle() writing github.state = MERGED before/after gh pr merge",
+        "skills/orchestrator/scripts/crew-orch.py: cmd_launch loop changed from return to break, told: line printing",
+        "skills/orchestrator/SKILL.md: goal message by file path, awk section-read commands",
+        "skills/project-lead/references/orchestrator-report.md: moved rules, ready line contents",
+        "skills/project-lead/references/simple-path.md: closing-report.md written before hand-over under an orchestrator",
+        "skills/orchestrator/scripts/test-crew-orch.sh: new #333 tests"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/crew-orch.py",
+          "note": "Logic change: queued implementer events held until end of poll, then board events if merged; MERGED state stored in settle; launch prints told path."
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-crew-orch.sh",
+          "note": "New tests for told line and the queued-merge wake cases."
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "Goal message now sent by file path; rules moved out; awk section reads added. Check the awk one-liners work."
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "Now owns the rules of the run and the ready line; the pause/stop section was folded in."
+        },
+        {
+          "file": "skills/project-lead/references/simple-path.md",
+          "note": "Closing report becomes a file under an orchestrator; the ready line replaces the report."
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "Documents closing-report.md and spend timing."
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "Adds a goal-by-file-path rule."
+        },
+        {
+          "file": "skills/delivered-window/SKILL.md",
+          "note": "Reads the rules section; ready line only."
+        },
+        {
+          "file": "skills/delivered-window/references/merge-request.md",
+          "note": "Reference rewording."
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "Docs for the launch told line and held events."
+        },
+        {
+          "file": "skills/orchestrator/references/subagent-items.md",
+          "note": "Reference updates to the moved ready line and review-thread rule."
+        },
+        {
+          "file": "skills/project-lead/references/full-path.md",
+          "note": "Points to simple-path for the closing report."
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "Doc note on the report as a file."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New design entry §15.232."
+        },
+        {
+          "file": "README.md",
+          "note": "Adds closing-report.md to the record tree."
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "Table description tweak."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump."
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump."
+        }
+      ],
+      "summary": "The change cuts the token cost of orchestrator runs. The goal goes to the project lead as a file path. The run rules move into orchestrator-report.md. The closing report becomes a file under an orchestrator. In crew-orch.py, `wait` now holds the routine events of queued items until the end of the poll. If the queued merge goes through, those events become board events. `launch` also prints a `told:` path line."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes orchestrator logic in crew-orch.py (poll_prs held events, MERGED state in settle, launch told line) and rewrites the protocol instructions that agents follow, so behavior changes.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 9018,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10463,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010573,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 514,
+              "cacheReadInputTokens": 46840,
+              "cacheCreationInputTokens": 11448,
+              "webSearchRequests": 0,
+              "costUSD": 0.111256,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 177,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.11231329999999999
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10393,
+            "end_line": 10394,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The new §15.232 heading line has no blank line before it, so Markdown renders it as a lazy continuation of the last bullet of §15.231 and not as a new finding.",
+            "evidence": "§15.232. **An orchestrator run read and wrote much text more than one time — 2026-12-25, jerridan/crew#333.**",
+            "suggested_fix": "Add an empty line between line 10393 and the `§15.232.` line.",
+            "explanation": "Every other finding in §15 has a blank line before it. Without that line, the new heading and its sub-bullets merge into the \"Not measured\" bullet of §15.231.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 20417,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10457,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010566999999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 1471,
+              "cacheReadInputTokens": 95018,
+              "cacheCreationInputTokens": 18546,
+              "webSearchRequests": 0,
+              "costUSD": 0.1968316,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 652,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1978883
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10395,
+            "end_line": 10395,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "medium",
+            "claim": "The finding says `finalize` stores the MERGED state, but the code sets `github.state = \"MERGED\"` in `settle`.",
+            "evidence": "`finalize` stores the `MERGED` state for this.",
+            "suggested_fix": "Replace `finalize` with `settle`.",
+            "explanation": "In crew-orch.py the write at line 1774 sits inside `settle` (def at 1662), not `finalize`, and the PR body also names `settle`.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6805,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10469,
+              "outputTokens": 25,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010593999999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 454,
+              "cacheReadInputTokens": 27454,
+              "cacheCreationInputTokens": 10498,
+              "webSearchRequests": 0,
+              "costUSD": 0.09857080000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 37,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0996302
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "docs/design.md",
+            "start_line": 10395,
+            "end_line": 10395,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The finding says `finalize` stores the MERGED state, but the code that does it is in `settle`.",
+            "evidence": "`finalize` stores the `MERGED` state for this.",
+            "suggested_fix": "Write `settle` in place of `finalize`.",
+            "explanation": "In crew-orch.py the write of github.state = MERGED is in `settle`; `finalize` only wraps it and recounts, and the PR description names `settle`.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 9412,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 37862,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0037972,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1166,
+              "cacheReadInputTokens": 151940,
+              "cacheCreationInputTokens": 40455,
+              "webSearchRequests": 0,
+              "costUSD": 0.18868999999999997,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 196,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.19248719999999997
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2655,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10463,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010573,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 80,
+              "cacheReadInputTokens": 9022,
+              "cacheCreationInputTokens": 9972,
+              "webSearchRequests": 0,
+              "costUSD": 0.0831884,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.08424569999999999
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 1016,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10463,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0010573,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 53,
+              "cacheReadInputTokens": 9797,
+              "cacheCreationInputTokens": 9976,
+              "webSearchRequests": 0,
+              "costUSD": 0.0414177,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.042475
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10395,
+          "end_line": 10395,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The finding says `finalize` stores the MERGED state, but the code sets `github.state = \"MERGED\"` in `settle`.",
+          "evidence": "`finalize` stores the `MERGED` state for this.",
+          "suggested_fix": "Replace `finalize` with `settle`.",
+          "explanation": "In crew-orch.py the write at line 1774 sits inside `settle` (def at 1662), not `finalize`, and the PR body also names `settle`.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`finalize` stores the `MERGED` state for this.",
+            "it[\"github\"][\"state\"] = \"MERGED\"",
+            "result = settle(rec, item_id, sender)"
+          ],
+          "rationale": "The `MERGED` write is in `settle` (crew-orch.py line 1774). `finalize` only wraps `settle` and recounts, so the design.md sentence names the wrong function.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "`finalize` stores the `MERGED` state for this.",
+            "it[\"github\"][\"state\"] = \"MERGED\"",
+            "result = settle(rec, item_id, sender)"
+          ],
+          "rationale": "The `MERGED` write is in `settle` (crew-orch.py line 1774). `finalize` only wraps `settle` and recounts, so the design.md sentence names the wrong function.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10395,
+          "end_line": 10395,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The finding says `finalize` stores the MERGED state, but the code that does it is in `settle`.",
+          "evidence": "`finalize` stores the `MERGED` state for this.",
+          "suggested_fix": "Write `settle` in place of `finalize`.",
+          "explanation": "In crew-orch.py the write of github.state = MERGED is in `settle`; `finalize` only wraps it and recounts, and the PR description names `settle`.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "it[\"github\"][\"state\"] = \"MERGED\"",
+            "`finalize` stores the `MERGED` state for this."
+          ],
+          "rationale": "The write of github.state = MERGED is in `settle`. `finalize` only calls `settle` and then recounts, so the design.md sentence names the wrong function.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "it[\"github\"][\"state\"] = \"MERGED\"",
+            "`finalize` stores the `MERGED` state for this."
+          ],
+          "rationale": "The write of github.state = MERGED is in `settle`. `finalize` only calls `settle` and then recounts, so the design.md sentence names the wrong function.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "docs/design.md",
+          "start_line": 10393,
+          "end_line": 10394,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "medium",
+          "claim": "The new §15.232 heading line has no blank line before it, so Markdown renders it as a lazy continuation of the last bullet of §15.231 and not as a new finding.",
+          "evidence": "§15.232. **An orchestrator run read and wrote much text more than one time — 2026-12-25, jerridan/crew#333.**",
+          "suggested_fix": "Add an empty line between line 10393 and the `§15.232.` line.",
+          "explanation": "Every other finding in §15 has a blank line before it. Without that line, the new heading and its sub-bullets merge into the \"Not measured\" bullet of §15.231.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Not measured.** macOS. The test runs the macOS way of finding an orphan on Linux, with a stub `ps`. `vm_stat` and the real `ps -E` ran in no test. No crew run has used a `CI suite:` line.\n§15.232. **An orchestrator run read and wrote much text more than one time"
+          ],
+          "rationale": "The diff adds the §15.232 line directly after the last bullet of §15.231 with no blank line, unlike every other finding. Markdown treats it as a lazy continuation of that bullet.",
+          "score": 93,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Not measured.** macOS. The test runs the macOS way of finding an orphan on Linux, with a stub `ps`. `vm_stat` and the real `ps -E` ran in no test. No crew run has used a `CI suite:` line.\n§15.232. **An orchestrator run read and wrote much text more than one time"
+          ],
+          "rationale": "The diff adds the §15.232 line directly after the last bullet of §15.231 with no blank line, unlike every other finding. Markdown treats it as a lazy continuation of that bullet.",
+          "score": 93,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [
+      {
+        "group": [
+          0,
+          1
+        ],
+        "result": {
+          "merged": [
+            {
+              "member_index": 1,
+              "claim": "The docs say `finalize` stores the MERGED state, but the code that writes it is in `settle`.",
+              "explanation": "In crew-orch.py `github.state = \"MERGED\"` is written inside `settle`; `finalize` only wraps it and recounts, and the PR description names `settle`.",
+              "suggested_fix": "Write `settle` in place of `finalize`.",
+              "severity": "nit"
+            }
+          ]
+        }
+      }
+    ],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6503440239,
+      "review_url": "https://github.com/jerridan/crew/pull/349#pullrequestreview-6503440239",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 159858859068
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "docs/design.md",
+        "start_line": 10393,
+        "end_line": 10394,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "medium",
+        "claim": "The new §15.232 heading line has no blank line before it, so Markdown renders it as a lazy continuation of the last bullet of §15.231 and not as a new finding.",
+        "evidence": "§15.232. **An orchestrator run read and wrote much text more than one time — 2026-12-25, jerridan/crew#333.**",
+        "suggested_fix": "Add an empty line between line 10393 and the `§15.232.` line.",
+        "explanation": "Every other finding in §15 has a blank line before it. Without that line, the new heading and its sub-bullets merge into the \"Not measured\" bullet of §15.231.",
+        "needs_context": false,
+        "fingerprint": "5ba908b6ac5c4310",
+        "severity": "nit",
+        "score": 93,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "    - **Not measured.** macOS. The test runs the macOS way of finding an orphan on Linux, with a stub `ps`. `vm_stat` and the real `ps -E` ran in no test. No crew run has used a `CI suite:` line.\n§15.232. **An orchestrator run read and wrote much text more than one time"
+          ],
+          "rationale": "The diff adds the §15.232 line directly after the last bullet of §15.231 with no blank line, unlike every other finding. Markdown treats it as a lazy continuation of that bullet.",
+          "score": 93,
+          "severity": "nit"
+        },
+        "span_text": "- **Not measured.** macOS. The test runs the macOS way of finding an orphan on Linux, with a stub `ps`. `vm_stat` and the real `ps -E` ran in no test. No crew run has used a `CI suite:` line. §15.232. **An orchestrator run read and wrote much text more than one time — 2026-12-25, jerridan/crew#333.** The measured run had 10 items, 136 model calls and about 272,000 tokens of context for each call.",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "docs/design.md",
+        "start_line": 10395,
+        "end_line": 10395,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The docs say `finalize` stores the MERGED state, but the code that writes it is in `settle`.",
+        "evidence": "`finalize` stores the `MERGED` state for this.",
+        "explanation": "In crew-orch.py `github.state = \"MERGED\"` is written inside `settle`; `finalize` only wraps it and recounts, and the PR description names `settle`.",
+        "needs_context": false,
+        "fingerprint": "e7c9a6119c0beaef",
+        "severity": "nit",
+        "score": 92,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "it[\"github\"][\"state\"] = \"MERGED\"",
+            "`finalize` stores the `MERGED` state for this."
+          ],
+          "rationale": "The write of github.state = MERGED is in `settle`. `finalize` only calls `settle` and then recounts, so the design.md sentence names the wrong function.",
+          "score": 92,
+          "severity": "nit"
+        },
+        "span_text": "- **Decision.** Five changes, with no new command or setting. (1) The goal goes by path: `launch` prints the `told:` line, and the message names that file. (2) `orchestrator-report.md` owns the rules for the run, which each goal message carried. (3) Under an orchestrator, the closing report is a file of the record and the hand-over sends only the ready line, which names each choice to check. (4) `wait` holds the routine events of a queued item until the end of the poll, and a merge in that poll makes them board events. `finalize` stores the `MERGED` state for this. (5) The orchestrator reads a reference by section, with two `awk` commands.",
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          },
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Write `settle` in place of `finalize`."
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9041,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19943,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020068,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1399,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 19456,
+            "webSearchRequests": 0,
+            "costUSD": 0.0919442,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.093951
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2655,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10463,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010573,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 80,
+            "cacheReadInputTokens": 9022,
+            "cacheCreationInputTokens": 9972,
+            "webSearchRequests": 0,
+            "costUSD": 0.0831884,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08424569999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1016,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10463,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010573,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 53,
+            "cacheReadInputTokens": 9797,
+            "cacheCreationInputTokens": 9976,
+            "webSearchRequests": 0,
+            "costUSD": 0.0414177,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.042475
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6805,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10469,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010593999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 454,
+            "cacheReadInputTokens": 27454,
+            "cacheCreationInputTokens": 10498,
+            "webSearchRequests": 0,
+            "costUSD": 0.09857080000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 37,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0996302
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 9018,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10463,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010573,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 514,
+            "cacheReadInputTokens": 46840,
+            "cacheCreationInputTokens": 11448,
+            "webSearchRequests": 0,
+            "costUSD": 0.111256,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 177,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.11231329999999999
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9412,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 37862,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0037972,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1166,
+            "cacheReadInputTokens": 151940,
+            "cacheCreationInputTokens": 40455,
+            "webSearchRequests": 0,
+            "costUSD": 0.18868999999999997,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 196,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.19248719999999997
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6967,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29091,
+            "outputTokens": 28,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029231,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 761,
+            "cacheReadInputTokens": 70849,
+            "cacheCreationInputTokens": 29616,
+            "webSearchRequests": 0,
+            "costUSD": 0.1331709,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 47,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.136094
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5676,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29070,
+            "outputTokens": 27,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029205,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 796,
+            "cacheReadInputTokens": 70853,
+            "cacheCreationInputTokens": 29958,
+            "webSearchRequests": 0,
+            "costUSD": 0.1348893,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 53,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1378098
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 20417,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 10457,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0010566999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 10,
+            "outputTokens": 1471,
+            "cacheReadInputTokens": 95018,
+            "cacheCreationInputTokens": 18546,
+            "webSearchRequests": 0,
+            "costUSD": 0.1968316,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 652,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1978883
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4145,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29218,
+            "outputTokens": 25,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029343000000000004,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 587,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 28727,
+            "webSearchRequests": 0,
+            "costUSD": 0.1212187,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 220,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.124153
+      },
+      {
+        "role": "merge",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1699,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 1730,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.000184,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 193,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 2305,
+            "webSearchRequests": 0,
+            "costUSD": 0.011154,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.011338
+      }
+    ],
+    "total_cost_usd": 1.2323855,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 38,
+      "gather": 572,
+      "scope": 16,
+      "triage": 9869,
+      "find_verify": 26205,
+      "merge": 2366
+    },
+    "errors": []
+  }
+}

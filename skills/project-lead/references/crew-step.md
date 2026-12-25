@@ -43,6 +43,12 @@ with `verify --diff`, `--- diff`.
 command, and its first lines say when and how. When it stopped the command,
 the `FAIL` line says `exit 124, stopped: <reason>`.
 
+**The `work-tree` step** prints only on a failure, in `branch`, `verify` and
+`restack`. A path passes when `git -C <path> rev-parse --show-toplevel` prints
+that path. The line is `FAIL work-tree: <path> is not the top level of its own
+work tree, so git there can act on the repo around it. Nothing was changed in
+it`.
+
 A step that writes the record prints a `record` line. It carries one line per
 `crew-record.py` call, with the call's subcommand as the detail.
 
@@ -126,6 +132,7 @@ Run it after the split. It creates the deliverable's branch and, with
 
 | Step | What it does |
 |---|---|
+| `work-tree` | Checks `run.repo` before `held`. After `exists`, and before the first record write, checks each held or territory path that `git worktree list` names. When git still lists a deleted worktree, run `git worktree prune` in `run.repo`, then `branch` again. |
 | `held` | Decides free or held. |
 | `start-point` | Names the start point, held case only. With no flag and no `origin/HEAD`, it prints `FAIL start-point` and cuts nothing. |
 | `exists` | Fails when git holds the branch or a worktree path and the record does not name it. Nothing is written. |
@@ -190,7 +197,8 @@ crew-step.py verify <record-dir> <package-id> [--repo <path>]
 
 Run it once per package, before you read the diff. It reads the package's
 `base` and `file_set` from `state.json`. It runs every check and exits 1 when
-any failed, so one call gives the whole picture for one fix round.
+any failed, so one call gives the whole picture for one fix round. A `FAIL
+work-tree` is the exception: no check runs after it.
 
 | Flag | What it does |
 |---|---|
@@ -208,6 +216,7 @@ any failed, so one call gives the whole picture for one fix round.
 
 | Step | What it does |
 |---|---|
+| `work-tree` | Checks the checkout of every check, before `clean-tree`. On a failure no other step runs, and the step entry says `fail`. |
 | `clean-tree` | Reads `status --porcelain` by the definition in `simple-path.md`'s "Verify before you believe". A tracked change fails. An untracked file in the file set fails. An untracked file outside it prints under `--- untracked` and never fails. |
 | `log` | Prints `log --oneline <base>..HEAD` under `--- log`, and `diff <base>..HEAD --stat` under `--- stat`. |
 | `diff` | Writes `diff <base>..HEAD` to `<record-dir>/diffs/<package-id>-verify.patch` and prints `ok diff: <path> (<n> lines)`. A write that fails is `FAIL diff`. |
@@ -318,7 +327,7 @@ when any failed.
 | `listeners` | Prints `lsof -iTCP -sTCP:LISTEN` under `--- listeners`. The script kills nothing. |
 | `worktree-remove` | Removes each worktree that `worktrees.json` names, then deletes that entry. IC worktrees go first and the deliverable checkout goes last. Each removal runs against `run.repo` and never passes `--force`. The line is `ok worktree-remove: <path>`. A refusal prints `FAIL worktree-remove: <path>: <git's message>`, keeps that entry, and goes on to the next. A path not in `worktrees.json` is never touched. A run with no file removes nothing. |
 | `say` | A slice record only. When a slice stacks on this one and its PR is open, it wakes that PR's window session with `window-watch.py say <upper-record-dir> --from <this goal slug> "restack <upper-deliverable-id> <this-branch> <head sha>"`. The lines: `ok say: <upper id> <line>`, `ok say: <upper id>: already said` when the upper inbox holds the line, `ok say: skipped, no slice stacks on this one`, `ok say: skipped, <upper id> has no open PR`, or `FAIL say: <error>`. |
-| `restore` | With a `checkout_branch` and a clean tree, runs `switch <checkout_branch>` in `run.repo` and writes `checkout_restored: true`. With a dirty tree, writes one sentence that names why as `checkout_restored`. A failed switch writes the sentence `switch to <checkout_branch> failed: <error>` and fails the step. When that write fails too, the `FAIL restore` line says that `checkout_restored` was not recorded. With `checkout_branch: null`, it does nothing. |
+| `restore` | With a `checkout_branch` and a clean tree, runs `switch <checkout_branch>` in `run.repo` and writes `checkout_restored: true`. With a dirty tree, writes one sentence that names why as `checkout_restored`. A failed switch writes the sentence `switch to <checkout_branch> failed: <error>` and fails the step. When that write fails too, the `FAIL restore` line says that `checkout_restored` was not recorded. With `checkout_branch: null`, it does nothing. When `run.repo` fails the check of the `work-tree` step, the line is `FAIL restore: <the work-tree text>`, and it writes no `checkout_restored`. |
 
 ## close
 
@@ -413,6 +422,7 @@ steps in order and stops at the first `FAIL`:
 
 | Step | What it does |
 |---|---|
+| `work-tree` | Checks `run.checkout`. |
 | `branch` | `ok branch: <branch> in <checkout>`. `FAIL branch: <branch> is not checked out in <checkout>: get the branch back first`, or `FAIL branch: dirty tree in <checkout>`. |
 | `below` | `ok below: <lower-branch>, slice <id>`, or `ok below: <lower-branch> merged, onto <trunk>` when the PR below merged. |
 | `stack` | The `stack` step of `branch`, which registers the stack again when the local catalog lacks it. |

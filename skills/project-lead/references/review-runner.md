@@ -64,7 +64,7 @@ line that named it:
 | `status: PASSED` | 0 | `run.review_results[<n>]` is written. Run `spend.py` (`autonomy-contract.md`), then adjudicate |
 | `status: SKIPPED` | 0 | The `skip` answer closed the round with no review ("When the reviewer cannot run") |
 | `BLOCKED:` | 22 | The reviewer cannot run, and the record holds the block. Do what "When the reviewer cannot run" says |
-| `ESCALATE:` | 10 | Escalate to the principal with the line, as `autonomy-contract.md` says. A review worktree path that another run holds, or a worktree that cannot be cut or moved, is this line. The script launched nothing |
+| `ESCALATE:` | 10 | Escalate to the principal with the line, as `autonomy-contract.md` says. A review worktree path that another run holds, a path that holds something other than the review worktree, or a worktree that cannot be cut or moved, is this line. The script launched nothing |
 | `CANNOT VERIFY:` | 12 | The report holds a `Cannot verify` line, and the script wrote no entry. Read each printed line. Decide whether it bears on the verdict. Run the printed `record --denials-ok true` command when no line does. Run it with `false` when one does: the script then takes the failure path below |
 | `REFUSED:` | 13 | The run is not a review run, no review is owed, an answer to a block has no `--principal-word` or a `--reviewer` that does not parse, or the review is not blocked and the call gave an answer |
 | `RECORD ERROR:` | 14 | A `crew-record.py` call failed. Fix the cause, then run the command again |
@@ -145,12 +145,17 @@ working tree stays out of its reach.
   .claude/worktrees/`. A non-zero exit prints a `notice:` line. Tell the
   principal once, and go on. Two reviews of two PRs in one checkout cut two
   worktrees, one per PR number.
-- **Before every round** it runs `git worktree prune` and `git rev-parse
-  --git-dir` in the tree. A killed session can leave the directory without its
-  registration, or the registration without the directory. When the second
-  command fails, the script removes the registration, deletes what is left at
-  the path, and cuts the tree again at the same path. This acts only on a path
-  this run cut. A path that another run cut is not the script's to remove.
+- **Before every round** it runs `git worktree prune`, then checks the path. The
+  path holds the review worktree only when it is no symlink, it is the top
+  level of a linked worktree of `run.repo`, and `git worktree list` names it.
+  With nothing at the path, the script cuts the tree. With something else at
+  the path, the round decides:
+  - In round 1 this record did not cut the path. The script prints `ESCALATE:`
+    and removes nothing.
+  - A later round removes a plain or empty directory, with all its content. It
+    cuts the tree again at the same path, and prints a `fallback:` line.
+  - A later round prints `ESCALATE:` for a symlink, a file, a separate or bare
+    repo, or a directory with a damaged `.git` directory. It removes nothing.
 - **Every later round moves the same worktree** to its pending head, in place,
   with `git switch --detach --discard-changes`. A resumed reviewer works in the
   directory its session started in, so the path never changes. A review run
@@ -183,6 +188,10 @@ fix round of a review run.
 
 **Removal.** Remove the worktree at the ship word, never after a round. Use
 `run.repo` for the command: `run.checkout` is the review worktree.
+
+**Run a removal block, this one or the one below, only when `test -L
+<review-worktree>` fails.** Through a symlink, git deletes the worktree that the
+link points to. For a symlink, remove nothing and tell the principal the path.
 
 ```
 git -C <run.repo> worktree remove --force <review-worktree>

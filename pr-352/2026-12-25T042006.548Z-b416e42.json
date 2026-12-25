@@ -1,0 +1,1426 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 352,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Price each Claude model version at its list price in spend.py",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/352"
+    },
+    "run_kind": "first",
+    "prior": null,
+    "base": "4e4b68cce9cacb359cc3b6c32d32417bb2edbcfd",
+    "head": "b416e42c81032fd0bdf51e9f7bc63bcff831d20c",
+    "started_at": "2026-12-25T04:20:06.548Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Price each Claude model version at its list price in spend.py\n\n## Summary\n\nThe cost report of a run now uses the list price of each current Claude model: Opus 5.6, Sonnet 5.6, Sonnet 5.5, Haiku 5.5 and Fable 5.2. Before, a new model version got the price of an older one, so the cost figures were too high. Haiku 5.5 has two prices, and the length of the prompt of each request selects one. An older transcript keeps the price of its own model. On the transcripts of this run, the total changed from $5.23 to $3.27.\n\n**Ticket:** https://github.com/jerridan/crew/issues/350\n**Type:** Bug fix\n\nCloses jerridan/crew#350\n\n## Choices to check\n\n- **Does the script report a model version that falls back to its family row?**\n  - Options: no notice, which commits the run to nothing; or a printed line that names each version with no row of its own, about 10 lines of code and 15 of test.\n  - Chosen: no notice. It is not nearly free: the message record must then carry the model id, and the script needs a list of the older versions for which the family row is right. The next new model with a new price is priced wrong again until a person adds a row.\n  - Rule to record: none\n- **Does this PR correct the cost figures that older records already store?**\n  - Options: no; or a script that prices each stored record again, about 40 lines.\n  - Chosen: no. `spend.py <record-dir> <checkout> --write` corrects one record while its transcripts exist.\n  - Rule to record: none\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §15.233, which this PR adds. The module docstring of `skills/project-lead/scripts/spend.py` owns the pricing rule. `skills/project-lead/references/autonomy-contract.md`, \"Spend\", says when a run calls the script. This PR does not change that file.\n\n### What changed, by file\n\n- `skills/project-lead/scripts/spend.py`: `PRICE` has a row for `fable-5-2`, `opus-5-6`, `sonnet-5-6`, `sonnet-5-5` and `haiku-5-5`, each above its family row. `usd_of` uses `LONG_PRICE` for a Haiku 5.5 request with a prompt over 100,000 tokens. The name column of the printed table has width 10.\n- `skills/project-lead/scripts/test-spend.py`: 18 new checks, on exact dollars before rounding, on the 100,000 limit, on one `haiku-5-5` row with both prices, on the role and session sums, and on the table width.\n- `docs/design.md`: finding §15.233.\n- `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`: version 0.1.204.\n\n### Constraints that applied\n\n- A change under `skills/` bumps the version in both manifests, with equal values: both hold 0.1.204.\n- The prices are those of the issue, checked there on 2026-12-25. This run did not read the price page again.\n- No README change: `.claude/rules/readme.md` has no row for this change.\n- Size: the plan estimated 70 changed lines in 5 files. The PR has 114 changed lines (107 added, 7 deleted) in 5 files. Most of the difference is in the test.\n\n### How this was verified\n\n- `python3 skills/project-lead/scripts/test-spend.py`: 77 of 77 checks passed. At the red commit `0ca20f0`, with the old script, 66 of 77 passed: each case for a new price failed, and each case for an older model passed.\n- `python3 skills/project-lead/scripts/test-crew-stats.py`: 144 of 144 checks passed.\n- The old and the new script priced the same 8 transcripts of this run: $5.23 and $3.27.\n- An outside plan review (codex) ran before the code: no blocking finding and 2 suggestions on test coverage. Both are applied.\n\n### Known gaps\n\n- A model version with no row still gets its family row with no notice (see Choices to check).\n- No real Haiku 5.5 request with a prompt over 100,000 tokens was in the transcripts, so only seeded cases exercise the higher price.\n\n<details><summary>Spec</summary>\n\n### Spec: spend.py prices each Claude model at its list price\n\n#### Intent\n\n`spend.py` prices each Claude model that crew uses at its list price, and an older transcript keeps the price of its own model.\n\n#### Smallest design\n\n- `PRICE` gets rows for the new versions. Each row goes above its family row, as the `opus-5-5` row does.\n- For Haiku 5.5, `usd_of` picks one of two prices. It uses the token counts of the one record that it prices.\n- The message record already holds each count, so its shape does not change.\n- Haiku 5.5 stays one `by_model` row. The dollars of that row can mix the two prices.\n\nSize: about 12 changed lines in spend.py, 50 in test-spend.py, 8 in docs/design.md, and one line in each of two manifests. That is 5 files and about 70 lines.\n\n#### Price of each further thing\n\n- A notice when a version has no row and gets its family row. Cost: about 10 lines of code and 15 of test, with no new shared state. The message record must then carry the model id. The script also needs a list of the older versions for which the family row is right. It buys a warning at the next new model. Cut: it is not nearly free, and the issue does not ask for it.\n- A new price for the figures that older records already store. Cost: a script of its own, about 40 lines. It buys right figures in closed records. Cut: a run of `spend.py <record-dir> <checkout> --write` prices one record again while its transcripts exist.\n\n#### Requirements\n\nR1. The prices are as follows, in USD per million tokens.\n\n| Model | Input | 5m cache write | 1h cache write | Cache read | Output |\n|---|---|---|---|---|---|\n| Opus 5.6 | 4 | 5 | 8 | 0.20 | 20 |\n| Sonnet 5.6 | 2 | 2.50 | 4 | 0.10 | 10 |\n| Sonnet 5.5 | 2 | 2.50 | 4 | 0.10 | 10 |\n| Haiku 5.5, prompt up to 100,000 tokens | 0.10 | 0.125 | 0.20 | 0.01 | 0.50 |\n| Haiku 5.5, prompt over 100,000 tokens | 0.50 | 0.625 | 1 | 0.05 | 2.50 |\n| Fable 5.2 | 8 | 10 | 16 | 0.20 | 40 |\n\nR2. The prompt length of a request is its input plus its 5m cache writes, 1h cache writes and cache reads. Output does not count. Exactly 100,000 takes the lower price. The higher price holds for every token of that request, output included. The length is that of each request, never of a sum of requests.\n\nR3. These models keep the prices of today.\n\n| Model | Input | 5m cache write | 1h cache write | Cache read | Output |\n|---|---|---|---|---|---|\n| Opus 5.5 | 4 | 5 | 8 | 0.20 | 20 |\n| Opus 5 | 5 | 6.25 | 10 | 0.50 | 25 |\n| Sonnet 5 | 2 | 2.50 | 4 | 0.20 | 10 |\n| Haiku 4.5 | 1 | 1.25 | 2 | 0.10 | 5 |\n| Fable 5.1 | 10 | 12.50 | 20 | 0.25 | 50 |\n\nAn id with no version row still gets its family row. An unknown model still gets the `opus` row.\n\nR4. The dollars agree in `by_model`, `by_role`, `by_session` and `usd_list_price`, because one function prices a record. The keys of a `by_model` row do not change.\n\nR5. The printed model table keeps its columns in line with a 10-character row name.\n\nR6. docs/design.md §15 gets finding 15.233 at its end, in the shape of 15.232: the decision, the cuts and the evidence. The module docstring of spend.py says that Haiku 5.5 has two prices by prompt length. The evidence is from the transcripts on this machine that changed in the 4 days before 2026-12-25. An entry is a transcript line, and one message can have several.\n- 4,671 assistant entries used only Opus 5.6, Haiku 5.5, Sonnet 5.6 and Sonnet 5.5.\n- Each entry with an `iterations` list held one iteration.\n- The cache-write counts by lifetime always summed to `cache_creation_input_tokens`.\n- No Haiku 5.5 request had a prompt over 100,000 tokens.\n\nR7. `version` is 0.1.204 in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.\n\n#### Acceptance criteria\n\nA1. (R1) `python3 skills/project-lead/scripts/test-spend.py` exits 0. It holds a seeded case with exact dollars for each R1 row. Each case sets all five token counts above zero, and fails on the old table. The dollars come from the script's pricing before it rounds: the stored figures have 2 or 4 decimal places, and they hide a wrong cache price of one Haiku 5.5 request. A3 and the first two cases of A2 use the same unrounded dollars.\n\nA2. (R2) The same command exits 0 with these Haiku 5.5 cases:\n- A prompt of exactly 100,000 takes the lower price.\n- A prompt over 100,000 takes the higher price, although its plain input alone, and its cache reads alone, are under 100,000.\n- Two requests in one session are each under 100,000, and their sum is over 100,000. Both take the lower price.\n\nA3. (R3) The same test holds a case with exact dollars for each R3 model. Each case also passes on the old table.\n\nA4. (R4) One check in that test: with the Haiku 5.5 cases in the record, the role dollars and the session dollars each sum to the total within rounding. `python3 skills/project-lead/scripts/test-crew-stats.py` exits 0.\n\nA5. (R5) A check shows that the header and a `sonnet-5-5` row of the printed table have the same length.\n\nA6. (R6) Checklist: §15.233 is the last finding, and it has the decision, the cuts and the evidence. The docstring names the two prices.\n\nA7. (R7) `grep -h '\"version\"' .claude-plugin/plugin.json .claude-plugin/marketplace.json` prints 0.1.204 two times.\n\n#### Global constraints\n\nUse the Python 3 standard library only. Write every comment, finding, commit message and PR body in ASD-STE100. A comment states a rule, and no history. Do not change the README: `.claude/rules/readme.md` has no row for this change. Do not change `docs/tickets.md` or `docs/implementation-plan.md`. Model ids in seeded cases have the real form, for example `claude-haiku-5-5` and `claude-haiku-4-5-20251001`.\n\n#### Non-goals\n\nThe two cuts above. A price for fast mode, batch or data residency. A change to the Codex price. A new command, flag or record field.\n\n</details>\n\n<details><summary>Decisions</summary>\n\n#### Does the script report a model version that falls back to its family row?\nRoute: preference\nAnswer: No: cut. Options: no notice, or a printed line that names each version with no row of its own (about 25 lines with the test).\nCitation: charter.md: add one only when it is nearly free. It is not: the message record would carry the model id, and the script would need a list of the older versions for which the family row is right. The issue asks for no notice.\nConfidence: medium\nReversible: yes, decided on recommendation\nTimestamp: 2026-12-25T04:14:23Z\n\n#### Plan review: which findings does the run act on?\nRoute: precedent\nAnswer: 2 of 2 findings sent to the ICs\nCitation: reviews/plan-review-r1.md\nConfidence: high\nFinding: F1 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-p1-r1\nFinding: F2 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-p1-r1\nTimestamp: 2026-12-25T04:16:26Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/spend.py",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/test-spend.py",
+        "hunks": 4
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Changes pricing logic and the price table in spend.py, which sets the dollar figures that are reported and stored, including a new long-prompt price rule.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "test",
+        "docs"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/spend.py: PRICE table values and row order",
+        "skills/project-lead/scripts/spend.py: usd_of and LONG_PRICE threshold (> vs >=)",
+        "skills/project-lead/scripts/spend.py: family() first-match lookup with the new version keys",
+        "skills/project-lead/scripts/test-spend.py: expected dollar values and the new price tests"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/scripts/spend.py",
+          "note": "New per-version price rows for Opus 5.6, Sonnet 5.6, Sonnet 5.5, Haiku 5.5 and Fable 5.2. New long-prompt price for Haiku 5.5 in usd_of. The report column is widened to 10."
+        },
+        {
+          "file": "skills/project-lead/scripts/test-spend.py",
+          "note": "New tests for each version's price, the 100,000 limit, the one by_model row, role and session sums, and the table alignment. Adds helper functions and imports."
+        },
+        {
+          "file": "docs/design.md",
+          "note": "New section §15.233 that records the decision and evidence. Docs only."
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "Version bump to 0.1.204"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "Version bump to 0.1.204"
+        }
+      ],
+      "summary": "The change adds price rows for specific Claude model versions to spend.py, so they no longer get the price of their family. It adds a higher price for Haiku 5.5 requests with a prompt over 100,000 tokens, and it widens the report's model column. It adds tests for the prices and the limit, a design note, and a version bump."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Changes pricing logic and the price table in spend.py, which sets the dollar figures that are reported and stored, including a new long-prompt price rule.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/spend.py",
+            "start_line": 639,
+            "end_line": 639,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The report() docstring still says one row per model family, but rows are now by version too.",
+            "evidence": "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "suggested_fix": "Say \"Print one row per price row: a model family, or a version with its own price, ...\".",
+            "explanation": "The new version rows (e.g. haiku-5-5) make the docstring stale; the module docstring was updated but this one was not.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7432,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12131,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012220999999999998,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 595,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 17418,
+              "webSearchRequests": 0,
+              "costUSD": 0.1518638,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 110,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1530859
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/spend.py",
+            "start_line": 114,
+            "end_line": 115,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The new `fable-5-2` key also matches as a substring any dated Fable 5 id of the form `claude-fable-5-2YYYYMMDD`, so such a model would get the Fable 5.2 price and not the `fable` family price.",
+            "evidence": "\"fable-5-2\": (8, 10, 16, 0.2, 40),\n    \"fable\": (10, 12.5, 20, 0.25, 50),",
+            "suggested_fix": "Match version keys on a token boundary, for example with a regex like `fable-5-2(?!\\d)`, or check that the next character after the key is not a digit.",
+            "explanation": "`family()` takes the first key that is a substring of the model id, and a date suffix that starts with `2` after `fable-5-` contains `fable-5-2`.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 19697,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12119,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012214,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 1718,
+              "cacheReadInputTokens": 68844,
+              "cacheCreationInputTokens": 21983,
+              "webSearchRequests": 0,
+              "costUSD": 0.2240248,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 811,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.22524619999999998
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/spend.py",
+            "start_line": 639,
+            "end_line": 639,
+            "category": "docs",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The report docstring says one row per model family, but rows are now keyed by version (e.g. haiku-5-5, sonnet-5-5), and the widened column exists for those rows.",
+            "evidence": "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "suggested_fix": "Say \"one row per price row (a model family or a version)\".",
+            "explanation": "The new version keys make the 'model family' wording wrong for most current rows.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7683,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12111,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012206,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 513,
+              "cacheReadInputTokens": 23426,
+              "cacheCreationInputTokens": 17931,
+              "webSearchRequests": 0,
+              "costUSD": 0.1584092,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 93,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1596298
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 5743,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 18586,
+              "outputTokens": 21,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0018691,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 476,
+              "cacheReadInputTokens": 30297,
+              "cacheCreationInputTokens": 25573,
+              "webSearchRequests": 0,
+              "costUSD": 0.1100897,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 263,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1119588
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 2558,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12115,
+              "outputTokens": 17,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012200000000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 69,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 17596,
+              "webSearchRequests": 0,
+              "costUSD": 0.1427678,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1439878
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 8080,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 12121,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0012211,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 728,
+              "cacheReadInputTokens": 3059,
+              "cacheCreationInputTokens": 18381,
+              "webSearchRequests": 0,
+              "costUSD": 0.0811139,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 674,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.082335
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/spend.py",
+          "start_line": 639,
+          "end_line": 639,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The report() docstring still says one row per model family, but rows are now by version too.",
+          "evidence": "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+          "suggested_fix": "Say \"Print one row per price row: a model family, or a version with its own price, ...\".",
+          "explanation": "The new version rows (e.g. haiku-5-5) make the docstring stale; the module docstring was updated but this one was not.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\""
+          ],
+          "rationale": "The docstring says \"model family\", but the PR adds version rows such as haiku-5-5 and widens the name column for them. The wording is a bit stale, but it does little harm.",
+          "score": 80,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "\"haiku-5-5\": (0.1, 0.125, 0.2, 0.01, 0.5),",
+            "Prices are USD per million tokens at Anthropic list price, by model family,\nor by version when a version has its own price."
+          ],
+          "rationale": "The claim holds: report() prints one row per PRICE key, and those keys now include version rows such as haiku-5-5, while the module docstring was changed to say \"or by version\". The opus-5-5 row already made this docstring stale before the change, but this change adds more version rows, edits this same function and updates only the module docstring, so the two docstrings no longer agree. The fix is cheap.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "\"haiku-5-5\": (0.1, 0.125, 0.2, 0.01, 0.5),",
+            "Prices are USD per million tokens at Anthropic list price, by model family,\nor by version when a version has its own price."
+          ],
+          "rationale": "The claim holds: report() prints one row per PRICE key, and those keys now include version rows such as haiku-5-5, while the module docstring was changed to say \"or by version\". The opus-5-5 row already made this docstring stale before the change, but this change adds more version rows, edits this same function and updates only the module docstring, so the two docstrings no longer agree. The fix is cheap.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/spend.py",
+          "start_line": 639,
+          "end_line": 639,
+          "category": "docs",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The report docstring says one row per model family, but rows are now keyed by version (e.g. haiku-5-5, sonnet-5-5), and the widened column exists for those rows.",
+          "evidence": "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+          "suggested_fix": "Say \"one row per price row (a model family or a version)\".",
+          "explanation": "The new version keys make the 'model family' wording wrong for most current rows.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "\"opus-5-6\": (4, 5, 8, 0.2, 20),"
+          ],
+          "rationale": "The docstring says \"model family\", but the PR adds version-keyed rows like haiku-5-5 and sonnet-5-5, and it widened the name column for them. The wording is now slightly inaccurate, and the problem is small.",
+          "score": 85,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "\"haiku-5-5\": (0.1, 0.125, 0.2, 0.01, 0.5),",
+            "print(f\"{'model':10} {'msgs':>5} {'input':>9} {'w5m':>10} {'w1h':>10} {'read':>12} {'output':>8} {'usd':>8}\")",
+            "Prices are USD per million tokens at Anthropic list price, by model family,\nor by version when a version has its own price."
+          ],
+          "rationale": "The claim holds. Rows are keyed by whatever `family()` returns, and that can now be a version key such as `haiku-5-5` or `sonnet-5-5`. The PR updated the module docstring to say \"or by version\" but left the `report` docstring saying \"per model family\". The wording was already slightly off because of `opus-5-5`, and the PR makes it worse by adding five version rows and widening the column to fit them. The doc fix is minor and cheap.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "\"haiku-5-5\": (0.1, 0.125, 0.2, 0.01, 0.5),",
+            "print(f\"{'model':10} {'msgs':>5} {'input':>9} {'w5m':>10} {'w1h':>10} {'read':>12} {'output':>8} {'usd':>8}\")",
+            "Prices are USD per million tokens at Anthropic list price, by model family,\nor by version when a version has its own price."
+          ],
+          "rationale": "The claim holds. Rows are keyed by whatever `family()` returns, and that can now be a version key such as `haiku-5-5` or `sonnet-5-5`. The PR updated the module docstring to say \"or by version\" but left the `report` docstring saying \"per model family\". The wording was already slightly off because of `opus-5-5`, and the PR makes it worse by adding five version rows and widening the column to fit them. The doc fix is minor and cheap.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/spend.py",
+          "start_line": 114,
+          "end_line": 115,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The new `fable-5-2` key also matches as a substring any dated Fable 5 id of the form `claude-fable-5-2YYYYMMDD`, so such a model would get the Fable 5.2 price and not the `fable` family price.",
+          "evidence": "\"fable-5-2\": (8, 10, 16, 0.2, 40),\n    \"fable\": (10, 12.5, 20, 0.25, 50),",
+          "suggested_fix": "Match version keys on a token boundary, for example with a regex like `fable-5-2(?!\\d)`, or check that the next character after the key is not a digit.",
+          "explanation": "`family()` takes the first key that is a substring of the model id, and a date suffix that starts with `2` after `fable-5-` contains `fable-5-2`.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"fable-5-2\": (8, 10, 16, 0.2, 40),",
+            "if name in (model or \"\"):"
+          ],
+          "rationale": "`family()` uses a plain substring match, so a dated id such as `claude-fable-5-20260101` would match `fable-5-2`. No such id is known to exist, so this is a hypothetical edge case.",
+          "score": 70,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"fable-5-2\": (8, 10, 16, 0.2, 40),",
+            "for name in PRICE:\n        if name in (model or \"\"):\n            return name"
+          ],
+          "rationale": "`family()` does plain substring matching in insertion order, so an id like `claude-fable-5-20260301` contains `fable-5-2` and would get the Fable 5.2 row and not the `fable` row. The repo shows no such dated Fable 5 id in use (only `claude-fable-5-1` and `claude-fable-5-2`), so the impact is a latent edge case.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"fable-5-2\": (8, 10, 16, 0.2, 40),",
+            "for name in PRICE:\n        if name in (model or \"\"):\n            return name"
+          ],
+          "rationale": "`family()` does plain substring matching in insertion order, so an id like `claude-fable-5-20260301` contains `fable-5-2` and would get the Fable 5.2 row and not the `fable` row. The repo shows no such dated Fable 5 id in use (only `claude-fable-5-1` and `claude-fable-5-2`), so the impact is a latent edge case.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [
+      {
+        "group": [
+          0,
+          1
+        ],
+        "result": {
+          "merged": [
+            {
+              "member_index": 1,
+              "claim": "The report() docstring says it prints one row per model family, but rows are now also keyed by version (e.g. haiku-5-5, sonnet-5-5).",
+              "explanation": "The new version-keyed rows make the 'model family' wording stale; the module docstring was updated but this one was not.",
+              "suggested_fix": "Say \"Print one row per price row (a model family or a version with its own price), and return the dollars and the tokens.\"",
+              "severity": "nit"
+            }
+          ]
+        }
+      }
+    ],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [
+      {
+        "file": "skills/project-lead/scripts/spend.py",
+        "start_line": 114,
+        "end_line": 115,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "low",
+        "claim": "The new `fable-5-2` key also matches as a substring any dated Fable 5 id of the form `claude-fable-5-2YYYYMMDD`, so such a model would get the Fable 5.2 price and not the `fable` family price.",
+        "evidence": "\"fable-5-2\": (8, 10, 16, 0.2, 40),\n    \"fable\": (10, 12.5, 20, 0.25, 50),",
+        "suggested_fix": "Match version keys on a token boundary, for example with a regex like `fable-5-2(?!\\d)`, or check that the next character after the key is not a digit.",
+        "explanation": "`family()` takes the first key that is a substring of the model id, and a date suffix that starts with `2` after `fable-5-` contains `fable-5-2`.",
+        "needs_context": true,
+        "fingerprint": "8e7c2a05f150aa87",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "\"fable-5-2\": (8, 10, 16, 0.2, 40),",
+            "for name in PRICE:\n        if name in (model or \"\"):\n            return name"
+          ],
+          "rationale": "`family()` does plain substring matching in insertion order, so an id like `claude-fable-5-20260301` contains `fable-5-2` and would get the Fable 5.2 row and not the `fable` row. The repo shows no such dated Fable 5 id in use (only `claude-fable-5-1` and `claude-fable-5-2`), so the impact is a latent edge case.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "\"fable-5-2\": (8, 10, 16, 0.2, 40), \"fable\": (10, 12.5, 20, 0.25, 50),",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/scripts/spend.py",
+        "start_line": 639,
+        "end_line": 639,
+        "category": "docs",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The report() docstring says it prints one row per model family, but rows are now also keyed by version (e.g. haiku-5-5, sonnet-5-5).",
+        "evidence": "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+        "explanation": "The new version-keyed rows make the 'model family' wording stale; the module docstring was updated but this one was not.",
+        "needs_context": false,
+        "fingerprint": "b903efc909407388",
+        "severity": "nit",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": false,
+          "quotes": [
+            "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+            "\"haiku-5-5\": (0.1, 0.125, 0.2, 0.01, 0.5),",
+            "print(f\"{'model':10} {'msgs':>5} {'input':>9} {'w5m':>10} {'w1h':>10} {'read':>12} {'output':>8} {'usd':>8}\")",
+            "Prices are USD per million tokens at Anthropic list price, by model family,\nor by version when a version has its own price."
+          ],
+          "rationale": "The claim holds. Rows are keyed by whatever `family()` returns, and that can now be a version key such as `haiku-5-5` or `sonnet-5-5`. The PR updated the module docstring to say \"or by version\" but left the `report` docstring saying \"per model family\". The wording was already slightly off because of `opus-5-5`, and the PR makes it worse by adding five version rows and widening the column to fit them. The doc fix is minor and cheap.",
+          "score": 88,
+          "severity": "nit"
+        },
+        "span_text": "\"\"\"Print one row per model family, and return the dollars and the tokens.\"\"\"",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          },
+          {
+            "reviewer": "docs-and-comments",
+            "pass": 1
+          }
+        ],
+        "suggested_fix": "Say \"Print one row per price row (a model family or a version with its own price), and return the dollars and the tokens.\""
+      }
+    ],
+    "github": {
+      "review_id": 6504071691,
+      "review_url": "https://github.com/jerridan/crew/pull/352#pullrequestreview-6504071691",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [
+        {
+          "fingerprint": "8e7c2a05f150aa87",
+          "comment_id": 5052484501
+        },
+        {
+          "fingerprint": "b903efc909407388",
+          "comment_id": 5052484503
+        }
+      ],
+      "in_body": [],
+      "check_run": {
+        "id": 159896112323
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5272,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 7517,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0007612000000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 776,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 7030,
+            "webSearchRequests": 0,
+            "costUSD": 0.0360102,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.036771399999999996
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 2558,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12115,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012200000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 69,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 17596,
+            "webSearchRequests": 0,
+            "costUSD": 0.1427678,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1439878
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 5743,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 18586,
+            "outputTokens": 21,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0018691,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 476,
+            "cacheReadInputTokens": 30297,
+            "cacheCreationInputTokens": 25573,
+            "webSearchRequests": 0,
+            "costUSD": 0.1100897,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 263,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1119588
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7432,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12131,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012220999999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 595,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 17418,
+            "webSearchRequests": 0,
+            "costUSD": 0.1518638,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 110,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1530859
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7683,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12111,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012206,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 513,
+            "cacheReadInputTokens": 23426,
+            "cacheCreationInputTokens": 17931,
+            "webSearchRequests": 0,
+            "costUSD": 0.1584092,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 93,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1596298
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2247,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16009,
+            "outputTokens": 298,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017499,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 279,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 283,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 15518,
+            "webSearchRequests": 0,
+            "costUSD": 0.0653427,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0670926
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2502,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16010,
+            "outputTokens": 208,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001705,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 187,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 331,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 15519,
+            "webSearchRequests": 0,
+            "costUSD": 0.0658267,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0675317
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 8080,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12121,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012211,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 728,
+            "cacheReadInputTokens": 3059,
+            "cacheCreationInputTokens": 18381,
+            "webSearchRequests": 0,
+            "costUSD": 0.0811139,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 674,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.082335
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7042,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16005,
+            "outputTokens": 263,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001732,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 244,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 672,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 15510,
+            "webSearchRequests": 0,
+            "costUSD": 0.1384014,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 244,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14013340000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7287,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 16006,
+            "outputTokens": 280,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017406,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 261,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 710,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 15511,
+            "webSearchRequests": 0,
+            "costUSD": 0.1391694,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 185,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14091
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 19697,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 12119,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0012214,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1718,
+            "cacheReadInputTokens": 68844,
+            "cacheCreationInputTokens": 21983,
+            "webSearchRequests": 0,
+            "costUSD": 0.2240248,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 811,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22524619999999998
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3759,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15455,
+            "outputTokens": 318,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017045,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 293,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 475,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 14964,
+            "webSearchRequests": 0,
+            "costUSD": 0.0650467,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0667512
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 16259,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 15463,
+            "outputTokens": 356,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017243,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 332,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1401,
+            "cacheReadInputTokens": 23702,
+            "cacheCreationInputTokens": 15649,
+            "webSearchRequests": 0,
+            "costUSD": 0.1579684,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 929,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.15969270000000002
+      },
+      {
+        "role": "merge",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 1587,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 1758,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.00018580000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 210,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 2333,
+            "webSearchRequests": 0,
+            "costUSD": 0.011436,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0116218
+      }
+    ],
+    "total_cost_usd": 1.5667483,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 43,
+      "gather": 195,
+      "triage": 6109,
+      "find_verify": 41837,
+      "merge": 2327
+    },
+    "errors": []
+  }
+}

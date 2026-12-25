@@ -7,11 +7,10 @@ The rules run first, on written tables, with no process and no signal. When one
 of them fails, the test stops there: a broken rule in a real run could signal a
 process of another session.
 
-Each seeded process is a Python that ends by itself after 15 s, and it holds
-the directory of its case in its arguments. So do the front and the guard of
-the case. Each call has a time limit, and a CPU limit that every process of the
-run inherits. sweep() ends each process that a case left. No case uses real
-memory pressure.
+Each seeded process ends by itself after 15 s, and it holds the directory of
+its case in its arguments. So do the front and the guard. Each call has a time
+limit and a CPU limit. sweep() ends what a case left. No case uses real memory
+pressure.
 
 The last line is `N of M checks passed`. The exit code is 0 only when N
 equals M.
@@ -68,11 +67,10 @@ check("members: each descendant of the guard, and each marked process with its c
       found == {(101, "s"), (102, "s"), (400, "s"), (401, "s")})
 check("members: never the guard, pid 1, a zombie or an unrelated process",
       not {ROOT, 1, 103, 200, 201, 300} & {pid for pid, _ in found})
-check("members: a known orphan and its child stay in the run", {(200, "s"), (201, "s")} <= br.members(TABLE, ROOT, {(200, "s")}))
+check("members: a known orphan and its child stay in the run, and a known pid 1 adds nothing",
+      br.members(TABLE, ROOT, {(200, "s"), (1, "s")}) == found | {(200, "s"), (201, "s")})
 check("members: a known pid with another start time is a reused pid, and is not in the run",
       br.members(TABLE, ROOT, {(300, "old")}) == found)
-check("members: a table where pid 1 or the parent of the guard is known adds neither",
-      not {1, ROOT} & {pid for pid, _ in br.members({1: proc(0), ROOT: proc(1)}, ROOT, {(1, "x")})})
 MB = 1 << 20
 why = br.memory_stop(700 * MB, 1000 * MB, 300 * MB)
 check("memory rule: a runaway stops, and the reason names both figures", why is not None and "700 MB" in why and "300 MB" in why)
@@ -126,11 +124,14 @@ def holders(where):
 
 
 def sweep(where):
-    for pid in holders(where):
+    """End what is left of the case. Return whether nothing was."""
+    left = holders(where)
+    for pid in left:
         try:
             os.kill(pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+    return not left
 
 
 def wait_for(test, limit=10):
@@ -181,23 +182,18 @@ check("a usage error exits 2", call()[0] == 2 and call("--timeout", "x", "true")
 
 where = case_dir("orphan")
 rc, out, err, _ = call(orphan(where))
-left = holders(where)
-check("an orphan in its own session ends with the command, and the exit code stays 0", rc == 0 and not left)
-check("a line gives the count of the processes that the command left", "bounded-run: ended 1 processes" in err)
-sweep(where)
+check("an orphan in its own session ends with the command, the exit code stays 0, and a line gives the count",
+      sweep(where) and rc == 0 and "bounded-run: ended 1 processes" in err)
 
 where = case_dir("pipe")
 rc, out, err, took = call(orphan(where, "hold"))
-check("an orphan that holds the output pipe does not hold the call", rc == 0 and took < 12 and not holders(where))
-sweep(where)
+check("an orphan that holds the output pipe does not hold the call", sweep(where) and rc == 0 and took < 12)
 
 where = case_dir("chain")
 rc, out, err, _ = call("--timeout", "1", '"%s" "%s" "%s" 40' % (PY, CHAIN, where))
-left = holders(where)
 check("the time limit stops the run: exit 124, and one line names the limit",
       rc == 124 and len([x for x in err.splitlines() if "stopped: the time limit of 1 s passed" in x]) == 1)
-check("a tree that keeps starting processes is gone after the limit", len(os.listdir(where)) > 1 and not left)
-sweep(where)
+check("a tree that keeps starting processes is gone after the limit", sweep(where) and len(os.listdir(where)) > 1)
 
 # --- the caller ------------------------------------------------------------------
 
@@ -217,10 +213,8 @@ FALL = """figures = [100 << 20]
 m.available = lambda *_: figures.pop() if figures else 0"""
 where = case_dir("memory")
 rc, out, err, _ = call(orphan(where) + "; " + sleeper(where), script=patched(FALL))
-left = holders(where)
 check("a run that holds more than the machine has left stops: exit 124, with both figures",
-      rc == 124 and "stopped: the run held" in err and "the machine had 0 MB left" in err and not left)
-sweep(where)
+      sweep(where) and rc == 124 and "stopped: the run held" in err and "the machine had 0 MB left" in err)
 rc, out, err, _ = call("--no-memory-rule", "sleep 1.5; exit 5", script=patched(FALL))
 check("--no-memory-rule: the same figures stop nothing", rc == 5 and not err)
 for broken in ("available", "read_table"):
@@ -259,16 +253,12 @@ exec "%s" axeww -o "$3"
     env = dict(os.environ, PATH=os.path.dirname(stub) + os.pathsep + os.environ["PATH"])
     mac = patched("m.LINUX = False\nm.available = lambda *_: 1 << 40")
     rc, out, err, _ = call(orphan(where), script=mac, env=env)
-    left = holders(where)
-    check("with no subreaper, the marker finds an orphan, and the loop ends", rc == 0 and "ended 1 " in err and not left)
-    sweep(where)
+    check("with no subreaper, the marker finds an orphan, and the loop ends", sweep(where) and rc == 0 and "ended 1 " in err)
     where = case_dir("hang")
     env["HANGS"] = "%s/1 %s/2" % (where, where)
     rc, out, err, took = call("--timeout", "1", orphan(where) + "; " + sleeper(where), script=mac, env=env)
-    left = holders(where)
     check("a ps that hangs holds neither the time limit nor the clean-up, and it leaves no process",
-          rc == 124 and "the time limit of 1 s passed" in err and took < 12 and len(os.listdir(where)) == 2 and not left)
-    sweep(where)
+          sweep(where) and rc == 124 and "the time limit of 1 s passed" in err and took < 12 and len(os.listdir(where)) == 2)
 
 check("an unrelated process that started before the runs is alive", bystander.poll() is None)
 bystander.kill()

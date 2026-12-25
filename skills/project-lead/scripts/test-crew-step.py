@@ -18,7 +18,6 @@ equals M.
 import json
 import os
 import re
-import resource
 import shutil
 import subprocess
 import sys
@@ -868,20 +867,14 @@ check("R13 skips another agent's compaction and never fails",
 
 # --- verify: the bound of a test run ----------------------------------------
 #
-# Each seeded process is a Python that ends by itself after 15 s, and it holds the
-# directory of its case in its arguments. Each call has a time limit, and a CPU limit
-# that every process of the run inherits. sweep() ends what broken code left.
+# Each seeded process ends by itself after 15 s, and it holds the directory of its
+# case in its arguments. sweep() ends what broken code left.
 
 SLEEPER = "import time; time.sleep(15)"
-ORPHAN = """import os, subprocess, sys
-where = sys.argv[1]
-child = subprocess.Popen([sys.executable, "-c", %r, where], start_new_session=True, stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-with open(os.path.join(where, "pid.tmp"), "w") as f:
-    f.write(str(child.pid))
-os.rename(os.path.join(where, "pid.tmp"), os.path.join(where, "pid"))
-""" % SLEEPER
-write(os.path.join(T, "orphan.py"), ORPHAN)
+write(os.path.join(T, "orphan.py"), """import subprocess, sys
+subprocess.Popen([sys.executable, "-c", %r, sys.argv[1]], start_new_session=True, stdin=subprocess.DEVNULL,
+                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+""" % SLEEPER)
 
 
 def case_dir(name):
@@ -891,9 +884,13 @@ def case_dir(name):
 
 
 def orphan_cmd(where, hold=False):
-    """A command that leaves an orphan in its own session. With hold, the command then stays."""
-    cmd = '"%s" "%s" "%s"' % (PY, os.path.join(T, "orphan.py"), where)
+    """A command that leaves an orphan in its own session, then makes `up`. With hold, the command then stays."""
+    cmd = '"%s" "%s" "%s" && touch "%s/up"' % (PY, os.path.join(T, "orphan.py"), where, where)
     return cmd + ('; "%s" -c "%s" "%s"' % (PY, SLEEPER, where) if hold else "")
+
+
+def is_up(where):
+    return os.path.isfile(os.path.join(where, "up"))
 
 
 def holders(where):
@@ -904,44 +901,27 @@ def holders(where):
 
 
 def sweep(where):
-    for pid in holders(where):
+    """End what is left of the case. Return whether nothing was."""
+    left = holders(where)
+    for pid in left:
         try:
             os.kill(pid, 9)
         except ProcessLookupError:
             pass
-
-
-def cpu_limit():
-    resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
-
-
-def bounded_step(*args):
-    """step(), for a call that starts seeded processes."""
-    try:
-        r = subprocess.run([PY, S] + list(args), env=dict(STEP_ENV, STUB_LOG=T), capture_output=True, text=True,
-                           timeout=60, preexec_fn=cpu_limit)
-    except subprocess.TimeoutExpired:
-        return None, "", ""
-    return r.returncode, r.stdout, r.stderr
+    return not left
 
 
 d, repo, rec, base = seed_verify("vb1")
 commit(repo, "src/a.py", "x = 1\n", "add a")
 where = case_dir("orphan")
-rc, out, _ = bounded_step("verify", rec, "p1", "--criterion", orphan_cmd(where), "--no-suite")
-left = holders(where)
-check("bound: the criterion started an orphan and passed", rc == 0 and os.path.isfile(os.path.join(where, "pid")))
-check("bound: no process of the criterion is alive after verify", not left)
-sweep(where)
+rc, out, _ = step("verify", rec, "p1", "--criterion", orphan_cmd(where), "--no-suite")
+check("bound: a criterion that leaves an orphan passes, and no process of it is alive after verify",
+      sweep(where) and rc == 0 and is_up(where))
 where = case_dir("orphan-limit")
-rc, out, _ = bounded_step("verify", rec, "p1", "--criterion", orphan_cmd(where, hold=True), "--no-suite",
-                          "--timeout", "2")
-left = holders(where)
-check("bound: a criterion past its limit is FAIL criterion that names the time limit",
-      rc == 1 and os.path.isfile(os.path.join(where, "pid"))
+rc, out, _ = step("verify", rec, "p1", "--criterion", orphan_cmd(where, hold=True), "--no-suite", "--timeout", "2")
+check("bound: a criterion past its limit is FAIL criterion that names the time limit, and no process of it is alive",
+      sweep(where) and rc == 1 and is_up(where)
       and any(x.startswith("FAIL criterion: exit 124") and "time limit of 2 s" in x for x in lines(out)))
-check("bound: no process of the criterion is alive after the limit", rc is not None and not left)
-sweep(where)
 
 d, repo, rec, base = seed_verify("vb2")
 commit(repo, "src/a.py", "x = 1\n", "add a")
@@ -956,7 +936,7 @@ def suite_calls(*extra):
     for name in ("A", "B"):
         if os.path.exists(os.path.join(ran, name)):
             os.remove(os.path.join(ran, name))
-    rc, out, _ = bounded_step("verify", rec, "p1", "--tests", "touch %s/A" % ran,
+    rc, out, _ = step("verify", rec, "p1", "--tests", "touch %s/A" % ran,
                               "--suite", '"%s" -ww -o args= -p $PPID > %s/B' % (REAL_PS, ran), *extra)
     return rc, out, "".join(n for n in ("A", "B") if os.path.exists(os.path.join(ran, n)))
 
@@ -982,9 +962,9 @@ rc, out, which = suite_calls("--local-suite")
 check("CI suite: none with --local-suite turns the memory rule off", rc == 0 and which == "AB" and memory_rule_off())
 check("step log: the entry tells a suite in CI from a suite that ran",
       [x["detail"] for x in entries_of(rec, "verify")] == ["p1 pass, suite in CI (unit tests)"] + ["p1 pass"] * 3)
-rc, out, _ = bounded_step("verify", rec, "p1", "--local-suite")
+rc, out, _ = step("verify", rec, "p1", "--local-suite")
 check("--local-suite without --suite, and a --timeout that is no number, exit 2",
-      rc == 2 and bounded_step("verify", rec, "p1", "--timeout", "1m")[0] == 2)
+      rc == 2 and step("verify", rec, "p1", "--timeout", "1m")[0] == 2)
 
 # A criterion that a limit stopped at the red commit proves nothing.
 d, repo, rec, base = seed_verify("vb3")
@@ -992,31 +972,28 @@ red = commit(repo, "tests/test_a.py", "test\n", "red test")
 commit(repo, "src/a.py", "x = 1\n", "fix")
 where = case_dir("red")
 hang = 'test -f src/a.py || "%s" -c "%s" "%s"' % (PY, SLEEPER, where)
-rc, out, _ = bounded_step("verify", rec, "p1", "--criterion", hang, "--no-suite", "--red", red, "--timeout", "2")
+rc, out, _ = step("verify", rec, "p1", "--criterion", hang, "--no-suite", "--red", red, "--timeout", "2")
 check("red: a criterion that the limit stopped is FAIL red, names the limit, and appends nothing",
       rc == 1 and any(x.startswith("FAIL red:") and "time limit of 2 s" in x for x in lines(out))
       and package(rec, "p1").get("red_checks") is None and g(repo, "branch", "--show-current") == DEL_BRANCH)
 sweep(where)
-rc, out, _ = bounded_step("verify", rec, "p1", "--criterion", "test -f src/a.py || exit 124", "--no-suite", "--red", red)
+rc, out, _ = step("verify", rec, "p1", "--criterion", "test -f src/a.py || exit 124", "--no-suite", "--red", red)
 check("red: a criterion that exits 124 by itself is an ordinary failure",
       rc == 0 and has(out, "ok red: the criterion exits 124") and package(rec, "p1").get("red_checks") == ["failed"])
 
 # SIGKILL to crew-step.py during a suite, which has no time limit.
 where = case_dir("killed")
 caller = subprocess.Popen([PY, S, "verify", rec, "p1", "--suite", orphan_cmd(where, hold=True)],
-                          env=dict(STEP_ENV, STUB_LOG=T), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          preexec_fn=cpu_limit)
+                          env=dict(STEP_ENV, STUB_LOG=T), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 end = time.monotonic() + 10
-while time.monotonic() < end and not os.path.isfile(os.path.join(where, "pid")):
+while time.monotonic() < end and not is_up(where):
     time.sleep(0.05)
 caller.kill()
 caller.wait()
 end = time.monotonic() + 10
 while time.monotonic() < end and holders(where):
     time.sleep(0.05)
-check("bound: SIGKILL to crew-step.py ends every process of the run",
-      os.path.isfile(os.path.join(where, "pid")) and not holders(where))
-sweep(where)
+check("bound: SIGKILL to crew-step.py ends every process of the run", sweep(where) and is_up(where))
 
 # The full path: the IC worktree and run.checkout hold different commits.
 d, repo, _ = make_repo("v11", remote=False)

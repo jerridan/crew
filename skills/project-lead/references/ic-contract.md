@@ -191,7 +191,7 @@ python3 <plugin>/skills/project-lead/scripts/bounded-run.py '<command>'
 
 It ends every process that the command started, and it stops the command after
 600 seconds. A line that starts with `bounded-run: stopped:` means that the
-test did not finish: read it as a failure. Find the cause before you run that
+test did not finish and proves nothing. Find the cause before you run that
 command again.
 
 Never run the full suite. It can take longer than one Bash call allows, and

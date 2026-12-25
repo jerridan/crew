@@ -57,4 +57,5 @@ the README changes.
 
 Show the command, the argument or the message a person types, in a code
 block, and say what happens. Show no internal command: `crew-record.py`
-belongs to the skill, and `crew-stats.py` is the one script a person runs.
+belongs to the skill, and `crew-stats.py` and `prune-installs.py` are the
+scripts a person runs.

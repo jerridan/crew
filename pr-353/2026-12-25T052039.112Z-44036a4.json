@@ -1,0 +1,1278 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 353,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Remove the crew install record of a deleted directory",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/353"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "4d842fdeb3b644a99ee26ef864e5c940407d8250",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-353/2026-12-25T045212.775Z-4d842fd.json",
+      "open": [],
+      "dismissed": [
+        "2e361441a491a9d5"
+      ],
+      "fetch_failed": false
+    },
+    "base": "9140a5be76108416aac075a93bf8e90746ba7820",
+    "head": "44036a485f4527b8b1ffd694044ec4cd48277a47",
+    "started_at": "2026-12-25T05:20:39.112Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Remove the crew install record of a deleted directory\n\n## Summary\n\nClaude Code keeps one install record of crew for each directory that a session started in, and it keeps the record after the directory is deleted. One Mac had 345 such records, 331 of them for deleted directories. Now the removal of an implementer worktree also removes its record, and so does the removal of a review worktree. A person can remove all the old records with one command: `python3 skills/orchestrator/scripts/prune-installs.py`.\n\nThis PR also closes an older fault that could lose work. When a leftover directory was at the path of a review worktree, a review could run git on your own checkout and drop uncommitted changes. Now the scripts check the path first, and stop or cut the worktree again.\n\n**Ticket:** https://github.com/jerridan/crew/issues/351\n**Type:** Bug fix\n\nCloses jerridan/crew#351\n\n## Choices to check\n\n- **Which outcomes of the issue are cut?**\n  - Options: the cuts below, or build each one at the price given.\n  - Chosen: the cuts. (1) Prevention of the record: about 5 lines, but each implementer then loses the project settings. (2) Cleanup of old versions in the plugin cache: about 60 lines, and Claude Code marks an unused version itself. (3) A call in the worktree removal of `crew-step.py`: about 10 lines and tests, but no crew script starts Claude Code there. (4) An automatic sweep of all old records in a hook: about 30 lines and a delay in each session.\n  - Rule to record: none\n- **What does the automatic step remove?**\n  - Options: only the record of the directory that crew just removed, or every stale record.\n  - Chosen: only that record. The step then changes nothing for a directory that crew did not make, and its time does not grow with the number of old records.\n  - Rule to record: none\n- **Where does the README show the command?**\n  - Options: \"Help and contributing\", a new section, or \"The record\".\n  - Chosen: \"Help and contributing\". No table row of the README rules covers a maintenance command, and a new section needs that no existing one fits.\n  - Rule to record: none\n\n**The lasting fix belongs in Claude Code:** it can remove a project record whose directory is gone, or write none for a git worktree. This PR builds only what helps now.\n\n**What jerridan/pr-review needs:** its `pr-review-*` and `e1-*` checkouts also leave records, and this PR does not change that repo. It must start its sessions with `--setting-sources ''`, or remove the record after it removes a checkout. The command of this PR removes the records that exist.\n\n**Size:** estimated about 245 to 275 changed lines in about 9 files; built 644 changed lines in 11 files. The test is 373 lines, not 120 to 150, and the script is 153, not 70. The fix of the older fault came after the hand-over, and the PR now has 953 changed lines in 17 files.\n\n---\n\n## Agent context\n\n### Authority\n\n- `docs/design.md` §15.234 holds the finding, the cuts and the limits.\n- `skills/orchestrator/references/launcher.md` owns `launcher.py remove`.\n- `skills/project-lead/references/review-runner.md` owns the removal of a review worktree.\n- `.claude/rules/readme.md` owns the shape of the README.\n\n### What changed, by file\n\n- `skills/orchestrator/scripts/prune-installs.py`: new. For each stale `crew@crew` record it makes the missing directory, runs `claude plugin uninstall crew@crew --scope <scope> --keep-data --json` in it, and removes the directory.\n- `skills/orchestrator/scripts/test-prune-installs.py`: new. Stub cases, and a part that runs the real `claude` with a temporary `CLAUDE_CONFIG_DIR` and no login.\n- `skills/orchestrator/scripts/launcher.py`: `remove` runs the script for the path it removed. A failure or a hang never changes its exit code or its JSON line.\n- `skills/orchestrator/scripts/test-launcher.sh`: four cases for that step.\n- `skills/orchestrator/references/launcher.md`: states the new step of `remove`.\n- `skills/project-lead/references/review-runner.md`: both removal procedures run the script after the removal, and only when the path is no symlink. It also states the new check of the path.\n- `skills/project-lead/scripts/review-run.py`: takes the review path only when it is a linked worktree of the repo at its own top level, and no symlink. In round 1 it stops for anything else. In a later round it cuts the tree again for a plain directory, and stops for a symlink, a file or another repo.\n- `skills/project-lead/scripts/crew-step.py`: `branch`, `verify`, `restack` and the restore step of `cleanup` and `close` stop when the path is not the top level of its own work tree.\n- `skills/project-lead/scripts/test-review-run.py` and `test-crew-step.py`: cases of a plain directory inside a repo, with uncommitted work.\n- `skills/project-lead/references/crew-step.md` and `skills/delivered-window/references/change-request.md`: state the check.\n- `README.md`: shows the command under \"Help and contributing\", and says to mount each drive first.\n- `.claude/rules/readme.md`: names `prune-installs.py` as a script that a person runs.\n- `docs/design.md`: finding §15.234.\n- `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`: version 0.1.205.\n\n### Constraints that applied\n\n- Claude Code owns `installed_plugins.json`, and each running session can write it. The script only reads the file. Each removal goes through `claude plugin uninstall`.\n- An uninstall in a live worktree edits its tracked `.claude/settings.json`. The script runs it only in a directory that it just made, with no write permission, so that a `git worktree add` at the same path fails. Root ignores the mode.\n- No test reads or writes the real registry or settings. During planning, the implementer read the real registry once by hand. It wrote nothing.\n- Python standard library only. Each script has its test beside it. The two manifest versions are equal.\n\n### How this was verified\n\n- The cause, on Claude Code 2.1.358 with an empty `CLAUDE_CONFIG_DIR`: a session wrote a project record when the project settings enabled the installed plugin. `--plugin-dir` and `--settings` with the plugin set to `false` did not prevent it. `--setting-sources user` and `--setting-sources ''` did.\n- `python3 skills/orchestrator/scripts/test-prune-installs.py`: 31 of 31 checks passed, with the real `claude` part run. At the commit that holds only the test, 8 of 31 passed.\n- `bash skills/orchestrator/scripts/test-launcher.sh`: 517 of 517 checks passed.\n- Both ran at 2df0953. No later commit changes the files that they test.\n- `python3 skills/project-lead/scripts/test-review-run.py`: 221 of 221 checks passed. `python3 skills/project-lead/scripts/test-crew-step.py`: 604 of 604. At 5d5502c, which holds only the new cases, 213 of 221 and 590 of 604 passed.\n- Plan review by Codex: 3 findings, 1 of them blocking, all accepted.\n- The project lead read the whole diff.\n\n### Known gaps\n\n- Not measured: macOS, the interactive start of a session, and more than one trial of removals beside sessions that start.\n- A directory on a drive that is not mounted counts as deleted.\n- A kill of the script leaves the empty directory that it made.\n\n<details>\n<summary>spec.md</summary>\n\n### Spec: no crew install record for a removed directory\n\n#### Intent\n\nA directory that crew makes and removes leaves no crew install record behind, and a person has a way to remove the records whose directories are gone.\n\n#### Cause\n\nClaude Code writes the record at the start of a session, when the project settings enable a plugin that is already installed. `--plugin-dir` and `enabledPlugins: false` do not prevent it. Only a launch without the project settings prevents it. Implementers need the project settings (permissions, hooks, CLAUDE.md), so crew cannot prevent the record. The lasting fix belongs in Claude Code: remove a project record whose directory is gone, or write none for a git worktree. The PR body says so. The proof is in `scout.md`, \"What writes the record\" and \"What removes the record\".\n\n#### Smallest design\n\nOne new script, `skills/orchestrator/scripts/prune-installs.py`. It uses `claude plugin uninstall` in a directory that it makes again for a moment. It has two callers: `launcher.py remove`, and the removal steps of the review worktree in `review-runner.md`.\n\n- Estimate: about 70 lines of script, 120 to 150 lines of test, 15 lines in `launcher.py` and 40 lines of prose, in about 9 files.\n\n#### Price of each further thing\n\n| Thing | Size | What it buys | Decision |\n|---|---|---|---|\n| A call in the worktree removal of `crew-step.py` | about 10 lines and tests | Little: no crew script starts a `claude` process in those worktrees. The person's command removes any such record. | Cut |\n| Cleanup of old versions in the plugin cache | about 60 lines and a rule for versions in use | Little: Claude Code marks an unused version itself with `.orphaned_at`. | Cut |\n| Prevention with `--setting-sources` | about 5 lines | No record, but each implementer loses the project settings. | Cut |\n| An automatic sweep of all stale records in a hook | about 30 lines and a delay in each session | Removal with no command from a person. | Cut |\n| The `pr-review-*` and `e1-*` checkouts | a change in jerridan/pr-review | No new records from those checkouts. | Out of scope |\n\njerridan/pr-review would need the same uninstall after it removes a checkout, or a launch with `--setting-sources ''`. The person's command removes the records that exist.\n\nNo cut makes a larger design of three times the lines that the intent needs. Thus there is no \"smallest design\" question.\n\n#### Requirements\n\nIn R1 to R8, \"the script\" is `prune-installs.py`.\n\n**R1.** With no argument, the script removes each `crew@crew` record that has a `projectPath` which does not exist. It removes the record at the scope of that record (`project` or `local`). It keeps each record whose `projectPath` exists, the user-scope record and each record of another plugin.\n\n**R2.** With one or more directory arguments, the script handles only the records of those directories. It compares them as resolved paths. It keeps the record of a directory that still exists, and prints a line that says so.\n\n**R3.** The script never writes `installed_plugins.json` itself, because Claude Code owns the file. It reads the file, and removes records only through `claude plugin uninstall`, in series. It keeps the plugin data.\n\n**R4.** The script never runs the uninstall in a directory that it did not just make. When the path appears between the read and the make, the script keeps the record. After the uninstall, also a failed one, it removes each directory that it made, missing parents too. It removes a directory only when the directory is empty.\n\n**R5.** The script honours `CLAUDE_CONFIG_DIR`, else `~/.claude`. With no registry file or no stale record, it starts no `claude` process and exits 0.\n\n**R6.** The script prints one line for each record removed or failed, and one total line. A failure is one of these: the uninstall fails, `claude` is absent, or the directory cannot be made. One failure does not stop the other records, and the exit code is then not 0. A registry that the script cannot parse gives one error line and an exit code that is not 0.\n\n**R7.** After `launcher.py remove` removes a worktree, it runs the script for that path.\n- The stdout of `remove` stays its one JSON line. The lines of the script go to stderr.\n- A failure or a hang of the script never changes the exit code of `remove`.\n- The script has a time limit that stays well under the 300 s limit of the caller of `remove` in `crew-orch.py`.\n- A refused removal runs nothing.\n\n**R8.** The two removal procedures of the review worktree in `review-runner.md` run the script for the removed path, after the removal. A failure of the script is not a reason to stop.\n\n**R9.** The documents state the change.\n- The README shows a person the one command that removes the stale records, and says what it keeps.\n- `.claude/rules/readme.md` no longer says that `crew-stats.py` is the one script a person runs.\n- `launcher.md` states the new step of `remove`.\n\n**R10.** `docs/design.md` §15 gets one finding: the cause, the decision, the cuts and what is not measured. Not measured: macOS, the interactive start of a session, and more than one trial of the concurrency test.\n\n#### Acceptance criteria\n\n| Requirement | Check that can fail |\n|---|---|\n| R1 to R6 | `python3 skills/orchestrator/scripts/test-prune-installs.py`, with a stub `claude` |\n| R7 | `bash skills/orchestrator/scripts/test-launcher.sh` |\n| R8 to R10 | a read against the checklist of `writing-standard.md` and the rules of `.claude/rules/readme.md` |\n\nEnd to end: one part of `test-prune-installs.py` runs the real `claude`.\n- It uses a new empty `CLAUDE_CONFIG_DIR`, a scratch repo and a local marketplace.\n- It needs no login and no API key.\n- It covers both checks of the acceptance criterion in `charter.md`: through `launcher.py remove`, and through the command with no argument.\n- When `claude` is not on `PATH`, it prints a visible skip line. It never passes silently.\n\n#### Global constraints\n\n- Use the Python 3 standard library only, as the scripts beside it do. Support macOS and Linux.\n- No test reads or writes the real registry or the real settings. Each test uses a temporary `CLAUDE_CONFIG_DIR` and `HOME`.\n- Each test removes API credentials from the environment of a real `claude`.\n- The plugin version is 0.1.205 in both manifests, and the finding number is 15.234.\n- Write both values at the hand-over, after a rebase on PR #352. Until then the finding has a placeholder.\n- Write all prose in ASD-STE100. Apply the checklist of `writing-standard.md` to each instruction file.\n- Write \"project lead\" in full.\n- The script has a test beside it, `test-<script>`.\n- Set no arbitrary cap without a stated reason.\n\n#### Non-goals\n\n- No change to how sessions launch.\n- No edit of the registry file.\n- None of the items that the price table marks as cut.\n- No change in jerridan/pr-review.\n\n</details>\n\n<details>\n<summary>decisions.md</summary>\n\n#### What does the automatic step of a crew flow remove?\n- Route: preference\n- Answer: Only the record of the directory that the flow removed. Options: that record only, or every stale record.\n- Citation: charter.md names both outcomes and does not say which one a flow gives. A flow then changes no record of a directory that crew did not make, and its time does not grow with the backlog of stale records.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-25T04:26:42Z\n\n#### Where does the README show the command?\n- Route: preference\n- Answer: In 'Help and contributing', run from a checkout of this repo. Options: that section, a new section, or 'The record'.\n- Citation: .claude/rules/readme.md:41-49 has no row for a maintenance command, and a new section needs that no existing one can hold the text. 'The record' is about the goal record. README.md shows crew-stats.py from a checkout too.\n- Confidence: medium\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-25T04:26:42Z\n\n#### Which outcomes of the issue are cut?\n- Route: preference\n- Answer: Prevention of the record, cleanup of old versions in the plugin cache, and a call in crew-step.py. Options: these cuts, or build each at the price in spec.md.\n- Citation: scout.md 'What writes the record': only a launch without the project settings prevents it. Claude Code marks an unused cache version with .orphaned_at. No crew script starts claude in the worktrees of crew-step.py. charter.md allows cuts.\n- Confidence: high\n- Reversible: yes, decided on recommendation\n- Timestamp: 2026-12-25T04:26:42Z\n\n#### Plan review: which findings does the run act on?\n- Route: precedent\n- Answer: 3 of 3 findings sent to the ICs\n- Citation: reviews/plan-review-r1.md\n- Confidence: high\n- Finding: F1 blocking (reviewer: blocking, tag: edge-case) — sent to ic-prune-installs-r1\n- Finding: F2 suggestion (reviewer: suggestion, tag: design) — sent to ic-prune-installs-r1\n- Finding: F3 suggestion (reviewer: suggestion, tag: coverage) — sent to ic-prune-installs-r1\n- Timestamp: 2026-12-25T04:30:29Z\n\n</details>\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": false,
+      "truncated": false
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude/rules/readme.md",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/delivered-window/references/change-request.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/launcher.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/orchestrator/scripts/prune-installs.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-launcher.sh",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/scripts/test-prune-installs.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/crew-step.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/project-lead/references/review-runner.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/scripts/crew-step.py",
+        "hunks": 6
+      },
+      {
+        "path": "skills/project-lead/scripts/review-run.py",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/scripts/test-crew-step.py",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/scripts/test-review-run.py",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Adds a new script that creates and removes directories and runs `claude plugin uninstall`, hooks it into worktree removal, and changes git-safety checks that guard destructive operations (rmtree, switch --discard-changes) in crew-step.py and review-run.py.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "security",
+        "test",
+        "docs",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/scripts/review-run.py: tree_at and prepare_worktree (shutil.rmtree on a path, symlink/bare/separate repo classification)",
+        "skills/orchestrator/scripts/prune-installs.py: make/prune (mkdir, rmdir, mode 0555, realpath matching, timeout handling)",
+        "skills/project-lead/scripts/crew-step.py: own_tree and its call sites in cmd_branch, cmd_verify, restore_step, cmd_restack",
+        "skills/orchestrator/scripts/launcher.py: prune_installs call in remove (timeouts, stdout/stderr, exit code unchanged)",
+        "skills/project-lead/references/review-runner.md: removal commands run prune-installs.py and the symlink guard",
+        "skills/orchestrator/scripts/test-launcher.sh: new prune cases"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/orchestrator/scripts/prune-installs.py",
+          "note": "new script: reads installed_plugins.json, recreates missing dirs, runs claude uninstall, removes the dirs; a person can run it"
+        },
+        {
+          "file": "skills/orchestrator/scripts/launcher.py",
+          "note": "remove now calls prune-installs.py after git worktree remove; failures do not change the exit code"
+        },
+        {
+          "file": "skills/project-lead/scripts/review-run.py",
+          "note": "new tree_at classification; rmtree only for a plain dir on later rounds; the worktree remove --force fallback is removed"
+        },
+        {
+          "file": "skills/project-lead/scripts/crew-step.py",
+          "note": "new own_tree guard (work-tree step) in branch, verify, restore and restack"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-prune-installs.py",
+          "note": "new test with a stub claude and an optional real claude part"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-crew-step.py",
+          "note": "new plain-directory cases"
+        },
+        {
+          "file": "skills/project-lead/scripts/test-review-run.py",
+          "note": "new cases for symlink, plain, bare and separate repo paths"
+        },
+        {
+          "file": "skills/orchestrator/scripts/test-launcher.sh",
+          "note": "new remove and prune stub cases; unsets CLAUDE_CONFIG_DIR"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new §15.234 spec entry"
+        },
+        {
+          "file": "skills/project-lead/references/crew-step.md",
+          "note": "documents the work-tree step"
+        },
+        {
+          "file": "skills/project-lead/references/review-runner.md",
+          "note": "documents the path check, the symlink guard and the prune call"
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "documents the prune step in remove"
+        },
+        {
+          "file": "skills/delivered-window/references/change-request.md",
+          "note": "adds a toplevel check instruction"
+        },
+        {
+          "file": "README.md",
+          "note": "adds a user command section"
+        },
+        {
+          "file": ".claude/rules/readme.md",
+          "note": "rule text now names prune-installs.py"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump 0.1.205"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump 0.1.205"
+        }
+      ],
+      "summary": "Adds prune-installs.py, which removes stale crew@crew project and local install records by recreating the missing directory and running `claude plugin uninstall`. It is wired into launcher.py remove and the review-worktree removal docs. It also adds an own-tree check (`git rev-parse --show-toplevel`) in crew-step.py and a stricter path classification in review-run.py, so git does not act on the repo around a plain directory. It includes tests, docs and a version bump."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Adds a new script that creates and removes directories and runs `claude plugin uninstall`, hooks it into worktree removal, and changes git-safety checks that guard destructive operations (rmtree, switch --discard-changes) in crew-step.py and review-run.py.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6998,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21221,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021341,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 552,
+              "cacheReadInputTokens": 8837,
+              "cacheCreationInputTokens": 20729,
+              "webSearchRequests": 0,
+              "costUSD": 0.1786474,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 167,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1807815
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 47825,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21233,
+              "outputTokens": 23,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021347999999999996,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 4017,
+              "cacheReadInputTokens": 229532,
+              "cacheCreationInputTokens": 35665,
+              "webSearchRequests": 0,
+              "costUSD": 0.41162239999999994,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 2364,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.41375719999999994
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6783,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21225,
+              "outputTokens": 24,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021345,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 538,
+              "cacheReadInputTokens": 8747,
+              "cacheCreationInputTokens": 20733,
+              "webSearchRequests": 0,
+              "costUSD": 0.17838140000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 237,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.18051590000000003
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/review-runner.md",
+            "start_line": 189,
+            "end_line": 235,
+            "category": "docs",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "Only the first removal block gets the prune-installs.py call. The second block, for a direct review run, gets no call, although the new symlink guard names both blocks.",
+            "evidence": "git -C <run.repo> worktree remove --force <run.checkout>",
+            "suggested_fix": "Add the prune-installs.py line after `git worktree prune` in the second block too, or say that only one block runs it.",
+            "explanation": "The PR description says both removal procedures run prune-installs.py. The direct-review removal block does not, so its review worktrees still leave install records.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 6824,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 38019,
+              "outputTokens": 451,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0040274,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 429,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 779,
+              "cacheReadInputTokens": 9139,
+              "cacheCreationInputTokens": 37531,
+              "webSearchRequests": 0,
+              "costUSD": 0.1588319,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 477,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16285929999999998
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 6735,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21235,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021325,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 538,
+              "cacheReadInputTokens": 9031,
+              "cacheCreationInputTokens": 20743,
+              "webSearchRequests": 0,
+              "costUSD": 0.17851820000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 113,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.18065070000000003
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/scripts/review-run.py",
+            "start_line": 512,
+            "end_line": 512,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The damaged `.git` directory branch and the 'listed in git worktree list' condition of tree_at have no test.",
+            "evidence": "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+            "suggested_fix": "Add cases: a plain directory holding an empty `.git` directory in a later round (expect rc 10, nothing removed), and a linked worktree whose registration was pruned.",
+            "explanation": "The docs say a directory with a damaged .git directory escalates, but no case builds one, and no case covers a real linked worktree that `git worktree list` does not name. Removing either guard keeps all new tests passing.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 10282,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 21235,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0021325,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 1132,
+              "cacheReadInputTokens": 71434,
+              "cacheCreationInputTokens": 21965,
+              "webSearchRequests": 0,
+              "costUSD": 0.1063354,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 270,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1084679
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "skills/project-lead/references/review-runner.md",
+          "start_line": 189,
+          "end_line": 235,
+          "category": "docs",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "Only the first removal block gets the prune-installs.py call. The second block, for a direct review run, gets no call, although the new symlink guard names both blocks.",
+          "evidence": "git -C <run.repo> worktree remove --force <run.checkout>",
+          "suggested_fix": "Add the prune-installs.py line after `git worktree prune` in the second block too, or say that only one block runs it.",
+          "explanation": "The PR description says both removal procedures run prune-installs.py. The direct-review removal block does not, so its review worktrees still leave install records.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "python3 <project-lead-dir>/../orchestrator/scripts/prune-installs.py <run.checkout>",
+            "git -C <run.repo> branch -D crew/pr-<n>"
+          ],
+          "rationale": "The second removal block, the direct review run block, does call prune-installs.py after `branch -D`, so the claim is contradicted by the file.",
+          "score": 2,
+          "severity": "not_real"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "git -C <run.repo> branch -D crew/pr-<n>\npython3 <project-lead-dir>/../orchestrator/scripts/prune-installs.py <run.checkout>",
+            "the branch does not exist. The last command removes the plugin install\nrecords of the removed path. Its failure is not a reason to stop."
+          ],
+          "rationale": "The claim is wrong. At the head commit, the second removal block (the direct review run) already ends with `prune-installs.py <run.checkout>`, and the prose above it explains that last command. Both blocks run the script.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": false,
+          "introduced_by_pr": false,
+          "quotes": [
+            "git -C <run.repo> branch -D crew/pr-<n>\npython3 <project-lead-dir>/../orchestrator/scripts/prune-installs.py <run.checkout>",
+            "the branch does not exist. The last command removes the plugin install\nrecords of the removed path. Its failure is not a reason to stop."
+          ],
+          "rationale": "The claim is wrong. At the head commit, the second removal block (the direct review run) already ends with `prune-installs.py <run.checkout>`, and the prose above it explains that last command. Both blocks run the script.",
+          "score": 3,
+          "severity": "not_real"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "history",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/scripts/review-run.py",
+          "start_line": 512,
+          "end_line": 512,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The damaged `.git` directory branch and the 'listed in git worktree list' condition of tree_at have no test.",
+          "evidence": "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+          "suggested_fix": "Add cases: a plain directory holding an empty `.git` directory in a later round (expect rc 10, nothing removed), and a linked worktree whose registration was pruned.",
+          "explanation": "The docs say a directory with a damaged .git directory escalates, but no case builds one, and no case covers a real linked worktree that `git worktree list` does not name. Removing either guard keeps all new tests passing.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+            "ours = git_dir != common and common == ask(ctx.repo, \"--git-common-dir\") and listed(ctx)"
+          ],
+          "rationale": "The tests cover a plain directory, symlinks, a separate repo, a bare repo and a file. None puts a damaged `.git` directory inside a plain directory, and none builds a linked worktree whose registration was pruned. So the `os.path.isdir(.git)` guard and the `listed` guard are untested.",
+          "score": 80,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+            "ours = git_dir != common and common == ask(ctx.repo, \"--git-common-dir\") and listed(ctx)",
+            "for kind, extra in ((\"a separate repo\", []), (\"a bare repo\", [\"--bare\"])):",
+            "def put_plain(c):\n    os.makedirs(c.wt)\n    open(os.path.join(c.wt, \"left\"), \"w\").write(\"x\")"
+          ],
+          "rationale": "The claim holds. The new tests cover a plain directory, an empty directory, three kinds of symlink, a separate repo, a bare repo and a file. The separate repo returns `other` through the top-level branch and the bare repo through `git_dir == here`, so no case reaches the damaged-`.git` check, and none covers an unlisted linked worktree. This check guards against an `rmtree` that loses data, so the missing test is worth a comment.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+            "ours = git_dir != common and common == ask(ctx.repo, \"--git-common-dir\") and listed(ctx)",
+            "for kind, extra in ((\"a separate repo\", []), (\"a bare repo\", [\"--bare\"])):",
+            "def put_plain(c):\n    os.makedirs(c.wt)\n    open(os.path.join(c.wt, \"left\"), \"w\").write(\"x\")"
+          ],
+          "rationale": "The claim holds. The new tests cover a plain directory, an empty directory, three kinds of symlink, a separate repo, a bare repo and a file. The separate repo returns `other` through the top-level branch and the bare repo through `git_dir == here`, so no case reaches the damaged-`.git` check, and none covers an unlisted linked worktree. This check guards against an `rmtree` that loses data, so the missing test is worth a comment.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6504582431,
+      "review_url": "https://github.com/jerridan/crew/pull/353#pullrequestreview-6504582431",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 159920461176
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/project-lead/scripts/review-run.py",
+        "start_line": 512,
+        "end_line": 512,
+        "category": "test",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "The damaged `.git` directory branch and the 'listed in git worktree list' condition of tree_at have no test.",
+        "evidence": "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+        "suggested_fix": "Add cases: a plain directory holding an empty `.git` directory in a later round (expect rc 10, nothing removed), and a linked worktree whose registration was pruned.",
+        "explanation": "The docs say a directory with a damaged .git directory escalates, but no case builds one, and no case covers a real linked worktree that `git worktree list` does not name. Removing either guard keeps all new tests passing.",
+        "needs_context": false,
+        "fingerprint": "68f1f71091b77d11",
+        "severity": "suggestion",
+        "score": 88,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+            "ours = git_dir != common and common == ask(ctx.repo, \"--git-common-dir\") and listed(ctx)",
+            "for kind, extra in ((\"a separate repo\", []), (\"a bare repo\", [\"--bare\"])):",
+            "def put_plain(c):\n    os.makedirs(c.wt)\n    open(os.path.join(c.wt, \"left\"), \"w\").write(\"x\")"
+          ],
+          "rationale": "The claim holds. The new tests cover a plain directory, an empty directory, three kinds of symlink, a separate repo, a bare repo and a file. The separate repo returns `other` through the top-level branch and the bare repo through `git_dir == here`, so no case reaches the damaged-`.git` check, and none covers an unlisted linked worktree. This check guards against an `rmtree` that loses data, so the missing test is worth a comment.",
+          "score": 88,
+          "severity": "suggestion"
+        },
+        "span_text": "return \"other\" if git_dir == here or os.path.isdir(os.path.join(wt, \".git\")) else \"plain\"",
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9189,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 28967,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029062000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1477,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 28479,
+            "webSearchRequests": 0,
+            "costUSD": 0.1288162,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1317224
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6783,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21225,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021345,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 538,
+            "cacheReadInputTokens": 8747,
+            "cacheCreationInputTokens": 20733,
+            "webSearchRequests": 0,
+            "costUSD": 0.17838140000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 237,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18051590000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6998,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21221,
+            "outputTokens": 24,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021341,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 552,
+            "cacheReadInputTokens": 8837,
+            "cacheCreationInputTokens": 20729,
+            "webSearchRequests": 0,
+            "costUSD": 0.1786474,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 167,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1807815
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 6735,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21235,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021325,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 538,
+            "cacheReadInputTokens": 9031,
+            "cacheCreationInputTokens": 20743,
+            "webSearchRequests": 0,
+            "costUSD": 0.17851820000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 113,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18065070000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6824,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 38019,
+            "outputTokens": 451,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0040274,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 429,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 779,
+            "cacheReadInputTokens": 9139,
+            "cacheCreationInputTokens": 37531,
+            "webSearchRequests": 0,
+            "costUSD": 0.1588319,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 477,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16285929999999998
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3233,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20312,
+            "outputTokens": 263,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021627,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 239,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 478,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 19820,
+            "webSearchRequests": 0,
+            "costUSD": 0.0845007,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0866634
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 4975,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20304,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020434,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 459,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 19808,
+            "webSearchRequests": 0,
+            "costUSD": 0.1685254,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 86,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1705688
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 10282,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21235,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021325,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1132,
+            "cacheReadInputTokens": 71434,
+            "cacheCreationInputTokens": 21965,
+            "webSearchRequests": 0,
+            "costUSD": 0.1063354,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 270,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1084679
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 7641,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17521,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017636,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1000,
+            "cacheReadInputTokens": 70011,
+            "cacheCreationInputTokens": 20298,
+            "webSearchRequests": 0,
+            "costUSD": 0.09820910000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 140,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.09997270000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 18273,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 17527,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0017642000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 8,
+            "outputTokens": 1402,
+            "cacheReadInputTokens": 72577,
+            "cacheCreationInputTokens": 20847,
+            "webSearchRequests": 0,
+            "costUSD": 0.20936340000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 462,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.21112760000000003
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 47825,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 21233,
+            "outputTokens": 23,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0021347999999999996,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 4017,
+            "cacheReadInputTokens": 229532,
+            "cacheCreationInputTokens": 35665,
+            "webSearchRequests": 0,
+            "costUSD": 0.41162239999999994,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2364,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.41375719999999994
+      }
+    ],
+    "total_cost_usd": 1.9270874,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 49,
+      "gather": 661,
+      "scope": 15,
+      "triage": 10219,
+      "find_verify": 49193,
+      "merge": 2
+    },
+    "errors": []
+  }
+}

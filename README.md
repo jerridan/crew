@@ -487,6 +487,18 @@ Copy the HTML file with `scp` to `me@files.internal:/srv/designs/`, and give
 the link `https://files.internal/designs/<file name>`. Name the file for the goal.
 ```
 
+Auto mode can deny the upload of a design. Crew then gives you the path of the
+HTML file. To permit the upload, add these allow rules to your own Claude Code
+settings, such as `~/.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Artifact", "mcp__claude-artifacts__publish_files"]
+  }
+}
+```
+
 ## How it works
 
 ```

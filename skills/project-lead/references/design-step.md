@@ -50,11 +50,14 @@ the principal by the route of `autonomy-contract.md`'s "Reach the principal the
 way the goal arrived" as soon as you have it.
 
 - **A link:** send the link.
-- **No link, with no orchestrator:** send the reason and the absolute path of
-  `design.html`.
-- **No link, with `run.orchestrator`:** send the absolute path of
-  `design.html` and the text of the winning `Design sharing` section, or
-  `none`. Ask for no restart to get a tool.
+- **A permission check denied the share:** say so, and send the denied action,
+  the reason and the absolute path of `design.html`. This holds with and
+  without an orchestrator. Do not share the file yourself.
+- **No link for another cause, with no orchestrator:** send the reason and the
+  absolute path of `design.html`.
+- **No link for another cause, with `run.orchestrator`:** send the absolute
+  path of `design.html` and the text of the winning `Design sharing` section,
+  or `none`. Ask for no restart to get a tool.
 
 Go on to the plan phase with no wait for an approval.
 

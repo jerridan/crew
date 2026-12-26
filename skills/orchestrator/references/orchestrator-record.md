@@ -28,6 +28,7 @@ table only: the orchestrator records, and the subagent items, the items whose
 | `orchestrator.json` | the state: every field below |
 | `plan.md` | the current plan, copied there by `plan change --file` |
 | `told/` | one file per message the orchestrator sent an implementer |
+| `design/<item id>/` | the output directory of a design item. The designer writes it (`subagent-items.md`'s "A design item") |
 | `orchestrator.lock` | the `fcntl` lock that each write takes |
 
 `crew-orch.py` is the only writer. A reader uses `show`, or reads
@@ -161,7 +162,7 @@ them.
 
 | Key | Holds |
 |---|---|
-| `name` | the dispatch name, `sub-<item id>` |
+| `name` | the dispatch name, `sub-<item id>`. For a design item, the agent id |
 | `model` | the model of the subagent |
 | `worktree` | the absolute path of its worktree, written right after the dispatch from the agent id and corrected from the task notification, or `null` for work that changes no repo |
 | `branch` | its branch, written with `worktree`, or `null` |

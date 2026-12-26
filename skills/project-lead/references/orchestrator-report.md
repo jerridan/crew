@@ -88,6 +88,11 @@ call, when there is one. It names each item of the PR body's `## Choices to
 check` in a few words, or says that there is none. Send no other report at the
 hand-over.
 
+## A design
+
+`design-step.md`'s "The link" says what you send the orchestrator for the
+design of the goal. Send it apart from the ready line.
+
 ## The slice list
 
 A goal record with shape `slices` reports its slice list once, and runs no

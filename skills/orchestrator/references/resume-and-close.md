@@ -82,7 +82,9 @@ Do these steps in this order.
      `its session is gone` means that no session answers: run
      `close-item <item> --continue` and skip the first step.
    - **`subagent`.** The subagent is gone after a reopen or a new session.
-     Its brief is in `told`. By its stage:
+     Its brief is in `told`. A design item takes the dispatch of
+     `subagent-items.md`'s "A design item", with its recorded brief and output
+     directory, at every stage below. By its stage:
      - `queued`: dispatch it as `subagent-items.md`'s "The dispatch" says.
      - `build`: dispatch it again under the same name and brief, as
        `subagent-items.md`'s "The dispatch" says for a new dispatch. Add as

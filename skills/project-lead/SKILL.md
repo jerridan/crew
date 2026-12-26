@@ -41,6 +41,7 @@ agent is absolute: its cwd is not yours.
 | `slices.md` | the run phase of a goal with more than one PR: the slice records and the run of each slice | when the `plan` step says `slices` |
 | `full-path.md` | the resume of an older record with several packages on one deliverable | when the `plan` step says `full` |
 | `orchestrator-report.md` | what a project lead writes and calls when its goal carries an `Orchestrator:` line | when the goal carries that line |
+| `design-step.md` | the design step: when a project lead runs the designer, the dispatch, the link, a failure and a resume | on the change path, before the plan phase |
 | `park.md` | the park: when you end your session at a long wait, the call, the waiter's rules and the wake | before you park, and when your first prompt names the waiter |
 | `resume.md` | the rules of `--resume`: the record it reopens, the work it re-enters, and the path it takes again | when the argument is `--resume` |
 
@@ -144,13 +145,14 @@ crew-record.py <record-dir> init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID" 
 - Add `run set orchestrator` when the goal carries an `Orchestrator:` line
   (`orchestrator-report.md`).
 
-Then, on the change path, dispatch the plan phase ("The plan phase"). With a
-`Stacks on:` line in `charter.md`, first put the lower code in `run.repo`, so
-that the plan phase reads the code that the goal builds on. Fetch the branch of
-that line. Run `git switch --detach <remote>/<branch>` in `run.repo`. When
-another run holds that checkout, or git refuses the switch, ask the principal.
-`simple-path.md`'s "Create the branch" owns the start of the run's branch. On
-the investigation path, read `investigation-path.md`.
+Then, on the change path, run `design-step.md`'s step and dispatch the plan
+phase ("The plan phase"). With a `Stacks on:` line in `charter.md`, first put
+the lower code in `run.repo`, so that the designer and the plan phase read the
+code that the goal builds on. Fetch the branch of that line. Run `git switch
+--detach <remote>/<branch>` in `run.repo`. When another run holds that checkout,
+or git refuses the switch, ask the principal. `simple-path.md`'s "Create the
+branch" owns the start of the run's branch. On the investigation path, read
+`investigation-path.md`.
 
 ## Standing instructions
 
@@ -171,12 +173,12 @@ differs from the base branch's, or exists where the base branch has none, tell
 the principal once that the review reads the committed file. A resumed
 session reads the files at those paths again before its first dispatch.
 
-**Each file holds optional `##` sections.** Twenty-three exist. The orchestrator
+**Each file holds optional `##` sections.** Twenty-four exist. The orchestrator
 reads `Checkouts`, `Usage limit`, `Merge`, `Concurrency` and `Implementer
 model`. `scripts/spend.py` reads `Codex price`, `scripts/plan-review.py` reads
 `Plan reviewer`, `scripts/review-run.py` reads `Skeptical reviewer`, and the
 orchestrator's `launcher.py` reads `Launch base`. You act on the other
-fourteen:
+fifteen:
 
 | Section | What you do with it |
 |---|---|
@@ -188,6 +190,7 @@ fourteen:
 | `PR readiness` | `ready` or `draft`. `draft` adds `PR: draft` to `charter.md` |
 | `Done` | `merged` or `rolled out`. `crew:delivered-window`'s "The word that the work shipped" reads it |
 | `Branch names` | the rule for a branch name. It replaces crew's default, `crew/<goal-slug>/<deliverable-id>`, at `simple-path.md`'s "Create the branch" |
+| `Design sharing` | prose: how to share a design, in place of a Claude artifact. `design-step.md` acts on it |
 | `Go-ahead` | `on` or `off`. It adds `Gate: on` or `Gate: off` to `charter.md`. With no section and no `Gate:` line, a goal run's gate is off (`crew:delivered-window`'s "The go-ahead gate"). A review run keeps its own rule: `/crew:review` owns it |
 | `Plan review` | `on` or `off`. `off` adds `Plan review: off` to `charter.md`. `references/plan-review.md`'s "When the plan review runs" acts on it |
 | `Plan reviewer` | one line, `<runner> <model> [<effort>]`: the reviewer of the plan review. `scripts/plan-review.py` reads it, and `references/plan-review.md`'s "The reviewer" owns it |
@@ -201,7 +204,7 @@ fourteen:
 | `Merge` | prose steps that replace part of the orchestrator's merge procedure. The machine file can scope its steps to one repo. `skills/orchestrator/SKILL.md` acts on it, and `skills/orchestrator/references/orchestrator-record.md` owns the form |
 | `Concurrency` | machine file only: how many implementers an orchestrator runs at once. `skills/orchestrator/SKILL.md` acts on it |
 | `Implementer model` | machine file only: the model of an implementer. `skills/orchestrator/SKILL.md` acts on it |
-| `Launch base` | what a session that the orchestrator's `launcher.py` opens starts without: built-in tools, MCP servers, the claude.ai connectors and skills, and the extras that lift some of them. `launcher.py` reads it, and `skills/orchestrator/references/launcher.md` owns the form. When your session lacks a tool that your work needs, and your goal carries an `Orchestrator:` line, tell the orchestrator in one line which tool |
+| `Launch base` | what a session that the orchestrator's `launcher.py` opens starts without: built-in tools, MCP servers, the claude.ai connectors and skills, and the extras that lift some of them. `launcher.py` reads it, and `skills/orchestrator/references/launcher.md` owns the form. When your session lacks a tool that your work needs, and your goal carries an `Orchestrator:` line, tell the orchestrator in one line which tool. The artifact tool of the design step is the exception: `design-step.md`'s "The link" |
 | `Codex price` | machine file only: one number, the list price in US dollars per million Codex tokens. `scripts/spend.py` prices the run's Codex tokens with it |
 
 **`Deploy` names the signal that the work is live.** Its lines are:
@@ -253,12 +256,12 @@ alone.
 scouts stay unnamed. A name gives a lookup nothing. An IC dispatches no
 lookup (`ic-contract.md`).
 
-**The plan phase is the one exception: it takes no name.** In teammate mode
-a name makes it a teammate, and the subagents of a teammate cannot hand back
-to it. Their hand-back fails, and their reports reach your session in place
-of the plan phase's. With no name, the plan phase is a
-background subagent in both modes, and its lookups hand back to it. This is
-a workaround for the harness, not a fix of it.
+**The plan phase and the designer take no name.** `design-step.md` owns why
+for the designer. In teammate mode a name makes the plan phase a teammate, and
+the subagents of a teammate cannot hand back to it. Their hand-back fails, and
+their reports reach your session in place of the plan phase's. With no name, it
+is a background subagent in both modes, and its lookups hand back to it. This
+is a workaround for the harness, not a fix of it.
 
 Every other agent you dispatch, on every path, gets a `name`, unique among
 the agents of the current session. A resumed run is a new session — the
@@ -393,9 +396,6 @@ get a denial on an un-granted command. Treat either as a stall here.
 **Both modes run every path.** On an older record, `full-path.md` sends an
 IC its next package, a fix round and a nudge by `SendMessage`, and both modes
 deliver it.
-
-Every reference and agent description below points at this section rather
-than restate it.
 
 ## The plan phase
 

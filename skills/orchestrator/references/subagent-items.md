@@ -7,6 +7,47 @@ escalation to an implementer and its close. Every other item is an implementer
 item. `orchestrator-record.md` owns the field `subagent` and every
 `crew-orch.py` command below.
 
+## A design item
+
+A request to design something with no code to follow is a design item, before
+"The test" applies. It is a subagent item and a whole task: one `crew:designer`
+subagent runs it, with no project lead and no slot. The orchestrator designs
+nothing itself. A request to design and build is an implementer item, and its
+project lead does the design (`skills/project-lead/references/design-step.md`).
+
+- **The record.** The item takes the repo of your session as its `repo`. Write
+  `subagent` as "The record" says, with `model` `opus` and `name` `null`. After
+  the dispatch, write the agent id in `subagent.name`.
+- **The dispatch.** Dispatch `crew:designer` with no name, no model and no
+  effort, and with `run_in_background: true`. "The dispatch" below does not
+  apply. The output directory is `<orchestrator record dir>/design/<item id>/`.
+  Write the brief with `told`. Resolve the winning `Design sharing` section by
+  the order of sources of `skills/project-lead/SKILL.md`'s "Standing
+  instructions", so a section of the machine file holds with no project lead.
+  The spawn prompt gives the absolute path of the `told/` file as the brief,
+  the checkout path of the request or `none` as the repo, the output
+  directory, and the text of the section or `none`.
+- **The result.** The final message of the designer takes the place of a `done`
+  line. Write `subagent.outcome` with the link, or with the path of
+  `design.html` and the reason. Put a notice with the same text in the inbox,
+  then write `shipped`.
+- **A change.** Send it to the agent id with `SendMessage`. When that agent
+  cannot resume, dispatch again, with the output directory and the change in
+  the brief.
+- **A failure.** `design-step.md`'s "A failed dispatch" applies. The notice in
+  the inbox takes the place of the tell, and the item closes.
+
+## A design from a project lead
+
+A project lead sends the design of its goal (`design-step.md`'s "The link").
+
+- A link: put a notice with the link in the inbox.
+- A path of `design.html`, with the text of the `Design sharing` section or
+  `none`: share the file by that way. With `none`, the way is a Claude
+  artifact. Put a notice with the link in the inbox. When the way cannot run
+  here, use no other outside service. The notice says that you could not share
+  the file, and why, and gives its absolute path.
+
 ## The test
 
 At intake, an item is a subagent item when all four hold:
@@ -50,7 +91,7 @@ item or an implementer item, whatever the test gives.
 
 Before the dispatch, write `item <id> set subagent` with `name` and `model`,
 and with `worktree` and `branch` as `null`. "The dispatch" says when to write
-them. Write a `plan change` whose reason names the test or
+them. A design item differs ("A design item"). Write a `plan change` whose reason names the test or
 the principal's word. Write the brief, and each later message to the subagent,
 with `told`.
 

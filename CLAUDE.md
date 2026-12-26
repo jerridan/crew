@@ -67,6 +67,7 @@ directory is in `skills/project-lead/references/`.
 |---|---|
 | `skills/project-lead/SKILL.md` | the entry point, the named dispatches and their shutdown, the standing instructions and the label of a finding |
 | `autonomy-contract.md` | how a question is routed, the preference sweep, the launch checks, when a project lead escalates and to whom, and the spend |
+| `design-step.md` | the design step of a project lead: when it runs, the dispatch of the designer, the link, a failure and a resume |
 | `plan-phase.md` | the plan phase: the scouting, the spec, the shape, the split and its mirror call, the re-entry and the result lines |
 | `council.md` | the council: when a project lead convenes one, its one form, the adjudication and the entry |
 | `simple-path.md` | the loop for one package: one named IC, one branch, no merge. Each slice runs it |
@@ -140,9 +141,9 @@ container-choice check is limited to the standard's four container types.
   plugin user, so a bump for them says a release happened when none did.
 - The hierarchy is project lead → ICs. Write **project lead** in full every
   time; the bare word `lead` names no tier here (design §15.19, §15.95).
-- Every dispatch of a project lead is named, except the plan phase.
-  `skills/project-lead/SKILL.md`'s "Every dispatch is named" owns the rule
-  whole (design §3, §15.20a, §15.20b, §15.21, §15.12, §15.20, §15.189).
+- Every dispatch of a project lead is named, except the plan phase and the
+  designer. `skills/project-lead/SKILL.md`'s "Every dispatch is named" owns the
+  rule whole (design §3, §15.20a, §15.20b, §15.21, §15.12, §15.20, §15.189).
 - A teammate built from an agent definition **appends** the body to its default
   system prompt, in both display modes, and neither applies `skills:`. The
   split-pane mode replaced the prompt when §15.20d was written and appends it on

@@ -133,6 +133,16 @@ every change, however small. For a small change whose ticket states the
 whole outcome, use a one-off session or a background subagent, or let the
 orchestrator give it to a subagent.
 
+When your goal adds a new feature to a user interface, the project lead has a
+designer make a design before the spec, and sends you the link. A design is a
+Claude artifact unless you set `Design sharing` (below). A session without the
+Artifact tool gives you the path of the file instead, or your orchestrator
+shares it. To have only a design, ask the orchestrator:
+
+```
+design a settings page for notifications
+```
+
 The project lead picks the path:
 
 | Path | When | What runs |
@@ -449,6 +459,7 @@ under a `##` heading with one of these names:
 | `PR readiness` | `ready` or `draft` |
 | `Done` | `merged` or `rolled out`. In a review run, `rolled out` makes crew wait for the deploy of the merge, or for your word under `Deploy: manual`, not for the merge alone |
 | `Branch names` | your rule for a branch name |
+| `Design sharing` | how to share a design, in plain words, in place of a Claude artifact. See the example below |
 | `Go-ahead` | `on` or `off`: whether crew waits for you before it pushes and replies on the PR. A goal run's default is `off`, and a review run's is `on` |
 | `Plan review` | `on` or `off`: whether a reviewer reads the implementers' plans before any code is written. The default is `on` |
 | `Plan reviewer` | the plan reviewer: `codex` or `claude`, a model and an optional effort, such as `codex gpt-6.2-sol medium`, the default |
@@ -465,6 +476,15 @@ under a `##` heading with one of these names:
 ## Gates
 yarn test
 yarn check-types-strict
+```
+
+To share designs another way, add a section like this. When the way cannot
+run, crew says so and gives you the path of the HTML file:
+
+```
+## Design sharing
+Copy the HTML file with `scp` to `me@files.internal:/srv/designs/`, and give
+the link `https://files.internal/designs/<file name>`. Name the file for the goal.
 ```
 
 ## How it works
@@ -583,6 +603,7 @@ model and nothing else: every package takes the same steps.
 | IC, Instruction IC | the package's band: sonnet or opus | your session's |
 | Scout | haiku | your session's |
 | Council advocate | sonnet, or opus for a deep decision | high |
+| Designer | opus | medium |
 | Plan review | `gpt-6.2-sol`, through the Codex CLI, unless `Plan reviewer` names another | medium |
 | Skeptical review, in `/crew:review` | `gpt-6.1-terra`, through the Codex CLI, unless `Skeptical reviewer` names another | medium |
 
@@ -599,6 +620,7 @@ to see every judgment call with its citation.
 ├── charter.md      the goal and its acceptance criterion
 ├── scout.md        the scouts' answers, and the commands that run the tests
 ├── spec.md         the spec
+├── design/         the design of a UI feature: the HTML page and its notes
 ├── split.md        the slices, their packages and bands
 ├── state.json      package states, the log of steps that ran, spend, escalations
 ├── decisions.md    every judgment call, with its citation
@@ -620,6 +642,7 @@ A goal split into several PRs also writes one directory per PR beside it,
 An orchestrator keeps its own record under the same root, in
 `orchestrators/<name>/`: its items, its groups and their merge order, the
 questions and notices for you, its plan and what it told each project lead.
+Under `design/<item>/` it holds the design of each design request.
 
 Set `CREW_RECORD_ROOT` to move the root.
 
@@ -642,11 +665,12 @@ commits pushed after the PR went ready. A session that several runs share counts
 | Project lead | Runs one goal in your session: starts the plan phase, then dispatches workers from the record, integrates, opens the PR and hands over to the watcher. |
 | Plan phase | Scouts the repo, writes the spec, decides the questions about what you want and splits the work, then exits. The project lead goes on from the record. |
 | Window session | Starts from the run's record when the watcher sees an event that needs a model: a review, a comment, a failed check, the merge, the deploy or your words. It fixes what lands, pushes and replies on the PR, answers your questions, writes the record and closes. With the go-ahead gate on, it waits for your go-ahead before it answers another person's comment or a finding you sent. |
-| Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs you, and merges in order. |
+| Orchestrator | Runs many goals from one session: splits the work, starts a project lead per item in its own tab, or a subagent for an item whose ticket states the whole outcome or a design request, answers their questions, keeps an inbox of what needs you, and merges in order. |
 | IC | Implements one package of code, on the branch of its slice, test-first. |
 | Instruction IC | Implements one package of prose, such as a `CLAUDE.md`, a rule file, a `SKILL.md` or an agent definition, where a checklist decides done. |
 | Plan review | Reads the implementer's plan before any code is written, with the list of slices: the approach first, then the design, the charter's requirements and the slices. |
 | Skeptical review | In `/crew:review`, reviews a colleague's PR on every new push. |
+| Designer | Makes the design of a new UI feature as an HTML page, shares it, and writes down the components and states an implementer must follow. It writes no code in your repo. |
 | Scout | Answers one lookup for the project lead, then exits. |
 | Advocate | Argues against the project lead's answer in a council. |
 
@@ -675,6 +699,11 @@ test-driven implementation, review, integrate. Several of its checklists are
 copied word for word so they stay easy to re-sync. Crew never invokes a
 superpowers skill: each one stops for a human, and removing that stop is the
 point of crew.
+
+The designer is adapted from Anthropic's `frontend-design` skill, version
+1.1.1, under the Apache License 2.0
+([LICENSE-frontend-design.txt](LICENSE-frontend-design.txt)). Crew changed the
+text.
 
 ## License
 

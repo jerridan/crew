@@ -14,6 +14,7 @@ One directory per goal, outside the target repo:
 ├── charter.md        goal + falsifiable acceptance criterion
 ├── scout.md          the scout answers, and the suite, gate and setup commands, word for word
 ├── spec.md           the spec the plan phase wrote after scouting
+├── design/           design.html and design.md of the design step (design-step.md)
 ├── diagnosis.md      investigation path only: repro, evidence, root cause, ruled out
 ├── split.md          slices → packages, with reasons, order and bands
 ├── state.json        deliverables, per-package state, band history, spend, escalations

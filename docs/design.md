@@ -68,13 +68,14 @@ those stops is the whole point. Section 14 lists every deliberate deviation.
 | **Project lead** | `/crew:project-lead <goal>` in your session | your session's | the run |
 | **Scout** | named agent, new `crew:scout` | haiku | one question |
 | **Advocate** | named agent, new `crew:council-advocate` | sonnet | one position |
+| **Designer** | unnamed background agent, `crew:designer` (§15.235) | opus / medium | one design |
 | **Plan reviewer** | a headless `codex exec` or `claude -p`, from the `Plan reviewer` setting (§15.185) | `gpt-6.2-sol` / medium by default | one round |
 | **IC** | named agent, `crew:ic` | per band | a territory |
 | **Instruction IC** | named agent, `crew:ic-instructions` | per band | a territory |
 
 ### The naming rule
 
-Every dispatch is named, on every path, and `skills/project-lead/SKILL.md`'s
+Every dispatch is named, on every path, save the ones that section excepts, and `skills/project-lead/SKILL.md`'s
 "Every dispatch is named" is the canonical statement of what that means —
 the name shape, whether a name makes an agent a teammate, where its result
 is read, and what naming costs — so every other file in this plugin,
@@ -10409,3 +10410,10 @@ Deliberately different:
     - **Evidence,** Claude Code 2.1.358 on Linux. The uninstall removed the record in an empty directory with mode 0555. Eight removals in series beside eight session starts removed each stale record and kept each new one, in 1.7 s.
     - **Not measured.** macOS, the interactive start of a session, and more than one trial of the concurrency test.
     - **A fault the check of this change closes.** In a plain directory at a worktree path, git answers for the repo around it. In a scratch repo, a review ran `switch --discard-changes` there and dropped an uncommitted edit. The path must now be the top level of its own work tree. The fault is older than this change, and the short-lived directory of `prune-installs.py` made it easier to hit.
+
+§15.235. **A design step for a new UI feature, and a design request of an orchestrator — 2026-12-26, `agents/designer.md`, jerridan/crew#354.** A goal that adds a UI feature went to an implementer with no design, and the principal saw the interface only after the code.
+    - **Decision.** `crew:designer`, adapted from the skill `frontend-design` 1.1.1 (Apache License 2.0), runs on opus at medium effort and writes one self-contained HTML page and `design.md`. `design-step.md` owns when a project lead runs it and how it sends the link. An orchestrator runs it for a design request with no code to follow (`subagent-items.md`). A design is a Claude artifact unless a `Design sharing` section names another way, which the principal's own words may make public or shared. No script changes. The spend of the designer shows as `other_subagent`.
+    - **Unnamed.** The docs promise the effort of a definition for a subagent and an in-process teammate, not for a split-pane teammate, so the designer takes no name.
+    - **Cuts.** A wait for an approval of the design (about 10 lines). A `design` step in the step log and a designer role in `spend.py` (about 30 lines of code and tests). The design link in the PR body (about 5 lines). An automatic screenshot comparison of the built UI with the design (a tool of 100 lines or more). A relaunch with the `artifacts` extra for UI items (about 5 lines): the orchestrator publishes the file instead.
+    - **Not measured.** Whether a built interface follows its design. A split-pane teammate and the effort of the definition. Whether `--disallowedTools Artifact` holds for a subagent.
+    - **Evidence:** it follows from the real run.

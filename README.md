@@ -137,11 +137,12 @@ orchestrator give it to a subagent.
 When your goal adds a new feature to a user interface, the project lead has a
 designer make a design before the spec. It sends you the link and waits for
 your approval before anything is built. Approve the design, or say what to
-change; a new design asks again. Under an orchestrator, answer by the id of the
-question. To skip the approval, put `no design approval` in your goal. A design
-is a Claude artifact unless you set `Design sharing` (below). A session without
-the Artifact tool gives you the path of the file instead. To have only a
-design, ask the orchestrator:
+change; a new design asks again. When the designer fails two times, the project
+lead asks you to try again or to go on with no design. Under an orchestrator,
+answer by the id of the question. To skip the approval, put `no design
+approval` in your goal. A design is a Claude artifact unless you set `Design
+sharing` (below). A session without the Artifact tool gives you the path of the
+file instead. To have only a design, ask the orchestrator:
 
 ```
 design a settings page for notifications
@@ -329,7 +330,10 @@ leaves no choice of preference open that the PR would have to list, goes to a
 subagent of the orchestrator instead. Examples are
 a move of tickets to a GitHub project, or a new flag that the ticket
 specifies whole. The size of the change does not decide it. The item gets
-no tab and no project lead, and the board marks its row `subagent`. To choose for an item yourself, say so:
+no tab and no project lead, and the board marks its row `subagent`. An item
+that adds a new feature to a user interface goes to a project lead, unless you
+say to skip the design. To choose for an item yourself, say so. A word to use a
+subagent does not skip the design:
 
 ```
 use a subagent for #42
@@ -502,6 +506,9 @@ settings, such as `~/.claude/settings.json`:
   }
 }
 ```
+
+These rules apply to every Claude Code session that reads those settings. Each
+such session can then upload any page with no check, not only a design of crew.
 
 ## How it works
 

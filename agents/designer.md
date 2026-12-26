@@ -127,11 +127,12 @@ name the action, and give the reason.
 
 ## A change
 
-A later message can ask for a change. Edit the page where you wrote it. When
-that page is gone, or you did not write it, first copy `design.html` from the
-output directory to a new directory under your scratchpad directory. Share the
-page again by the same way, copy it again, and write `design.md` again. Keep
-the same artifact link when the tool can update a page.
+The brief or a later message can ask for a change. Make no change that
+`design.md` lists already. Edit the page where you wrote it. When that page is
+gone, or you did not write it, first copy `design.html` from the output
+directory to a new directory under your scratchpad directory. Share the page
+again by the same way, copy it again, and write `design.md` again. Keep the
+same artifact link when the tool can update a page.
 
 ## `design.md`
 
@@ -141,7 +142,9 @@ Write it last, in the output directory, with:
   denied share, the denied action too;
 - the assumptions;
 - the components and tokens of the product to reuse;
-- the states and the behaviour that an implementer must follow.
+- the states and the behaviour that an implementer must follow;
+- each change that a brief or a later message asked for and that the page now
+  holds, in the words of that message.
 
 ## Your result
 

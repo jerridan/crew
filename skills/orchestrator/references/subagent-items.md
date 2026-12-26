@@ -11,50 +11,53 @@ item. `orchestrator-record.md` owns the field `subagent` and every
 
 A request to design something with no code to follow is a design item, before
 "The test" applies. It is a subagent item and a whole task: one `crew:designer`
-subagent runs it, with no project lead and no slot. The orchestrator designs
-nothing itself. A design item takes no approval, because nothing is built from
-it. A request to design and build is an implementer item, and its project lead
-does the design (`skills/project-lead/references/design-step.md`).
+subagent runs it, with no project lead and no slot. A design item takes no
+approval, because nothing is built from it. A request to design and build is an
+implementer item, and its project lead does the design
+(`skills/project-lead/references/design-step.md`).
 
 - **The record.** The item takes the repo of your session as its `repo`. Write
   `subagent` as "The record" says, with `model` `opus` and `name` `null`. After
   the dispatch, write the agent id in `subagent.name`.
-- **The dispatch.** Dispatch `crew:designer` with no name, no model and no
-  effort, and with `run_in_background: true`. "The dispatch" below does not
-  apply. The output directory is `<orchestrator record dir>/design/<item id>/`.
-  Write the brief with `told`. Resolve the winning `Design sharing` section by
-  the order of sources of `skills/project-lead/SKILL.md`'s "Standing
-  instructions", so a section of the machine file holds with no project lead.
-  The spawn prompt gives the absolute path of the `told/` file as the brief,
-  the checkout path of the request or `none` as the repo, the output
-  directory, and the text of the section or `none`.
+- **The dispatch.** Write `stage <item id> build`. Dispatch `crew:designer`
+  with the name, model, effort and background of
+  `skills/project-lead/references/design-step.md`'s "The dispatch". "The
+  dispatch" below does not apply. The output directory is `<orchestrator record
+  dir>/design/<item id>/`. Write the brief with `told`. Resolve the winning
+  `Design sharing` section by the order of sources of
+  `skills/project-lead/SKILL.md`'s "Standing instructions", so a section of the
+  machine file holds with no project lead. The spawn prompt gives the absolute
+  path of the `told/` file as the brief, the checkout path of the request or
+  `none` as the repo, the output directory, and the text of the section or
+  `none`.
 - **The result.** The final message of the designer takes the place of a `done`
   line. Write `subagent.outcome` with the link, or with the path of
   `design.html` and the reason. Put a notice with the same text in the inbox,
-  then write `shipped`. With no link, "A design with no link" applies.
-- **A change.** Send it to the agent id with `SendMessage`. When that agent
-  cannot resume, dispatch again, with the output directory and the change in
-  the brief.
-- **A failure.** `design-step.md`'s "A failed dispatch" applies. The notice in
-  the inbox takes the place of the tell, and the item closes.
+  then write `shipped`. With no link, the text is what
+  `design-step.md`'s "The link" says for no link.
+- **A change.** Write it with `told`, then `stage <item id> build`, then send
+  it to the agent id with `SendMessage`. The stage stays `build` until the
+  result, which writes `shipped` again. When that agent cannot resume,
+  dispatch again, with the output directory and the change in the brief.
+- **A failure.** `design-step.md`'s "A failed dispatch" says what a failed
+  dispatch is, and to dispatch again. After two failures, ask nothing, because
+  nothing is built from a design item. Put a notice in the inbox, and close the
+  item.
 
 ## A design from a project lead
 
 A project lead sends the design of its goal (`design-step.md`'s "The link").
 With a question id, the message also asks for the approval of that design (its
-"The approval"). That question is the principal's.
+"The approval"), or, after a failed design, whether to go on with none (its "A
+failed dispatch"). `SKILL.md`'s "Questions and the inbox" says whose question
+it is.
 
 - **With a question id:** `route <id> principal`, and tell the principal the
-  link, or the reason and the path, with that id. The principal can approve
-  from the file. Send the answer to the project lead as for each other
-  question, a request for changes too.
+  link, or the reason and the path, with that id. For a failed design, tell the
+  cause and the two answers. The principal can approve from the file. Send the
+  answer to the project lead as for each other question, a request for changes
+  too.
 - **With no question id:** put a notice with the same text in the inbox.
-
-## A design with no link
-
-The result for the principal is the reason and the absolute path of
-`design.html`. For a denied share, it has the denied action too. Do not share
-that file, and send no agent to share it.
 
 ## The test
 
@@ -82,18 +85,27 @@ four, and a change of one line can fail one.
 | A typo or a wrong path in one line of an instruction file | subagent item: the fix has one reading |
 | A new flag on a script, when the ticket gives its name, its values and its output, and the script has flags of the same kind, with its tests | subagent item: more than one line, and the ticket and the existing flags decide each choice |
 | A rename of one function and each of its callers in one repo, to a name the ticket gives | subagent item: many lines and no choice |
+| An email-notifications toggle beside the other toggles of a settings page, when the ticket gives its name and label | implementer item: a user gets something new to use, although all four hold |
 | A one-line change with two possible fixes | implementer item: 3 fails |
 | A ticket that states the whole outcome, such as "the export keeps the last row", when the cause is not known or the code gives two ways to get there | implementer item: 3 fails, because the route needs a judgment |
 | A new option whose name or default the ticket leaves open | implementer item: 4 fails |
 | A change of one rule that other files point at or copy | implementer item: 3 fails, because each file that copies the rule needs a decision |
 | A change to the orchestrator's design across several files | implementer item: 2 and 3 fail |
 
+**A new feature in a user interface is an implementer item**, whatever the
+four points give, so that its project lead runs the design step.
+`skills/project-lead/references/design-step.md`'s "When it runs" defines it.
+The exception: the principal clearly said to skip the design or its approval.
+Then the four points decide.
+
 **The default is an implementer.** When one of the four is in doubt, the item
 gets an implementer. So does work that needs a spec, a design choice, a
 choice of preference that the ticket leaves open, or more than one package.
 
 **The principal's word wins** in both directions. It makes an item a subagent
-item or an implementer item, whatever the test gives.
+item or an implementer item, whatever the test gives. A word to use a subagent
+is not by itself a word to skip the design: for a new feature in a user
+interface, ask the principal whether to skip it.
 
 ## The record
 
@@ -133,7 +145,9 @@ with `told`.
   placeholder; start no `claude` process. For work that changes a repo, it
   also gives the rules of "Before the ready line", below. When the work needs
   a judgment, a design choice or more work than the item said, commit what is
-  done and return `larger`.
+  done and return `larger`. Unless the principal said to skip the design, it
+  also returns `larger` when the work adds what `design-step.md`'s "When it
+  runs" covers. Name the absolute path of that file.
 - The return: one final line. `ready <sha>: <PR URL>, ...` is a ready line, as
   the first paragraph of `orchestrator-report.md`'s "The ready line" defines it. The
   rest of that section is for a project lead only. `done: <outcome>` is for work
@@ -177,7 +191,8 @@ It goes through every check of `SKILL.md`'s "The merge".
 - Before the merge, run the brief check of `SKILL.md`'s "The merge". A diff
   that does more than the brief asked goes to "Larger than it looked", below.
   A diff that makes a choice the ticket leaves open goes there too, whatever
-  its size.
+  its size. So does a diff that adds a new feature to a user interface, unless
+  the principal said to skip the design.
 - No implementer reports GitHub events. `crew-orch.py wait` polls the PR of
   the item like any other and wakes you on a red check, a conflict, a review
   or a comment (`SKILL.md`'s "The wait"). At each wake, run `digest` and read

@@ -1,0 +1,1988 @@
+{
+  "identity": {
+    "repo": "/home/runner/work/crew/crew",
+    "pr": 355,
+    "github": {
+      "slug": "jerridan/crew",
+      "title": "Add a designer agent that designs a new UI feature first and waits for approval",
+      "draft": false,
+      "labels": [],
+      "author": "jerridan",
+      "author_type": "User",
+      "author_write_access": true,
+      "fork": false,
+      "head_repo": "jerridan/crew",
+      "url": "https://github.com/jerridan/crew/pull/355"
+    },
+    "run_kind": "later",
+    "prior": {
+      "head": "ad79daa7d6e9ff37d1129c36b1591fef06f1ce81",
+      "source": "record",
+      "record": "/home/runner/work/_temp/pr-review-records/pr-355/2026-12-26T203518.628Z-ad79daa.json",
+      "open": [
+        "f7c7cf49ae85fb9a"
+      ],
+      "dismissed": [
+        "68dfb741087a5f72",
+        "6f9c691dfcc316a4",
+        "837500997404bdfb",
+        "dbcadf81ddee9e13"
+      ],
+      "fetch_failed": false
+    },
+    "base": "d4f1cc5eb0fa922b12dbf6bc4a31345a704e5b6c",
+    "head": "9fa30408c9114f038a08ec0df37dc7c8db35ba41",
+    "started_at": "2026-12-26T20:46:08.323Z",
+    "tool_version": "0.21.0",
+    "config_hash": "a6d836b9ee726bb7a12d6cbb9374b23076cf5f5fe17ee88abf64d4b06fa847e8",
+    "config": {
+      "files": [
+        ".pr-review/config.yaml"
+      ],
+      "values": {
+        "thresholds": {
+          "default": 80,
+          "middle_band": [
+            60,
+            85
+          ]
+        },
+        "reviewers": {},
+        "suppressions": [],
+        "sensitive_globs": [],
+        "generated_globs": [],
+        "skip": {
+          "draft": true,
+          "title_keywords": [],
+          "labels": [],
+          "bot_authors": []
+        },
+        "caps": {
+          "non_blocking_base": 3,
+          "non_blocking_per_hunks": 4,
+          "non_blocking_max": 20
+        },
+        "models": {},
+        "pre_existing": "off",
+        "concurrency": 5,
+        "token_ceiling": null
+      },
+      "custom_reviewers": []
+    },
+    "description": "Add a designer agent that designs a new UI feature first and waits for approval\n\n## Summary\n\nCrew can now design a new user interface feature before anybody builds it. A designer makes a page that shows the feature and its states, and the person gets a private link to it. Building waits until the person approves the design, and a request for changes brings a new version at the same link. A person can also ask an orchestrator for a design alone. Until now, the person saw an interface only after the code existed.\n\n**Ticket:** https://github.com/jerridan/crew/issues/354\n**Type:** New feature\n\nCloses jerridan/crew#354\n\n## Choices to check\n\n- **When does the design step run?** Options: before the plan phase, or after the split. Chosen: before the plan phase, so that the spec and the split follow the design. Rule to record: none.\n- **What happens when a session has no artifact tool?** Options: the orchestrator starts a UI feature item with the extra that lifts the tool, or it shares the file for the project lead. Chosen: the extra. The share tool refuses a file from the record, so nobody shares a design of another session. With no tool, the person gets the path and can approve from the file. Rule to record: none.\n- **Does the PR body carry the design link?** Options: message only, or message and PR body. Chosen: message only, because an artifact is private to its owner. Adding it costs about 5 lines. Rule to record: none.\n- **Where does the license text go?** Options: a root file, or a new directory. Chosen: `LICENSE-frontend-design.txt` in the root. Rule to record: none.\n- **What is cut?** A `design` step in the step log with a designer role in the spend report (about 30 lines). An automatic comparison of the built page with the design (100 lines or more). A restart of a session only to share a design (about 5 lines). No item of the issue's outcome list is cut. Rule to record: none.\n\n**Size:** the plan estimated about 300 changed lines. The build has 755 changed lines in 20 files: 177 are the license text, and the approval of a design came during the run.\n\n**Before you use it in auto mode:** the default link can need allow rules for `Artifact` and `mcp__claude-artifacts__publish_files` in your Claude Code settings. The README shows them.\n\n---\n\n## Agent context\n\n### Authority\n\n`docs/design.md` §3 (the Designer row) and finding §15.235. `skills/project-lead/references/design-step.md` is new and owns the design step, the link and the approval. `skills/orchestrator/references/subagent-items.md` owns the design item. `skills/project-lead/SKILL.md`'s \"Standing instructions\" owns the list of sections, with the new `Design sharing`.\n\n### What changed, by file\n\n- `agents/designer.md`: new agent, `model: opus`, `effort: medium`, adapted from the skill `frontend-design` 1.1.1. It writes the page in its scratchpad directory, shares it, copies it to the output directory and writes `design.md`.\n- `LICENSE-frontend-design.txt`: the Apache License 2.0 text of the source, unchanged.\n- `skills/project-lead/references/design-step.md`: new. When the step runs, the dispatch, the link, the approval, a failure and a resume.\n- `skills/project-lead/SKILL.md`: runs the step before the plan phase, writes `Design approval: off` from the principal's word, lists `Design sharing`, and names the designer as the second unnamed dispatch.\n- `skills/project-lead/references/autonomy-contract.md`: trigger 8, the approval of a design.\n- `skills/project-lead/references/plan-phase.md`: reads `design/design.md` and makes it a global constraint of the spec.\n- `skills/project-lead/references/resume.md`, `record-format.md`, `band-rubric.md`, `orchestrator-report.md`: the resume of the step, the `design/` directory and the charter line, the model exception, and a pointer.\n- `skills/orchestrator/SKILL.md`: designs nothing itself, never approves a design, starts a UI feature item with the artifact extra, and passes on the skip word.\n- `skills/orchestrator/references/subagent-items.md`: the design item, what the orchestrator does with the design of a project lead, and the rule that a new UI feature always goes to a project lead unless the principal said to skip the design.\n- `skills/orchestrator/references/launcher.md`, `orchestrator-record.md`, `resume-and-close.md`: the prose line of the `artifacts` extra, the `design/<item id>/` directory, and the resume of a design item.\n- `README.md`, `CLAUDE.md`, `docs/design.md`: the user text, the Authority row and the finding.\n- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: version 0.1.206.\n\n### Constraints that applied\n\n- The version is equal in both manifests: 0.1.206.\n- Each rule has one owner. `CLAUDE.md` has the Authority row of the new reference and 196 lines.\n- `skills/project-lead/SKILL.md` stays at 501 lines, as before this change, because the detail is in `design-step.md`. `skills/orchestrator/SKILL.md` was over the target of 500 lines before, and it grew by 15 lines. Both stay over the target because each launch and merge needs their text.\n- No script changed. The `ask`, the escalation, the stage detail and the park carry the approval.\n\n### How this was verified\n\n- The project lead read the whole diff against the acceptance items of the spec below.\n- The plan had one review on Codex before any edit: 6 findings, 3 blocking. Five went to the implementer, and the project lead did the sixth at the real run.\n- Three interactive runs in auto mode, on this branch, in a scratch repo with one settings page. Each goal asked for a new setting and named no designer. Each run started the designer before the plan phase. Run 1 had no link: auto mode denied the upload. Run 2 had no link: the tool refused a file in the record. Run 3 gave a link that opens for its owner. A change kept the link and asked again. After the approval, the plan phase started, and its spec named the design as a constraint.\n- The transcripts show Opus at medium effort for the designer, also in a session that ran at high effort.\n- No script test ran, because no script changed and no test reads the changed text.\n\n### Known gaps\n\n- No run went on to the build, so nothing shows that a built page follows its design.\n- The orchestrator side has no real run: the design item, the routed question and the launch extra.\n- No run used a `Design sharing` section.\n- After a park under a `Launch base`, a changed design gives a path and no new link.\n\n<details><summary>Spec</summary>\n\n# Spec: a frontend designer agent\n\n## Intent\n\n\"A specialized frontend designer subagent, that works when a task is about adding a new feature to a user interface.\"\n\n## The smallest design\n\nAbout 300 changed lines in about 16 markdown files and the two manifests. No script changes.\n\n- One agent, `crew:designer`.\n- One new reference, `skills/project-lead/references/design-step.md`. It owns the design step: when it runs, the dispatch, the link, a failure and a resume.\n- One new standing-instruction section, `Design sharing`.\n- One section for a design item, and one for the design of a project lead, in `skills/orchestrator/references/subagent-items.md`.\n- Pointers and docs.\n\n## Cut\n\n| Cut | Cost to add it later |\n|---|---|\n| A `design` step in the step log and a designer role in `spend.py` | About 30 lines of code and tests. Until then, the spend shows as `other_subagent` |\n| The design link in the PR body | About 5 lines. The principal has the link from the message |\n| An automatic screenshot comparison of the built UI with the design | A tool of 100 lines or more |\n| A restart of a session that started with no artifact tool, only to share a design | About 5 lines. The person gets the path instead |\n\n## Requirements\n\n### R1. The agent\n\n- `agents/designer.md` holds the agent. Its frontmatter has `model: opus` and `effort: medium`. It does not use `reasoning_effort`.\n- No `tools` allowlist removes the artifact tool from a session that has it.\n- The agent is adapted from the skill `frontend-design` 1.1.1. Its own body carries the design guidance. It refers to no installed skill.\n- It names the source, the version, the Apache License 2.0 and the fact that crew changed the text. The Credit section of the README names the source.\n- The root file `LICENSE-frontend-design.txt` ships the license text with the plugin, unchanged from the source `LICENSE.txt`.\n\nAcceptance: `cmp` of `LICENSE-frontend-design.txt` with the source `LICENSE.txt` gives no difference. A `grep` of the agent finds `model: opus`, `effort: medium`, `1.1.1` and `Apache`, and finds no `reasoning_effort` and no `tools:` field that omits the artifact tool. A checklist item fails when the body refers to an installed skill, omits the statement of change, or the README Credit omits the source.\n\n### R2. The changes from the skill\n\n- The agent never stops to ask the client. It decides, and it writes down each assumption.\n- For a product that exists, the design system, components, tokens and conventions of that product come first. The skill asks for a distinct look. That applies only where the product leaves the choice free, or for a new product with no design system.\n- It edits no file in the target repo. It writes only to the output directory that its caller gives.\n- It treats product content as private. It puts no real customer data and no secret in a design. By itself, it never makes a page public and never shares a page with other people. A winning `Design sharing` section is the word of the principal: the agent follows the way it names, also when that way is public or shared, and goes no wider than that way.\n\nAcceptance: a checklist item for each of the four rules fails when the agent body does not state the rule, or when a sentence of the body contradicts it.\n\n### R3. Input and output\n\n- The caller gives absolute paths for the brief (the charter or the request), the repo and the output directory. The repo can be \"none\". The caller also gives the text of the winning `Design sharing` section, or \"none\".\n- The agent writes a self-contained HTML design. It opens from disk with no network need.\n- The design shows each state that matters, such as empty, error, loading and narrow screen, as they apply.\n- The agent writes `design.md` last. It holds the link or the reason that there is no link, the assumptions, the components and tokens to reuse, and the states and behaviour that an implementer must follow.\n- The final message of the agent carries the path of `design.md` and the link. With no link, it says so plainly and gives the path of the HTML file.\n\nAcceptance: a checklist item fails when the agent body omits one of these inputs or outputs. In the run of R13, the HTML file opens from disk with the network off, a `grep` finds no resource that loads from the network, and `design.md` holds each listed part.\n\n### R4. Sharing\n\n- With no `Design sharing` section, the design is a Claude artifact. The agent uses the Artifact tool or the `claude-artifacts` server, whichever the session has.\n- With a section, the agent shares the way that its prose says, in place of the default.\n- When the way cannot run, the agent uses no other outside service. It says plainly that it could not share, and why, and it gives the absolute path of the HTML file.\n\n- The designer writes `design.html` from the start in the scratchpad directory of its session, and shares it from there with `publish_files` or the Artifact tool. `publish_files` takes only a file that the session may read, and the record lies outside those folders. It then puts a copy in the output directory, for the person, the implementer and a resume.\n- The default works with the two allow rules alone. The instructions ask for no `additionalDirectories`, and they do not use `publish_version` after a refusal.\n- A tool that refuses the file is a denied share, as a permission check is.\n\nAcceptance: a checklist item for each of the three cases fails when the agent body does not give that result.\n\n### R5. The section\n\n- The table of \"Standing instructions\" in `skills/project-lead/SKILL.md` lists `Design sharing`. The count of the sections and the count of those that a project lead acts on, both above the table, are correct.\n- The usual order of sources decides which section wins.\n- The README lists the section, with an example that a person can copy.\n- No one edits the machine file of the principal.\n\nAcceptance: a count of the sections agrees with both numbers. A `grep` for `Design sharing` finds it in `SKILL.md` and `README.md`. A checklist item fails when the README has no example. `git diff --name-only` names no file outside the repo.\n\n### R6. The step of the project lead\n\n- On the change path, when the goal adds a new feature to a user interface, the project lead dispatches the designer. The dispatch comes after the record exists and before the plan phase, so that the spec and the split follow the design.\n- The test is whether a user gets something new to use. The size of the change is not the test. These examples stand beside the rule: a new setting on an existing page starts the designer; a text change, a refactor and a bug fix do not.\n- The step does not run for a backend change, a bug fix in a UI, a text change, a refactor, the investigation path, a review run or a slice session. For a slice, the goal record did it.\n- The project lead sends the link to the principal by the usual route as soon as it has the link. It asks for the approval of the design in the same message, and waits (R14).\n\nAcceptance: a checklist item fails when `design-step.md` omits the test, one of its four examples, one of the seven exclusions, the order, the link or the approval.\n\n### R7. The dispatch\n\n- The designer is unnamed and in the background, in both dispatch modes, as the plan phase is. The docs promise the effort of the definition for a subagent and for an in-process teammate. They do not promise it for a split-pane teammate.\n- The dispatch gives no model and no effort.\n- The rule \"Every dispatch is named\", the line of `CLAUDE.md` about it, and `band-rubric.md` agree with this.\n\nAcceptance: a checklist item fails when one of the three still says or implies that the plan phase is the only unnamed dispatch of a project lead, or that the band chooses the model of the designer. A second item fails when the dispatch in `design-step.md` gives a name, a model or an effort.\n\n### R8. Failure and resume\n\n- `design.md` in the `design/` directory of the record shows that the step is done.\n- A resume runs the step again when the run has no plan step and no package, the goal needs a design, and there is no `design.md`. With `design.md`, it does not run the step.\n- After two failed dispatches, the project lead asks the principal: try again, or go on with no design. It waits for the answer (changed in review round 1).\n\nAcceptance: a checklist item for each of the three rules fails when `design-step.md` does not give it, or when `resume.md` contradicts it.\n\n### R9. The implementation follows the design\n\n- When `design.md` exists, the plan phase reads it.\n- The global constraints of `spec.md` name its absolute path, and say that the implementation follows it. The constraints already reach `split.md`, every IC and the plan review, in slices too.\n\nAcceptance: a checklist item fails when the instructions of the plan phase do not require both the read and the constraint.\n\n### R10. A session with no artifact tool under an orchestrator\n\n- An orchestrator launches an item that adds a new feature to a user interface with the extra that lifts the artifact tool, when the winning `Launch base` section has one. It uses the existing rule for extras. The test of `design-step.md` says which item that is.\n- Nobody shares a design from the record of another session. The check that refused it for a designer refuses it there too.\n- A designer with no artifact tool says so and gives the path. The project lead sends the reason and the absolute path of `design.html` to its principal, with an orchestrator and without one. It asks for no restart. The person can approve from the file.\n\nAcceptance: a checklist item fails when the launch rule is absent, when a text still tells the orchestrator to share a file of a project lead, or when the `Launch base` row of `SKILL.md` contradicts the third bullet.\n\n### R11. The orchestrator\n\n- A request to design something with no code to follow is a design item. It is a whole task. One `crew:designer` subagent runs it, with no project lead and no slot.\n- The test of a subagent item refuses design work at point 3. The test admits a design item explicitly.\n- The orchestrator designs nothing itself.\n- The principal gets the link through the inbox. The item closes as other subagent items with no PR do.\n- The dispatch follows R7: no name, no model, no effort. The rule of `band-rubric.md`'s \"The orchestrator's dispatches\" that a spawn-time model is always given has this one exception. The orchestrator keeps the agent id in the record.\n- The output directory is in the orchestrator record, one for each design item, so two items never share one.\n- A change that the principal asks for goes back to the same agent, by its id. When that agent cannot resume, a new dispatch gets the output directory and the change.\n- A request to design and build is an implementer item. R6 does its design.\n\nAcceptance: a checklist item fails when `subagent-items.md` omits one of these rules, or when its test, dispatch or record text still refuses or contradicts a design item.\n\n### R12. Docs and version\n\n- The README sections Models, Roles, The record, What a run needs (for the section) and Credit change as `.claude/rules/readme.md` says.\n- `CLAUDE.md` has the Authority row of `design-step.md` and stays under 200 lines.\n- `docs/design.md` has the role row in §3 and the finding §15.235. The finding gives the decision, the cuts, the evidence and what is not measured.\n- `record-format.md` describes the `design/` directory.\n- Both manifests have version 0.1.206.\n- `skills/project-lead/SKILL.md` stays at 501 lines or less. The detail lives in `design-step.md`.\n\nAcceptance: `wc -l` gives less than 200 for `CLAUDE.md` and at most 501 for `SKILL.md`. A `grep` finds `0.1.206` in both manifests, `§15.235` in `docs/design.md`, `design/` in `record-format.md` and `design-step.md` in `CLAUDE.md`. A checklist item fails when a README section or the §3 row is absent.\n\n### R13. The real run\n\n- After the verification of the package and before the hand-over, the project lead session runs the designer one time. The IC does not run it.\n- The session is interactive, from this checkout, with `--plugin-dir` on the checkout of the run.\n- The subject is one small UI feature of a page made for the test, or of `jerridan/crew-fixture-string-kit`. It is never a private repo.\n- The link goes in the ready line. The evidence goes in finding §15.235.\n- The finding shows the effort from the transcript when the transcript carries it. Otherwise it says that the effort is not measured.\n\nAcceptance: the link opens, `design.md` exists, and the transcript shows an Opus model. The check fails when the ready line has no link or finding §15.235 has no evidence and no statement about the effort.\n\n### R14. The approval of the design\n\n- `design-step.md` owns the approval. After the designer returns, the project lead writes one ask with the existing escalation, sets `run_state` to `blocked`, and sends the link, or the path and the reason, with the question. The plan phase starts after the approval, because the spec and the split follow the design. So no package starts before it.\n- The principal approves, or asks for changes. A change goes to the same designer by its id. When that agent cannot resume, a new dispatch gets the output directory and the change. The new design asks again, with a new entry.\n- `autonomy-contract.md` lists it as an escalation trigger.\n- `Gate: off` does not skip it. A clear word of the person in the goal, such as \"no design approval\", skips it. That word becomes one charter line. With it, the project lead sends the link and goes on.\n- When the s",
+    "description_meta": {
+      "source": "pr",
+      "sanitized": true,
+      "truncated": true
+    },
+    "history": {
+      "built": true,
+      "truncated": false
+    },
+    "injected": [
+      {
+        "path": "CLAUDE.md",
+        "truncated": false
+      }
+    ],
+    "changed_files": [
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "hunks": 1
+      },
+      {
+        "path": ".claude-plugin/plugin.json",
+        "hunks": 1
+      },
+      {
+        "path": "CLAUDE.md",
+        "hunks": 2
+      },
+      {
+        "path": "LICENSE-frontend-design.txt",
+        "hunks": 1
+      },
+      {
+        "path": "README.md",
+        "hunks": 10
+      },
+      {
+        "path": "agents/designer.md",
+        "hunks": 1
+      },
+      {
+        "path": "docs/design.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/SKILL.md",
+        "hunks": 6
+      },
+      {
+        "path": "skills/orchestrator/references/launcher.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/orchestrator-record.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/orchestrator/references/resume-and-close.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/orchestrator/references/subagent-items.md",
+        "hunks": 4
+      },
+      {
+        "path": "skills/project-lead/SKILL.md",
+        "hunks": 8
+      },
+      {
+        "path": "skills/project-lead/references/autonomy-contract.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/band-rubric.md",
+        "hunks": 3
+      },
+      {
+        "path": "skills/project-lead/references/design-step.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/orchestrator-report.md",
+        "hunks": 1
+      },
+      {
+        "path": "skills/project-lead/references/plan-phase.md",
+        "hunks": 2
+      },
+      {
+        "path": "skills/project-lead/references/record-format.md",
+        "hunks": 5
+      },
+      {
+        "path": "skills/project-lead/references/resume.md",
+        "hunks": 1
+      }
+    ],
+    "excluded_files": [],
+    "sensitive_files": [],
+    "triage": {
+      "tier": "full",
+      "reason": "Adds a new designer agent and a design-approval step that changes project-lead and orchestrator workflow logic, escalation, resume, and routing rules across many instruction files.",
+      "confidence": "high",
+      "categories": [
+        "bug",
+        "security",
+        "docs",
+        "convention",
+        "other"
+      ],
+      "hotspots": [
+        "skills/project-lead/references/design-step.md",
+        "skills/orchestrator/references/subagent-items.md",
+        "agents/designer.md",
+        "skills/project-lead/references/resume.md",
+        "skills/project-lead/references/autonomy-contract.md",
+        "skills/orchestrator/SKILL.md",
+        "skills/project-lead/SKILL.md",
+        "README.md"
+      ],
+      "file_notes": [
+        {
+          "file": "skills/project-lead/references/design-step.md",
+          "note": "new: when the design runs, dispatch, approval, failure and resume table; check the rows are consistent and exhaustive"
+        },
+        {
+          "file": "agents/designer.md",
+          "note": "new agent definition; sharing and permission rules, output paths, change handling"
+        },
+        {
+          "file": "skills/orchestrator/references/subagent-items.md",
+          "note": "new design item and project-lead design routing; the UI-feature rule overrides the subagent test"
+        },
+        {
+          "file": "skills/project-lead/references/resume.md",
+          "note": "resume now goes through the design-step resume before the plan phase"
+        },
+        {
+          "file": "skills/project-lead/references/autonomy-contract.md",
+          "note": "new escalation trigger 8; exempt from the three-source check"
+        },
+        {
+          "file": "skills/project-lead/SKILL.md",
+          "note": "naming-rule exception for designer, new charter line and standing section, count of sections changed to 24/15; a removed line near the end of the naming section"
+        },
+        {
+          "file": "skills/orchestrator/SKILL.md",
+          "note": "design item intake, extra launch rule, question routing"
+        },
+        {
+          "file": "skills/orchestrator/references/resume-and-close.md",
+          "note": "resume dispatch for design items"
+        },
+        {
+          "file": "skills/orchestrator/references/launcher.md",
+          "note": "the artifacts extra now also covers UI features"
+        },
+        {
+          "file": "skills/orchestrator/references/orchestrator-record.md",
+          "note": "new design/<item id>/ directory and name field semantics"
+        },
+        {
+          "file": "skills/project-lead/references/band-rubric.md",
+          "note": "designer is exempt from the spawn-time model rule"
+        },
+        {
+          "file": "skills/project-lead/references/plan-phase.md",
+          "note": "reads design.md and adds a spec constraint"
+        },
+        {
+          "file": "skills/project-lead/references/record-format.md",
+          "note": "new Design approval charter line and design/ dir; line count changed to ten"
+        },
+        {
+          "file": "skills/project-lead/references/orchestrator-report.md",
+          "note": "pointer section for design reports"
+        },
+        {
+          "file": "docs/design.md",
+          "note": "new design entry §15.235 and a table row"
+        },
+        {
+          "file": "README.md",
+          "note": "user docs for the design step, Design sharing, and allow rules; a security note on permissions"
+        },
+        {
+          "file": "CLAUDE.md",
+          "note": "adds a file-table row and the naming-rule exception"
+        },
+        {
+          "file": "LICENSE-frontend-design.txt",
+          "note": "Apache 2.0 license text for the adapted skill"
+        },
+        {
+          "file": ".claude-plugin/plugin.json",
+          "note": "version bump to 0.1.206"
+        },
+        {
+          "file": ".claude-plugin/marketplace.json",
+          "note": "version bump to 0.1.206"
+        }
+      ],
+      "summary": "Adds a `crew:designer` agent, adapted from Anthropic's frontend-design skill, and a design step. For a new UI feature, the project lead runs the designer before the plan phase and waits for the principal's approval. The orchestrator gains a design-item type and the rule that UI features go to project leads. The change also adds the `Design sharing` setting, the `Design approval: off` charter line, a new escalation trigger and resume rules, plus docs, a license file and a version bump."
+    },
+    "tier": "full",
+    "tier_reason": "Triage: Adds a new designer agent and a design-approval step that changes project-lead and orchestrator workflow logic, escalation, resume, and routing rules across many instruction files.",
+    "selected_reviewers": [
+      {
+        "name": "conventions",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "diff-bugs",
+        "trigger": "min_tier fast <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "docs-and-comments",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "history",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      },
+      {
+        "name": "security",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "tools_ignored": []
+      },
+      {
+        "name": "tests",
+        "trigger": "min_tier full <= full; paths: any; categories: any",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tools_ignored": []
+      }
+    ],
+    "models": {
+      "triage": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "claude-opus-5-5",
+        "effort": "low"
+      },
+      "verifier": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "verifier-escalation": {
+        "model": "claude-opus-5-5",
+        "effort": "high"
+      },
+      "merge": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "smoke": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low"
+      }
+    },
+    "mode": "full"
+  },
+  "stages": {
+    "reviewers": [
+      {
+        "name": "conventions",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "agents/designer.md",
+            "start_line": 11,
+            "end_line": 12,
+            "category": "convention",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The agent body uses the bare word `lead`, and CLAUDE.md says that word names no tier here.",
+            "evidence": "You are the design lead of a studio that gives each client its own visual",
+            "suggested_fix": "Write \"You are the head designer of a studio\" or a similar phrase without `lead`.",
+            "explanation": "CLAUDE.md: \"Write **project lead** in full every time; the bare word `lead` names no tier here\". A crew agent body that calls itself a \"design lead\" can be read as a tier.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5012,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 20158,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0020258,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 404,
+              "cacheReadInputTokens": 8837,
+              "cacheCreationInputTokens": 19667,
+              "webSearchRequests": 0,
+              "costUSD": 0.1671914,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 120,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16921719999999998
+        }
+      },
+      {
+        "name": "diff-bugs",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/design-step.md",
+            "start_line": 22,
+            "end_line": 23,
+            "category": "bug",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "When a principal says to skip the design itself, nothing is written to the record, so a resume can run the designer against the principal's word.",
+            "evidence": "- a goal whose principal said to skip the design itself (`Design approval: off`\n  drops only the wait);",
+            "suggested_fix": "Add a charter line such as `Design: off` for a skip of the design. Write it in \"Take the goal\", pass it in the orchestrator's goal message, and read it in the first resume row.",
+            "explanation": "`SKILL.md`'s \"Take the goal\" turns only the skip of the approval into a charter line (`Design approval: off`). The orchestrator's goal message also carries only that line. So the first resume row, \"The goal needs no design by 'When it runs'\", has no record field to read for a skip of the design, and after a resume the project lead would run the step.",
+            "needs_context": false
+          },
+          {
+            "file": "skills/project-lead/references/design-step.md",
+            "start_line": 100,
+            "end_line": 104,
+            "category": "bug",
+            "severity_estimate": "nit",
+            "confidence": "low",
+            "claim": "The count of two failed dispatches is not in the record, so a resume after a failure starts the count again.",
+            "evidence": "A result or a task notification with no `design.md` is a failed dispatch.\nDispatch the designer again. After two failed dispatches, ask the principal to\nchoose: try again, or go on with no design.",
+            "suggested_fix": "Write each failed dispatch to the record, for example in the step log or in decisions, and count from there at resume.",
+            "explanation": "When there is no `design.md` and no open entry, the resume row \"No `design.md`\" runs the step again with no memory of the earlier failure, so the ask after two failures can come later than the rule says.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 50497,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 20152,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0020252,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 14,
+              "outputTokens": 4911,
+              "cacheReadInputTokens": 214942,
+              "cacheCreationInputTokens": 32601,
+              "webSearchRequests": 0,
+              "costUSD": 0.4020724,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 2811,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.40409759999999995
+        }
+      },
+      {
+        "name": "docs-and-comments",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 7864,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 20162,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0020252,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 483,
+              "cacheReadInputTokens": 8747,
+              "cacheCreationInputTokens": 19671,
+              "webSearchRequests": 0,
+              "costUSD": 0.1687854,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 298,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.1708106
+        }
+      },
+      {
+        "name": "history",
+        "pass": 1,
+        "status": "ok",
+        "findings": [],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 9646,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 49553,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0049653,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 1013,
+              "cacheReadInputTokens": 67344,
+              "cacheCreationInputTokens": 49707,
+              "webSearchRequests": 0,
+              "costUSD": 0.21570040000000001,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 772,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.22066570000000002
+        }
+      },
+      {
+        "name": "security",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "README.md",
+            "start_line": 498,
+            "end_line": 511,
+            "category": "security",
+            "severity_estimate": "suggestion",
+            "confidence": "low",
+            "claim": "The README tells users to add global allow rules for Artifact and publish_files in their user settings. That turns off the auto-mode check that blocked an upload as 'Sensitive Information Leakage' in every session, not only in crew's designer.",
+            "evidence": "\"allow\": [\"Artifact\", \"mcp__claude-artifacts__publish_files\"]",
+            "suggested_fix": "Tell users to put the allow rules in the project settings or a crew-specific settings file, not in ~/.claude/settings.json.",
+            "explanation": "A user-wide allow rule removes a data-leak guard for every session that reads those settings.",
+            "needs_context": false
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-opus-5-5",
+          "durationMs": 5463,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 20166,
+              "outputTokens": 19,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0020261,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-opus-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 420,
+              "cacheReadInputTokens": 9031,
+              "cacheCreationInputTokens": 19675,
+              "webSearchRequests": 0,
+              "costUSD": 0.16761420000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 106,
+              "canonicalModel": "claude-opus-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.16964030000000002
+        }
+      },
+      {
+        "name": "tests",
+        "pass": 1,
+        "status": "ok",
+        "findings": [
+          {
+            "file": "skills/project-lead/references/design-step.md",
+            "start_line": 112,
+            "end_line": 131,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The resume table in the design step has many branching rows (approval, change listed or not, no-approval-off, try again) and no test or scripted check covers them; the stated verification is only three manual runs, none of which exercised a resume.",
+            "evidence": "| The last answer asks for a change that `design.md` lists | Do the steps of \"The approval\", from `design.md`. |",
+            "explanation": "Row order and overlap, for example `Design approval: off` against an unanswered entry, are untested. A wrong order would send a duplicate ask or skip the approval.",
+            "needs_context": true
+          },
+          {
+            "file": "skills/orchestrator/references/subagent-items.md",
+            "start_line": 10,
+            "end_line": 60,
+            "category": "test",
+            "severity_estimate": "suggestion",
+            "confidence": "medium",
+            "claim": "The design item, the routing of a design question and the rule that a UI feature always goes to a project lead are new behaviour with no test or real run. The description admits this.",
+            "evidence": "A design item takes no\napproval, because nothing is built from it.",
+            "explanation": "The orchestrator side (the dispatch, the record, the change by SendMessage, the failed-dispatch close) has no seeded or real run. A regression in the routing would not be caught.",
+            "needs_context": true
+          }
+        ],
+        "dropped": [],
+        "meta": {
+          "model": "claude-sonnet-5-5",
+          "durationMs": 4176,
+          "stopReason": "tool_use",
+          "subtype": "success",
+          "usage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 20150,
+              "outputTokens": 20,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0,
+              "webSearchRequests": 0,
+              "costUSD": 0.0020250000000000003,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            },
+            "claude-sonnet-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 513,
+              "cacheReadInputTokens": 9806,
+              "cacheCreationInputTokens": 19663,
+              "webSearchRequests": 0,
+              "costUSD": 0.0847666,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "canonicalModel": "claude-sonnet-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "costUsd": 0.0867916
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "finding": {
+          "file": "agents/designer.md",
+          "start_line": 11,
+          "end_line": 12,
+          "category": "convention",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The agent body uses the bare word `lead`, and CLAUDE.md says that word names no tier here.",
+          "evidence": "You are the design lead of a studio that gives each client its own visual",
+          "suggested_fix": "Write \"You are the head designer of a studio\" or a similar phrase without `lead`.",
+          "explanation": "CLAUDE.md: \"Write **project lead** in full every time; the bare word `lead` names no tier here\". A crew agent body that calls itself a \"design lead\" can be read as a tier.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "You are the design lead of a studio that gives each client its own visual"
+          ],
+          "rationale": "The agent body does use \\\"design lead\\\", and CLAUDE.md says to write project lead in full and that the bare word lead names no tier. But \\\"design lead\\\" is a persona phrase, not a reference to a tier, so the confusion risk is minimal.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "You are the design lead of a studio that gives each client its own visual",
+            "time; the bare word `lead` names no tier here (design §15.19, §15.95)."
+          ],
+          "rationale": "The new agent body does say \"design lead\", and CLAUDE.md asks that `lead` not stand alone as a tier name. But \"design lead\" is a compound job title inside a persona line, not the bare word naming a tier, so it only loosely breaks the rule and has little room to confuse a reader. Rewording it costs little.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "You are the design lead of a studio that gives each client its own visual",
+            "time; the bare word `lead` names no tier here (design §15.19, §15.95)."
+          ],
+          "rationale": "The new agent body does say \"design lead\", and CLAUDE.md asks that `lead` not stand alone as a tier name. But \"design lead\" is a compound job title inside a persona line, not the bare word naming a tier, so it only loosely breaks the rule and has little room to confuse a reader. Rewording it costs little.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "README.md",
+          "start_line": 498,
+          "end_line": 511,
+          "category": "security",
+          "severity_estimate": "suggestion",
+          "confidence": "low",
+          "claim": "The README tells users to add global allow rules for Artifact and publish_files in their user settings. That turns off the auto-mode check that blocked an upload as 'Sensitive Information Leakage' in every session, not only in crew's designer.",
+          "evidence": "\"allow\": [\"Artifact\", \"mcp__claude-artifacts__publish_files\"]",
+          "suggested_fix": "Tell users to put the allow rules in the project settings or a crew-specific settings file, not in ~/.claude/settings.json.",
+          "explanation": "A user-wide allow rule removes a data-leak guard for every session that reads those settings.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "These rules apply to every Claude Code session that reads those settings. Each",
+            "\"allow\": [\"Artifact\", \"mcp__claude-artifacts__publish_files\"]"
+          ],
+          "rationale": "The README suggests global allow rules, but it states the scope and the risk in the next paragraph and makes the step optional. The claim is true, but the README already discloses it, and the project-level alternative is a minor wording point.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "To permit the upload, add these allow rules to your own Claude Code\nsettings, such as `~/.claude/settings.json`:",
+            "\"allow\": [\"Artifact\", \"mcp__claude-artifacts__publish_files\"]",
+            "These rules apply to every Claude Code session that reads those settings. Each\nsuch session can then upload any page with no check, not only a design of crew."
+          ],
+          "rationale": "The claim is true: the README's example puts user-wide allow rules in `~/.claude/settings.json`, so every session skips the upload check. But the README already states this trade-off in plain words, and the user chooses whether to add the rules. The finding repeats a risk the text already discloses, so it is not worth the author's time.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "To permit the upload, add these allow rules to your own Claude Code\nsettings, such as `~/.claude/settings.json`:",
+            "\"allow\": [\"Artifact\", \"mcp__claude-artifacts__publish_files\"]",
+            "These rules apply to every Claude Code session that reads those settings. Each\nsuch session can then upload any page with no check, not only a design of crew."
+          ],
+          "rationale": "The claim is true: the README's example puts user-wide allow rules in `~/.claude/settings.json`, so every session skips the upload check. But the README already states this trade-off in plain words, and the user chooses whether to add the rules. The finding repeats a risk the text already discloses, so it is not worth the author's time.",
+          "score": 88,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "security",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/design-step.md",
+          "start_line": 112,
+          "end_line": 131,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The resume table in the design step has many branching rows (approval, change listed or not, no-approval-off, try again) and no test or scripted check covers them; the stated verification is only three manual runs, none of which exercised a resume.",
+          "evidence": "| The last answer asks for a change that `design.md` lists | Do the steps of \"The approval\", from `design.md`. |",
+          "explanation": "Row order and overlap, for example `Design approval: off` against an unanswered entry, are untested. A wrong order would send a duplicate ask or skip the approval.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| The last answer asks for a change that `design.md` lists | Do the steps of \"The approval\", from `design.md`. |"
+          ],
+          "rationale": "The resume table has many ordered rows, and the description says no test covers the changed text and no run exercised a resume. The repo is markdown instructions for an agent, so a test for it is not practical, and this is a process observation.",
+          "score": 60,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "While the run has no `plan` step and no package, take the first row that fits.",
+            "| The last answer asks for a change that `design.md` lists | Do the steps of \"The approval\", from `design.md`. |",
+            "| `Design approval: off` | Send the result again by \"The link\", from `design.md`. Dispatch the plan phase. |"
+          ],
+          "rationale": "The claim is true. The change adds a resume table of first-match rows written as prose, and the description says no scripted test reads this text and none of the three manual runs covered a resume. The finding names no row order that gives a wrong result. It mostly repeats the testing gap the description already admits, and a scripted check of prose instructions is not something this repo does.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "While the run has no `plan` step and no package, take the first row that fits.",
+            "| The last answer asks for a change that `design.md` lists | Do the steps of \"The approval\", from `design.md`. |",
+            "| `Design approval: off` | Send the result again by \"The link\", from `design.md`. Dispatch the plan phase. |"
+          ],
+          "rationale": "The claim is true. The change adds a resume table of first-match rows written as prose, and the description says no scripted test reads this text and none of the three manual runs covered a resume. The finding names no row order that gives a wrong result. It mostly repeats the testing gap the description already admits, and a scripted check of prose instructions is not something this repo does.",
+          "score": 72,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/orchestrator/references/subagent-items.md",
+          "start_line": 10,
+          "end_line": 60,
+          "category": "test",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "The design item, the routing of a design question and the rule that a UI feature always goes to a project lead are new behaviour with no test or real run. The description admits this.",
+          "evidence": "A design item takes no\napproval, because nothing is built from it.",
+          "explanation": "The orchestrator side (the dispatch, the record, the change by SendMessage, the failed-dispatch close) has no seeded or real run. A regression in the routing would not be caught.",
+          "needs_context": true
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A design item takes no\napproval, because nothing is built from it."
+          ],
+          "rationale": "The PR description's Known gaps admits the orchestrator side has no real run. However, this repo is made of markdown instructions with no tests that read them, so the missing test is a process note and not a defect in the code.",
+          "score": 70,
+          "severity": "dont_post"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A design item takes no\napproval, because nothing is built from it.",
+            "**A new feature in a user interface is an implementer item**, whatever the\nfour points give, so that its project lead runs the design step.",
+            "- **With a question id:** `route <id> principal`, and tell the principal the\n  link, or the reason and the path, with that id."
+          ],
+          "rationale": "The claim is true. The orchestrator-side design item, the routed design question and the rule that a UI feature always goes to a project lead are new instruction text with no run behind them. But the description already lists this under \"Known gaps\" (\"The orchestrator side has no real run\"), so the finding only repeats it.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "A design item takes no\napproval, because nothing is built from it.",
+            "**A new feature in a user interface is an implementer item**, whatever the\nfour points give, so that its project lead runs the design step.",
+            "- **With a question id:** `route <id> principal`, and tell the principal the\n  link, or the reason and the path, with that id."
+          ],
+          "rationale": "The claim is true. The orchestrator-side design item, the routed design question and the rule that a UI feature always goes to a project lead are new instruction text with no run behind them. But the description already lists this under \"Known gaps\" (\"The orchestrator side has no real run\"), so the finding only repeats it.",
+          "score": 90,
+          "severity": "dont_post"
+        },
+        "passed": false,
+        "sources": [
+          {
+            "reviewer": "tests",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/design-step.md",
+          "start_line": 22,
+          "end_line": 23,
+          "category": "bug",
+          "severity_estimate": "suggestion",
+          "confidence": "medium",
+          "claim": "When a principal says to skip the design itself, nothing is written to the record, so a resume can run the designer against the principal's word.",
+          "evidence": "- a goal whose principal said to skip the design itself (`Design approval: off`\n  drops only the wait);",
+          "suggested_fix": "Add a charter line such as `Design: off` for a skip of the design. Write it in \"Take the goal\", pass it in the orchestrator's goal message, and read it in the first resume row.",
+          "explanation": "`SKILL.md`'s \"Take the goal\" turns only the skip of the approval into a charter line (`Design approval: off`). The orchestrator's goal message also carries only that line. So the first resume row, \"The goal needs no design by 'When it runs'\", has no record field to read for a skip of the design, and after a resume the project lead would run the step.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- a goal whose principal said to skip the design itself (`Design approval: off`\n  drops only the wait);",
+            "One who\nasks to skip the approval of a design gets `Design approval: off`.",
+            "| The goal needs no design by \"When it runs\" | Dispatch the plan phase. |"
+          ],
+          "rationale": "\\\"Take the goal\\\" writes a charter line only for skipping the approval, so a skip of the design itself leaves no record field. A resume could rerun the designer, but the charter holds the expanded goal text, and the orchestrator routes such goals away from project leads. That makes the gap narrow.",
+          "score": 62,
+          "severity": "suggestion"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- a goal whose principal said to skip the design itself (`Design approval: off`\n  drops only the wait);",
+            "| The goal needs no design by \"When it runs\" | Dispatch the plan phase. |",
+            "asks to skip the approval of a design gets `Design approval: off`.",
+            "- the charter line `Design approval: off`, only when the principal says to skip\n  the approval of a design;"
+          ],
+          "rationale": "\"Take the goal\" writes a charter line only when the principal skips the approval, not when they skip the design itself. The orchestrator's goal message likewise carries only `Design approval: off`. So the record may not keep a skip of the design, and a resume that reads \"When it runs\" could run the designer against the principal's word. This only matters on a narrow path: a skip of the design followed by a resume.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- a goal whose principal said to skip the design itself (`Design approval: off`\n  drops only the wait);",
+            "| The goal needs no design by \"When it runs\" | Dispatch the plan phase. |",
+            "asks to skip the approval of a design gets `Design approval: off`.",
+            "- the charter line `Design approval: off`, only when the principal says to skip\n  the approval of a design;"
+          ],
+          "rationale": "\"Take the goal\" writes a charter line only when the principal skips the approval, not when they skip the design itself. The orchestrator's goal message likewise carries only `Design approval: off`. So the record may not keep a skip of the design, and a resume that reads \"When it runs\" could run the designer against the principal's word. This only matters on a narrow path: a skip of the design followed by a resume.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "finding": {
+          "file": "skills/project-lead/references/design-step.md",
+          "start_line": 100,
+          "end_line": 104,
+          "category": "bug",
+          "severity_estimate": "nit",
+          "confidence": "low",
+          "claim": "The count of two failed dispatches is not in the record, so a resume after a failure starts the count again.",
+          "evidence": "A result or a task notification with no `design.md` is a failed dispatch.\nDispatch the designer again. After two failed dispatches, ask the principal to\nchoose: try again, or go on with no design.",
+          "suggested_fix": "Write each failed dispatch to the record, for example in the step log or in decisions, and count from there at resume.",
+          "explanation": "When there is no `design.md` and no open entry, the resume row \"No `design.md`\" runs the step again with no memory of the earlier failure, so the ask after two failures can come later than the rule says.",
+          "needs_context": false
+        },
+        "first": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "| No `design.md` | Run the step. |",
+            "After two failed dispatches, ask the principal to\nchoose: try again, or go on with no design."
+          ],
+          "rationale": "The failed-dispatch count has no record field, and the resume row \"No `design.md`\" just runs the step. A session that ends mid-failure would restart the count. The effect is small: the ask comes a little later than the rule says.",
+          "score": 70,
+          "severity": "nit"
+        },
+        "escalated": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Dispatch the designer again. After two failed dispatches, ask the principal to\nchoose: try again, or go on with no design.",
+            "| No `design.md` | Run the step. |",
+            "The last `design approval` entry of `escalations` is the one that counts."
+          ],
+          "rationale": "The new file never writes failed designer dispatches to the record. On resume, the only rule that applies when there is no `design.md` and no open entry is \"Run the step\", so the two-failure count starts again from zero. The cost is that the ask to the principal comes later than the rule says, and only on a rare path where a dispatch fails and then the session resumes.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "final": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Dispatch the designer again. After two failed dispatches, ask the principal to\nchoose: try again, or go on with no design.",
+            "| No `design.md` | Run the step. |",
+            "The last `design approval` entry of `escalations` is the one that counts."
+          ],
+          "rationale": "The new file never writes failed designer dispatches to the record. On resume, the only rule that applies when there is no `design.md` and no open entry is \"Run the step\", so the two-failure count starts again from zero. The cost is that the ask to the principal comes later than the rule says, and only on a rare path where a dispatch fails and then the session resumes.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "passed": true,
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "merges": [],
+    "capped": [],
+    "suppressed": [],
+    "pre_existing": []
+  },
+  "posted": {
+    "verdict": "would approve",
+    "coverage": {
+      "reviewers_ran": [
+        "conventions",
+        "diff-bugs",
+        "docs-and-comments",
+        "history",
+        "security",
+        "tests"
+      ],
+      "reviewers_failed": [],
+      "reviewers_skipped": [],
+      "reviewers_without_bash": [],
+      "sensitive_without_hunks": [],
+      "findings_dropped_by_failed_verifier": 0,
+      "findings_unsure": 0,
+      "findings_unsure_on_limit": 0
+    },
+    "findings": [],
+    "github": {
+      "review_id": 6516988451,
+      "review_url": "https://github.com/jerridan/crew/pull/355#pullrequestreview-6516988451",
+      "author": "github-actions[bot]",
+      "error": null,
+      "inline": [],
+      "in_body": [],
+      "check_run": {
+        "id": 160798569736
+      },
+      "cleanup_comment_id": null,
+      "resolved": [],
+      "errors": []
+    },
+    "below_floor": [
+      {
+        "file": "skills/project-lead/references/design-step.md",
+        "start_line": 100,
+        "end_line": 104,
+        "category": "bug",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The count of two failed dispatches is not in the record, so a resume after a failure starts the count again.",
+        "evidence": "A result or a task notification with no `design.md` is a failed dispatch.\nDispatch the designer again. After two failed dispatches, ask the principal to\nchoose: try again, or go on with no design.",
+        "suggested_fix": "Write each failed dispatch to the record, for example in the step log or in decisions, and count from there at resume.",
+        "explanation": "When there is no `design.md` and no open entry, the resume row \"No `design.md`\" runs the step again with no memory of the earlier failure, so the ask after two failures can come later than the rule says.",
+        "needs_context": false,
+        "fingerprint": "38e843e80b3587ee",
+        "severity": "suggestion",
+        "score": 85,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "Dispatch the designer again. After two failed dispatches, ask the principal to\nchoose: try again, or go on with no design.",
+            "| No `design.md` | Run the step. |",
+            "The last `design approval` entry of `escalations` is the one that counts."
+          ],
+          "rationale": "The new file never writes failed designer dispatches to the record. On resume, the only rule that applies when there is no `design.md` and no open entry is \"Run the step\", so the two-failure count starts again from zero. The cost is that the ask to the principal comes later than the rule says, and only on a rare path where a dispatch fails and then the session resumes.",
+          "score": 85,
+          "severity": "suggestion"
+        },
+        "span_text": "A result or a task notification with no `design.md` is a failed dispatch. Dispatch the designer again. After two failed dispatches, ask the principal to choose: try again, or go on with no design. Ask by steps 1 to 4 of \"The approval\", with that question and the cause in place of the design. Wait, also",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "skills/project-lead/references/design-step.md",
+        "start_line": 22,
+        "end_line": 23,
+        "category": "bug",
+        "severity_estimate": "suggestion",
+        "confidence": "medium",
+        "claim": "When a principal says to skip the design itself, nothing is written to the record, so a resume can run the designer against the principal's word.",
+        "evidence": "- a goal whose principal said to skip the design itself (`Design approval: off`\n  drops only the wait);",
+        "suggested_fix": "Add a charter line such as `Design: off` for a skip of the design. Write it in \"Take the goal\", pass it in the orchestrator's goal message, and read it in the first resume row.",
+        "explanation": "`SKILL.md`'s \"Take the goal\" turns only the skip of the approval into a charter line (`Design approval: off`). The orchestrator's goal message also carries only that line. So the first resume row, \"The goal needs no design by 'When it runs'\", has no record field to read for a skip of the design, and after a resume the project lead would run the step.",
+        "needs_context": false,
+        "fingerprint": "f750066dfd2d0c17",
+        "severity": "suggestion",
+        "score": 72,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "- a goal whose principal said to skip the design itself (`Design approval: off`\n  drops only the wait);",
+            "| The goal needs no design by \"When it runs\" | Dispatch the plan phase. |",
+            "asks to skip the approval of a design gets `Design approval: off`.",
+            "- the charter line `Design approval: off`, only when the principal says to skip\n  the approval of a design;"
+          ],
+          "rationale": "\"Take the goal\" writes a charter line only when the principal skips the approval, not when they skip the design itself. The orchestrator's goal message likewise carries only `Design approval: off`. So the record may not keep a skip of the design, and a resume that reads \"When it runs\" could run the designer against the principal's word. This only matters on a narrow path: a skip of the design followed by a resume.",
+          "score": 72,
+          "severity": "suggestion"
+        },
+        "span_text": "- a refactor; - a goal whose principal said to skip the design itself (`Design approval: off`",
+        "sources": [
+          {
+            "reviewer": "diff-bugs",
+            "pass": 1
+          }
+        ]
+      },
+      {
+        "file": "agents/designer.md",
+        "start_line": 11,
+        "end_line": 12,
+        "category": "convention",
+        "severity_estimate": "nit",
+        "confidence": "low",
+        "claim": "The agent body uses the bare word `lead`, and CLAUDE.md says that word names no tier here.",
+        "evidence": "You are the design lead of a studio that gives each client its own visual",
+        "suggested_fix": "Write \"You are the head designer of a studio\" or a similar phrase without `lead`.",
+        "explanation": "CLAUDE.md: \"Write **project lead** in full every time; the bare word `lead` names no tier here\". A crew agent body that calls itself a \"design lead\" can be read as a tier.",
+        "needs_context": false,
+        "fingerprint": "9c6d8855b521f4ed",
+        "severity": "nit",
+        "score": 55,
+        "verifier": {
+          "in_scope": true,
+          "claim_holds": true,
+          "introduced_by_pr": true,
+          "quotes": [
+            "You are the design lead of a studio that gives each client its own visual",
+            "time; the bare word `lead` names no tier here (design §15.19, §15.95)."
+          ],
+          "rationale": "The new agent body does say \"design lead\", and CLAUDE.md asks that `lead` not stand alone as a tier name. But \"design lead\" is a compound job title inside a persona line, not the bare word naming a tier, so it only loosely breaks the rule and has little room to confuse a reader. Rewording it costs little.",
+          "score": 55,
+          "severity": "nit"
+        },
+        "span_text": "You are the design lead of a studio that gives each client its own visual identity. You write no implementation.",
+        "sources": [
+          {
+            "reviewer": "conventions",
+            "pass": 1
+          }
+        ]
+      }
+    ],
+    "not_reposted": [],
+    "carried": []
+  },
+  "cost": {
+    "queries": [
+      {
+        "role": "triage",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9106,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 29609,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0029694,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 1402,
+            "cacheReadInputTokens": 1262,
+            "cacheCreationInputTokens": 29122,
+            "webSearchRequests": 0,
+            "costUSD": 0.13063819999999998,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1336076
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "conventions",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5012,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20158,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020258,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 404,
+            "cacheReadInputTokens": 8837,
+            "cacheCreationInputTokens": 19667,
+            "webSearchRequests": 0,
+            "costUSD": 0.1671914,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 120,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16921719999999998
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "security",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 5463,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20166,
+            "outputTokens": 19,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020261,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 420,
+            "cacheReadInputTokens": 9031,
+            "cacheCreationInputTokens": 19675,
+            "webSearchRequests": 0,
+            "costUSD": 0.16761420000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 106,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.16964030000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "docs-and-comments",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "low",
+        "duration_ms": 7864,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20162,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020252,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 483,
+            "cacheReadInputTokens": 8747,
+            "cacheCreationInputTokens": 19671,
+            "webSearchRequests": 0,
+            "costUSD": 0.1687854,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 298,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1708106
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "tests",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 4176,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20150,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020250000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 513,
+            "cacheReadInputTokens": 9806,
+            "cacheCreationInputTokens": 19663,
+            "webSearchRequests": 0,
+            "costUSD": 0.0847666,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0867916
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "history",
+        "pass": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 9646,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 49553,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0049653,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 1013,
+            "cacheReadInputTokens": 67344,
+            "cacheCreationInputTokens": 49707,
+            "webSearchRequests": 0,
+            "costUSD": 0.21570040000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 772,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.22066570000000002
+      },
+      {
+        "role": "verifier",
+        "verification": 0,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 3888,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13671,
+            "outputTokens": 22,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013781000000000002,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 481,
+            "cacheReadInputTokens": 21914,
+            "cacheCreationInputTokens": 13433,
+            "webSearchRequests": 0,
+            "costUSD": 0.06074140000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.06211950000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 1,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2665,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20789,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020889,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 325,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 20298,
+            "webSearchRequests": 0,
+            "costUSD": 0.0848827,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.08697160000000001
+      },
+      {
+        "role": "verifier",
+        "verification": 2,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2549,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13116,
+            "outputTokens": 15,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013191,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 307,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12625,
+            "webSearchRequests": 0,
+            "costUSD": 0.0540107,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0553298
+      },
+      {
+        "role": "verifier",
+        "verification": 3,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2320,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19387,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0019472000000000003,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 283,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 18896,
+            "webSearchRequests": 0,
+            "costUSD": 0.0788547,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0808019
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 3,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 5303,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 19367,
+            "outputTokens": 253,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020632,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 233,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 493,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 18872,
+            "webSearchRequests": 0,
+            "costUSD": 0.1617174,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 94,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1637806
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 2,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7154,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13132,
+            "outputTokens": 16,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013212,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 649,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12637,
+            "webSearchRequests": 0,
+            "costUSD": 0.1149574,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 234,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1162786
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 1,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 9858,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20779,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020879,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 919,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 20284,
+            "webSearchRequests": 0,
+            "costUSD": 0.1815334,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 491,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.18362130000000002
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 0,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 12049,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13647,
+            "outputTokens": 26,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013777,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1000,
+            "cacheReadInputTokens": 40202,
+            "cacheCreationInputTokens": 14694,
+            "webSearchRequests": 0,
+            "costUSD": 0.1456164,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 288,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.14699410000000002
+      },
+      {
+        "role": "reviewer",
+        "reviewer": "diff-bugs",
+        "pass": 1,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "duration_ms": 50497,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 20152,
+            "outputTokens": 20,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0020252,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 14,
+            "outputTokens": 4911,
+            "cacheReadInputTokens": 214942,
+            "cacheCreationInputTokens": 32601,
+            "webSearchRequests": 0,
+            "costUSD": 0.4020724,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 2811,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.40409759999999995
+      },
+      {
+        "role": "verifier",
+        "verification": 5,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 2419,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13165,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.001325,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 312,
+            "cacheReadInputTokens": 4367,
+            "cacheCreationInputTokens": 12674,
+            "webSearchRequests": 0,
+            "costUSD": 0.0542567,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.0555817
+      },
+      {
+        "role": "verifier",
+        "verification": 4,
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "duration_ms": 6903,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13234,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013319,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-sonnet-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 951,
+            "cacheReadInputTokens": 39301,
+            "cacheCreationInputTokens": 14710,
+            "webSearchRequests": 0,
+            "costUSD": 0.0722921,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 154,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.073624
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 5,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 7062,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13179,
+            "outputTokens": 18,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013269,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 602,
+            "cacheReadInputTokens": 21418,
+            "cacheCreationInputTokens": 12951,
+            "webSearchRequests": 0,
+            "costUSD": 0.1199476,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 98,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.12127450000000001
+      },
+      {
+        "role": "verifier-escalation",
+        "verification": 4,
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "duration_ms": 13855,
+        "stop_reason": "tool_use",
+        "subtype": "success",
+        "usage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 13224,
+            "outputTokens": 17,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 0.0013309,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          },
+          "claude-opus-5-5": {
+            "inputTokens": 6,
+            "outputTokens": 1331,
+            "cacheReadInputTokens": 39619,
+            "cacheCreationInputTokens": 16121,
+            "webSearchRequests": 0,
+            "costUSD": 0.1635358,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 387,
+            "canonicalModel": "claude-opus-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "cost_usd": 0.1648667
+      }
+    ],
+    "total_cost_usd": 2.6660749000000004,
+    "queries_without_cost": 0,
+    "stage_ms": {
+      "config": 48,
+      "gather": 1807,
+      "scope": 16,
+      "triage": 9866,
+      "find_verify": 74126,
+      "merge": 9
+    },
+    "errors": []
+  }
+}

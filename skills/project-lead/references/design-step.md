@@ -6,9 +6,13 @@ the link, a failure and a resume. The agent is `crew:designer`
 
 ## When it runs
 
-Run it on the change path when the goal adds a new feature to a user
-interface. It runs after the record exists and before the plan phase, so that
-the spec and the split follow the design.
+Run it on the change path when a user gets something new to use in a user
+interface. That is the test, and the size of the change is not. A new setting
+on an existing page starts the designer. A text change, a refactor and a bug
+fix do not.
+
+It runs after the record exists and before the plan phase, so that the spec and
+the split follow the design.
 
 It does not run for:
 

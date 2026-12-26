@@ -10416,4 +10416,9 @@ Deliberately different:
     - **Unnamed.** The docs promise the effort of a definition for a subagent and an in-process teammate, not for a split-pane teammate, so the designer takes no name.
     - **Cuts.** A `design` step in the step log and a designer role in `spend.py` (about 30 lines of code and tests). The design link in the PR body (about 5 lines). An automatic screenshot comparison of the built UI with the design (a tool of 100 lines or more). A restart of a session that started with no artifact tool, only to share a design (about 5 lines): the person gets the path.
     - **Not measured.** Whether a built interface follows its design. A split-pane teammate and the effort of the definition. Whether `--disallowedTools Artifact` holds for a subagent.
-    - **Evidence:** it follows from the real run.
+    - **Evidence,** Claude Code 2.1.358 on Linux, three interactive sessions in auto mode with `--plugin-dir` on this branch, in a scratch repo with one settings page. Each goal asked for a new setting and named no designer. Each project lead started `crew:designer` before the plan phase.
+      - Run 1: auto mode denied `publish_files` ("Sensitive Information Leakage"). The allow rules for `Artifact` and `mcp__claude-artifacts__publish_files` ended that denial.
+      - Run 2: `publish_files` refused the page in the record: "only files this session is allowed to read can be attached".
+      - Run 3: the page in the scratchpad directory was accepted with the two rules alone. The link opens for its owner, and the page is private. The run went `blocked` with a `design approval` entry. A request for a change went to the same designer, kept the link and asked again. After the approval, the plan phase started, and `spec.md` named `design.md` as a constraint.
+    - **The effort.** The transcripts show `claude-opus-5-6` and `medium` for the designer, also in a headless session that ran at `high`. So the definition sets the effort of an unnamed background subagent.
+    - **A limit.** A waiter starts with no extra (`park.md`). A change of a design after a park under a `Launch base` gives a path and no new link.

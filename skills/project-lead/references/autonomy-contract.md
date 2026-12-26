@@ -276,6 +276,10 @@ principal reads every choice there and can change it before the merge.
    cost to add. It offers "small design" or "larger design". Nothing is
    built until the principal's word lands.
 
+8. A design of the design step needs the approval of the principal. The trigger
+   text is `design approval (<goal slug>)`. `design-step.md`'s "The approval"
+   owns when it fires, what the ask holds and what each answer does.
+
 **A cut is never silent.** When the plan leaves out a thing that the ticket or
 goal asks for, the principal learns what is left out, why, and what it would
 cost to add. A cut under the thresholds of trigger 7 goes in `## Choices to
@@ -291,7 +295,7 @@ what you can into one interruption.
 
 ## How to escalate
 
-**Check three sources first, before every escalation except triggers 4, 5 and 6.**
+**Check three sources first, before every escalation except triggers 4, 5, 6 and 8.**
 Look for the answer in the charter text, in the standing instructions
 (`SKILL.md`'s "Standing instructions"), and in the sibling records,
 whatever their `run_state`. `SKILL.md`'s "Take the goal" says which records

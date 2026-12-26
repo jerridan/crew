@@ -2,8 +2,9 @@
 
 A Claude Code plugin that takes your goals to PRs ready for review. It makes
 each choice that you can change later, and lists those choices in the PR for
-you to check. It asks you only when it cannot go on. Then it watches the PR
-and CI, fixes what lands, and pushes and replies on the PR.
+you to check. It asks you only when it cannot go on, or to approve a design.
+Then it watches the PR and CI, fixes what lands, and pushes and replies on the
+PR.
 
 You hand a goal to a project lead. It reads its repo, writes the spec, splits
 the work into one PR or more, picks a model for each piece, dispatches implementers, checks each
@@ -134,9 +135,12 @@ whole outcome, use a one-off session or a background subagent, or let the
 orchestrator give it to a subagent.
 
 When your goal adds a new feature to a user interface, the project lead has a
-designer make a design before the spec, and sends you the link. A design is a
-Claude artifact unless you set `Design sharing` (below). A session without the
-Artifact tool gives you the path of the file instead, or your orchestrator
+designer make a design before the spec. It sends you the link and waits for
+your approval before anything is built. Approve the design, or say what to
+change; a new design asks again. Under an orchestrator, answer by the id of the
+question. To skip the approval, put `no design approval` in your goal. A design
+is a Claude artifact unless you set `Design sharing` (below). A session without
+the Artifact tool gives you the path of the file instead, or your orchestrator
 shares it. To have only a design, ask the orchestrator:
 
 ```

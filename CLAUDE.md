@@ -67,7 +67,7 @@ directory is in `skills/project-lead/references/`.
 |---|---|
 | `skills/project-lead/SKILL.md` | the entry point, the named dispatches and their shutdown, the standing instructions and the label of a finding |
 | `autonomy-contract.md` | how a question is routed, the preference sweep, the launch checks, when a project lead escalates and to whom, and the spend |
-| `design-step.md` | the design step of a project lead: when it runs, the dispatch of the designer, the link, a failure and a resume |
+| `design-step.md` | the design step of a project lead: when it runs, the dispatch of the designer, the link, the approval, a failure and a resume |
 | `plan-phase.md` | the plan phase: the scouting, the spec, the shape, the split and its mirror call, the re-entry and the result lines |
 | `council.md` | the council: when a project lead convenes one, its one form, the adjudication and the entry |
 | `simple-path.md` | the loop for one package: one named IC, one branch, no merge. Each slice runs it |

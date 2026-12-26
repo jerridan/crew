@@ -62,7 +62,7 @@ call. A call with no `--then` runs one command, as before.
 ## `charter.md`
 
 The goal and its falsifiable acceptance criteria, as the principal wrote
-them or as the project lead expanded a goal string. Nine optional lines,
+them or as the project lead expanded a goal string. Ten optional lines,
 each on its own, anywhere in the file:
 
 - `Favour: time` or `Favour: spend` — what an older full-path split
@@ -88,6 +88,9 @@ each on its own, anywhere in the file:
   go-ahead before its push and its replies. On a goal run it states the
   default. On a review run it turns off the gate, which is on there with no
   line.
+- `Design approval: off` — a goal run's charter. The project lead sends the
+  design and does not wait for its approval (`design-step.md`'s "The
+  approval").
 - `Assist: on` — a review run's charter only. Crew fixes the blocking
   findings itself and pushes to the PR branch (`crew:delivered-window`'s
   "Findings from a review").
@@ -106,7 +109,7 @@ each on its own, anywhere in the file:
   line" says what the project lead does with it.
 
 `SKILL.md`'s "Take the goal" writes each `Issue:` line, and it writes
-`PR: draft`, `Gate: on` and `Gate: off` when the
+`PR: draft`, `Gate: on`, `Gate: off` and `Design approval: off` when the
 principal asks for them in the goal or at launch, and "Standing
 instructions" writes them for a `PR readiness: draft`, `Go-ahead: on` or
 `Go-ahead: off` section.
@@ -1059,6 +1062,7 @@ Every name this file defines, with what consumes it.
 - `charter.md` `Favour:` line — consumer: none today; an older full-path split read it
 - `charter.md` `Instruments:` line — consumer: the project lead (what it may dispatch)
 - `charter.md` `Gate: on` and `Gate: off` lines — writer: the principal, or `SKILL.md`'s "Take the goal" when the principal asks, or its "Standing instructions" for a `Go-ahead` section. Consumer: `crew:delivered-window`'s "The go-ahead gate"
+- `charter.md` `Design approval: off` line — writer: the principal, or `SKILL.md`'s "Take the goal". Consumer: `design-step.md`'s "The approval"
 - `charter.md` `Issue:` line — writer: `SKILL.md`'s "Take the goal". Consumer: `simple-path.md`'s "End the run" (the `Closes` line in the PR body); `crew-step.md`'s "close" (the close after the merge); `crew:delivered-window`'s `references/ship.md` (the close of a review run)
 - `charter.md` `Assist: on` line — writer: the principal, or `/crew:review` when the principal asks. Consumer: `crew:delivered-window`'s "Findings from a review"
 - `run.checkout` — writer: the project lead, at `simple-path.md`'s "Create the branch". Consumer: every later git command of the run, and a human asking which tree the work happened in

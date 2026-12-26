@@ -140,8 +140,8 @@ your approval before anything is built. Approve the design, or say what to
 change; a new design asks again. Under an orchestrator, answer by the id of the
 question. To skip the approval, put `no design approval` in your goal. A design
 is a Claude artifact unless you set `Design sharing` (below). A session without
-the Artifact tool gives you the path of the file instead, or your orchestrator
-shares it. To have only a design, ask the orchestrator:
+the Artifact tool gives you the path of the file instead. To have only a
+design, ask the orchestrator:
 
 ```
 design a settings page for notifications

@@ -506,7 +506,8 @@ What each session that the orchestrator starts runs without.
 
 ### Extra artifacts
 
-A task that makes or edits an artifact page.
+A task that makes or edits an artifact page, or adds a new feature to a user
+interface.
 
 - tool: Artifact
 - mcp: claude-artifacts

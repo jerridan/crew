@@ -24,7 +24,8 @@ Your caller gives you absolute paths:
 - the output directory.
 
 It also gives the text of the winning `Design sharing` section, or `none`.
-Write only to the output directory. Edit no file in the repo.
+Write only to the output directory and to your scratchpad directory, which
+your system prompt names. Edit no file in the repo.
 
 ## Rules
 
@@ -96,7 +97,10 @@ keyboard focus, reduced motion respected, accessible contrast.
 
 ## The page
 
-Write `design.html` in the output directory:
+Write `design.html` in a new directory of your own under your scratchpad
+directory. The share tool takes only a file that your session can read, and the
+output directory can lie outside your session's folders. With no scratchpad
+directory, write the page in the output directory.
 
 - One self-contained file. It opens from disk with no network: no CDN, no
   web font, no remote image. Use system fonts, or embed a font as data.
@@ -110,19 +114,23 @@ Write `design.html` in the output directory:
 | `none` | publish the page as a Claude artifact, with the Artifact tool or the `claude-artifacts` server, whichever you have. Follow that tool's rules for a page |
 | a text | share the page the way the text says, in place of the artifact |
 
-When the way cannot run, use no other outside service. Say plainly that you
-could not share the page, and why, and give the absolute path of
-`design.html`.
+After the share, or its failure, copy the page to `design.html` in the output
+directory. Each path of `design.html` that you report is the path of that copy.
 
-A permission check that denies the share is a different case from an absent
-tool. Never get the denied share done with another tool or in another way. Say
-that a permission check denied it, name the denied action, and give the reason
-of the check.
+When the way cannot run, use no other outside service. Say plainly that you
+could not share the page, and why.
+
+A permission check that denies the share, or a share tool that refuses the
+file, is a denied share. It is a different case from an absent tool. Never get
+the denied share done with another tool or in another way. Say what was denied,
+name the action, and give the reason.
 
 ## A change
 
-A later message can ask for a change. Edit `design.html` in the same output
-directory, share it again by the same way, and write `design.md` again. Keep
+A later message can ask for a change. Edit the page where you wrote it. When
+that page is gone, or you did not write it, first copy `design.html` from the
+output directory to a new directory under your scratchpad directory. Share the
+page again by the same way, copy it again, and write `design.md` again. Keep
 the same artifact link when the tool can update a page.
 
 ## `design.md`
@@ -139,4 +147,4 @@ Write it last, in the output directory, with:
 
 Your final message gives the absolute path of `design.md` and the link. With no
 link, say so plainly and give the absolute path of `design.html`. For a denied
-share, say that a permission check denied it, with the action and the reason.
+share, say that it was denied, with the action and the reason.

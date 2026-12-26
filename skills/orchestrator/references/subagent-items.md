@@ -31,8 +31,7 @@ does the design (`skills/project-lead/references/design-step.md`).
 - **The result.** The final message of the designer takes the place of a `done`
   line. Write `subagent.outcome` with the link, or with the path of
   `design.html` and the reason. Put a notice with the same text in the inbox,
-  then write `shipped`. For a denied share, the notice is the one that "A
-  denied share" gives.
+  then write `shipped`. With no link, "A design with no link" applies.
 - **A change.** Send it to the agent id with `SendMessage`. When that agent
   cannot resume, dispatch again, with the output directory and the change in
   the brief.
@@ -45,32 +44,17 @@ A project lead sends the design of its goal (`design-step.md`'s "The link").
 With a question id, the message also asks for the approval of that design (its
 "The approval"). That question is the principal's.
 
-First, get the result to give the principal:
-
-- A link: the link.
-- A denied share: what "A denied share" gives.
-- A path of `design.html`, with the text of the `Design sharing` section or
-  `none`: share the file by that way. With `none`, the way is a Claude
-  artifact. The result is the link. When the way cannot run here, use no other
-  outside service. The result says that you could not share the file, and why,
-  and gives its absolute path. When a permission check denies your share, "A
-  denied share" applies.
-
-Then:
-
 - **With a question id:** `route <id> principal`, and tell the principal the
-  result with that id. The principal can approve from the file when there is no
-  link. Send the answer to the project lead as for each other question, a
-  request for changes too.
-- **With no question id:** put a notice with the result in the inbox.
+  link, or the reason and the path, with that id. The principal can approve
+  from the file. Send the answer to the project lead as for each other
+  question, a request for changes too.
+- **With no question id:** put a notice with the same text in the inbox.
 
-## A denied share
+## A design with no link
 
-A permission check can deny the share of a design: to a designer, to a project
-lead or to you. Do not share that file, and send no agent to share it. The
-result is the denied action, the reason and the absolute path of `design.html`.
-With no question id, put it in the inbox as a notice. Only the person can
-approve the action or add a permission rule.
+The result for the principal is the reason and the absolute path of
+`design.html`. For a denied share, it has the denied action too. Do not share
+that file, and send no agent to share it.
 
 ## The test
 

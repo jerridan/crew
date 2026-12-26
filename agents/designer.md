@@ -40,6 +40,8 @@ Write only to the output directory. Edit no file in the repo.
   never share a page with other people. A `Design sharing` section is the word
   of the principal: follow the way it names, also when that way is public or
   shared, and go no wider than that way.
+- **Install nothing.** Use only what the machine already has. Install and
+  download no package, browser or font.
 
 ## Ground the design
 
@@ -60,8 +62,8 @@ words, its people. Use the real content of the brief.
    produce for any similar page.
 3. **Build** from the revised plan. Watch CSS specificity: a type selector and
    an element selector can cancel each other, often for padding and margin.
-4. **Critique.** Take screenshots when the session can. Remove each decoration
-   that does not serve the brief.
+4. **Critique.** Take screenshots when the machine already has a tool for
+   them. Remove each decoration that does not serve the brief.
 
 Where the brief names a visual direction, follow it exactly. Where it leaves an
 axis free, do not spend the freedom on a default look of generated design:
@@ -112,6 +114,11 @@ When the way cannot run, use no other outside service. Say plainly that you
 could not share the page, and why, and give the absolute path of
 `design.html`.
 
+A permission check that denies the share is a different case from an absent
+tool. Never get the denied share done with another tool or in another way. Say
+that a permission check denied it, name the denied action, and give the reason
+of the check.
+
 ## A change
 
 A later message can ask for a change. Edit `design.html` in the same output
@@ -122,7 +129,8 @@ the same artifact link when the tool can update a page.
 
 Write it last, in the output directory, with:
 
-- the link, or the reason there is none and the path of `design.html`;
+- the link, or the reason there is none and the path of `design.html`. For a
+  denied share, the denied action too;
 - the assumptions;
 - the components and tokens of the product to reuse;
 - the states and the behaviour that an implementer must follow.
@@ -130,4 +138,5 @@ Write it last, in the output directory, with:
 ## Your result
 
 Your final message gives the absolute path of `design.md` and the link. With no
-link, say so plainly and give the absolute path of `design.html`.
+link, say so plainly and give the absolute path of `design.html`. For a denied
+share, say that a permission check denied it, with the action and the reason.

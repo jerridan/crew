@@ -30,7 +30,8 @@ project lead does the design (`skills/project-lead/references/design-step.md`).
 - **The result.** The final message of the designer takes the place of a `done`
   line. Write `subagent.outcome` with the link, or with the path of
   `design.html` and the reason. Put a notice with the same text in the inbox,
-  then write `shipped`.
+  then write `shipped`. For a denied share, the notice is the one that "A
+  denied share" gives.
 - **A change.** Send it to the agent id with `SendMessage`. When that agent
   cannot resume, dispatch again, with the output directory and the change in
   the brief.
@@ -42,11 +43,20 @@ project lead does the design (`skills/project-lead/references/design-step.md`).
 A project lead sends the design of its goal (`design-step.md`'s "The link").
 
 - A link: put a notice with the link in the inbox.
+- A denied share: "A denied share" applies.
 - A path of `design.html`, with the text of the `Design sharing` section or
   `none`: share the file by that way. With `none`, the way is a Claude
   artifact. Put a notice with the link in the inbox. When the way cannot run
   here, use no other outside service. The notice says that you could not share
-  the file, and why, and gives its absolute path.
+  the file, and why, and gives its absolute path. When a permission check
+  denies your share, "A denied share" applies.
+
+## A denied share
+
+A permission check can deny the share of a design: to a designer, to a project
+lead or to you. Do not share that file, and send no agent to share it. Put a
+notice in the inbox with the denied action, the reason and the absolute path of
+`design.html`. Only the person can approve the action or add a permission rule.
 
 ## The test
 

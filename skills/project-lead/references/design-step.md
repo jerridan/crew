@@ -53,14 +53,15 @@ question of "The approval", unless `charter.md` skips the approval.
 - **A link:** send the link.
 - **No link:** send the reason and the absolute path of `design.html`. For a
   denied share, send the denied action too. This holds with and without an
-  orchestrator. Do not share the file yourself, and ask for no restart to get a
-  tool.
+  orchestrator, and for the orchestrator itself. Do not share the file
+  yourself, send no agent to share it, and ask for no restart to get a tool.
 
 ## The approval
 
 No package starts before the principal approves the design. The plan phase
-waits too, because the spec and the split follow the design. With no design,
-nothing waits.
+waits too, because the spec and the split follow the design. A goal with no
+design step waits for nothing. After a failed design, "A failed dispatch"
+applies.
 
 `Gate: off` does not skip the approval. Only the `charter.md` line
 `Design approval: off` does (`SKILL.md`'s "Take the goal"). With that line,
@@ -83,10 +84,11 @@ Act on the message that arrives:
 
 - **An approval:** write it with `escalation answer`, set `run_state` to
   `active`, and go on to the plan phase.
-- **A change:** write it in the same way. Send the change to the agent id of the
-  designer with `SendMessage`, and end your turn. When that agent cannot
-  resume, dispatch again, with the output directory and the change in the spawn
-  prompt. The new design asks again, with a new entry.
+- **A change:** write it in the same way. Send the change to the agent id of
+  the designer with `SendMessage`, in the words of the answer, and end your
+  turn. When that agent cannot resume, dispatch again, with the output
+  directory and the change in the spawn prompt. The new design asks again, with
+  a new entry.
 - **A question:** answer it. The ask stays open.
 
 After the approval, a word of the principal about the design counts as any
@@ -95,8 +97,15 @@ other word.
 ## A failed dispatch
 
 A result or a task notification with no `design.md` is a failed dispatch.
-Dispatch the designer again. After two failed dispatches, tell the principal
-and go on with no design.
+Dispatch the designer again. After two failed dispatches, ask the principal to
+choose: try again, or go on with no design. Ask by steps 1 to 4 of "The
+approval", with that question and the cause in place of the design. Wait, also
+under `Design approval: off`. Only the answer of the principal goes on with no
+design:
+
+- **Try again:** write the answer, set `run_state` to `active`, and dispatch
+  again. Two more failures ask again, with a new entry.
+- **No design:** write it in the same way, and go on to the plan phase.
 
 For a change, a failed dispatch is a result that names no `design.md`, or a
 notification that the designer failed. After two failures, say so to the
@@ -110,11 +119,13 @@ The last `design approval` entry of `escalations` is the one that counts.
 | The record | You do |
 |---|---|
 | The goal needs no design by "When it runs" | Dispatch the plan phase. |
+| The last answer says to go on with no design | Dispatch the plan phase. |
+| The last entry has no `answer` | Send the ask again, with the result when there is a `design.md`. Wait. |
 | No `design.md` | Run the step. |
 | `Design approval: off` | Send the result again by "The link", from `design.md`. Dispatch the plan phase. |
-| No `design approval` entry | Do the steps of "The approval", from `design.md`. |
-| The last entry has no `answer` | Send the ask again with the result, by "The link". Wait. |
-| The last answer asks for a change | Take "A change" of "The approval". |
+| No `design approval` entry, or the last answer says to try again | Do the steps of "The approval", from `design.md`. |
+| The last answer asks for a change that `design.md` does not list | Take "A change" of "The approval". |
+| The last answer asks for a change that `design.md` lists | Do the steps of "The approval", from `design.md`. |
 | The last answer approves | Dispatch the plan phase. |
 
 The session can end before a send, so a row sends again what `design.md` holds.

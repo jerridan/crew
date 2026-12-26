@@ -91,8 +91,8 @@ hand-over.
 ## A design
 
 `design-step.md`'s "The link" says what you send for the design of the goal,
-and its "The approval" says when you ask about it. Send it apart from the
-ready line.
+and its "The approval" and "A failed dispatch" say when you ask about it. Send
+it apart from the ready line.
 
 ## The slice list
 

@@ -327,8 +327,8 @@ question:
    stays the same. Tell the implementer that the question waits on the
    principal, and that it can work on other parts.
 
-A question that asks for the approval of a design is always the principal's.
-Never approve a design yourself. `references/subagent-items.md`'s "A design
+A question of the design step is always the principal's. Never answer it, and
+never approve a design yourself. `references/subagent-items.md`'s "A design
 from a project lead" says what you do with it.
 
 ## Message discipline

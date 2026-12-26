@@ -276,9 +276,10 @@ principal reads every choice there and can change it before the merge.
    cost to add. It offers "small design" or "larger design". Nothing is
    built until the principal's word lands.
 
-8. A design of the design step needs the approval of the principal. The trigger
-   text is `design approval (<goal slug>)`. `design-step.md`'s "The approval"
-   owns when it fires, what the ask holds and what each answer does.
+8. A design of the design step needs the approval of the principal, or two
+   dispatches of the designer failed. The trigger text is `design approval
+   (<goal slug>)`. `design-step.md`'s "The approval" and "A failed dispatch"
+   own when it fires, what the ask holds and what each answer does.
 
 **A cut is never silent.** When the plan leaves out a thing that the ticket or
 goal asks for, the principal learns what is left out, why, and what it would

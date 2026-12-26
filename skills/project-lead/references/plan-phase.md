@@ -22,6 +22,8 @@ Read these before you do any work:
   means.
 - `record-commands.md`, before your first record write.
 - `autonomy-contract.md`, before your first question.
+- `design/design.md` in the record directory, when it exists: the design of the
+  goal's user interface (`design-step.md`).
 
 **An answered ask is settled.** An `escalations` entry with an `answer` is a
 question the principal answered. Act on the answer, and never ask it again.
@@ -117,6 +119,10 @@ spec, as `orchestrator-report.md` says.
 requirement that a command or a checklist can fail, the global constraints in
 full (version floors, dependency limits, naming rules, platform requirements),
 and the non-goals.
+
+With `design/design.md`, the global constraints of `spec.md` name its absolute
+path and say that the implementation follows it. Add that line before the split
+when a `spec.md` of an earlier session lacks it.
 
 On the change path, `spec.md` states three things first, before the
 requirements:

@@ -6,7 +6,7 @@ This file decides what a package or a council gets for its band: the model.
 **A band sets a model, never an effort, and a spawn-time `model` overrides an
 agent's frontmatter.** `reasoning_effort` cannot travel that way — a teammate
 inherits the project lead's effort. Do not add an effort column to
-this rubric. This file is the only place a model is chosen.
+this rubric. This file is the only place a spawn-time model is chosen.
 
 ## Bands
 
@@ -83,7 +83,7 @@ easy mistake: it reads like consistency and it quietly downgrades the check.
 
 This section is the only place that chooses a model for a dispatch of the
 orchestrator (`skills/orchestrator/SKILL.md`). A spawn-time `model` is
-always given.
+always given, except for a design item ("The designer").
 
 | Dispatch | Model | Why |
 |---|---|---|
@@ -100,6 +100,11 @@ principal can name a model for an item, and the principal's word wins.
 The plan phase runs at the project lead's own model: it makes the run's spec
 and split. Pass that model as the spawn-time `model`. `agents/plan-phase.md`
 names none. The plan phase is not a package and takes no band.
+
+## The designer
+
+`crew:designer` takes no spawn-time model and no effort: its definition holds
+both. It is not a package and takes no band.
 
 ## Council model rules
 

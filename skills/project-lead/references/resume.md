@@ -80,7 +80,8 @@ top and do what the first matching entry says. A review run takes
 for its answer first, as above.
 
 - **A change-path record with no package and no `plan` step is in the plan
-  phase.** Dispatch the plan phase, as `SKILL.md`'s "The plan phase" says.
+  phase.** Take `design-step.md`'s "A resume" first. Then dispatch the plan
+  phase, as `SKILL.md`'s "The plan phase" says.
   `plan-phase.md`'s "Where you enter" owns where it re-enters.
 - **A record with a `plan` step, or with a package, is in the run phase.**
   Take `SKILL.md`'s "Start the run phase", and re-enter at the first

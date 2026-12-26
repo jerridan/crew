@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: "Make this session an orchestrator of crew project-lead sessions. It takes one thing, a group of tickets, a milestone or project, or one large ticket, splits the work with no approval step, starts one project lead per item in its own terminal tab and worktree, or one subagent for an item whose ticket states the whole outcome, answers their questions, keeps an inbox of what needs the principal, merges in order, and slows down before the plan usage limit. Use for 'orchestrate these tickets', 'run this milestone', 'run these in parallel', 'split this ticket and run the parts', 'crew orchestrator', 'resume orchestrator <record name>', 'I renamed the orchestrator'."
+description: "Make this session an orchestrator of crew project-lead sessions. It takes one thing, a group of tickets, a milestone or project, or one large ticket, splits the work with no approval step, starts one project lead per item in its own terminal tab and worktree, or one subagent for an item whose ticket states the whole outcome or a design request, answers their questions, keeps an inbox of what needs the principal, merges in order, and slows down before the plan usage limit. Use for 'orchestrate these tickets', 'run this milestone', 'run these in parallel', 'split this ticket and run the parts', 'crew orchestrator', 'resume orchestrator <record name>', 'I renamed the orchestrator'."
 ---
 
 # Orchestrator
@@ -45,6 +45,9 @@ It carries the intent too ("The goal message" lists it). It can add
 context, data and a pointer to something to look at. Mark each of
 those as context. Never tell an implementer to use a method, a file layout, a
 constant or a design.
+
+You design nothing yourself. A design request with no code to follow goes to a
+design item (`subagent-items.md`'s "A design item").
 
 You can read code. You do no implementation: you write no code, no test and
 no fix, in any repo. You dispatch two kinds of agent: read-only research, such
@@ -98,7 +101,10 @@ too.
 
 At intake, decide for each item whether it is a subagent item: an item that
 one subagent that you dispatch runs, with no implementer session, no tab and
-no slot. `references/subagent-items.md` owns the test and its default, the
+no slot. A request for a design alone is a design item, and a design from a
+project lead has its own steps: `subagent-items.md`'s "A design item" and "A
+design from a project lead". `references/subagent-items.md` owns the test and
+its default, the
 principal's word, the record, the dispatch, the PR window, the escalation and
 the close of a subagent item.
 

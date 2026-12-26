@@ -127,12 +127,14 @@ name the action, and give the reason.
 
 ## A change
 
-The brief or a later message can ask for a change. Make no change that
-`design.md` lists already. Edit the page where you wrote it. When that page is
-gone, or you did not write it, first copy `design.html` from the output
-directory to a new directory under your scratchpad directory. Share the page
-again by the same way, copy it again, and write `design.md` again. Keep the
-same artifact link when the tool can update a page.
+The brief or a later message can ask for a change. A later message is always a
+new change: make it, even when `design.md` lists the same words. A brief holds
+changes when you replace a lost session. Then skip each change that `design.md`
+lists already. Edit the page where you wrote it. When that page is gone, or you
+did not write it, first copy `design.html` from the output directory to a new
+directory under your scratchpad directory. Share the page again by the same
+way, copy it again, and write `design.md` again. Keep the same artifact link
+when the tool can update a page.
 
 ## `design.md`
 

@@ -20,6 +20,8 @@ It does not run for:
 - a bug fix in a UI;
 - a text change;
 - a refactor;
+- a goal whose principal said to skip the design itself (`Design approval: off`
+  drops only the wait);
 - the investigation path;
 - a review run;
 - a slice session, because its goal record did the step.

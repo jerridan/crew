@@ -95,8 +95,9 @@ four, and a change of one line can fail one.
 **A new feature in a user interface is an implementer item**, whatever the
 four points give, so that its project lead runs the design step.
 `skills/project-lead/references/design-step.md`'s "When it runs" defines it.
-The exception: the principal clearly said to skip the design or its approval.
-Then the four points decide.
+The exception: the principal clearly said to skip the design itself. Then the
+four points decide. A word to skip only the approval keeps it an implementer
+item.
 
 **The default is an implementer.** When one of the four is in doubt, the item
 gets an implementer. So does work that needs a spec, a design choice, a

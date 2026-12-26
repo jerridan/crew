@@ -12,8 +12,9 @@ item. `orchestrator-record.md` owns the field `subagent` and every
 A request to design something with no code to follow is a design item, before
 "The test" applies. It is a subagent item and a whole task: one `crew:designer`
 subagent runs it, with no project lead and no slot. The orchestrator designs
-nothing itself. A request to design and build is an implementer item, and its
-project lead does the design (`skills/project-lead/references/design-step.md`).
+nothing itself. A design item takes no approval, because nothing is built from
+it. A request to design and build is an implementer item, and its project lead
+does the design (`skills/project-lead/references/design-step.md`).
 
 - **The record.** The item takes the repo of your session as its `repo`. Write
   `subagent` as "The record" says, with `model` `opus` and `name` `null`. After
@@ -41,22 +42,35 @@ project lead does the design (`skills/project-lead/references/design-step.md`).
 ## A design from a project lead
 
 A project lead sends the design of its goal (`design-step.md`'s "The link").
+With a question id, the message also asks for the approval of that design (its
+"The approval"). That question is the principal's.
 
-- A link: put a notice with the link in the inbox.
-- A denied share: "A denied share" applies.
+First, get the result to give the principal:
+
+- A link: the link.
+- A denied share: what "A denied share" gives.
 - A path of `design.html`, with the text of the `Design sharing` section or
   `none`: share the file by that way. With `none`, the way is a Claude
-  artifact. Put a notice with the link in the inbox. When the way cannot run
-  here, use no other outside service. The notice says that you could not share
-  the file, and why, and gives its absolute path. When a permission check
-  denies your share, "A denied share" applies.
+  artifact. The result is the link. When the way cannot run here, use no other
+  outside service. The result says that you could not share the file, and why,
+  and gives its absolute path. When a permission check denies your share, "A
+  denied share" applies.
+
+Then:
+
+- **With a question id:** `route <id> principal`, and tell the principal the
+  result with that id. The principal can approve from the file when there is no
+  link. Send the answer to the project lead as for each other question, a
+  request for changes too.
+- **With no question id:** put a notice with the result in the inbox.
 
 ## A denied share
 
 A permission check can deny the share of a design: to a designer, to a project
-lead or to you. Do not share that file, and send no agent to share it. Put a
-notice in the inbox with the denied action, the reason and the absolute path of
-`design.html`. Only the person can approve the action or add a permission rule.
+lead or to you. Do not share that file, and send no agent to share it. The
+result is the denied action, the reason and the absolute path of `design.html`.
+With no question id, put it in the inbox as a notice. Only the person can
+approve the action or add a permission rule.
 
 ## The test
 

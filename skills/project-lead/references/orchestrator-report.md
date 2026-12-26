@@ -91,7 +91,8 @@ hand-over.
 ## A design
 
 `design-step.md`'s "The link" says what you send the orchestrator for the
-design of the goal. Send it apart from the ready line.
+design of the goal, and its "The approval" says when you ask about it. Send it
+apart from the ready line.
 
 ## The slice list
 

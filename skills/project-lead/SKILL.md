@@ -41,7 +41,7 @@ agent is absolute: its cwd is not yours.
 | `slices.md` | the run phase of a goal with more than one PR: the slice records and the run of each slice | when the `plan` step says `slices` |
 | `full-path.md` | the resume of an older record with several packages on one deliverable | when the `plan` step says `full` |
 | `orchestrator-report.md` | what a project lead writes and calls when its goal carries an `Orchestrator:` line | when the goal carries that line |
-| `design-step.md` | the design step: when a project lead runs the designer, the dispatch, the link, a failure and a resume | on the change path, before the plan phase |
+| `design-step.md` | the design step: when a project lead runs the designer, the dispatch, the link, the approval, a failure and a resume | on the change path, before the plan phase |
 | `park.md` | the park: when you end your session at a long wait, the call, the waiter's rules and the wake | before you park, and when your first prompt names the waiter |
 | `resume.md` | the rules of `--resume`: the record it reopens, the work it re-enters, and the path it takes again | when the argument is `--resume` |
 
@@ -88,15 +88,15 @@ second run on the same ticket without saying so.
 **A path that exists on disk** becomes `charter.md` unchanged. **Any other
 string** you expand into `charter.md`: the goal, and one falsifiable acceptance
 criterion. In the goal or at launch, a principal who asks to keep the PR a
-draft gets the line `PR: draft` in `charter.md`. One who asks for the
-go-ahead gate gets `Gate: on`, and one who asks to skip it gets `Gate: off`.
-A goal that names a GitHub issue the work resolves, as `#<n>`, `issue <n>` or
-an issue URL, gets one line `Issue: <owner>/<repo>#<n>` per issue. Take
-`<owner>/<repo>` from the URL, or else from
-`gh repo view --json nameWithOwner` in `run.repo`. A goal that carries a
-`Usage limit: <pct>` line gets that line in `charter.md` unchanged
-(`autonomy-contract.md`, "The usage limit line"). A goal that carries a
-`Stacks on: <PR URL> <branch>` line gets that line in `charter.md` unchanged.
+draft gets the line `PR: draft` in `charter.md`. One who asks for the go-ahead
+gate gets `Gate: on`, and one who asks to skip it gets `Gate: off`. One who
+asks to skip the approval of a design gets `Design approval: off`. A goal that
+names a GitHub issue the work resolves, as `#<n>`, `issue <n>` or an issue URL,
+gets one line `Issue: <owner>/<repo>#<n>` per issue. Take `<owner>/<repo>` from
+the URL, or else from `gh repo view --json nameWithOwner` in `run.repo`. A goal
+that carries a `Usage limit: <pct>` line gets that line in `charter.md`
+unchanged (`autonomy-contract.md`, "The usage limit line"). A goal that carries
+a `Stacks on: <PR URL> <branch>` line gets that line in `charter.md` unchanged.
 A principal who names the plan reviewer in the goal or at launch gets the line
 `Plan reviewer: <runner> <model> [<effort>]` (`plan-review.md`'s "The
 reviewer"). Add each line to a charter from disk the same way.
@@ -145,7 +145,7 @@ crew-record.py <record-dir> init "<goal>" <goal-slug> "$CLAUDE_CODE_SESSION_ID" 
 - Add `run set orchestrator` when the goal carries an `Orchestrator:` line
   (`orchestrator-report.md`).
 
-Then, on the change path, run `design-step.md`'s step and dispatch the plan
+Then, on the change path, run `design-step.md`'s step, then dispatch the plan
 phase ("The plan phase"). With a `Stacks on:` line in `charter.md`, first put
 the lower code in `run.repo`, so that the designer and the plan phase read the
 code that the goal builds on. Fetch the branch of that line. Run `git switch

@@ -273,6 +273,8 @@ The goal message carries only what differs for each item:
 - context, data and pointers, each marked as context;
 - the charter lines `Gate: off`, `PR: ready`, `Orchestrator: <record name>,
   item <id>` and `Usage limit: <pct>` (`usage.md`'s "The limit");
+- the charter line `Design approval: off`, only when the principal says to skip
+  the approval of a design;
 - when the item builds on the open PR of another item, the line `Stacks on: <PR
   URL> <branch>`, which names the PR below and its branch;
 - each value that you own, and the GitHub issue that the item resolves;
@@ -321,6 +323,10 @@ question:
 2. Route it when it is the principal's, with `route <id> principal`. The id
    stays the same. Tell the implementer that the question waits on the
    principal, and that it can work on other parts.
+
+A question that asks for the approval of a design is always the principal's.
+Never approve a design yourself. `references/subagent-items.md`'s "A design
+from a project lead" says what you do with it.
 
 ## Message discipline
 
